@@ -1,31 +1,31 @@
 /**
- * Temporary shell check (rebuild step 3). It proves the native pieces work
- * together on both platforms: an @expo/ui control inside a Host, the bundled
- * Manrope font, and the shared API types. Replaced when the Plan tab is built.
+ * Placeholder landing route until the Plan tab is built (step 7).
+ * In development builds it links to the design-system gallery.
  */
-import { Host, Switch } from "@expo/ui";
 import type { paths } from "@monimata/shared-types";
-import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Link } from "expo-router";
+import { StyleSheet, View } from "react-native";
+
+import { layout, space, Text } from "@/ui";
 
 const healthRoute: keyof paths = "/health";
 
-export default function ShellCheck() {
-  const [enabled, setEnabled] = useState(true);
-
+export default function Placeholder() {
   return (
     <View style={styles.screen}>
-      <Text style={styles.title}>MoniMata 0.9.0</Text>
-      <Text style={styles.body}>Shell check · typed route {healthRoute}</Text>
-      <Host matchContents seedColor="#2d6a2d">
-        <Switch label="Native switch" value={enabled} onValueChange={setEnabled} />
-      </Host>
+      <Text variant="title1">MoniMata 0.9.0</Text>
+      <Text tone="secondary">Rebuild in progress · typed route {healthRoute}</Text>
+      {__DEV__ && (
+        <Link href="/dev/ui-gallery">
+          <Text variant="headline" tone="brand">
+            Open UI gallery
+          </Text>
+        </Link>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, backgroundColor: "#f5f9f0" },
-  title: { fontFamily: "Manrope-SemiBold", fontSize: 24, color: "#0d1f0d" },
-  body: { fontFamily: "Manrope-Regular", fontSize: 14, color: "#3d5c3d" },
+  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], padding: layout.screenPadding },
 });

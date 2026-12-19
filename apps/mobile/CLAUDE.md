@@ -12,8 +12,9 @@ Update this list as each step lands.
 
 1. [x] Decision records, glossary, this file
 2. [x] Figma audit: tag every component as native control, native navigation, or branded custom
-3. [ ] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on iOS and Android
-4. [ ] Tokens and the `/dev/ui-gallery` screen
+3. [x] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on Android (iOS device build waits on Apple account recovery; the iOS simulator build compiles)
+4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
+4b. [ ] Foundation components from `docs/figma-audit.md` (Button, TextField, Chip, ListRow, Card, SegmentedPill, Amount, progress, EmptyState, Avatar)
 5. [ ] Data layer: API client, auth store, encrypted cache, query keys
 6. [ ] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
@@ -44,7 +45,7 @@ Take the first rung that fits the Figma component:
 
 Wrap a group of related native controls (a form section, a settings list) in a single `<Host>`. Repeating rows in long lists are React Native views; a `<Host>` there is reserved for the interactive control or overlay a row opens.
 
-Styling reads from `src/ui/tokens`, so every colour, size and spacing value has a token name. Tokens start from the Figma "MoniMata Brand" variables plus the values the screens actually use. Figma has light mode only; the dark set is ours to design, keeping the brand greens and meeting contrast. Text uses Manrope on both platforms. Icons go through `<Icon>`, backed by Untitled UI icons; categories show the emoji the user picked; SF Symbols and Material icons appear only inside native menus and sheets.
+Styling reads from `src/ui/tokens` through `useTheme()`, so every colour, size and spacing value has a token name. Tokens start from the Figma "MoniMata Brand" variables plus the values the screens actually use. Figma has light mode only; the dark set is ours to design, keeping the brand greens and meeting contrast. Text colours meet WCAG AA, so some design text colours are swapped for darker brand values (overspent amber text uses `text.warning`, green text uses `text.positive`); the bright colours stay for fills, bars and rings. Text uses Manrope on both platforms, through `<Text variant tone>`. Icons go through `<Icon>`, backed by Untitled UI icons imported one per path (`import { Home05 } from "@untitledui/icons/Home05"`); categories show the emoji the user picked; SF Symbols and Material icons appear only inside native menus and sheets.
 
 A component is done when it appears in `/dev/ui-gallery`, has been checked on iOS and Android in light and dark mode and at the largest text size, and has a component test.
 

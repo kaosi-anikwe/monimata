@@ -169,7 +169,7 @@ Checked against `apps/api` on 2026-12-19. The API has no plan entity: every tabl
 - **Everything in the design ships in 0.9.0**, including the features the API lacks today. Each feature's API work lands with its screens.
 - **Plan** is the domain term, and the API gains a Plan entity with membership now (ADR 0005). 0.9.0 supports shared and multiple plans.
 - **Navigation follows the design**: tabs Plan, Accounts, Reflect, plus a **+** button for adding a transaction (a floating action button on Android). Help is reached from Profile, and Profile from the avatar on Plan. There is no app-wide transaction list; transaction search lives on account detail.
-- **Icons** are Untitled UI. Categories carry a user-chosen emoji stored by the API.
+- **Icons** are Untitled UI, used through the `@untitledui/icons` npm package (MIT per Untitled UI's licence agreement) and never copied into the repo. Categories carry a user-chosen emoji stored by the API.
 - **Text** is Manrope on both platforms.
 - **Dark mode** ships without a Figma design: we design the dark token set, keeping the brand and meeting contrast.
 - **Tokens** are extracted from the screens in step 4. Untitled UI and Apple-kit greys are mapped onto the nearest brand tokens; the Figma file is updated later.
@@ -188,4 +188,3 @@ Each is needed before its feature is built, not before the shell, tokens or data
 | Which currencies a plan can use, and how amounts in non-kobo currencies are stored | Plan settings, onboarding |
 | Where video lessons and audio tips are hosted (the CMS already serves articles), and which support-chat provider to use | Help |
 | How shared-plan members see each other's changes live (the API already has a WebSocket channel) | MoniMata Together |
-| Untitled UI icons licence for a public AGPL repo | Step 4 |
