@@ -37,6 +37,7 @@ export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
             name: "Rent",
             sort_order: 0,
             is_hidden: false,
+            carried_over: 0,
             assigned: 500_000,
             activity: -500_000,
             available: 0,

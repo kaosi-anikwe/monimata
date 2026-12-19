@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.conftest import (
     TEST_USER_ID,
+    make_account,
     make_budget_month,
     make_category,
     make_group,
+    make_transaction,
     make_user,
 )
 
@@ -30,7 +33,15 @@ class TestGetBudget:
         make_user(db)
         gid = make_group(db, name="Needs")
         cid = make_category(db, gid, name="Food")
-        make_budget_month(db, TEST_USER_ID, cid, "2026-05", assigned=50000, activity=-20000)
+        make_budget_month(db, TEST_USER_ID, cid, "2026-05", assigned=50000)
+        make_transaction(
+            db,
+            TEST_USER_ID,
+            make_account(db),
+            amount=-20000,
+            category_id=cid,
+            date=datetime(2026, 5, 10, tzinfo=UTC),
+        )
 
         resp = client.get("/budget?month=2026-05")
         assert resp.status_code == 200
@@ -41,6 +52,7 @@ class TestGetBudget:
         assert cats[0]["name"] == "Food"
         assert cats[0]["assigned"] == 50000
         assert cats[0]["activity"] == -20000
+        assert cats[0]["available"] == 30000
 
 
 class TestSetAssignment:

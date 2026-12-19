@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.bank_account import BankAccount
-from app.models.budget import BudgetMonth
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction
+from app.services.budget_engine import Ledger
 from app.services.recurring import (
     generate_due_transactions,
     generate_for_rule,
@@ -96,16 +96,8 @@ class TestGenerateForRule:
         generate_for_rule(db, rule, date(2026, 6, 1))
         db.commit()
 
-        bm = (
-            db.query(BudgetMonth)
-            .filter(
-                BudgetMonth.category_id == category_id,
-                BudgetMonth.month == date(2026, 6, 1),
-            )
-            .one()
-        )
-        db.refresh(bm)
-        assert bm.activity == -5000
+        cm = Ledger.load(db, TEST_USER_ID).category(category_id, date(2026, 6, 1))
+        assert cm.activity == -5000
 
     def test_stops_and_deactivates_after_ends_on(self, db: Session):
         make_user(db)

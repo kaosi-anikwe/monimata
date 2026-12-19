@@ -546,7 +546,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     from app.core.redis_client import load_rules_for_evt
     from app.models.category import Category
     from app.models.transaction import Transaction as TxModel
-    from app.services.budget_logic import get_or_create_budget_month
+    from app.services.budget_engine import Ledger, month_of
     from app.services.dsl_engine import (
         filter_rules_by_gid_rate_limit,
         hydrate_context,
@@ -586,8 +586,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     bm = None
     target = None
     if cat is not None and tx.category_id is not None:
-        month_str = tx.date.strftime("%Y-%m")
-        bm = get_or_create_budget_month(db, tx.user_id, tx.category_id, month_str)
+        bm = Ledger.load(db, tx.user_id).category(tx.category_id, month_of(tx.date))
         target = cat.target  # lazy-loads via the Category → CategoryTarget relationship
 
     context = hydrate_context(tx, cat, bm, history, target=target)

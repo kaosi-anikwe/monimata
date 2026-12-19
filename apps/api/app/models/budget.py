@@ -31,10 +31,12 @@ if TYPE_CHECKING:
 
 class BudgetMonth(Base):
     """
-    One row per (user, category, month).
-    month is stored as the first day of the month (Date) for B-Tree range performance.
-    carried_over holds the closing available from the previous month (pre-computed).
-    available is a derived property: carried_over + assigned + activity.
+    The money a user assigned to a category in one month: one row per
+    (user, category, month), with month stored as the first day of the month.
+
+    Assigned is the only budget figure stored. Activity, Available and Ready
+    to Assign are calculated from it and from transactions by
+    ``app.services.budget_engine``.
     """
 
     __tablename__ = "budget_months"
@@ -53,10 +55,6 @@ class BudgetMonth(Base):
     )
     month: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     assigned: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # kobo
-    activity: Mapped[int] = mapped_column(
-        BigInteger, nullable=False, default=0
-    )  # kobo; signed — negative for net spending
-    carried_over: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # kobo
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -72,8 +70,3 @@ class BudgetMonth(Base):
     # relationships
     user: Mapped["User"] = relationship(back_populates="budget_months")
     category: Mapped["Category"] = relationship(back_populates="budget_months")
-
-    @property
-    def available(self) -> int:
-        """Live available balance: carried_over + assigned + activity."""
-        return self.carried_over + self.assigned + self.activity

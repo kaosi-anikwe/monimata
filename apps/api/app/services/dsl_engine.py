@@ -20,7 +20,7 @@ DSL Engine — stateless evaluation core for dynamic nudge rules.
 Responsibilities:
   1. Operator registry      — 13 operators
   2. Context hydration      — builds a SimpleNamespace context dict from ORM
-                              objects (Transaction, Category, BudgetMonth)
+                              objects (Transaction, Category, CategoryMonth)
   3. Recursive evaluator    — evaluate_rule() walks conds blocks (plain dicts
                               as loaded from Redis)
   4. GID rate-limit filter  — prunes rules whose group already fired today
@@ -38,10 +38,10 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.models.budget import BudgetMonth
     from app.models.category import Category
     from app.models.target import CategoryTarget
     from app.models.transaction import Transaction
+    from app.services.budget_engine import CategoryMonth
 
 logger = logging.getLogger(__name__)
 
@@ -255,7 +255,7 @@ def evaluate_rule(conds_block: dict, context: dict) -> bool:
 
 
 def _budget_time_ratio(
-    bm: BudgetMonth | None,
+    bm: CategoryMonth | None,
     target: CategoryTarget | None,
 ) -> float | None:
     """
@@ -300,7 +300,7 @@ def _budget_time_ratio(
 def hydrate_context(
     tx: Transaction,
     cat: Category | None,
-    bm: BudgetMonth | None,
+    bm: CategoryMonth | None,
     history: list[Transaction],
     target: CategoryTarget | None = None,
 ) -> dict:

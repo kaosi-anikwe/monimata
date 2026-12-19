@@ -36,9 +36,10 @@ class BudgetCategoryResponse(BaseModel):
     name: str
     sort_order: int
     is_hidden: bool
+    carried_over: int  # kobo: last month's Available, if positive
     assigned: int  # kobo
-    activity: int  # kobo — negative for debits
-    available: int  # kobo — assigned - activity (plus any carry-forward)
+    activity: int  # kobo: negative for net spending
+    available: int  # kobo: carried_over + assigned + activity
     required_this_month: int | None  # kobo — None when no target set
     target_amount: int | None  # kobo — None when no target set
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
@@ -56,7 +57,7 @@ class BudgetGroupResponse(BaseModel):
 
 class BudgetResponse(BaseModel):
     month: str  # "YYYY-MM"
-    tbb: int  # kobo — To Be Budgeted
+    tbb: int  # kobo: Ready to Assign
     groups: list[BudgetGroupResponse]
     total_debit: int = 0  # calculated on mobile
 

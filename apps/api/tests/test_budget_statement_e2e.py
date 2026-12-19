@@ -1,29 +1,23 @@
-"""E2E test: statement-imported transactions must NOT affect BudgetMonth.activity.
+"""E2E test: statement-imported transactions must NOT count toward Activity.
 
 Simulates the full statement-import → categorisation pipeline:
   1. Create user, OPay account (9016456964), and budget categories.
   2. Insert transactions with source=statement (mimicking process_bank_statement).
   3. Insert a MONIMATA_STARTING_BALANCE credit (source=system, category_id=None).
   4. Categorise the statement transactions (mimicking categorize_transactions).
-  5. Assert BudgetMonth.activity == 0 for every category.
+  5. Assert the budget engine reports Activity 0 for every category.
 
-This validates the fix in budget_events.py that guards event listeners
-against source=statement transactions.
+Statement rows are history: their effect is already in the starting balance.
 """
 
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy.orm import Session
 
-# Import budget_events at module level so event listeners are registered exactly
-# once.  This MUST happen before any per-test fixture (especially _mock_celery's
-# patch.dict on sys.modules) saves state — otherwise the module would be removed
-# from sys.modules between tests and re-imported, causing duplicate listener
-# registration.
-import app.services.budget_events  # noqa: F401
+from app.services.budget_engine import Ledger
 from tests.conftest import (
     TEST_USER_ID,
     make_account,
@@ -96,16 +90,15 @@ def _insert_starting_balance(
 
 
 class TestStatementDoesNotAffectBudgetActivity:
-    """Statement transactions must not touch BudgetMonth.activity —
+    """Statement transactions must not count toward Activity —
     even after the categorisation pipeline assigns them a category.
     """
 
     def test_categorised_statement_debits_leave_activity_zero(self, db: Session):
         """Core scenario: debit transactions from a statement get categorised
-        but BudgetMonth.activity for those categories must remain 0.
+        but Activity for those categories must remain 0.
         """
         from app.models.transaction import Transaction
-        from app.services.budget_logic import str_to_month_date
 
         make_user(db)
         account_id = make_account(
@@ -193,43 +186,17 @@ class TestStatementDoesNotAffectBudgetActivity:
 
         db.commit()
 
-        # ── Step 3: Assert BudgetMonth rows exist with activity == 0 ──────
-        # The event listeners create BudgetMonth rows via _upsert_budget_month_row
-        # but must NOT apply any activity delta for statement transactions.
-        # Query via raw SQL to bypass ORM savepoint caching.
-        from sqlalchemy import text
-
-        month_date = str_to_month_date("2026-05")
-
-        for cat_id, cat_name in [
-            (food_cat_id, "Food & Dining"),
-            (transport_cat_id, "Transport"),
-            (fun_cat_id, "Fun Money"),
-        ]:
-            row = db.execute(
-                text(
-                    "SELECT activity FROM budget_months "
-                    "WHERE user_id = :uid AND category_id = :cid AND month = :m"
-                ),
-                {"uid": TEST_USER_ID, "cid": cat_id, "m": month_date},
-            ).fetchone()
-            # The budget row must NOT exist — statement transactions must not
-            # create BudgetMonth rows or touch activity at all.
-            assert row is None, (
-                f"BudgetMonth row for {cat_name} should not exist for statement-only "
-                f"transactions, but found activity={row[0]}"
-            )
+        # ── Step 3: Activity is 0 for every category ───────────────────────
+        ledger = Ledger.load(db, TEST_USER_ID)
+        may = date(2026, 5, 1)
+        for cat_id in (food_cat_id, transport_cat_id, fun_cat_id):
+            assert ledger.category(cat_id, may).activity == 0
+        # Only the starting balance reaches Ready to Assign, not the statement salary.
+        assert ledger.ready_to_assign(may) == 275_000
 
     def test_manual_debit_still_affects_activity(self, db: Session):
-        """Sanity check: a manually-entered debit SHOULD affect activity.
-
-        The budget_events.py event listener uses connection.execute() (Core SQL)
-        which runs inside the same transaction but outside ORM identity-map
-        tracking.  We verify the DB state via raw SQL on the same connection
-        to avoid ORM caching issues in the test-fixture savepoint context.
-        """
+        """Sanity check: a manually-entered debit SHOULD affect activity."""
         from app.models.transaction import Transaction, TransactionSource
-        from app.services.budget_logic import str_to_month_date
 
         make_user(db)
         account_id = make_account(db, institution="OPay", bank_slug="opay")
@@ -252,28 +219,14 @@ class TestStatementDoesNotAffectBudgetActivity:
         db.add(tx)
         db.flush()
 
-        # The event listener writes via connection.execute() on the same
-        # underlying connection.  Query with raw SQL to bypass ORM caching.
-        from sqlalchemy import text
-
-        month_date = str_to_month_date("2026-05")
-        row = db.execute(
-            text(
-                "SELECT activity FROM budget_months "
-                "WHERE user_id = :uid AND category_id = :cid AND month = :m"
-            ),
-            {"uid": TEST_USER_ID, "cid": rent_cat_id, "m": month_date},
-        ).fetchone()
-        assert row is not None, "BudgetMonth row should be created for manual debit"
-        assert row[0] == -100_000, f"Manual debit should set activity to -100000, got {row[0]}"
+        activity = Ledger.load(db, TEST_USER_ID).category(rent_cat_id, date(2026, 5, 1)).activity
+        assert activity == -100_000
 
     def test_statement_then_recategorise_still_zero(self, db: Session):
         """Re-categorising a statement transaction from one category to another
         must not affect activity on either category.
         """
-        from app.models.budget import BudgetMonth
         from app.models.transaction import Transaction
-        from app.services.budget_logic import str_to_month_date
 
         make_user(db)
         account_id = make_account(db, institution="OPay", bank_slug="opay")
@@ -303,20 +256,6 @@ class TestStatementDoesNotAffectBudgetActivity:
         tx.category_id = cat_b_id  # type: ignore[union-attr]
         db.commit()
 
-        month_date = str_to_month_date("2026-05")
-
-        for cat_id, label in [(cat_a_id, "Category A"), (cat_b_id, "Category B")]:
-            bm = (
-                db.query(BudgetMonth)
-                .filter_by(
-                    user_id=TEST_USER_ID,
-                    category_id=cat_id,
-                    month=month_date,
-                )
-                .first()
-            )
-            if bm is not None:
-                assert bm.activity == 0, (
-                    f"BudgetMonth.activity for {label} should be 0 after re-categorising "
-                    f"a statement transaction, but got {bm.activity}"
-                )
+        ledger = Ledger.load(db, TEST_USER_ID)
+        for cat_id in (cat_a_id, cat_b_id):
+            assert ledger.category(cat_id, date(2026, 5, 1)).activity == 0

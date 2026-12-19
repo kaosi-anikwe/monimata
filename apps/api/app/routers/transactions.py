@@ -46,7 +46,6 @@ from app.schemas.transactions import (
     TransactionSplitRequest,
     TransactionTypeFilter,
 )
-from app.services.budget_logic import get_or_create_budget_month
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -129,13 +128,9 @@ def _upsert_narration_map(db: Session, user_id: str, narration: str, category_id
     for other_tx in uncategorized:
         other_key = other_tx.cleaned_narration or clean_narration(other_tx.narration)
         if other_key == cleaned_key:
-            month_str = other_tx.date.strftime("%Y-%m")
             other_tx.category_id = category_id
             other_tx.categorization_source = "exact_match"
             other_tx.category_confidence = 100
-            if other_tx.source != TransactionSource.statement:
-                bm = get_or_create_budget_month(db, user_id, category_id, month_str)
-                bm.activity += other_tx.amount
 
 
 # ── GET /transactions ─────────────────────────────────────────────────────────
@@ -401,16 +396,10 @@ def categorize_cluster(
         .all()
     )
 
-    from app.services.budget_logic import get_or_create_budget_month as _get_bm
-
     for tx in txs:
-        month_str = tx.date.strftime("%Y-%m")
         tx.category_id = str(body.category_id)
         tx.categorization_source = "exact_match"
         tx.category_confidence = 100
-        if tx.source != TransactionSource.statement:
-            bm = _get_bm(db, str(current_user.id), str(body.category_id), month_str)
-            bm.activity += tx.amount
 
     # Write UserCategoryRule for the cluster representative.
     _upsert_narration_map(db, str(current_user.id), body.cluster_key, str(body.category_id))
@@ -499,11 +488,8 @@ def patch_transaction(
     db: Session = Depends(get_db),
 ) -> Transaction:
     """
-    Patch a transaction. All fields are editable by the owner.
-
-    Budget activity is recalculated atomically — one undo of the old state,
-    one application of the new state — to avoid double-counting when amount,
-    type, date, and/or category change in the same request.
+    Patch a transaction. All fields are editable by the owner. Budget
+    figures follow from the saved transaction (app.services.budget_engine).
     """
     tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
 
@@ -537,7 +523,6 @@ def patch_transaction(
     else:
         new_category_id = str(tx.category_id) if tx.category_id else None
 
-    # ── Atomic budget impact recalculation ─────────────────────────────────
     old_category_id = str(tx.category_id) if tx.category_id else None
 
     # Debit transactions cannot be stripped of their category once assigned.
@@ -546,24 +531,6 @@ def patch_transaction(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Debit transactions cannot be un-categorised",
         )
-
-    old_month = tx.date.strftime("%Y-%m")
-    new_month = new_date.strftime("%Y-%m")
-    budget_changed = (
-        new_signed != tx.amount or new_month != old_month or new_category_id != old_category_id
-    )
-
-    if budget_changed and tx.source != TransactionSource.statement:
-        if old_category_id:
-            old_bm = get_or_create_budget_month(
-                db, str(current_user.id), old_category_id, old_month
-            )
-            old_bm.activity -= tx.amount
-        if new_category_id:
-            new_bm = get_or_create_budget_month(
-                db, str(current_user.id), new_category_id, new_month
-            )
-            new_bm.activity += new_signed
 
     # ── Apply field changes ─────────────────────────────────────────────────
     tx.type = new_type
@@ -675,23 +642,7 @@ def confirm_category(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Category not found"
         )
 
-    old_category_id = str(tx.category_id) if tx.category_id else None
-    old_month = tx.date.strftime("%Y-%m")
     new_category_id = str(body.category_id)
-
-    # Adjust budget activity (statement transactions are excluded —
-    # their spending is already reflected in TBB via the closing balance).
-    if tx.source != TransactionSource.statement:
-        if old_category_id and old_category_id != new_category_id:
-            old_bm = get_or_create_budget_month(
-                db, str(current_user.id), old_category_id, old_month
-            )
-            old_bm.activity -= tx.amount
-        if not old_category_id or old_category_id != new_category_id:
-            new_bm = get_or_create_budget_month(
-                db, str(current_user.id), new_category_id, old_month
-            )
-            new_bm.activity += tx.amount
 
     tx.category_id = new_category_id
     tx.categorization_source = "manual"
@@ -743,29 +694,10 @@ def split_transaction(
                 detail=f"Category {item.category_id} not found",
             )
 
-    # Undo old budget activity
-    month_str = tx.date.strftime("%Y-%m")
-    if tx.source != TransactionSource.statement:
-        if tx.category_id:
-            old_bm = get_or_create_budget_month(
-                db, str(current_user.id), str(tx.category_id), month_str
-            )
-            old_bm.activity -= tx.amount
-        for old_split in tx.splits:
-            if old_split.category_id:
-                bm = get_or_create_budget_month(
-                    db, str(current_user.id), str(old_split.category_id), month_str
-                )
-                # split amounts are always positive; sign comes from parent tx type
-                sign = -1 if tx.type == "debit" else 1
-                bm.activity -= sign * old_split.amount
-
-    # Delete old splits
+    # Replace any previous splits
     for old_split in list(tx.splits):
         db.delete(old_split)
 
-    # Create new splits and apply budget activity
-    sign = -1 if tx.type == "debit" else 1
     for item in body.splits:
         db.add(
             TransactionSplit(
@@ -775,11 +707,6 @@ def split_transaction(
                 memo=item.memo,
             )
         )
-        if tx.source != TransactionSource.statement:
-            bm = get_or_create_budget_month(
-                db, str(current_user.id), str(item.category_id), month_str
-            )
-            bm.activity += sign * item.amount
 
     tx.category_id = None
     tx.is_split = True
@@ -807,14 +734,7 @@ def remove_split(
             detail="Transaction is not split",
         )
 
-    month_str = tx.date.strftime("%Y-%m")
-    sign = -1 if tx.type == "debit" else 1
     for split in list(tx.splits):
-        if split.category_id and tx.source != TransactionSource.statement:
-            bm = get_or_create_budget_month(
-                db, str(current_user.id), str(split.category_id), month_str
-            )
-            bm.activity -= sign * split.amount
         db.delete(split)
 
     tx.is_split = False
@@ -891,12 +811,6 @@ def create_manual_transaction(
         source=TransactionSource.manual,
     )
     db.add(tx)
-    db.flush()
-
-    if body.category_id:
-        month_str = body.date.strftime("%Y-%m")
-        bm = get_or_create_budget_month(db, str(current_user.id), str(body.category_id), month_str)
-        bm.activity += signed_amount
 
     # Keep the stored balance in sync.
     account.balance += signed_amount
@@ -950,12 +864,6 @@ def delete_transaction(
         )
         if rule:
             rule.is_active = False
-
-    # Undo budget activity
-    if tx.category_id and tx.source != TransactionSource.statement:
-        month_str = tx.date.strftime("%Y-%m")
-        bm = get_or_create_budget_month(db, str(current_user.id), str(tx.category_id), month_str)
-        bm.activity -= tx.amount
 
     # Reverse the balance adjustment.
     acct = db.query(BankAccount).filter(BankAccount.id == str(tx.account_id)).first()

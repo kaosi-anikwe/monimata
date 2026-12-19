@@ -349,10 +349,8 @@ def make_budget_month(
     month: str,
     *,
     assigned: int = 0,
-    activity: int = 0,
-    carried_over: int = 0,
 ) -> str:
-    """Create a budget month row and return its ID."""
+    """Create the row holding a category's Assigned for a month and return its ID."""
     from app.models.budget import BudgetMonth
     from app.services.budget_logic import str_to_month_date
 
@@ -363,8 +361,6 @@ def make_budget_month(
         category_id=category_id,
         month=str_to_month_date(month),
         assigned=assigned,
-        activity=activity,
-        carried_over=carried_over,
     )
     db.add(bm)
     db.commit()
