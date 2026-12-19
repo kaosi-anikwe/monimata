@@ -1,0 +1,11 @@
+# Generated native projects and build output
+android/
+ios/
+dist/
+web-build/
+.expo/
+coverage/
+
+# Generated or third-party files
+expo-env.d.ts
+assets/fonts/
