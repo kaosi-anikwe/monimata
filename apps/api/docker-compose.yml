@@ -40,7 +40,6 @@ services:
     volumes:
       # Live code for --reload. `z` relabels for SELinux (Fedora); a no-op elsewhere.
       - ./app:/app/app:ro,z
-      - ./scripts:/app/scripts:ro,z
       - api-logs:/app/logs
     networks: [hub]
     healthcheck:
