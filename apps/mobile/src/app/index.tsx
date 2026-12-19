@@ -14,7 +14,9 @@ export default function Placeholder() {
   return (
     <View style={styles.screen}>
       <Text variant="title1">MoniMata 0.9.0</Text>
-      <Text tone="secondary">Rebuild in progress · typed route {healthRoute}</Text>
+      <Text tone="secondary">
+        Rebuild in progress · typed route {healthRoute}
+      </Text>
       {__DEV__ && (
         <Link href="/dev/ui-gallery">
           <Text variant="headline" tone="brand">
@@ -27,5 +29,11 @@ export default function Placeholder() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: space[4], padding: layout.screenPadding },
+  screen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: space[4],
+    padding: layout.screenPadding,
+  },
 });

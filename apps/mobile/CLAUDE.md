@@ -14,7 +14,7 @@ Update this list as each step lands.
 2. [x] Figma audit: tag every component as native control, native navigation, or branded custom
 3. [x] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on Android (iOS device build waits on Apple account recovery; the iOS simulator build compiles)
 4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
-4b. [ ] Foundation components from `docs/figma-audit.md` (Button, TextField, Chip, ListRow, Card, SegmentedPill, Amount, progress, EmptyState, Avatar)
+   - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, SheetScaffold)
 5. [ ] Data layer: API client, auth store, encrypted cache, query keys
 6. [ ] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
@@ -78,4 +78,4 @@ An API change lands in the same PR as the screen that needs it: the FastAPI rout
 
 ## Workflow
 
-Short-lived feature branches off `main`, one PR each, with typecheck, lint and tests passing in CI.
+Short-lived feature branches off `main`, one PR each, with formatting, lint, typecheck and tests passing in CI (`.github/workflows/mobile-ci.yml`). Prettier owns formatting (`npm run format`); the repo's `pre-commit` hook runs it on staged files, after a one-time `uvx pre-commit install`.

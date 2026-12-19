@@ -7,6 +7,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "lint": "expo lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:watch": "jest --watch"
@@ -20,6 +22,7 @@
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
     "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.1.1",
     "expo-splash-screen": "~58.0.15",
@@ -43,6 +46,7 @@
     "eslint-config-expo": "^58.0.4",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.17",
+    "prettier": "3.10.3",
     "typescript": "~6.0.3"
   }
 }

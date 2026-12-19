@@ -19,15 +19,40 @@ export const fonts = {
  */
 export const textStyles = {
   /** Hero balance (Ready to Assign). */
-  display: { fontFamily: fonts.semibold, fontSize: 32, lineHeight: 40, letterSpacing: -0.5 },
+  display: {
+    fontFamily: fonts.semibold,
+    fontSize: 32,
+    lineHeight: 40,
+    letterSpacing: -0.5,
+  },
   /** Amount being typed on the number pad. */
-  amountEntry: { fontFamily: fonts.medium, fontSize: 36, lineHeight: 44, letterSpacing: -0.5 },
+  amountEntry: {
+    fontFamily: fonts.medium,
+    fontSize: 36,
+    lineHeight: 44,
+    letterSpacing: -0.5,
+  },
   /** Auth and success titles. */
-  title1: { fontFamily: fonts.bold, fontSize: 24, lineHeight: 32, letterSpacing: -0.3 },
+  title1: {
+    fontFamily: fonts.bold,
+    fontSize: 24,
+    lineHeight: 32,
+    letterSpacing: -0.3,
+  },
   /** Target %, sub-hero amounts. */
-  title2: { fontFamily: fonts.semibold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  title2: {
+    fontFamily: fonts.semibold,
+    fontSize: 22,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+  },
   /** Onboarding questions. */
-  title3: { fontFamily: fonts.semibold, fontSize: 20, lineHeight: 28, letterSpacing: -0.3 },
+  title3: {
+    fontFamily: fonts.semibold,
+    fontSize: 20,
+    lineHeight: 28,
+    letterSpacing: -0.3,
+  },
   /** Profile name. */
   title4: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 },
   /** Screen and sheet titles, section headings, primary button labels. */
@@ -51,4 +76,8 @@ export const textStyles = {
 export type TextStyleName = keyof typeof textStyles;
 
 /** Variants that show money: they get tabular figures. */
-export const numericStyles: ReadonlySet<TextStyleName> = new Set(["display", "amountEntry", "title2"]);
+export const numericStyles: ReadonlySet<TextStyleName> = new Set([
+  "display",
+  "amountEntry",
+  "title2",
+]);

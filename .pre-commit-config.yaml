@@ -7,3 +7,14 @@ repos:
         args: [--fix]
       - id: ruff-format
         name: ruff format
+
+  - repo: local
+    hooks:
+      - id: prettier-mobile
+        name: prettier (apps/mobile)
+        # The workspace's pinned Prettier, so the hook, the editor and CI agree.
+        entry: npx --no-install prettier --write --ignore-unknown --ignore-path apps/mobile/.prettierignore
+        language: system
+        files: ^apps/mobile/
+        exclude: ^apps/mobile/(android|ios)/
+        types: [text]
