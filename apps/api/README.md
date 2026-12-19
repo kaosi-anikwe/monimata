@@ -143,6 +143,25 @@ celery -A app.worker.celery_app beat -l info
 
 The interactive API docs are at `http://localhost:8000/docs`.
 
+### Running with Docker
+
+[`docker-compose.yml`](docker-compose.yml) runs the API in a container next to the auth hub (the private admin gateway), sharing the hub's Postgres and Redis. They have to be shared: the hub owns the `users` table, seeds a new user's categories and keeps the token blocklist that this API checks.
+
+1. Start the hub's stack (`docker compose up -d --build` in its repo). Its Postgres must be the `pgvector/pgvector:pg16` image.
+2. Create `apps/api/.env` from `.env.example`. While the hub signs tokens with HS256 (no `JWT_PRIVATE_KEY`), set `SECRET_KEY` to the hub's `SECRET_KEY` so this API accepts its tokens. Generate `AES_ENCRYPTION_KEY`, `FERNET_KEY` and `BANK_ALERT_WEBHOOK_SECRET` with the commands in that file.
+3. From `apps/api`:
+
+```bash
+docker compose up --build                     # API on http://localhost:8000
+docker compose --profile worker up --build    # plus the Celery worker and beat
+```
+
+- **Database:** migration files are not in this repo, so the container creates any missing tables from the models on start (`DB_CREATE_TABLES=true`, [`scripts/create_tables.py`](scripts/create_tables.py)). It waits for the hub to create `users` first, because the hub's model of that table has the sign-in columns this API's model leaves out.
+- **Images:** the API runs a light image built with `EMBEDDINGS=false`, without PyTorch or the embedding model, because only the Celery worker loads the model. The worker image is the full production build, several GB larger.
+- **Code changes:** `app/` is mounted into the container and uvicorn reloads on change.
+- **The phone:** for a development build on a USB-connected Android device, `adb reverse tcp:8000 tcp:8000` and `adb reverse tcp:8001 tcp:8001` make the API and the hub reachable at `localhost`.
+- **Overrides:** `API_PORT`, `HUB_NETWORK` (default `monimata-admin_default`), `API_DATABASE_URL` and `API_REDIS_URL`.
+
 ### Key environment variables
 
 | Variable                    | Description                                                        |

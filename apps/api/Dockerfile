@@ -19,6 +19,12 @@ FROM python:3.11-slim
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
+# EMBEDDINGS=false builds a lighter image (several GB smaller) without PyTorch,
+# sentence-transformers and the embedding model. The web API and Celery beat
+# never load the model, so docker-compose.yml uses it for local development.
+# Only the Celery worker needs the full image, which stays the default.
+ARG EMBEDDINGS=true
+
 # Install only the OS packages required at runtime.
 # libgomp1: OpenMP runtime required by PyTorch CPU kernels (sentence-transformers).
 RUN apt-get update \
@@ -38,8 +44,14 @@ ENV HF_HOME=/app/.cache/huggingface
 COPY pyproject.toml uv.lock ./
 
 # Install dependencies into the system Python (no virtualenv inside Docker).
-# --frozen ensures the lockfile is respected exactly.
-RUN uv sync --frozen --no-dev --no-install-project
+# --frozen ensures the lockfile is respected exactly. The light image skips
+# PyTorch, its CUDA libraries and sentence-transformers, as listed in uv.lock.
+RUN if [ "$EMBEDDINGS" = "true" ]; then \
+        uv sync --frozen --no-dev --no-install-project; \
+    else \
+        uv sync --frozen --no-dev --no-install-project \
+            $(sed -nE 's/^name = "(torch|triton|sentence-transformers|nvidia-[a-z0-9-]+)"$/--no-install-package \1/p' uv.lock); \
+    fi
 
 # Pre-download all-MiniLM-L6-v2 into the image.
 # This runs after uv sync so the sentence-transformers package is available.
@@ -49,13 +61,20 @@ RUN uv sync --frozen --no-dev --no-install-project
 # installed on the database server separately — e.g. on Ubuntu/Debian:
 #   apt-get install postgresql-<version>-pgvector
 # The migration 0019 will fail at runtime if the extension is absent.
-RUN uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+RUN if [ "$EMBEDDINGS" = "true" ]; then \
+        uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"; \
+    fi
+
+# The environment is complete once built: stop `uv run` from syncing it again
+# at start-up, which in the light image would install the skipped packages.
+ENV UV_NO_SYNC=1
 
 # Copy application source.
 COPY app/       ./app/
 COPY alembic/   ./alembic/
 COPY alembic.ini .
 COPY start.sh   .
+COPY scripts/   ./scripts/
 
 RUN chmod +x start.sh \
     && mkdir -p logs

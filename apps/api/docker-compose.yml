@@ -1,0 +1,109 @@
+# MoniMata API: local Docker stack, run next to the auth hub
+#
+# The API shares the auth hub's Postgres and Redis: the hub owns the users
+# table, seeds new users' categories and keeps the token blocklist. Start the
+# hub first (its own docker-compose.yml), then, from apps/api:
+#
+#   docker compose up --build                     # API on http://localhost:8000
+#   docker compose --profile worker up --build    # plus the Celery worker and beat
+#
+# The hub's Postgres must have pgvector (image pgvector/pgvector:pg16).
+# Settings: apps/api/.env (copy .env.example). See README "Running with Docker".
+
+name: monimata-api
+
+x-database: &database
+  # Override with API_DATABASE_URL / API_REDIS_URL to use other servers.
+  DATABASE_URL: ${API_DATABASE_URL:-postgresql://monimata:monimata@db:5432/monimata}
+  REDIS_URL: ${API_REDIS_URL:-redis://redis:6379/0}
+
+x-env-file: &env-file
+  - path: ./.env
+    required: false
+
+services:
+  api:
+    build:
+      context: .
+      args:
+        # The web API never loads the embedding model: skip PyTorch (several GB).
+        EMBEDDINGS: "false"
+    image: monimata-api
+    env_file: *env-file
+    environment:
+      <<: *database
+      # Migration files are not in this repo: create missing tables instead.
+      DB_CREATE_TABLES: "true"
+      UVICORN_RELOAD: "true"
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      # Live code for --reload. `z` relabels for SELinux (Fedora); a no-op elsewhere.
+      - ./app:/app/app:ro,z
+      - ./scripts:/app/scripts:ro,z
+      - api-logs:/app/logs
+    networks: [hub]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"
+      interval: 10s
+      timeout: 5s
+      # Leaves time to wait for the hub's users table on a fresh database.
+      start_period: 60s
+      retries: 5
+    restart: unless-stopped
+
+  # Background jobs: categorisation, statement and receipt parsing, nudges.
+  worker:
+    profiles: ["worker"]
+    build:
+      context: .
+      args:
+        # Every worker process loads the embedding model at start-up.
+        EMBEDDINGS: "true"
+    image: monimata-api-worker
+    command:
+      - uv
+      - run
+      - celery
+      - -A
+      - app.worker.celery_app
+      - worker
+      - -Q
+      - default,celery,embeddings
+      - --concurrency=1
+      - --loglevel=info
+    env_file: *env-file
+    environment:
+      <<: *database
+    volumes:
+      - api-logs:/app/logs
+    networks: [hub]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  beat:
+    profiles: ["worker"]
+    image: monimata-api
+    command: [uv, run, celery, -A, app.worker.celery_app, beat, --loglevel=info]
+    env_file: *env-file
+    environment:
+      <<: *database
+    networks: [hub]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  hub:
+    external: true
+    name: ${HUB_NETWORK:-monimata-admin_default}
+
+volumes:
+  api-logs:
