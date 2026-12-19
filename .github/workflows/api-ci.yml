@@ -107,3 +107,67 @@ jobs:
 
       - name: Run tests
         run: uv run pytest tests/ -q --tb=short
+
+  migrations:
+    name: alembic
+    runs-on: ubuntu-latest
+    needs: lint
+
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: monimata_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    defaults:
+      run:
+        working-directory: apps/api
+
+    env:
+      DATABASE_URL: postgresql://test:test@localhost:5432/monimata_migrations
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-test-secret-key
+      AES_ENCRYPTION_KEY: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      FERNET_KEY: Pv6XOPHYEGaU7xH0vKO7WF5QAiZZQjje61Hib1IRCfE=
+      ENV: development
+      SENTRY_DSN: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --group dev
+
+      # The auth hub owns users; the API's tables only need its key.
+      - name: Stand in for the auth hub's users table
+        run: psql "$DATABASE_URL" -c "CREATE TABLE users (id uuid PRIMARY KEY)"
+
+      - name: Apply every migration to an empty database
+        run: uv run alembic upgrade head
+
+      - name: Migrations match the models
+        run: uv run alembic check
+
+      - name: Roll back to empty and apply again
+        run: |
+          uv run alembic downgrade base
+          uv run alembic upgrade head

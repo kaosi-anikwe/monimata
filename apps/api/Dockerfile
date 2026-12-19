@@ -60,7 +60,7 @@ RUN if [ "$EMBEDDINGS" = "true" ]; then \
 # NOTE: the pgvector Postgres extension (CREATE EXTENSION vector) must be
 # installed on the database server separately — e.g. on Ubuntu/Debian:
 #   apt-get install postgresql-<version>-pgvector
-# The migration 0019 will fail at runtime if the extension is absent.
+# The first migration (60c5ef36b5ef) creates it, and fails if it isn't installed.
 RUN if [ "$EMBEDDINGS" = "true" ]; then \
         uv run python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"; \
     fi

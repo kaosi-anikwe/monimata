@@ -20,19 +20,14 @@
 # The Celery worker+beat service overrides CMD directly — it does NOT use this script.
 #
 # Local development (docker-compose.yml) sets:
-#   DB_CREATE_TABLES=true  Create missing tables from the models instead of
-#                          migrating: migration files are not in this repo.
 #   UVICORN_RELOAD=true    One process that restarts when app/ changes.
 
 set -e
 
-if [ "${DB_CREATE_TABLES:-false}" = "true" ]; then
-    echo "==> Creating missing tables from the models…"
-    uv run python -m scripts.create_tables
-else
-    echo "==> Running database migrations…"
-    uv run alembic upgrade head
-fi
+# The auth hub creates the users table the API's tables refer to.
+uv run python -m scripts.wait_for_users
+echo "==> Running database migrations…"
+uv run alembic upgrade head
 
 echo "==> Starting API server…"
 if [ "${UVICORN_RELOAD:-false}" = "true" ]; then

@@ -33,7 +33,6 @@ services:
     environment:
       <<: *database
       # Migration files are not in this repo: create missing tables instead.
-      DB_CREATE_TABLES: "true"
       UVICORN_RELOAD: "true"
     ports:
       - "${API_PORT:-8000}:8000"
