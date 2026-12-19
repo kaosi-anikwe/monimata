@@ -52,12 +52,7 @@ export function ComponentGallery({
         <Button label="Create account" loading />
         <Button label="Continue" disabled />
         <View style={styles.wrap}>
-          <Button
-            size="sm"
-            label="Add account"
-            icon={Plus}
-            onPress={() => {}}
-          />
+          <LoadingDemoButton />
           <Button
             size="sm"
             variant="secondary"
@@ -106,50 +101,7 @@ export function ComponentGallery({
       </Section>
 
       <Section title="Progress">
-        <ProgressBar
-          value={0.25}
-          size="thin"
-          tone="lime"
-          accessibilityLabel="Question 1 of 4"
-        />
-        <ProgressBar value={0.38} accessibilityLabel="Car loan, 38% paid off" />
-        <ProgressBar
-          value={0.7}
-          tone="warning"
-          accessibilityLabel="Groceries, 70% spent"
-        />
-        <TargetCard />
-        <View style={styles.wrap}>
-          <ProgressRing value={1} accessibilityLabel="Rent, funded">
-            <Text variant="body">🏠</Text>
-          </ProgressRing>
-          <ProgressRing
-            value={0.45}
-            tone="warning"
-            accessibilityLabel="Food, underfunded"
-          >
-            <Text variant="body">🍲</Text>
-          </ProgressRing>
-          <ProgressRing
-            value={0.8}
-            tone="danger"
-            accessibilityLabel="Transport, overspent"
-          >
-            <Text variant="body">🚗</Text>
-          </ProgressRing>
-          <ProgressRing value={0} accessibilityLabel="Gym, not assigned yet">
-            <Text variant="body">🏋️</Text>
-          </ProgressRing>
-          <ProgressRing
-            value={0.38}
-            size={98}
-            strokeWidth={10}
-            tone="brand"
-            accessibilityLabel="Loan, 38% paid"
-          >
-            <Amount kobo={121550000} variant="micro" />
-          </ProgressRing>
-        </View>
+        <Progress />
       </Section>
 
       <Section title="Amounts and badges">
@@ -280,10 +232,92 @@ export function ComponentGallery({
   );
 }
 
+/** Loads for 1.5s on press: the label fades under a spinner, width unchanged. */
+function LoadingDemoButton() {
+  const [loading, setLoading] = useState(false);
+  return (
+    <Button
+      size="sm"
+      label="Add account"
+      icon={Plus}
+      loading={loading}
+      onPress={() => {
+        setLoading(true);
+        setTimeout(() => setLoading(false), 1500);
+      }}
+    />
+  );
+}
+
+/** Each press steps every bar and ring to new values, to check their easing. */
+const progressSteps = [0.38, 0.7, 1, 0, 0.12];
+
+function Progress() {
+  const [step, setStep] = useState(0);
+  const level = progressSteps[step];
+  const at = (offset: number) => Math.min(1, Math.max(0, level + offset));
+  return (
+    <>
+      <ProgressBar
+        value={at(-0.13)}
+        size="thin"
+        tone="lime"
+        accessibilityLabel="Questionnaire progress"
+      />
+      <ProgressBar value={level} accessibilityLabel="Car loan paid off" />
+      <ProgressBar
+        value={at(0.32)}
+        tone="warning"
+        accessibilityLabel="Groceries spent"
+      />
+      <TargetCard />
+      <View style={styles.wrap}>
+        <ProgressRing value={1} accessibilityLabel="Rent, funded">
+          <Text variant="body">🏠</Text>
+        </ProgressRing>
+        <ProgressRing
+          value={at(0.07)}
+          tone="warning"
+          accessibilityLabel="Food, underfunded"
+        >
+          <Text variant="body">🍲</Text>
+        </ProgressRing>
+        <ProgressRing
+          value={at(0.42)}
+          tone="danger"
+          accessibilityLabel="Transport, overspent"
+        >
+          <Text variant="body">🚗</Text>
+        </ProgressRing>
+        <ProgressRing value={0} accessibilityLabel="Gym, not assigned yet">
+          <Text variant="body">🏋️</Text>
+        </ProgressRing>
+        <ProgressRing
+          value={level}
+          size={98}
+          strokeWidth={10}
+          tone="brand"
+          accessibilityLabel="Loan paid"
+        >
+          <Amount kobo={121550000} variant="micro" />
+        </ProgressRing>
+      </View>
+      <Button
+        size="sm"
+        variant="secondary"
+        label="Change values"
+        onPress={() => setStep((s) => (s + 1) % progressSteps.length)}
+      />
+    </>
+  );
+}
+
 function Fields() {
   const [email, setEmail] = useState("adaeze@example.com");
   const [password, setPassword] = useState("password1");
   const [search, setSearch] = useState("");
+  // Validates as you type, so the error's entrance can be checked.
+  const [draft, setDraft] = useState("adaeze@");
   return (
     <>
       <TextField
@@ -303,9 +337,15 @@ function Fields() {
       />
       <TextField
         label="Email"
-        value="adaeze@"
-        onChangeText={() => {}}
-        error="Enter a valid email address"
+        value={draft}
+        onChangeText={setDraft}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        error={
+          /^\S+@\S+\.\S+$/.test(draft)
+            ? undefined
+            : "Enter a valid email address"
+        }
       />
       <SelectField
         label="Date"

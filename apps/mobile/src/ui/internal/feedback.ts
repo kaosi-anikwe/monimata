@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { Platform, type ViewStyle } from "react-native";
+import { Platform } from "react-native";
 
 /** Light impact for buttons that commit an action. */
 export function impactFeedback() {
@@ -11,11 +11,6 @@ export function impactFeedback() {
 export function selectionFeedback() {
   if (Platform.OS === "web") return;
   void Haptics.selectionAsync().catch(() => {});
-}
-
-/** Shared pressed state for custom pressables: a slight dim and shrink. */
-export function pressedStyle(pressed: boolean): ViewStyle | undefined {
-  return pressed ? { opacity: 0.85, transform: [{ scale: 0.98 }] } : undefined;
 }
 
 /** Extends a control shorter than `height` to a 44pt touch target. */

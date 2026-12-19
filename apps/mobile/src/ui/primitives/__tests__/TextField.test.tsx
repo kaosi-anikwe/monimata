@@ -33,6 +33,15 @@ test("shows the error message", async () => {
   expect(screen.getByText("Enter a valid email")).toBeTruthy();
 });
 
+test("the error line appears and collapses as the error changes", async () => {
+  const { rerender } = await render(<TextField label="Email" />);
+  expect(screen.queryByText("Enter a valid email")).toBeNull();
+  await rerender(<TextField label="Email" error="Enter a valid email" />);
+  expect(screen.getByText("Enter a valid email")).toBeTruthy();
+  await rerender(<TextField label="Email" />);
+  expect(screen.queryByText("Enter a valid email")).toBeNull();
+});
+
 test("select field announces its label and value and opens on press", async () => {
   const onPress = jest.fn();
   await render(

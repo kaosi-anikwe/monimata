@@ -9,10 +9,11 @@ import {
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 import { selectionFeedback } from "../internal/feedback";
+import { easing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { motion, radius, sizes } from "../tokens";
 import { Text } from "./Text";
@@ -33,7 +34,11 @@ const INSET = (sizes.segmented - sizes.chip) / 2;
 
 /**
  * Branded segmented control (Categories / Spotlight, Outflow / Incoming).
- * Equal-width segments; the lime indicator springs to the selected one.
+ * Equal-width segments; the lime indicator slides to the selected one.
+ *
+ * The indicator clips a dark copy of the labels, counter-shifted so they line
+ * up with the grey labels underneath. Text therefore changes colour exactly
+ * where the pill is, frame by frame, instead of flipping before it arrives.
  */
 export function SegmentedPill<T extends string>({
   options,
@@ -52,19 +57,30 @@ export function SegmentedPill<T extends string>({
   const position = useSharedValue(index);
 
   useEffect(() => {
-    // Clamped: an overshoot would push the indicator past the track ends.
-    position.value = withSpring(index, {
-      ...motion.spring,
-      overshootClamping: true,
-    });
+    // A tap, not a drag, so timing rather than a spring. The default
+    // reduceMotion (System) makes it jump when Reduce Motion is on.
+    position.set(
+      withTiming(index, {
+        duration: motion.duration.base,
+        easing: easing.inOut,
+      }),
+    );
   }, [index, position]);
 
   const indicator = useAnimatedStyle(() => {
-    const segment = width.value / options.length;
+    const segment = width.get() / options.length;
     return {
       width: segment,
-      transform: [{ translateX: position.value * segment }],
-      opacity: width.value > 0 ? 1 : 0,
+      transform: [{ translateX: position.get() * segment }],
+      opacity: width.get() > 0 ? 1 : 0,
+    };
+  });
+
+  const selectedLabels = useAnimatedStyle(() => {
+    const segment = width.get() / options.length;
+    return {
+      width: width.get(),
+      transform: [{ translateX: -position.get() * segment }],
     };
   });
 
@@ -84,15 +100,8 @@ export function SegmentedPill<T extends string>({
     >
       <View
         style={styles.inner}
-        onLayout={(e) => (width.value = e.nativeEvent.layout.width)}
+        onLayout={(e) => width.set(e.nativeEvent.layout.width)}
       >
-        <Animated.View
-          style={[
-            styles.indicator,
-            { backgroundColor: colors.accent.lime },
-            indicator,
-          ]}
-        />
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -108,16 +117,32 @@ export function SegmentedPill<T extends string>({
               }}
               style={styles.segment}
             >
-              <Text
-                variant={selected ? "captionStrong" : "caption"}
-                tone={selected ? "onAccent" : "secondary"}
-                numberOfLines={1}
-              >
+              <Text variant="caption" tone="secondary" numberOfLines={1}>
                 {option.label}
               </Text>
             </Pressable>
           );
         })}
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[
+            styles.indicator,
+            { backgroundColor: colors.accent.lime },
+            indicator,
+          ]}
+        >
+          <Animated.View style={[styles.selectedLabels, selectedLabels]}>
+            {options.map((option) => (
+              <View key={option.value} style={styles.segment}>
+                <Text variant="captionStrong" tone="onAccent" numberOfLines={1}>
+                  {option.label}
+                </Text>
+              </View>
+            ))}
+          </Animated.View>
+        </Animated.View>
       </View>
     </View>
   );
@@ -137,6 +162,14 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: radius.full,
+    overflow: "hidden",
+  },
+  selectedLabels: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    flexDirection: "row",
   },
   segment: {
     flex: 1,

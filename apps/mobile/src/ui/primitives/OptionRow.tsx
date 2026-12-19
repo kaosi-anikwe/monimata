@@ -1,15 +1,15 @@
 import { Check } from "@untitledui/icons/Check";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  useReducedMotion,
+  type CSSTransitionProperties,
+} from "react-native-reanimated";
 
-import { pressedStyle, selectionFeedback } from "../internal/feedback";
+import { FeedbackPressable } from "../internal/FeedbackPressable";
+import { selectionFeedback } from "../internal/feedback";
+import { cssEasing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
-import { radius, sizes, space } from "../tokens";
+import { motion, radius, sizes, space } from "../tokens";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 
@@ -28,7 +28,7 @@ export type OptionRowProps = {
 /**
  * Full-width selectable option (onboarding questions). Selected rows get the
  * brand tint, a lime border and a check, so selection never relies on colour
- * alone.
+ * alone. The tint and border ease in and the check grows into place.
  */
 export function OptionRow({
   label,
@@ -41,18 +41,22 @@ export function OptionRow({
   style,
 }: OptionRowProps) {
   const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
+  const checkScale = selected || reduceMotion ? 1 : CHECK_HIDDEN_SCALE;
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole={role}
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
+      pressedScale={0.98}
+      transitionColors
       onPress={() => {
         selectionFeedback();
         onPress();
       }}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         selected
           ? {
@@ -63,8 +67,6 @@ export function OptionRow({
               backgroundColor: colors.background.card,
               borderColor: colors.border.default,
             },
-        disabled && styles.disabled,
-        !disabled && pressedStyle(pressed),
         style,
       ]}
     >
@@ -72,10 +74,16 @@ export function OptionRow({
       <Text variant="bodyLarge" style={styles.label}>
         {label}
       </Text>
-      <View style={styles.check}>
-        {selected ? <Icon icon={Check} size="md" tone="brand" /> : null}
-      </View>
-    </Pressable>
+      <Animated.View
+        style={[
+          styles.check,
+          { opacity: selected ? 1 : 0, transform: [{ scale: checkScale }] },
+          checkTransition,
+        ]}
+      >
+        <Icon icon={Check} size="md" tone="brand" />
+      </Animated.View>
+    </FeedbackPressable>
   );
 }
 
@@ -93,5 +101,13 @@ const styles = StyleSheet.create({
   },
   label: { flex: 1 },
   check: { width: sizes.icon.md },
-  disabled: { opacity: 0.4 },
 });
+
+const checkTransition: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: ["opacity", "transform"],
+  transitionDuration: motion.duration.fast,
+  transitionTimingFunction: cssEasing.out,
+};
+
+/** A small glyph needs a bigger start than 0.9 for the growth to show. */
+const CHECK_HIDDEN_SCALE = 0.6;

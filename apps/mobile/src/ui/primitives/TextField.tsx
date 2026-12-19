@@ -11,9 +11,14 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from "react-native";
+import Animated, {
+  type CSSTransitionProperties,
+} from "react-native-reanimated";
 
+import { FeedbackPressable } from "../internal/FeedbackPressable";
+import { cssEasing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
-import { radius, sizes, space, textStyles } from "../tokens";
+import { motion, radius, sizes, space, textStyles } from "../tokens";
 import { Icon, type UntitledIcon } from "./Icon";
 import { Text } from "./Text";
 
@@ -26,7 +31,16 @@ type FieldChromeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** The 60pt bordered box with a small label on top, shared by both fields. */
+/**
+ * The 60pt bordered box with a small label on top, shared by both fields.
+ * The border eases between its default, focused and error colours, and an
+ * error fades in under the box.
+ *
+ * The error line is always mounted and collapsed (`display: none`) while
+ * there is no error, so the fade is a transition. A transition never runs on
+ * the first render: a field that mounts with an error shows it at once, and
+ * its visibility never depends on an animation playing.
+ */
 function FieldChrome({
   label,
   focused,
@@ -43,10 +57,11 @@ function FieldChrome({
       : colors.border.default;
   return (
     <View style={[styles.wrapper, style]}>
-      <View
+      <Animated.View
         style={[
           styles.box,
           { backgroundColor: colors.background.card, borderColor },
+          borderTransition,
         ]}
       >
         <View style={styles.column}>
@@ -61,12 +76,17 @@ function FieldChrome({
           {children}
         </View>
         {trailing}
-      </View>
-      {error ? (
+      </Animated.View>
+      <Animated.View
+        style={[
+          { display: error ? "flex" : "none", opacity: error ? 1 : 0 },
+          errorFade,
+        ]}
+      >
         <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
           {error}
         </Text>
-      ) : null}
+      </Animated.View>
     </View>
   );
 }
@@ -171,18 +191,16 @@ export function SelectField({
 }: SelectFieldProps) {
   const empty = !value;
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${empty ? (placeholder ?? "not set") : value}`}
       accessibilityHint={error}
       accessibilityState={{ disabled }}
       disabled={disabled}
+      pressedScale={1}
+      pressedOpacity={0.7}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [
-        disabled && styles.disabled,
-        !disabled && pressed && { opacity: 0.7 },
-      ]}
     >
       <FieldChrome
         label={label}
@@ -198,7 +216,7 @@ export function SelectField({
           {empty ? (placeholder ?? " ") : value}
         </Text>
       </FieldChrome>
-    </Pressable>
+    </FeedbackPressable>
   );
 }
 
@@ -217,5 +235,17 @@ const styles = StyleSheet.create({
   },
   column: { flex: 1, gap: space[1] },
   input: { ...textStyles.body, padding: 0, margin: 0 },
-  disabled: { opacity: 0.4 },
 });
+
+const borderTransition: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: "borderColor",
+  transitionDuration: motion.duration.fast,
+  transitionTimingFunction: "ease",
+};
+
+/** Only opacity: `display` switches instantly, so the line takes its space at once. */
+const errorFade: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: "opacity",
+  transitionDuration: motion.duration.fast,
+  transitionTimingFunction: cssEasing.out,
+};

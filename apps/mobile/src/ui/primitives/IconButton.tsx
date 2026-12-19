@@ -1,12 +1,12 @@
 import {
-  Pressable,
   StyleSheet,
   type GestureResponderEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 
-import { hitSlopFor, impactFeedback, pressedStyle } from "../internal/feedback";
+import { FeedbackPressable } from "../internal/FeedbackPressable";
+import { hitSlopFor, impactFeedback } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes } from "../tokens";
 import { Icon, type UntitledIcon } from "./Icon";
@@ -32,7 +32,7 @@ export function IconButton({
 }: IconButtonProps) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
@@ -43,19 +43,17 @@ export function IconButton({
         onPress?.(event);
       }}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         {
           backgroundColor: colors.background.card,
           borderColor: colors.border.default,
         },
-        disabled && styles.disabled,
-        !disabled && pressedStyle(pressed),
         style,
       ]}
     >
       <Icon icon={icon} size="md" />
-    </Pressable>
+    </FeedbackPressable>
   );
 }
 
@@ -68,5 +66,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  disabled: { opacity: 0.4 },
 });
