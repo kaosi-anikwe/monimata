@@ -23,7 +23,8 @@ const light = {
     meta: p.green700, // small green captions; textMeta fails AA on white
     brand: p.green700,
     onInverse: p.white,
-    onBrandCard: p.mint,
+    onBrandCard: p.mint, // figures on the dark-green target card
+    onBrandCardStrong: p.white, // titles on the dark-green target card
     onAccent: p.green900, // text on lime fills
     positive: p.green700,
     warning: p.amber700,
@@ -86,7 +87,8 @@ const dark: ColorTokens = {
     meta: p.night400,
     brand: p.nightBrand,
     onInverse: p.night950,
-    onBrandCard: p.mint,
+    onBrandCard: p.mint, // figures on the dark-green target card
+    onBrandCardStrong: p.white, // titles on the dark-green target card
     onAccent: p.green900,
     positive: p.nightPositive,
     warning: p.nightWarning,

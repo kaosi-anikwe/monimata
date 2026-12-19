@@ -17,6 +17,8 @@ export type IconProps = {
   size?: keyof typeof sizes.icon;
   /** Semantic colour, from the text tones. Defaults to `primary`. */
   tone?: keyof ColorTokens["text"];
+  /** Overrides `tone`, for icons on fills that have no text tone (button labels). */
+  color?: string;
   /** Give a label only when the icon carries meaning on its own (icon-only buttons put it on the button). */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -44,10 +46,10 @@ function toNativeSvg(element: unknown): ReactNode {
   return <Svg {...pick(props, SVG_PROPS)}>{paths}</Svg>;
 }
 
-export function Icon({ icon, size = "md", tone = "primary", accessibilityLabel, style }: IconProps) {
+export function Icon({ icon, size = "md", tone = "primary", color: colorOverride, accessibilityLabel, style }: IconProps) {
   const { colors } = useTheme();
   const px = sizes.icon[size];
-  const color = colors.text[tone];
+  const color = colorOverride ?? colors.text[tone];
   const svg = useMemo(() => toNativeSvg(icon({ size: px, color })), [icon, px, color]);
   const labelled = accessibilityLabel !== undefined;
 

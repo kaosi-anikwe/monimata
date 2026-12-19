@@ -20,6 +20,7 @@ import { Redirect, Stack } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
+import { ComponentGallery } from "@/features/dev-gallery/ComponentGallery";
 import {
   colorSchemes,
   Icon,
@@ -78,7 +79,7 @@ function Gallery({ scheme, onToggleScheme }: { scheme: ColorSchemeName; onToggle
           {(Object.keys(colors.text) as (keyof typeof colors.text)[]).map((tone) => (
             <View
               key={tone}
-              style={tone === "onInverse" || tone === "onBrandCard" ? [styles.toneOnDark, { backgroundColor: tone === "onBrandCard" ? colorSchemes.light.gradient.targetCard[0] : colors.background.inverse }] : undefined}
+              style={tone === "onInverse" || tone === "onBrandCard" || tone === "onBrandCardStrong" ? [styles.toneOnDark, { backgroundColor: tone.startsWith("onBrandCard") ? colorSchemes.light.gradient.targetCard[0] : colors.background.inverse }] : undefined}
             >
               <Text tone={tone}>{tone}</Text>
             </View>
@@ -124,7 +125,9 @@ function Gallery({ scheme, onToggleScheme }: { scheme: ColorSchemeName; onToggle
         </Section>
 
         <Section title="Spacing">
-          {Object.entries(space).map(([step, value]) => (
+          {Object.entries(space)
+            .sort(([, a], [, b]) => a - b)
+            .map(([step, value]) => (
             <View key={step} style={styles.spaceRow}>
               <Text variant="caption" tone="secondary" style={styles.spaceLabel}>
                 {step} · {value}
@@ -156,6 +159,8 @@ function Gallery({ scheme, onToggleScheme }: { scheme: ColorSchemeName; onToggle
             ))}
           </View>
         </Section>
+
+        <ComponentGallery Section={Section} />
 
         <Section title="Controls">
           <Row label="Switch">
