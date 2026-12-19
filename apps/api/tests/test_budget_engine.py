@@ -12,8 +12,9 @@ from datetime import UTC, date, datetime
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.clock import month_of
 from app.models.transaction import Transaction, TransactionSplit
-from app.services.budget_engine import Ledger, month_of
+from app.services.budget_engine import Ledger
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
@@ -210,12 +211,9 @@ class TestReadyToAssign:
         assert ledger.ready_to_assign(MAR) == 40_000
 
 
-def test_month_of_uses_utc():
-    # 00:30 on 1 Feb in Lagos is still 31 Jan in UTC.
-    from zoneinfo import ZoneInfo
-
-    lagos = datetime(2026, 2, 1, 0, 30, tzinfo=ZoneInfo("Africa/Lagos"))
-    assert month_of(lagos) == JAN
+def test_month_of_uses_lagos_time():
+    # 23:30 on 31 Jan in UTC is 00:30 on 1 Feb in Lagos (Q47).
+    assert month_of(datetime(2026, 1, 31, 23, 30, tzinfo=UTC)) == FEB
 
 
 # ── Routes: each change is counted exactly once ─────────────────────────────

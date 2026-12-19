@@ -543,10 +543,11 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     """
     Evaluate all active DSL rules for the event type implied by `tx`.
     """
+    from app.core.clock import month_of
     from app.core.redis_client import load_rules_for_evt
     from app.models.category import Category
     from app.models.transaction import Transaction as TxModel
-    from app.services.budget_engine import Ledger, month_of
+    from app.services.budget_engine import Ledger
     from app.services.dsl_engine import (
         filter_rules_by_gid_rate_limit,
         hydrate_context,

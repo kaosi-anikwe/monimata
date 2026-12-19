@@ -33,6 +33,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.recurring_rule import RecurringRule
@@ -41,7 +42,7 @@ from app.schemas.recurring import (
     RecurringRuleResponse,
     RecurringRuleUpdate,
 )
-from app.services.recurring import generate_for_rule, today_in_lagos
+from app.services.recurring import generate_for_rule
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -137,7 +138,7 @@ def create_rule(
             )
         parent_tx.recurrence_id = str(rule.id)
 
-    generate_for_rule(db, rule, today_in_lagos())
+    generate_for_rule(db, rule, clock.today())
     db.commit()
     db.refresh(rule)
     return rule
@@ -166,7 +167,7 @@ def update_rule(
     if body.next_due is not None:
         rule.next_due = body.next_due
     rule.updated_at = datetime.now(UTC)
-    generate_for_rule(db, rule, today_in_lagos())
+    generate_for_rule(db, rule, clock.today())
     db.commit()
     db.refresh(rule)
     return rule

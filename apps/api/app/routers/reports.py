@@ -34,6 +34,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import case, func, literal_column
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
@@ -86,11 +87,8 @@ def _parse_month(month_str: str) -> date:
 
 
 def _month_range(month: date) -> tuple[datetime, datetime]:
-    """Return (inclusive start, exclusive end) datetimes for a calendar month."""
-    start = datetime(month.year, month.month, 1)
-    _, last_day = calendar.monthrange(month.year, month.month)
-    end = datetime(month.year, month.month, last_day, 23, 59, 59, 999999)
-    return start, end
+    """(start inclusive, end exclusive) of a month in Lagos time."""
+    return clock.month_bounds(month)
 
 
 def _pct_change(current: int, previous: int) -> float | None:
@@ -111,11 +109,10 @@ def _resolve_months(
     earliest = q.scalar()
     if earliest is None:
         return 1
-    today = date.today()
+    today = clock.today()
+    first = clock.month_of(earliest)
     return (
-        (today.year - earliest.year) * 12
-        + (today.month - earliest.month)
-        + 1  # include both endpoints
+        (today.year - first.year) * 12 + (today.month - first.month) + 1  # include both endpoints
     )
 
 
@@ -136,7 +133,7 @@ def _income_expense_for_month(
     ).filter(
         Transaction.plan_id == plan_id,
         Transaction.date >= start,
-        Transaction.date <= end,
+        Transaction.date < end,
     )
     if account_ids:
         q = q.filter(Transaction.account_id.in_(account_ids))
@@ -177,7 +174,7 @@ def monthly_summary(
     ).filter(
         Transaction.plan_id == plan.id,
         Transaction.date >= start,
-        Transaction.date <= end,
+        Transaction.date < end,
     )
     if aids:
         counts_q = counts_q.filter(Transaction.account_id.in_(aids))
@@ -185,7 +182,7 @@ def monthly_summary(
 
     # Average daily expense
     _, last_day = calendar.monthrange(m.year, m.month)
-    today = date.today()
+    today = clock.today()
     days_elapsed = min(last_day, (today - m).days + 1) if today >= m else last_day
     avg_daily = expenses // max(days_elapsed, 1)
 
@@ -203,7 +200,7 @@ def monthly_summary(
             Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
-            Transaction.date <= end,
+            Transaction.date < end,
         )
     )
     if aids:
@@ -267,7 +264,7 @@ def income_expense_trend(
     """
     aids = _parse_account_ids(account_ids)
     resolved = _resolve_months(db, plan.id, months, aids)
-    today = date.today()
+    today = clock.today()
     current = today.replace(day=1)
     points: list[IncomeExpensePoint] = []
 
@@ -319,7 +316,7 @@ def spending_by_category(
             Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
-            Transaction.date <= end,
+            Transaction.date < end,
         )
     )
     if aids:
@@ -374,7 +371,7 @@ def category_trend(
     cat = db.query(Category).filter(Category.id == category_id, Category.plan_id == plan.id).first()
     cat_name = cat.name if cat else "Unknown"
 
-    today = date.today()
+    today = clock.today()
     current = today.replace(day=1)
     points: list[CategoryTrendPoint] = []
 
@@ -389,7 +386,7 @@ def category_trend(
             Transaction.category_id == category_id,
             Transaction.type == "debit",
             Transaction.date >= start,
-            Transaction.date <= end,
+            Transaction.date < end,
         )
         if aids:
             row_q = row_q.filter(Transaction.account_id.in_(aids))
@@ -440,7 +437,7 @@ def top_merchants(
             Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
-            Transaction.date <= end,
+            Transaction.date < end,
         )
     )
     if aids:
@@ -554,18 +551,18 @@ def cash_flow(
     aids = _parse_account_ids(account_ids)
     start_d = _parse_month(start)
     end_m = _parse_month(end)
-    _, end_last = calendar.monthrange(end_m.year, end_m.month)
-    end_d = datetime(end_m.year, end_m.month, end_last, 23, 59, 59, 999999)
-    start_dt = datetime(start_d.year, start_d.month, 1)
+    start_dt, _ = clock.month_bounds(start_d)
+    _, end_d = clock.month_bounds(end_m)
+    local_date = clock.local(Transaction.date)
 
     if granularity == Granularity.daily:
-        trunc = func.date_trunc(literal_column("'day'"), Transaction.date)
+        trunc = func.date_trunc(literal_column("'day'"), local_date)
         fmt = "%Y-%m-%d"
     elif granularity == Granularity.weekly:
-        trunc = func.date_trunc(literal_column("'week'"), Transaction.date)
+        trunc = func.date_trunc(literal_column("'week'"), local_date)
         fmt = None  # handled manually
     else:
-        trunc = func.date_trunc(literal_column("'month'"), Transaction.date)
+        trunc = func.date_trunc(literal_column("'month'"), local_date)
         fmt = "%Y-%m"
 
     cf_q = db.query(
@@ -581,7 +578,7 @@ def cash_flow(
     ).filter(
         Transaction.plan_id == plan.id,
         Transaction.date >= start_dt,
-        Transaction.date <= end_d,
+        Transaction.date < end_d,
     )
     if aids:
         cf_q = cf_q.filter(Transaction.account_id.in_(aids))
@@ -782,7 +779,7 @@ def age_of_money(
     equal-length period (positive = improving).
     """
     aids = _parse_account_ids(account_ids)
-    now = datetime.utcnow()
+    now = clock.now()
 
     # Current period
     period_start = now - relativedelta(days=lookback_days)

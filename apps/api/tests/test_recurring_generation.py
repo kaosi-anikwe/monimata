@@ -8,15 +8,12 @@ from datetime import date
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction
 from app.services.budget_engine import Ledger
-from app.services.recurring import (
-    generate_due_transactions,
-    generate_for_rule,
-    today_in_lagos,
-)
+from app.services.recurring import generate_due_transactions, generate_for_rule
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
@@ -140,7 +137,7 @@ class TestRoutesGenerateAtOnce:
     def test_rule_due_today_creates_its_transaction(self, client: TestClient, db: Session):
         make_user(db)
         account_id = make_account(db)
-        today = today_in_lagos()
+        today = clock.today()
 
         resp = client.post(
             f"{PLAN_URL}/recurring-rules",
@@ -164,7 +161,7 @@ class TestRoutesGenerateAtOnce:
 
     def test_resuming_a_paused_rule_catches_up(self, client: TestClient, db: Session):
         make_user(db)
-        rule = _rule(db, make_account(db), is_active=False, next_due=today_in_lagos())
+        rule = _rule(db, make_account(db), is_active=False, next_due=clock.today())
 
         resp = client.patch(f"{PLAN_URL}/recurring-rules/{rule.id}", json={"is_active": True})
 

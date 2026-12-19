@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import logging
 from calendar import monthrange
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from math import ceil
 from typing import TYPE_CHECKING
 
@@ -40,23 +40,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 # ── Month helpers ─────────────────────────────────────────────────────────────
-
-
-def month_date_range(month: str) -> tuple[datetime, datetime]:
-    """Return (start_of_month, start_of_next_month) as UTC-aware datetimes."""
-    dt = datetime.strptime(month, "%Y-%m")
-    first = dt.replace(day=1, hour=0, minute=0, second=0, microsecond=0, tzinfo=UTC)
-    _, last_day = monthrange(first.year, first.month)
-    next_first = first.replace(day=last_day) + timedelta(days=1)
-    return first, next_first
-
-
-def prev_month_str(month: str) -> str:
-    """Return the "YYYY-MM" string for the month before the given one."""
-    dt = datetime.strptime(month, "%Y-%m")
-    first = dt.date().replace(day=1)
-    prev_last = first - timedelta(days=1)
-    return prev_last.strftime("%Y-%m")
 
 
 def str_to_month_date(month: str) -> date:

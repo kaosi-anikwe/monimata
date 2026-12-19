@@ -32,6 +32,7 @@ from datetime import date, datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.category import Category, CategoryGroup
@@ -51,7 +52,6 @@ from app.services.budget_engine import (
     CategoryMonth,
     Ledger,
     assignment_row,
-    current_month,
     parse_month,
 )
 from app.services.budget_logic import required_this_month
@@ -66,7 +66,7 @@ def _month_param(
     month: str | None = Query(None, description="YYYY-MM", pattern=_MONTH_PATTERN),
 ) -> str:
     """The requested month, or the current one (worked out per request)."""
-    return month or current_month().strftime("%Y-%m")
+    return month or clock.current_month().strftime("%Y-%m")
 
 
 def _prev_month(m: date) -> date:
@@ -122,7 +122,7 @@ def get_budget(
     Full budget view for a month: all groups → categories with carried over /
     assigned / activity / available / required_this_month, plus Ready to Assign.
     """
-    today = date.today()
+    today = clock.today()
     plan_id = plan.id
     m = parse_month(month)
     ledger = Ledger.load(db, plan_id)
@@ -181,7 +181,7 @@ def set_assignment(
 
     ledger = Ledger.load(db, plan_id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
-    return _category_response(cat, ledger.category(str(category_id), m), target, date.today())
+    return _category_response(cat, ledger.category(str(category_id), m), target, clock.today())
 
 
 # ── POST /budget/move ─────────────────────────────────────────────────────────
@@ -298,7 +298,7 @@ def list_underfunded(
             shortfall=shortfall,
         )
         for cat, _, available, req, shortfall in _underfunded(
-            db, plan_id, parse_month(month), ledger, date.today()
+            db, plan_id, parse_month(month), ledger, clock.today()
         )
     ]
 
@@ -334,7 +334,7 @@ def auto_assign(
     Historical strategies do **not** clamp to Ready to Assign, which may go negative.
     """
     plan_id = plan.id
-    today = date.today()
+    today = clock.today()
     m = parse_month(month)
     ledger = Ledger.load(db, plan_id)
 

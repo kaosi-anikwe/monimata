@@ -18,6 +18,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_current_user
 from app.core.security import encrypt_api_key
@@ -210,15 +211,14 @@ def get_ai_usage(
     Returns offline engine success rate, LLM-handled percentage, and
     current-month / lifetime token volumes from ``UserAiUsageLog``.
     """
-    from datetime import date
 
-    from sqlalchemy import extract, func
+    from sqlalchemy import func
 
     from app.models.transaction import Transaction
     from app.models.user_ai_usage_log import UserAiUsageLog
 
     uid = str(current_user.id)
-    today = date.today()
+    month_start, month_end = clock.month_bounds(clock.today())
 
     # ── Categorisation counts ────────────────────────────────────────────────
     total_categorised: int = (
@@ -253,8 +253,8 @@ def get_ai_usage(
         )
         .filter(
             UserAiUsageLog.user_id == uid,
-            extract("year", UserAiUsageLog.timestamp) == today.year,
-            extract("month", UserAiUsageLog.timestamp) == today.month,
+            UserAiUsageLog.timestamp >= month_start,
+            UserAiUsageLog.timestamp < month_end,
         )
         .one()
     )

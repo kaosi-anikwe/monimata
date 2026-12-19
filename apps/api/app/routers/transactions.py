@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
@@ -167,19 +168,17 @@ def list_transactions(
         query = query.filter(Transaction.category_id == str(category_id))
     if uncategorized is True:
         query = query.filter(Transaction.category_id.is_(None))
+    # Dates are days in Lagos; end_date is inclusive.
     if start_date:
         try:
-            start_dt = datetime.strptime(start_date, "%Y-%m-%d").replace(tzinfo=UTC)
-            query = query.filter(Transaction.date >= start_dt)
+            start_day = datetime.strptime(start_date, "%Y-%m-%d").date()
+            query = query.filter(Transaction.date >= clock.day_start(start_day))
         except ValueError:
             pass
     if end_date:
         try:
-            # end_date is inclusive — include all transactions up to end of that UTC day
-            end_dt = datetime.strptime(end_date, "%Y-%m-%d").replace(
-                hour=23, minute=59, second=59, microsecond=999999, tzinfo=UTC
-            )
-            query = query.filter(Transaction.date <= end_dt)
+            end_day = datetime.strptime(end_date, "%Y-%m-%d").date()
+            query = query.filter(Transaction.date < clock.day_bounds(end_day)[1])
         except ValueError:
             pass
     if q:
