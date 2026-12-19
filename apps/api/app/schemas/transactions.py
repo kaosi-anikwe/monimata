@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
@@ -26,7 +26,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 from app.models.transaction import TransactionSource
 
 
-class TransactionTypeFilter(str, Enum):
+class TransactionTypeFilter(StrEnum):
     debit = "debit"
     credit = "credit"
     all = "all"
