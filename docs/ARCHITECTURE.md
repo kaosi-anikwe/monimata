@@ -1017,6 +1017,13 @@ At month rollover (1st of each month):
 
 ## 13. Frontend Architecture — React Native
 
+> **Superseded.** This section describes the v1 mobile app, which is being rebuilt. See
+> [ADR 0001](./adr/0001-online-only-with-encrypted-cache.md),
+> [ADR 0002](./adr/0002-server-is-the-only-budget-engine.md),
+> [ADR 0003](./adr/0003-android-follows-ios-design-with-native-controls.md),
+> [ADR 0004](./adr/0004-native-ui-behind-src-ui.md) and `apps/mobile/CLAUDE.md`. It will be
+> rewritten once the new app's shell exists.
+
 ### Tech Stack
 
 - **React Native** (TypeScript) with Expo or bare workflow
@@ -1055,6 +1062,10 @@ App Root
 ---
 
 ## 14. Offline-First Sync
+
+> **Superseded** by [ADR 0001](./adr/0001-online-only-with-encrypted-cache.md): the mobile app
+> is online-only with an encrypted cache, and WatermelonDB and the `/sync` endpoints are being
+> removed. Kept for reference until the removal lands.
 
 ### Architecture
 
