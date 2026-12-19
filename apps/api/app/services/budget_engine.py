@@ -94,9 +94,9 @@ class CategoryMonth:
 
 
 class Ledger:
-    """A user's budget, loaded once and queried for any category and month.
+    """A plan's budget, loaded once and queried for any category and month.
 
-    Build one per request with ``Ledger.load(db, user_id)``. It reflects the
+    Build one per request with ``Ledger.load(db, plan_id)``. It reflects the
     database at load time: after changing assignments or transactions, flush
     and load a new one.
     """
@@ -117,17 +117,17 @@ class Ledger:
     # ── Loading ─────────────────────────────────────────────────────────────
 
     @classmethod
-    def load(cls, db: Session, user_id: str, today: date | None = None) -> Ledger:
+    def load(cls, db: Session, plan_id: str, today: date | None = None) -> Ledger:
         assigned: dict[str, dict[date, int]] = defaultdict(dict)
         for cat_id, month, amount in (
             db.query(BudgetMonth.category_id, BudgetMonth.month, BudgetMonth.assigned)
-            .filter(BudgetMonth.user_id == user_id)
+            .filter(BudgetMonth.plan_id == plan_id)
             .all()
         ):
             assigned[str(cat_id)][month] = int(amount)
 
         counted = (
-            Transaction.user_id == user_id,
+            Transaction.plan_id == plan_id,
             Transaction.source != TransactionSource.statement,
         )
 
@@ -253,13 +253,13 @@ class Ledger:
 # ── Writing assignments ─────────────────────────────────────────────────────
 
 
-def assignment_row(db: Session, user_id: str, category_id: str, month: date) -> BudgetMonth:
+def assignment_row(db: Session, plan_id: str, category_id: str, month: date) -> BudgetMonth:
     """Fetch or create the row that stores a category's Assigned for a month."""
     month = month_start(month)
     row = (
         db.query(BudgetMonth)
         .filter(
-            BudgetMonth.user_id == user_id,
+            BudgetMonth.plan_id == plan_id,
             BudgetMonth.category_id == category_id,
             BudgetMonth.month == month,
         )
@@ -268,7 +268,7 @@ def assignment_row(db: Session, user_id: str, category_id: str, month: date) -> 
     if row is None:
         row = BudgetMonth(
             id=str(uuid.uuid4()),
-            user_id=user_id,
+            plan_id=plan_id,
             category_id=category_id,
             month=month,
             assigned=0,

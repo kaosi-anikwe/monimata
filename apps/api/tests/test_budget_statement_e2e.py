@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.services.budget_engine import Ledger
 from tests.conftest import (
-    TEST_USER_ID,
+    TEST_PLAN_ID,
     make_account,
     make_category,
     make_group,
@@ -29,7 +29,7 @@ from tests.conftest import (
 
 def _insert_statement_transaction(
     db: Session,
-    user_id: str,
+    plan_id: str,
     account_id: str,
     *,
     amount: int,
@@ -45,7 +45,7 @@ def _insert_statement_transaction(
     tx_id = str(uuid.uuid4())
     tx = Transaction(
         id=tx_id,
-        user_id=user_id,
+        plan_id=plan_id,
         account_id=account_id,
         date=date or datetime.now(UTC),
         amount=amount,
@@ -64,7 +64,7 @@ def _insert_statement_transaction(
 
 def _insert_starting_balance(
     db: Session,
-    user_id: str,
+    plan_id: str,
     account_id: str,
     closing_balance: int,
 ) -> str:
@@ -74,7 +74,7 @@ def _insert_starting_balance(
     tx_id = str(uuid.uuid4())
     tx = Transaction(
         id=tx_id,
-        user_id=user_id,
+        plan_id=plan_id,
         account_id=account_id,
         date=datetime.now(UTC),
         amount=closing_balance,
@@ -122,7 +122,7 @@ class TestStatementDoesNotAffectBudgetActivity:
 
         tx1_id = _insert_statement_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account_id,
             amount=-150_000,  # ₦1,500 debit
             tx_type="debit",
@@ -133,7 +133,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         )
         tx2_id = _insert_statement_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account_id,
             amount=-50_000,  # ₦500 debit
             tx_type="debit",
@@ -144,7 +144,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         )
         tx3_id = _insert_statement_transaction(  # noqa: F841
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account_id,
             amount=500_000,  # ₦5,000 credit
             tx_type="credit",
@@ -155,7 +155,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         )
         tx4_id = _insert_statement_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account_id,
             amount=-25_000,  # ₦250 debit
             tx_type="debit",
@@ -166,7 +166,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         )
 
         # Insert MONIMATA_STARTING_BALANCE — closing balance from statement
-        _insert_starting_balance(db, TEST_USER_ID, account_id, closing_balance=275_000)
+        _insert_starting_balance(db, TEST_PLAN_ID, account_id, closing_balance=275_000)
 
         # ── Step 2: Simulate categorize_transactions ───────────────────────
         # Assign categories to the statement transactions (as the pipeline does).
@@ -187,7 +187,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         db.commit()
 
         # ── Step 3: Activity is 0 for every category ───────────────────────
-        ledger = Ledger.load(db, TEST_USER_ID)
+        ledger = Ledger.load(db, TEST_PLAN_ID)
         may = date(2026, 5, 1)
         for cat_id in (food_cat_id, transport_cat_id, fun_cat_id):
             assert ledger.category(cat_id, may).activity == 0
@@ -206,7 +206,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         # Insert a manual debit with a category — should touch activity
         tx = Transaction(
             id=str(uuid.uuid4()),
-            user_id=TEST_USER_ID,
+            plan_id=TEST_PLAN_ID,
             account_id=account_id,
             date=datetime(2026, 5, 15, 10, 0, 0, tzinfo=UTC),
             amount=-100_000,  # ₦1,000 debit
@@ -219,7 +219,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         db.add(tx)
         db.flush()
 
-        activity = Ledger.load(db, TEST_USER_ID).category(rent_cat_id, date(2026, 5, 1)).activity
+        activity = Ledger.load(db, TEST_PLAN_ID).category(rent_cat_id, date(2026, 5, 1)).activity
         assert activity == -100_000
 
     def test_statement_then_recategorise_still_zero(self, db: Session):
@@ -237,7 +237,7 @@ class TestStatementDoesNotAffectBudgetActivity:
         # Insert a statement debit
         tx_id = _insert_statement_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account_id,
             amount=-200_000,
             tx_type="debit",
@@ -256,6 +256,6 @@ class TestStatementDoesNotAffectBudgetActivity:
         tx.category_id = cat_b_id  # type: ignore[union-attr]
         db.commit()
 
-        ledger = Ledger.load(db, TEST_USER_ID)
+        ledger = Ledger.load(db, TEST_PLAN_ID)
         for cat_id in (cat_a_id, cat_b_id):
             assert ledger.category(cat_id, date(2026, 5, 1)).activity == 0

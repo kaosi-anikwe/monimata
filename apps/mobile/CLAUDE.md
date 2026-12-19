@@ -16,10 +16,10 @@ Update this list as each step lands.
 4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
    - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, SheetScaffold)
 5. [x] Data layer: API client, auth store, encrypted cache, query keys, `/dev/data` screen
-6. [ ] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
+6. [x] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
    - [x] 6a. Remove `/sync`; recurring transactions come from a daily job and the recurring-rule routes
    - [x] 6b. Budget figures calculated on read: Activity from transactions, Available month by month, YNAB's Ready to Assign
-   - [ ] 6c. Plan entity and membership: routes under `/plans/{plan_id}`, the API creates plans, the auth hub stops seeding categories
+   - [x] 6c. Plan entity and membership: routes under `/plans/{plan_id}`, the API creates plans, the auth hub stops seeding categories
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
 
 ## Legacy code

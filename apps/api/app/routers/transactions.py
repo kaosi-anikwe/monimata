@@ -29,7 +29,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 from app.models.transaction import Transaction, TransactionSource, TransactionSplit
@@ -54,10 +54,10 @@ router = APIRouter()
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _get_tx_or_404(db: Session, tx_id: str, user_id: str) -> Transaction:
+def _get_tx_or_404(db: Session, tx_id: str, plan_id: str) -> Transaction:
     tx = (
         db.query(Transaction)
-        .filter(Transaction.id == tx_id, Transaction.user_id == user_id)
+        .filter(Transaction.id == tx_id, Transaction.plan_id == plan_id)
         .first()
     )
     if tx is None:
@@ -75,8 +75,8 @@ def _enqueue_embed(rule_id: str) -> None:
     cast(CeleryTask, embed_category_rule).delay(rule_id)
 
 
-def _upsert_narration_map(db: Session, user_id: str, narration: str, category_id: str) -> None:
-    """Store / update the user's narration→category mapping.
+def _upsert_narration_map(db: Session, plan_id: str, narration: str, category_id: str) -> None:
+    """Store / update the plan's narration→category mapping.
 
     Writes to UserCategoryRule (Tier 1 exact-match cache) and retroactively
     categorises uncategorised transactions whose cleaned_narration matches
@@ -95,7 +95,7 @@ def _upsert_narration_map(db: Session, user_id: str, narration: str, category_id
     rule = (
         db.query(UserCategoryRule)
         .filter(
-            UserCategoryRule.user_id == user_id,
+            UserCategoryRule.plan_id == plan_id,
             UserCategoryRule.cleaned_narration == cleaned_key,
         )
         .first()
@@ -108,7 +108,7 @@ def _upsert_narration_map(db: Session, user_id: str, narration: str, category_id
         _enqueue_embed(rule.id)
     else:
         new_rule = UserCategoryRule(
-            user_id=user_id,
+            plan_id=plan_id,
             cleaned_narration=cleaned_key,
             category_id=category_id,
         )
@@ -120,7 +120,7 @@ def _upsert_narration_map(db: Session, user_id: str, narration: str, category_id
     uncategorized = (
         db.query(Transaction)
         .filter(
-            Transaction.user_id == user_id,
+            Transaction.plan_id == plan_id,
             Transaction.category_id.is_(None),
         )
         .all()
@@ -149,12 +149,12 @@ def list_transactions(
     q: str | None = Query(
         None, description="Search narration, cleaned narration, or category name"
     ),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> TransactionListResponse:
     query = (
         db.query(Transaction)
-        .filter(Transaction.user_id == str(current_user.id))
+        .filter(Transaction.plan_id == plan.id)
         .order_by(Transaction.date.desc(), Transaction.created_at.desc())
     )
 
@@ -209,7 +209,7 @@ def list_transactions(
 
 @router.get("/clusters", response_model=ClustersResponse)
 def list_clusters(
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> ClustersResponse:
     """Return Levenshtein-clustered merchant groups for all uncategorised transactions.
@@ -233,23 +233,23 @@ def list_clusters(
                    COUNT(*)::int          AS cnt,
                    SUM(ABS(amount))::int  AS total
             FROM transactions
-            WHERE user_id       = :uid
+            WHERE plan_id       = :pid
               AND category_id   IS NULL
               AND type          = 'debit'
               AND cleaned_narration IS NOT NULL
               AND cleaned_narration <> ''
             GROUP BY cleaned_narration
         """),
-        {"uid": str(current_user.id)},
+        {"pid": plan.id},
     ).fetchall()
 
     total_uncategorised: int = (
         db.execute(
             text(
                 "SELECT COUNT(*) FROM transactions"
-                " WHERE user_id = :uid AND category_id IS NULL AND type = 'debit'"
+                " WHERE plan_id = :pid AND category_id IS NULL AND type = 'debit'"
             ),
-            {"uid": str(current_user.id)},
+            {"pid": plan.id},
         ).scalar()
         or 0
     )
@@ -283,7 +283,7 @@ def list_cluster_transactions(
     cluster_key: str,
     page: int = Query(1, ge=1),
     limit: int = Query(30, ge=1, le=100),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> TransactionListResponse:
     """Return paginated transactions belonging to a specific cluster.
@@ -303,12 +303,12 @@ def list_cluster_transactions(
             text("""
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
-                WHERE user_id = :uid
+                WHERE plan_id = :pid
                   AND category_id IS NULL
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
-            {"uid": str(current_user.id)},
+            {"pid": plan.id},
         ).fetchall()
     ]
 
@@ -321,7 +321,7 @@ def list_cluster_transactions(
     query = (
         db.query(Transaction)
         .filter(
-            Transaction.user_id == str(current_user.id),
+            Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
             Transaction.cleaned_narration.in_(members),
         )
@@ -342,7 +342,7 @@ def list_cluster_transactions(
 @router.post("/clusters/categorize", response_model=ClusterCategorizeResponse)
 def categorize_cluster(
     body: ClusterCategorizeRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> ClusterCategorizeResponse:
     """Batch-assign a category to every uncategorised transaction in a cluster.
@@ -357,7 +357,7 @@ def categorize_cluster(
 
     cat = (
         db.query(Category)
-        .filter(Category.id == str(body.category_id), Category.user_id == str(current_user.id))
+        .filter(Category.id == str(body.category_id), Category.plan_id == plan.id)
         .first()
     )
     if cat is None:
@@ -372,12 +372,12 @@ def categorize_cluster(
             text("""
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
-                WHERE user_id = :uid
+                WHERE plan_id = :pid
                   AND category_id IS NULL
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
-            {"uid": str(current_user.id)},
+            {"pid": plan.id},
         ).fetchall()
     ]
 
@@ -389,7 +389,7 @@ def categorize_cluster(
     txs = (
         db.query(Transaction)
         .filter(
-            Transaction.user_id == str(current_user.id),
+            Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
             Transaction.cleaned_narration.in_(members),
         )
@@ -402,7 +402,7 @@ def categorize_cluster(
         tx.category_confidence = 100
 
     # Write UserCategoryRule for the cluster representative.
-    _upsert_narration_map(db, str(current_user.id), body.cluster_key, str(body.category_id))
+    _upsert_narration_map(db, plan.id, body.cluster_key, str(body.category_id))
 
     db.commit()
     return ClusterCategorizeResponse(updated_count=len(txs))
@@ -414,7 +414,7 @@ def categorize_cluster(
 
 @router.get("/review-queue", response_model=ReviewQueueItem | None)
 def get_review_queue(
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> ReviewQueueItem | None:
     """Return the next uncategorised transaction with top-3 category suggestions.
@@ -430,7 +430,7 @@ def get_review_queue(
     tx = (
         db.query(Transaction)
         .filter(
-            Transaction.user_id == str(current_user.id),
+            Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
             Transaction.type == "debit",
         )
@@ -444,9 +444,9 @@ def get_review_queue(
         db.execute(
             text(
                 "SELECT COUNT(*) FROM transactions"
-                " WHERE user_id = :uid AND category_id IS NULL AND type = 'debit'"
+                " WHERE plan_id = :pid AND category_id IS NULL AND type = 'debit'"
             ),
-            {"uid": str(current_user.id)},
+            {"pid": plan.id},
         ).scalar()
         or 0
     )
@@ -471,10 +471,10 @@ def get_review_queue(
 @router.get("/{tx_id}", response_model=TransactionResponse)
 def get_transaction(
     tx_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
-    return _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    return _get_tx_or_404(db, str(tx_id), plan.id)
 
 
 # ── PATCH /transactions/{id} ──────────────────────────────────────────────────
@@ -484,14 +484,14 @@ def get_transaction(
 def patch_transaction(
     tx_id: UUID,
     body: TransactionPatchRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
     """
     Patch a transaction. All fields are editable by the owner. Budget
     figures follow from the saved transaction (app.services.budget_engine).
     """
-    tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
 
     # Save pre-edit values for account balance adjustment below.
     old_amount = tx.amount
@@ -510,7 +510,7 @@ def patch_transaction(
             db.query(Category)
             .filter(
                 Category.id == str(body.category_id),
-                Category.user_id == str(current_user.id),
+                Category.plan_id == plan.id,
             )
             .first()
         )
@@ -543,7 +543,7 @@ def patch_transaction(
             db.query(BankAccount)
             .filter(
                 BankAccount.id == str(body.account_id),
-                BankAccount.user_id == str(current_user.id),
+                BankAccount.plan_id == plan.id,
             )
             .first()
         )
@@ -576,7 +576,7 @@ def patch_transaction(
 
     # Upsert narration→category map when category is explicitly assigned
     if body.category_id is not None and new_category_id and new_category_id != old_category_id:
-        _upsert_narration_map(db, str(current_user.id), tx.narration, new_category_id)
+        _upsert_narration_map(db, plan.id, tx.narration, new_category_id)
 
     tx.updated_at = datetime.now(UTC)
     db.commit()
@@ -611,7 +611,7 @@ def patch_transaction(
 def confirm_category(
     tx_id: UUID,
     body: ConfirmCategoryRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
     """Confirm or override a category suggestion for a transaction.
@@ -619,7 +619,7 @@ def confirm_category(
     Upserts a UserCategoryRule so future transactions with the same
     cleaned_narration are categorised immediately at Tier 1.
     """
-    tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
 
     # Credits can be confirmed without a category (they feed TBB).
     if tx.type == "credit" and body.category_id is None:
@@ -634,7 +634,7 @@ def confirm_category(
 
     cat = (
         db.query(Category)
-        .filter(Category.id == str(body.category_id), Category.user_id == str(current_user.id))
+        .filter(Category.id == str(body.category_id), Category.plan_id == plan.id)
         .first()
     )
     if cat is None:
@@ -650,7 +650,7 @@ def confirm_category(
     tx.updated_at = datetime.now(UTC)
 
     # Upsert Tier 1 cache so the same narration is auto-matched next time.
-    _upsert_narration_map(db, str(current_user.id), tx.narration, new_category_id)
+    _upsert_narration_map(db, plan.id, tx.narration, new_category_id)
 
     db.commit()
     db.refresh(tx)
@@ -661,14 +661,14 @@ def confirm_category(
 def split_transaction(
     tx_id: UUID,
     body: TransactionSplitRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
     """
     Replace this transaction's category assignment with 2+ split assignments.
     The split amounts must sum to ABS(transaction.amount).
     """
-    tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
 
     total_abs = abs(tx.amount)
     split_sum = sum(s.amount for s in body.splits)
@@ -684,7 +684,7 @@ def split_transaction(
             db.query(Category)
             .filter(
                 Category.id == str(item.category_id),
-                Category.user_id == str(current_user.id),
+                Category.plan_id == plan.id,
             )
             .first()
         )
@@ -723,11 +723,11 @@ def split_transaction(
 @router.delete("/{tx_id}/split", response_model=TransactionResponse)
 def remove_split(
     tx_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
     """Remove all splits, reverting the transaction to uncategorized."""
-    tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
     if not tx.is_split:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -752,7 +752,7 @@ def remove_split(
 @router.post("/manual", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
 def create_manual_transaction(
     body: ManualTransactionRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Transaction:
     """Create a transaction entered manually by the user."""
@@ -761,7 +761,7 @@ def create_manual_transaction(
         db.query(BankAccount)
         .filter(
             BankAccount.id == str(body.account_id),
-            BankAccount.user_id == str(current_user.id),
+            BankAccount.plan_id == plan.id,
         )
         .first()
     )
@@ -775,7 +775,7 @@ def create_manual_transaction(
             db.query(Category)
             .filter(
                 Category.id == str(body.category_id),
-                Category.user_id == str(current_user.id),
+                Category.plan_id == plan.id,
             )
             .first()
         )
@@ -799,7 +799,8 @@ def create_manual_transaction(
     from app.services.categorization import clean_narration
 
     tx = Transaction(
-        user_id=str(current_user.id),
+        plan_id=plan.id,
+        created_by=plan.user_id,
         account_id=str(body.account_id),
         date=body.date,
         amount=signed_amount,
@@ -844,13 +845,13 @@ def delete_transaction(
             "also deactivate the recurring rule so no further instances are generated."
         ),
     ),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
     """Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule."""
     from app.models.recurring_rule import RecurringRule
 
-    tx = _get_tx_or_404(db, str(tx_id), str(current_user.id))
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
 
     # Optionally deactivate the recurring rule before deleting the transaction.
     if cancel_rule and tx.recurrence_id:
@@ -858,7 +859,7 @@ def delete_transaction(
             db.query(RecurringRule)
             .filter(
                 RecurringRule.id == tx.recurrence_id,
-                RecurringRule.user_id == str(current_user.id),
+                RecurringRule.plan_id == plan.id,
             )
             .first()
         )

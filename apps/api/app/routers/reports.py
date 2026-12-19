@@ -35,7 +35,7 @@ from sqlalchemy import case, func, literal_column
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
 from app.models.category import Category, CategoryGroup
 from app.models.recurring_rule import RecurringRule
@@ -100,12 +100,12 @@ def _pct_change(current: int, previous: int) -> float | None:
 
 
 def _resolve_months(
-    db: Session, user_id: str, months: int | None, account_ids: list[str] | None = None
+    db: Session, plan_id: str, months: int | None, account_ids: list[str] | None = None
 ) -> int:
     """Return actual month count: use *months* if given, else span from earliest txn."""
     if months is not None:
         return months
-    q = db.query(func.min(Transaction.date)).filter(Transaction.user_id == user_id)
+    q = db.query(func.min(Transaction.date)).filter(Transaction.plan_id == plan_id)
     if account_ids:
         q = q.filter(Transaction.account_id.in_(account_ids))
     earliest = q.scalar()
@@ -120,7 +120,7 @@ def _resolve_months(
 
 
 def _income_expense_for_month(
-    db: Session, user_id: str, month: date, account_ids: list[str] | None = None
+    db: Session, plan_id: str, month: date, account_ids: list[str] | None = None
 ) -> tuple[int, int]:
     """Return (total_income, total_expenses) for a month. Expenses as positive."""
     start, end = _month_range(month)
@@ -134,7 +134,7 @@ def _income_expense_for_month(
             0,
         ).label("expenses"),
     ).filter(
-        Transaction.user_id == user_id,
+        Transaction.plan_id == plan_id,
         Transaction.date >= start,
         Transaction.date <= end,
     )
@@ -153,7 +153,7 @@ def monthly_summary(
     top_n: int = Query(5, ge=1, le=20),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     High-level financial snapshot for a single month.
@@ -166,7 +166,7 @@ def monthly_summary(
     start, end = _month_range(m)
 
     # Current month totals
-    income, expenses = _income_expense_for_month(db, user.id, m, aids)
+    income, expenses = _income_expense_for_month(db, plan.id, m, aids)
     net = income - expenses
     savings_rate = round(net / income * 100, 1) if income > 0 else 0.0
 
@@ -175,7 +175,7 @@ def monthly_summary(
         func.count(case((Transaction.type == "credit", 1))).label("credits"),
         func.count(case((Transaction.type == "debit", 1))).label("debits"),
     ).filter(
-        Transaction.user_id == user.id,
+        Transaction.plan_id == plan.id,
         Transaction.date >= start,
         Transaction.date <= end,
     )
@@ -200,7 +200,7 @@ def monthly_summary(
         .join(Category, Transaction.category_id == Category.id)
         .join(CategoryGroup, Category.group_id == CategoryGroup.id)
         .filter(
-            Transaction.user_id == user.id,
+            Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
             Transaction.date <= end,
@@ -227,7 +227,7 @@ def monthly_summary(
 
     # Month-over-month comparison
     prev_m = m - relativedelta(months=1)
-    prev_income, prev_expenses = _income_expense_for_month(db, user.id, prev_m, aids)
+    prev_income, prev_expenses = _income_expense_for_month(db, plan.id, prev_m, aids)
     prev_net = prev_income - prev_expenses
     comparison = MonthComparison(
         income_change_pct=_pct_change(income, prev_income),
@@ -259,21 +259,21 @@ def income_expense_trend(
     ),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Monthly income and expense totals for the last N months.
     Suitable for bar/line charts.  Omit *months* to retrieve full history.
     """
     aids = _parse_account_ids(account_ids)
-    resolved = _resolve_months(db, user.id, months, aids)
+    resolved = _resolve_months(db, plan.id, months, aids)
     today = date.today()
     current = today.replace(day=1)
     points: list[IncomeExpensePoint] = []
 
     for i in range(resolved - 1, -1, -1):
         m = current - relativedelta(months=i)
-        inc, exp = _income_expense_for_month(db, user.id, m, aids)
+        inc, exp = _income_expense_for_month(db, plan.id, m, aids)
         points.append(
             IncomeExpensePoint(
                 month=m.strftime("%Y-%m"),
@@ -294,7 +294,7 @@ def spending_by_category(
     month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Full category-level spending breakdown for a month.
@@ -316,7 +316,7 @@ def spending_by_category(
         .join(Category, Transaction.category_id == Category.id)
         .join(CategoryGroup, Category.group_id == CategoryGroup.id)
         .filter(
-            Transaction.user_id == user.id,
+            Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
             Transaction.date <= end,
@@ -363,15 +363,15 @@ def category_trend(
     ),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     A single category's spending over the last N months.
     Useful for sparklines or detailed category views.  Omit *months* for full history.
     """
     aids = _parse_account_ids(account_ids)
-    resolved = _resolve_months(db, user.id, months, aids)
-    cat = db.query(Category).filter(Category.id == category_id, Category.user_id == user.id).first()
+    resolved = _resolve_months(db, plan.id, months, aids)
+    cat = db.query(Category).filter(Category.id == category_id, Category.plan_id == plan.id).first()
     cat_name = cat.name if cat else "Unknown"
 
     today = date.today()
@@ -385,7 +385,7 @@ def category_trend(
             func.coalesce(func.sum(func.abs(Transaction.amount)), 0).label("spent"),
             func.count(Transaction.id).label("tx_count"),
         ).filter(
-            Transaction.user_id == user.id,
+            Transaction.plan_id == plan.id,
             Transaction.category_id == category_id,
             Transaction.type == "debit",
             Transaction.date >= start,
@@ -418,7 +418,7 @@ def top_merchants(
     limit: int = Query(10, ge=1, le=50),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Top merchants by total spend in a month, grouped by cleaned narration.
@@ -437,7 +437,7 @@ def top_merchants(
         )
         .outerjoin(Category, Transaction.category_id == Category.id)
         .filter(
-            Transaction.user_id == user.id,
+            Transaction.plan_id == plan.id,
             Transaction.type == "debit",
             Transaction.date >= start,
             Transaction.date <= end,
@@ -474,14 +474,14 @@ def top_merchants(
 def budget_performance(
     month: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Budget vs. actual spending for each budgeted category in a month.
     """
     m = _parse_month(month)
 
-    ledger = Ledger.load(db, str(user.id))
+    ledger = Ledger.load(db, plan.id)
     rows = (
         db.query(
             Category.id.label("category_id"),
@@ -489,7 +489,7 @@ def budget_performance(
             CategoryGroup.name.label("group_name"),
         )
         .join(CategoryGroup, Category.group_id == CategoryGroup.id)
-        .filter(Category.user_id == user.id)
+        .filter(Category.plan_id == plan.id)
         .order_by(CategoryGroup.sort_order, Category.sort_order)
         .all()
     )
@@ -546,7 +546,7 @@ def cash_flow(
     granularity: Granularity = Query(Granularity.monthly),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Cash in/out/net over a date range at daily, weekly, or monthly granularity.
@@ -579,7 +579,7 @@ def cash_flow(
             0,
         ).label("outflow"),
     ).filter(
-        Transaction.user_id == user.id,
+        Transaction.plan_id == plan.id,
         Transaction.date >= start_dt,
         Transaction.date <= end_d,
     )
@@ -614,7 +614,7 @@ def cash_flow(
 @router.get("/account-balances", response_model=AccountBalancesResponse)
 def account_balances(
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Current balances for all active accounts and total net worth.
@@ -622,7 +622,7 @@ def account_balances(
     accounts = (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == user.id,
+            BankAccount.plan_id == plan.id,
             BankAccount.is_active.is_(True),
             BankAccount.deleted_at.is_(None),
         )
@@ -662,7 +662,7 @@ _MONTHLY_MULTIPLIERS: dict[str, float] = {
 @router.get("/recurring-commitments", response_model=RecurringCommitmentsResponse)
 def recurring_commitments(
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Active recurring rules with estimated monthly impact.
@@ -670,7 +670,7 @@ def recurring_commitments(
     rules = (
         db.query(RecurringRule)
         .filter(
-            RecurringRule.user_id == user.id,
+            RecurringRule.plan_id == plan.id,
             RecurringRule.is_active.is_(True),
         )
         .order_by(RecurringRule.next_due)
@@ -742,7 +742,7 @@ def recurring_commitments(
 
 def _total_expenses_in_range(
     db: Session,
-    user_id: str,
+    plan_id: str,
     start_dt: datetime,
     end_dt: datetime,
     account_ids: list[str] | None = None,
@@ -754,7 +754,7 @@ def _total_expenses_in_range(
             0,
         )
     ).filter(
-        Transaction.user_id == user_id,
+        Transaction.plan_id == plan_id,
         Transaction.type == "debit",
         Transaction.date >= start_dt,
         Transaction.date <= end_dt,
@@ -770,7 +770,7 @@ def age_of_money(
     lookback_days: int = Query(30, ge=7, le=90, description="Days to average over"),
     account_ids: str | None = Query(None, description="Comma-separated account UUIDs to include"),
     db: Session = Depends(get_db),
-    user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ):
     """
     Age of Money — estimates how many days old the money you spend today is.
@@ -786,12 +786,12 @@ def age_of_money(
 
     # Current period
     period_start = now - relativedelta(days=lookback_days)
-    total_expenses = _total_expenses_in_range(db, user.id, period_start, now, aids)
+    total_expenses = _total_expenses_in_range(db, plan.id, period_start, now, aids)
     avg_daily = total_expenses // max(lookback_days, 1)
 
     # Total balance across active accounts
     bal_q = db.query(func.coalesce(func.sum(BankAccount.balance), 0)).filter(
-        BankAccount.user_id == user.id,
+        BankAccount.plan_id == plan.id,
         BankAccount.is_active.is_(True),
         BankAccount.deleted_at.is_(None),
     )
@@ -804,7 +804,7 @@ def age_of_money(
     # Trend: compare against prior period of the same length
     prev_end = period_start
     prev_start = prev_end - relativedelta(days=lookback_days)
-    prev_expenses = _total_expenses_in_range(db, user.id, prev_start, prev_end, aids)
+    prev_expenses = _total_expenses_in_range(db, plan.id, prev_start, prev_end, aids)
     prev_avg_daily = prev_expenses // max(lookback_days, 1)
     prev_age = round(total_balance / prev_avg_daily, 1) if prev_avg_daily > 0 else None
     trend = round(age_days - prev_age, 1) if prev_age is not None else None

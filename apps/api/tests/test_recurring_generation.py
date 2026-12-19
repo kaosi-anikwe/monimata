@@ -18,7 +18,8 @@ from app.services.recurring import (
     today_in_lagos,
 )
 from tests.conftest import (
-    TEST_USER_ID,
+    PLAN_URL,
+    TEST_PLAN_ID,
     make_account,
     make_category,
     make_group,
@@ -29,7 +30,7 @@ from tests.conftest import (
 def _rule(db: Session, account_id: str, **kwargs) -> RecurringRule:
     rule = RecurringRule(
         id=str(uuid.uuid4()),
-        user_id=TEST_USER_ID,
+        plan_id=TEST_PLAN_ID,
         frequency=kwargs.get("frequency", "monthly"),
         interval=kwargs.get("interval", 1),
         day_of_month=kwargs.get("day_of_month"),
@@ -96,7 +97,7 @@ class TestGenerateForRule:
         generate_for_rule(db, rule, date(2026, 6, 1))
         db.commit()
 
-        cm = Ledger.load(db, TEST_USER_ID).category(category_id, date(2026, 6, 1))
+        cm = Ledger.load(db, TEST_PLAN_ID).category(category_id, date(2026, 6, 1))
         assert cm.activity == -5000
 
     def test_stops_and_deactivates_after_ends_on(self, db: Session):
@@ -142,7 +143,7 @@ class TestRoutesGenerateAtOnce:
         today = today_in_lagos()
 
         resp = client.post(
-            "/recurring-rules",
+            f"{PLAN_URL}/recurring-rules",
             json={
                 "frequency": "monthly",
                 "interval": 1,
@@ -165,7 +166,7 @@ class TestRoutesGenerateAtOnce:
         make_user(db)
         rule = _rule(db, make_account(db), is_active=False, next_due=today_in_lagos())
 
-        resp = client.patch(f"/recurring-rules/{rule.id}", json={"is_active": True})
+        resp = client.patch(f"{PLAN_URL}/recurring-rules/{rule.id}", json={"is_active": True})
 
         assert resp.status_code == 200
         assert len(_generated(db, rule)) == 1

@@ -18,10 +18,10 @@ from app.models.article import Article
 from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
 from app.models.category import Category, CategoryGroup
-from app.models.narration_map import NarrationCategoryMap
 from app.models.nudge import Nudge
 from app.models.nudge_rule import NudgeRule
 from app.models.nudge_stat import NudgeStat
+from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.recurring_rule import RecurringRule
 from app.models.target import CategoryTarget
 from app.models.transaction import Transaction, TransactionSplit
@@ -32,6 +32,9 @@ from app.models.user_category_rule import UserCategoryRule
 
 __all__ = [
     "User",
+    "Plan",
+    "PlanMember",
+    "PlanRole",
     "BankAccount",
     "Transaction",
     "TransactionSplit",
@@ -40,7 +43,6 @@ __all__ = [
     "CategoryTarget",
     "BudgetMonth",
     "RecurringRule",
-    "NarrationCategoryMap",
     "UserCategoryRule",
     "UserAiCredential",
     "UserAiUsageLog",

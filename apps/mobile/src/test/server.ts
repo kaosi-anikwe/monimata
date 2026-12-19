@@ -1,6 +1,6 @@
 /**
  * MSW for data-layer tests. API handlers are typed from the generated schema
- * (`api.get("/budget", …)`); the auth hub is the fake in authHub.ts.
+ * (`api.get("/plans/{plan_id}/budget", …)`); the auth hub is the fake in authHub.ts.
  */
 import type { BudgetResponse, paths } from "@monimata/shared-types";
 import { setupServer } from "msw/node";
@@ -11,6 +11,10 @@ export const API_URL = "http://api.test";
 export const AUTH_URL = "http://auth.test";
 
 export const api = createOpenApiHttp<paths>({ baseUrl: API_URL });
+
+/** The plan the tests work in, and the path parameters that name it. */
+export const PLAN_ID = "plan-1";
+export const inPlan = { path: { plan_id: PLAN_ID } };
 
 export const server = setupServer();
 

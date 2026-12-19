@@ -574,7 +574,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         history = (
             db.query(TxModel)
             .filter(
-                TxModel.user_id == tx.user_id,
+                TxModel.plan_id == tx.plan_id,
                 TxModel.date >= cutoff,
                 TxModel.id != tx.id,
             )
@@ -586,7 +586,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     bm = None
     target = None
     if cat is not None and tx.category_id is not None:
-        bm = Ledger.load(db, tx.user_id).category(tx.category_id, month_of(tx.date))
+        bm = Ledger.load(db, tx.plan_id).category(tx.category_id, month_of(tx.date))
         target = cat.target  # lazy-loads via the Category → CategoryTarget relationship
 
     context = hydrate_context(tx, cat, bm, history, target=target)
@@ -666,7 +666,11 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
     """
     from app.models.user import User
 
-    user: User | None = db.get(User, tx.user_id)
+    # Nudges are personal: they go to the member the transaction came from.
+    # Transactions MoniMata generates (recurring, system) have no such member.
+    if not tx.created_by:
+        return
+    user: User | None = db.get(User, tx.created_by)
     if not user:
         return
     ns = user.nudge_settings or {}

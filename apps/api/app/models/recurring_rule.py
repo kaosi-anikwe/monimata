@@ -35,7 +35,6 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.transaction import Transaction
-    from app.models.user import User
 
 
 class RecurringRule(Base):
@@ -75,8 +74,11 @@ class RecurringRule(Base):
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     frequency: Mapped[str] = mapped_column(
         String(20), nullable=False
@@ -109,5 +111,4 @@ class RecurringRule(Base):
     )
 
     # relationships
-    user: Mapped[User] = relationship(back_populates="recurring_rules")
     transactions: Mapped[list[Transaction]] = relationship(back_populates="recurring_rule")

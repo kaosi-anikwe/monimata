@@ -27,12 +27,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
 if TYPE_CHECKING:
-    from app.models.bank_account import BankAccount
-    from app.models.budget import BudgetMonth
-    from app.models.category import Category, CategoryGroup
     from app.models.nudge import Nudge
-    from app.models.recurring_rule import RecurringRule
-    from app.models.transaction import Transaction
 
 DEFAULT_NUDGE_SETTINGS = {
     "quiet_hours_start": "23:00",
@@ -64,22 +59,4 @@ class User(Base):
     last_streak_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # relationships
-    bank_accounts: Mapped[list[BankAccount]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    transactions: Mapped[list[Transaction]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    category_groups: Mapped[list[CategoryGroup]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    categories: Mapped[list[Category]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    budget_months: Mapped[list[BudgetMonth]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
     nudges: Mapped[list[Nudge]] = relationship(back_populates="user", cascade="all, delete-orphan")
-    recurring_rules: Mapped[list[RecurringRule]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )

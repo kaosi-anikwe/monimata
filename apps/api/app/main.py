@@ -82,6 +82,7 @@ from app.routers import (  # noqa: E402
     categories,
     content,
     nudges,
+    plans,
     recurring,
     reports,
     transactions,
@@ -153,19 +154,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(accounts.router, prefix="/accounts", tags=["accounts"])
-app.include_router(transactions.router, prefix="/transactions", tags=["transactions"])
-app.include_router(budget.router, prefix="/budget", tags=["budget"])
-app.include_router(categories.router, prefix="/categories", tags=["categories"])
-app.include_router(categories.groups_router, prefix="/category-groups", tags=["categories"])
+# Per user, or open
+app.include_router(plans.router, prefix="/plans", tags=["plans"])
+app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"])
-app.include_router(reports.router, prefix="/reports", tags=["reports"])
 app.include_router(content.router, prefix="/content", tags=["content"])
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
-app.include_router(recurring.router, prefix="/recurring-rules", tags=["recurring"])
-app.include_router(uploads.router, prefix="/uploads", tags=["uploads"])
 app.include_router(ai.router, prefix="/ai/credentials", tags=["ai"])
 app.include_router(ai.usage_router, prefix="/ai", tags=["ai"])
+
+# Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan.
+PLAN = "/plans/{plan_id}"
+app.include_router(accounts.router, prefix=f"{PLAN}/accounts", tags=["accounts"])
+app.include_router(transactions.router, prefix=f"{PLAN}/transactions", tags=["transactions"])
+app.include_router(budget.router, prefix=f"{PLAN}/budget", tags=["budget"])
+app.include_router(categories.router, prefix=f"{PLAN}/categories", tags=["categories"])
+app.include_router(categories.groups_router, prefix=f"{PLAN}/category-groups", tags=["categories"])
+app.include_router(reports.router, prefix=f"{PLAN}/reports", tags=["reports"])
+app.include_router(recurring.router, prefix=f"{PLAN}/recurring-rules", tags=["recurring"])
+app.include_router(uploads.router, prefix=f"{PLAN}/uploads", tags=["uploads"])
 app.include_router(ws.router, tags=["websocket"])
 
 

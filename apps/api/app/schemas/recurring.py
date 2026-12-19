@@ -64,7 +64,7 @@ class RecurringRuleUpdate(BaseModel):
 
 class RecurringRuleResponse(BaseModel):
     id: UUID
-    user_id: UUID
+    plan_id: UUID
     frequency: RecurringFrequencyLiteral
     interval: int
     day_of_week: int | None

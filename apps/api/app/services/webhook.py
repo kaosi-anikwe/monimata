@@ -28,7 +28,8 @@ from app.services.ingestion import (
     probe_email_content,
 )
 from app.services.ingestion.registry import get_bank_by_email_domain
-from app.ws_manager import notify_user
+from app.services.plans import member_plan_ids
+from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
 
@@ -121,13 +122,13 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
 def find_account_by_number(
     db: Session, user_id: str, bank_slug: str, account_number: str
 ) -> BankAccount | None:
-    """Match a decrypted account number to a BankAccount owned by the user."""
+    """Match a decrypted account number to a BankAccount in any of the user's plans."""
     from app.core.security import decrypt_pii
 
     for candidate in (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == user_id,
+            BankAccount.plan_id.in_(member_plan_ids(user_id)),
             BankAccount.bank_slug == bank_slug,
             BankAccount.deleted_at.is_(None),
         )
@@ -160,7 +161,7 @@ def find_account_by_last4(
     candidates = (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == user_id,
+            BankAccount.plan_id.in_(member_plan_ids(user_id)),
             BankAccount.bank_slug == bank_slug,
             BankAccount.deleted_at.is_(None),
         )
@@ -274,7 +275,7 @@ def try_unlock_protected_pdf(
     for cand in (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == str(user.id),
+            BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
             BankAccount.bank_slug == bank_hint.slug,
             BankAccount.deleted_at.is_(None),
         )
@@ -437,10 +438,11 @@ def handle_email_alert(
         account = (
             db.query(BankAccount)
             .filter(
-                BankAccount.user_id == str(user.id),
+                BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
                 BankAccount.bank_slug == bank_info.slug,
                 BankAccount.deleted_at.is_(None),
             )
+            .order_by(BankAccount.created_at)
             .first()
         )
     if account is None:
@@ -473,7 +475,8 @@ def handle_email_alert(
     from app.services.categorization import clean_narration  # avoid circular at module level
 
     tx = Transaction(
-        user_id=str(user.id),
+        plan_id=account.plan_id,
+        created_by=str(user.id),
         account_id=str(account.id),
         date=tx_date,
         amount=signed_amount,
@@ -524,7 +527,7 @@ def handle_email_alert(
         logger.exception("handle_email_alert: failed to enqueue categorize_transactions")
 
     # Push WebSocket invalidation.
-    notify_user(str(user.id), ["transactions", "budget", "accounts"])
+    notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
 
     logger.info(
         "handle_email_alert: created transaction=%s user=%s account=%s amount=%d",

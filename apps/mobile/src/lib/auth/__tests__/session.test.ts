@@ -13,6 +13,7 @@ import {
   api,
   AUTH_URL,
   budgetFor,
+  inPlan,
   server,
   startMswServer,
 } from "@/test/server";
@@ -29,7 +30,7 @@ beforeEach(() => {
   hub = createAuthHub();
   server.use(
     ...hub.handlers,
-    api.get("/budget", ({ request, query, response }) =>
+    api.get("/plans/{plan_id}/budget", ({ request, query, response }) =>
       hub.userFor(request)
         ? response(200).json(budgetFor(query.get("month") ?? "2026-12"))
         : response.untyped(hub.notAuthenticated()),
@@ -40,7 +41,9 @@ beforeEach(() => {
 
 const ME = ["auth", "me"];
 const budgetQuery = () =>
-  app.client.apiQuery("/budget", { params: { query: { month: "2026-12" } } });
+  app.client.apiQuery("/plans/{plan_id}/budget", {
+    params: { ...inPlan, query: { month: "2026-12" } },
+  });
 
 async function signInAs(user: User) {
   await app.session.restoreSession();
@@ -164,9 +167,11 @@ describe("opening the app", () => {
       http.post(`${AUTH_URL}/auth/refresh`, () => HttpResponse.error()),
     );
 
-    await expect(app.client.apiRequest("get", "/budget")).rejects.toMatchObject(
-      { kind: "unreachable" },
-    );
+    await expect(
+      app.client.apiRequest("get", "/plans/{plan_id}/budget", {
+        params: inPlan,
+      }),
+    ).rejects.toMatchObject({ kind: "unreachable" });
     expect(sessionState().status).toBe("signedIn");
     expect(await app.tokens.getRefreshToken()).not.toBeNull();
   });

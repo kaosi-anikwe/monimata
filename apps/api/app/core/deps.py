@@ -15,20 +15,25 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-FastAPI dependency: extract the current user identity from the Authorization header.
+FastAPI dependencies for who is asking and which plan they are working in.
 
-Returns a lightweight stateless CurrentUser extracted from the signed token
-claims.
+``get_current_user`` returns a stateless CurrentUser from the signed token.
+``get_current_plan`` resolves the ``{plan_id}`` path parameter of a
+plan-scoped route and checks the user is a member (ADR 0005).
 """
 
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException, status
+from uuid import UUID
+
+from fastapi import Depends, HTTPException, Path, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError
 from jose.exceptions import JWKError
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
+from app.core.database import get_db
 from app.core.security import decode_access_token
 
 bearer_scheme = HTTPBearer()
@@ -57,3 +62,37 @@ def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+class CurrentPlan(BaseModel):
+    """The plan a plan-scoped request works in, and the member making it."""
+
+    id: str
+    user_id: str
+    role: str
+
+    @property
+    def is_owner(self) -> bool:
+        return self.role == "owner"
+
+
+def get_current_plan(
+    plan_id: UUID = Path(description="The plan the request works in"),
+    current_user: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> CurrentPlan:
+    """Resolve ``{plan_id}`` and check membership.
+
+    A plan the user does not belong to answers 404, the same as one that does
+    not exist, so plan ids cannot be probed.
+    """
+    from app.models.plan import PlanMember
+
+    member = (
+        db.query(PlanMember)
+        .filter(PlanMember.plan_id == str(plan_id), PlanMember.user_id == current_user.id)
+        .first()
+    )
+    if member is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
+    return CurrentPlan(id=str(plan_id), user_id=current_user.id, role=member.role)

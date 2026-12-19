@@ -3,7 +3,7 @@ import { HttpResponse } from "msw";
 
 import { ada, createAuthHub, type AuthHub } from "@/test/authHub";
 import { launchApp, wipePhone, type App } from "@/test/phone";
-import { api, budgetFor, server, startMswServer } from "@/test/server";
+import { api, budgetFor, inPlan, server, startMswServer } from "@/test/server";
 
 startMswServer();
 
@@ -17,7 +17,7 @@ beforeEach(async () => {
   await app.tokens.saveTokens(hub.issueTokens(ada.id));
   server.use(
     ...hub.handlers,
-    api.get("/budget", ({ request, query, response }) =>
+    api.get("/plans/{plan_id}/budget", ({ request, query, response }) =>
       hub.userFor(request)
         ? response(200).json(budgetFor(query.get("month") ?? "2026-12"))
         : response.untyped(hub.notAuthenticated()),
@@ -25,45 +25,72 @@ beforeEach(async () => {
   );
 });
 
-const december = { params: { query: { month: "2026-12" } } };
+const december = { params: { ...inPlan, query: { month: "2026-12" } } };
+const accounts = { params: inPlan };
 
 describe("apiQuery", () => {
   it("keys a query by its path and every parameter", () => {
     const { apiQuery } = app.client;
-    expect(apiQuery("/budget", december).queryKey).toEqual([
+    expect(apiQuery("/plans/{plan_id}/budget", december).queryKey).toEqual([
       "get",
-      "/budget",
+      "/plans/{plan_id}/budget",
       december,
     ]);
-    expect(apiQuery("/accounts").queryKey).toEqual(["get", "/accounts", null]);
+    expect(apiQuery("/plans/{plan_id}/accounts", accounts).queryKey).toEqual([
+      "get",
+      "/plans/{plan_id}/accounts",
+      accounts,
+    ]);
+  });
+
+  it("keeps each plan's data under its own key", () => {
+    const { apiQuery } = app.client;
+    const other = { params: { path: { plan_id: "plan-2" } } };
+    expect(apiQuery("/plans/{plan_id}/accounts", other).queryKey).not.toEqual(
+      apiQuery("/plans/{plan_id}/accounts", accounts).queryKey,
+    );
   });
 
   it("fetches the route's data, sending its parameters", async () => {
     const { apiQuery } = app.client;
     const budget = await app.queryClient.fetchQuery(
-      apiQuery("/budget", { params: { query: { month: "2026-11" } } }),
+      apiQuery("/plans/{plan_id}/budget", {
+        params: { ...inPlan, query: { month: "2026-11" } },
+      }),
     );
     expect(budget).toEqual(budgetFor("2026-11"));
   });
 
   it("apiKey matches every query on a route", async () => {
     const { apiKey, apiQuery } = app.client;
-    server.use(api.get("/accounts", ({ response }) => response(200).json([])));
-    const november = { params: { query: { month: "2026-11" } } };
+    server.use(
+      api.get("/plans/{plan_id}/accounts", ({ response }) =>
+        response(200).json([]),
+      ),
+    );
+    const november = { params: { ...inPlan, query: { month: "2026-11" } } };
     await Promise.all([
-      app.queryClient.fetchQuery(apiQuery("/budget", december)),
-      app.queryClient.fetchQuery(apiQuery("/budget", november)),
-      app.queryClient.fetchQuery(apiQuery("/accounts")),
+      app.queryClient.fetchQuery(apiQuery("/plans/{plan_id}/budget", december)),
+      app.queryClient.fetchQuery(apiQuery("/plans/{plan_id}/budget", november)),
+      app.queryClient.fetchQuery(
+        apiQuery("/plans/{plan_id}/accounts", accounts),
+      ),
     ]);
     await app.queryClient.invalidateQueries({
-      queryKey: apiKey("/budget"),
+      queryKey: apiKey("/plans/{plan_id}/budget"),
       refetchType: "none",
     });
     const invalidated = (key: readonly unknown[]) =>
       app.queryClient.getQueryState(key)?.isInvalidated;
-    expect(invalidated(apiQuery("/budget", december).queryKey)).toBe(true);
-    expect(invalidated(apiQuery("/budget", november).queryKey)).toBe(true);
-    expect(invalidated(apiQuery("/accounts").queryKey)).toBe(false);
+    expect(
+      invalidated(apiQuery("/plans/{plan_id}/budget", december).queryKey),
+    ).toBe(true);
+    expect(
+      invalidated(apiQuery("/plans/{plan_id}/budget", november).queryKey),
+    ).toBe(true);
+    expect(
+      invalidated(apiQuery("/plans/{plan_id}/accounts", accounts).queryKey),
+    ).toBe(false);
   });
 });
 
@@ -91,14 +118,14 @@ describe("apiRequest", () => {
 
   it("throws an ApiError carrying the server's message", async () => {
     server.use(
-      api.get("/accounts", ({ response }) =>
+      api.get("/plans/{plan_id}/accounts", ({ response }) =>
         response.untyped(
           HttpResponse.json({ detail: "Plan not found" }, { status: 404 }),
         ),
       ),
     );
     await expect(
-      app.client.apiRequest("get", "/accounts"),
+      app.client.apiRequest("get", "/plans/{plan_id}/accounts", accounts),
     ).rejects.toMatchObject({
       name: "ApiError",
       kind: "notFound",
@@ -110,8 +137,8 @@ describe("apiRequest", () => {
     hub.expireAccessToken(ada.id);
     const budgets = await Promise.all(
       ["2026-10", "2026-11", "2026-12"].map((month) =>
-        app.client.apiRequest("get", "/budget", {
-          params: { query: { month } },
+        app.client.apiRequest("get", "/plans/{plan_id}/budget", {
+          params: { ...inPlan, query: { month } },
         }),
       ),
     );
@@ -131,21 +158,34 @@ it("is typed from the API schema", () => {
   const { apiQuery, apiRequest } = app.client;
   // Never run: `npm run typecheck` fails if these stop holding.
   const checks = () => {
-    const budget: Promise<BudgetResponse> = apiRequest("get", "/budget");
-    const accounts: BankAccount[] | undefined = app.queryClient.getQueryData(
-      apiQuery("/accounts").queryKey,
+    const budget: Promise<BudgetResponse> = apiRequest(
+      "get",
+      "/plans/{plan_id}/budget",
+      accounts,
+    );
+    const list: BankAccount[] | undefined = app.queryClient.getQueryData(
+      apiQuery("/plans/{plan_id}/accounts", accounts).queryKey,
     );
     // @ts-expect-error: the budget isn't a list
-    const notAList: Promise<unknown[]> = apiRequest("get", "/budget", december);
-    // @ts-expect-error: /budget can't be POSTed to
-    void apiRequest("post", "/budget");
-    // @ts-expect-error: the group id is required
-    void apiRequest("patch", "/category-groups/{group_id}", {
+    const notAList: Promise<unknown[]> = apiRequest(
+      "get",
+      "/plans/{plan_id}/budget",
+      december,
+    );
+    // @ts-expect-error: the budget can't be POSTed to
+    void apiRequest("post", "/plans/{plan_id}/budget", accounts);
+    // @ts-expect-error: the plan is required
+    void apiRequest("get", "/plans/{plan_id}/accounts");
+    void apiRequest("patch", "/plans/{plan_id}/category-groups/{group_id}", {
+      // @ts-expect-error: the group id is required
+      params: inPlan,
       body: { name: "Bills" },
     });
-    // @ts-expect-error: month is a string
-    void apiQuery("/budget", { params: { query: { month: 12 } } });
-    return [budget, accounts, notAList];
+    void apiQuery("/plans/{plan_id}/budget", {
+      // @ts-expect-error: month is a string
+      params: { ...inPlan, query: { month: 12 } },
+    });
+    return [budget, list, notAList];
   };
   expect(checks).toBeInstanceOf(Function);
 });

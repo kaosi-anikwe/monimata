@@ -218,11 +218,11 @@ class HeuristicEngine:
 
     def run(self, db: Session, tx: Any, key: str) -> tuple[str, int] | None:
         """Fetch candidates + history, run evaluate, return (category_id, confidence) or None."""
-        candidates = self._get_candidates(db, tx.user_id, key)
+        candidates = self._get_candidates(db, tx.plan_id, key)
         if not candidates:
             return None
 
-        history = self._get_history(db, tx.user_id)
+        history = self._get_history(db, tx.plan_id)
         context = ScoringContext(tx=tx, history=history)
 
         winner_id = self.evaluate(context, candidates)
@@ -238,7 +238,7 @@ class HeuristicEngine:
 
     # -- DB helpers ----------------------------------------------------------
 
-    def _get_candidates(self, db: Session, user_id: str, key: str) -> list[CandidateCategory]:
+    def _get_candidates(self, db: Session, plan_id: str, key: str) -> list[CandidateCategory]:
         from rapidfuzz import fuzz as rfuzz
 
         from app.models.category import Category
@@ -248,7 +248,7 @@ class HeuristicEngine:
             db.query(UserCategoryRule, Category)
             .join(Category, Category.id == UserCategoryRule.category_id)
             .filter(
-                UserCategoryRule.user_id == user_id,
+                UserCategoryRule.plan_id == plan_id,
                 ~Category.is_hidden,
             )
             .all()
@@ -269,14 +269,14 @@ class HeuristicEngine:
                 )
         return list(seen.values())
 
-    def _get_history(self, db: Session, user_id: str) -> list[Any]:
+    def _get_history(self, db: Session, plan_id: str) -> list[Any]:
         from app.models.transaction import Transaction
 
         cutoff = datetime.now(UTC) - timedelta(days=45)
         return (
             db.query(Transaction)
             .filter(
-                Transaction.user_id == user_id,
+                Transaction.plan_id == plan_id,
                 Transaction.date >= cutoff,
                 Transaction.category_id.isnot(None),
             )

@@ -26,13 +26,12 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.category import Category
-    from app.models.user import User
 
 
 class BudgetMonth(Base):
     """
-    The money a user assigned to a category in one month: one row per
-    (user, category, month), with month stored as the first day of the month.
+    The money assigned to a category in one month: one row per
+    (plan, category, month), with month stored as the first day of the month.
 
     Assigned is the only budget figure stored. Activity, Available and Ready
     to Assign are calculated from it and from transactions by
@@ -41,14 +40,17 @@ class BudgetMonth(Base):
 
     __tablename__ = "budget_months"
     __table_args__ = (
-        UniqueConstraint("user_id", "category_id", "month", name="uq_budget_months_user_cat_month"),
+        UniqueConstraint("plan_id", "category_id", "month", name="uq_budget_months_plan_cat_month"),
     )
 
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     category_id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), ForeignKey("categories.id"), nullable=False
@@ -68,5 +70,4 @@ class BudgetMonth(Base):
     )
 
     # relationships
-    user: Mapped["User"] = relationship(back_populates="budget_months")
     category: Mapped["Category"] = relationship(back_populates="budget_months")

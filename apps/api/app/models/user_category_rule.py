@@ -16,11 +16,11 @@
 
 """UserCategoryRule — Tier 1 exact-match cache for the categorisation pipeline.
 
-Each row records that a specific cleaned_narration string (per user) maps to a
+Each row records that a specific cleaned_narration string (per plan) maps to a
 category.  Hit count and last_triggered are updated on every cache hit so the
 data can later drive confidence weighting and staleness detection.
 
-The unique constraint on (user_id, cleaned_narration) doubles as the composite
+The unique constraint on (plan_id, cleaned_narration) doubles as the composite
 B-Tree index, keeping Tier 1 lookups at O(1) as row counts grow over the years.
 """
 
@@ -41,17 +41,20 @@ class UserCategoryRule(Base):
     __tablename__ = "user_category_rules"
     __table_args__ = (
         UniqueConstraint(
-            "user_id",
+            "plan_id",
             "cleaned_narration",
-            name="uq_user_category_rule_user_narration",
+            name="uq_user_category_rule_plan_narration",
         ),
     )
 
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     # Cleaned, lowercase, max-255-char narration key produced by clean_narration().
     cleaned_narration: Mapped[str] = mapped_column(String(255), nullable=False)

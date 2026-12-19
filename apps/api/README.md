@@ -12,6 +12,7 @@ For a product overview, architecture diagram, and monorepo setup instructions, s
 2. [Project Layout](#2-project-layout)
 3. [Local Development](#3-local-development)
 4. [Authentication & Security](#4-authentication--security)
+   - [Plans and membership](#plans-and-membership)
 5. [Transaction Ingestion](#5-transaction-ingestion)
 6. [Categorisation Pipeline](#6-categorisation-pipeline)
 7. [Zero-Based Budget Engine](#7-zero-based-budget-engine)
@@ -29,6 +30,7 @@ For a product overview, architecture diagram, and monorepo setup instructions, s
 The backend is a single **FastAPI** application. It owns:
 
 - The PostgreSQL financial ledger (source of truth for all transactions and budget state)
+- Plans: the budget a user works in, which can be shared with other users (ADR 0005)
 - Three transaction ingestion channels (email webhook, statement PDF upload, receipt image/PDF upload)
 - A five-tier automated categorisation pipeline
 - The full zero-based budgeting engine (TBB, carry-forward, targets, overspend mitigation, reconciliation)
@@ -187,6 +189,18 @@ Access tokens are **RS256 JWTs** with a 15-minute lifetime minted by the admin g
 - **JWT verification** — `python-jose`, RS256 public key only. An HS256 secret falls back for local dev when no PEM key is configured.
 - **PII encryption** — AES-256-GCM via `cryptography`. Bank account numbers are encrypted at the service boundary before persisting and decrypted in-memory only when a parser needs to match a statement to an account. Only the last 4 digits are ever returned to the mobile client.
 
+### Plans and membership
+
+Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions, categories and groups, assignments (`budget_months`), recurring rules and learned category rules all carry `plan_id`. A user reaches a plan through `plan_members` (role `owner` or `member`); a plan can have several members, and a user can be in several plans. Transactions also record `created_by`, the member who entered them.
+
+| Routes                                                                                                                                 | Scope                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan with the default categories; renaming and deleting are for the owner |
+| `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/recurring-rules`, `/uploads` | One plan's data                                                                                              |
+| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/content`, `/ai`, `/ai/credentials`, `/webhooks`                    | The user, across plans                                                                                       |
+
+Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to.
+
 ### Webhook authentication
 
 The bank-alert webhook (`POST /webhooks/bank-alerts`) verifies `X-MoniMata-Secret` using `hmac.compare_digest` (constant-time) before any parsing occurs. Requests without a valid secret return 401 immediately.
@@ -199,11 +213,11 @@ The bank-alert webhook (`POST /webhooks/bank-alerts`) verifies `X-MoniMata-Secre
 
 Transactions enter MoniMata through three independent channels. All produce the same `ParsedTransaction` dataclass and then funnel through the same upsert + categorisation path.
 
-| Channel                 | Endpoint                     | How it arrives                                                                  |
-| ----------------------- | ---------------------------- | ------------------------------------------------------------------------------- |
-| **Email alert**         | `POST /webhooks/bank-alerts` | Bank alert email forwarded by Cloudflare Worker → postal-mime → HTTP POST       |
-| **Statement PDF**       | `POST /uploads/statement`    | User uploads PDF in the app; dispatched to `process_bank_statement` Celery task |
-| **Receipt image / PDF** | `POST /uploads/receipt`      | User uploads a receipt; dispatched to `process_receipt` Celery task             |
+| Channel                 | Endpoint                             | How it arrives                                                                  |
+| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
+| **Email alert**         | `POST /webhooks/bank-alerts`         | Bank alert email forwarded by Cloudflare Worker → postal-mime → HTTP POST       |
+| **Statement PDF**       | `POST /plans/{id}/uploads/statement` | User uploads PDF in the app; dispatched to `process_bank_statement` Celery task |
+| **Receipt image / PDF** | `POST /plans/{id}/uploads/receipt`   | User uploads a receipt; dispatched to `process_receipt` Celery task             |
 
 ### The bank parser protocol
 
@@ -287,7 +301,7 @@ Transaction arrives (cleaned_narration already set)
 
 ### Tier 1 — UserCategoryRule exact match
 
-When a user manually categorises a transaction (or confirms a suggestion), an atomic row is written to `user_category_rules (user_id, cleaned_narration, category_id)`. Future transactions from the same merchant hit this index with a single `O(1)` query and are categorised instantly with 100% confidence. `hit_count` and `last_triggered` track rule usage for analytics.
+When a user manually categorises a transaction (or confirms a suggestion), an atomic row is written to `user_category_rules (plan_id, cleaned_narration, category_id)`. Future transactions from the same merchant hit this index with a single `O(1)` query and are categorised instantly with 100% confidence. `hit_count` and `last_triggered` track rule usage for analytics.
 
 ### Tier 2a — Global merchant registry
 
@@ -344,9 +358,9 @@ MoniMata implements a strict **YNAB-style Zero-Based Budget**: every Kobo that e
 
 ### Figures are calculated, not stored
 
-`app/services/budget_engine.py` is the only place budget figures are worked out (ADR 0002). Only **Assigned** is stored: `budget_months` holds one row per `(user_id, category_id, month)`, with `month` the 1st of the month. Everything else is calculated from those rows and from transactions each time it is read, so a back-dated transaction, a recategorisation or an edit to an old assignment shows up in every later month at once, with nothing to keep in step.
+`app/services/budget_engine.py` is the only place budget figures are worked out (ADR 0002). Only **Assigned** is stored: `budget_months` holds one row per `(plan_id, category_id, month)`, with `month` the 1st of the month. Everything else is calculated from those rows and from transactions each time it is read, so a back-dated transaction, a recategorisation or an edit to an old assignment shows up in every later month at once, with nothing to keep in step.
 
-`Ledger.load(db, user_id)` runs three grouped queries (assignments, Activity per category and month, money entering Ready to Assign per month) and answers any category and month from them:
+`Ledger.load(db, plan_id)` runs three grouped queries (assignments, Activity per category and month, money entering Ready to Assign per month) and answers any category and month from them:
 
 - **Activity** (category, month): the category's transactions in the month plus split lines naming it (split amounts are positive; the parent's type gives the sign). Statement imports are excluded: they are history, already reflected in the starting balance.
 - **Available** (category, month): `carried_over + assigned + activity`, where `carried_over = max(0, previous month's Available)`. A month with no data passes its carry through unchanged.
@@ -388,7 +402,7 @@ For **yearly / custom** sinking funds, the shortfall is spread evenly over the m
 
 ### Account reconciliation
 
-`POST /accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in kobo). The endpoint:
+`POST /plans/{plan_id}/accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in kobo). The endpoint:
 
 1. Computes the tracked balance: `account.starting_balance + SUM(transaction.amount)`.
 2. Calculates `delta = true_actual_balance − tracked_balance`.
@@ -428,15 +442,22 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 
 ## 9. Real-Time Events
 
-`GET /ws/events` upgrades to a WebSocket connection. After authentication, the server pushes JSON delta events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches without polling.
+`GET /ws/events` upgrades to a WebSocket connection. After authentication, the server pushes JSON events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches without polling.
 
-Event payload:
+Event payload (`plan_id` is present when the change is to a plan's data):
 
 ```json
-{ "type": "delta", "resources": ["transactions", "budget", "accounts"] }
+{
+  "type": "invalidate",
+  "keys": ["transactions", "budget", "accounts"],
+  "plan_id": "…"
+}
 ```
 
-`notify_user(user_id, resources)` in `ws_manager.py` is called from any router or worker task that mutates data. All active WebSocket connections for that user receive the event.
+`ws_manager.py` has two senders, both going through Redis pub/sub so any API process or worker can call them:
+
+- `notify_plan(db, plan_id, keys)`: a plan's data changed; every member of the plan is told, so a shared plan stays current on each member's phone.
+- `notify_user(user_id, keys)`: the user's own data changed (nudges, settings).
 
 ---
 

@@ -7,7 +7,7 @@ from xml.etree.ElementTree import fromstring
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import make_account, make_user
+from tests.conftest import PLAN_URL, make_account, make_user
 
 
 class TestSupportedBanks:
@@ -86,14 +86,14 @@ class TestGmailFilter:
 class TestListAccounts:
     def test_empty_list(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/accounts")
+        resp = client.get(f"{PLAN_URL}/accounts")
         assert resp.status_code == 200
         assert resp.json() == []
 
     def test_returns_user_accounts(self, client: TestClient, db: Session):
         make_user(db)
         make_account(db, institution="GTBank")
-        resp = client.get("/accounts")
+        resp = client.get(f"{PLAN_URL}/accounts")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data) == 1
@@ -111,7 +111,7 @@ class TestListAccounts:
         acct.deleted_at = datetime.now(UTC)
         db.commit()
 
-        resp = client.get("/accounts")
+        resp = client.get(f"{PLAN_URL}/accounts")
         assert resp.status_code == 200
         assert resp.json() == []
 
@@ -120,7 +120,7 @@ class TestAddManualAccount:
     def test_create_manual_account(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.post(
-            "/accounts/manual",
+            f"{PLAN_URL}/accounts/manual",
             json={
                 "institution": "GTBank",
                 "bank_slug": "gtbank",
@@ -139,7 +139,7 @@ class TestAddManualAccount:
     def test_unsupported_bank_rejected(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.post(
-            "/accounts/manual",
+            f"{PLAN_URL}/accounts/manual",
             json={
                 "institution": "Unknown Bank",
                 "bank_slug": "nonexistent_bank_xyz",
@@ -153,7 +153,7 @@ class TestAddManualAccount:
         make_user(db)
         # Create first account
         client.post(
-            "/accounts/manual",
+            f"{PLAN_URL}/accounts/manual",
             json={
                 "institution": "GTBank",
                 "bank_slug": "gtbank",
@@ -163,7 +163,7 @@ class TestAddManualAccount:
         )
         # Try duplicate
         resp = client.post(
-            "/accounts/manual",
+            f"{PLAN_URL}/accounts/manual",
             json={
                 "institution": "GTBank",
                 "bank_slug": "gtbank",
@@ -176,7 +176,7 @@ class TestAddManualAccount:
     def test_invalid_account_number_format(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.post(
-            "/accounts/manual",
+            f"{PLAN_URL}/accounts/manual",
             json={
                 "institution": "GTBank",
                 "bank_slug": "gtbank",
@@ -191,7 +191,7 @@ class TestUpdateAlias:
     def test_update_alias(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        resp = client.patch(f"/accounts/{acct_id}/alias", json={"alias": "New Name"})
+        resp = client.patch(f"{PLAN_URL}/accounts/{acct_id}/alias", json={"alias": "New Name"})
         assert resp.status_code == 200
         assert resp.json()["alias"] == "New Name"
 
@@ -199,7 +199,7 @@ class TestUpdateAlias:
         make_user(db)
         import uuid
 
-        resp = client.patch(f"/accounts/{uuid.uuid4()}/alias", json={"alias": "X"})
+        resp = client.patch(f"{PLAN_URL}/accounts/{uuid.uuid4()}/alias", json={"alias": "X"})
         assert resp.status_code == 404
 
 
@@ -208,7 +208,7 @@ class TestUpdateBalance:
         make_user(db)
         acct_id = make_account(db, balance=0)
         resp = client.patch(
-            f"/accounts/{acct_id}/balance",
+            f"{PLAN_URL}/accounts/{acct_id}/balance",
             json={"balance": 50000, "note": "Manual update"},
         )
         assert resp.status_code == 200
@@ -216,7 +216,7 @@ class TestUpdateBalance:
     def test_negative_balance_rejected(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        resp = client.patch(f"/accounts/{acct_id}/balance", json={"balance": -100})
+        resp = client.patch(f"{PLAN_URL}/accounts/{acct_id}/balance", json={"balance": -100})
         assert resp.status_code == 422
 
 
@@ -226,7 +226,7 @@ class TestDeleteAccount:
 
         make_user(db)
         acct_id = make_account(db)
-        resp = client.delete(f"/accounts/{acct_id}")
+        resp = client.delete(f"{PLAN_URL}/accounts/{acct_id}")
         assert resp.status_code == 204
 
         acct = db.query(BankAccount).filter(BankAccount.id == acct_id).first()
@@ -237,7 +237,7 @@ class TestDeleteAccount:
         make_user(db)
         import uuid
 
-        resp = client.delete(f"/accounts/{uuid.uuid4()}")
+        resp = client.delete(f"{PLAN_URL}/accounts/{uuid.uuid4()}")
         assert resp.status_code == 404
 
 
@@ -246,7 +246,7 @@ class TestReconcileAccount:
         make_user(db)
         acct_id = make_account(db, balance=0)
         resp = client.post(
-            f"/accounts/{acct_id}/reconcile",
+            f"{PLAN_URL}/accounts/{acct_id}/reconcile",
             json={"true_actual_balance": 0},
         )
         assert resp.status_code == 200
@@ -258,7 +258,7 @@ class TestReconcileAccount:
         make_user(db)
         acct_id = make_account(db, balance=0)
         resp = client.post(
-            f"/accounts/{acct_id}/reconcile",
+            f"{PLAN_URL}/accounts/{acct_id}/reconcile",
             json={"true_actual_balance": 10000},
         )
         assert resp.status_code == 200

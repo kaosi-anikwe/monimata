@@ -13,9 +13,7 @@ from typing import cast
 
 from sqlalchemy.orm import Session
 
-from app.core.deps import CurrentUser
 from app.models.bank_account import BankAccount
-from app.models.user import User
 from app.services.ingestion import derive_statement_password, identify_statement
 from app.services.ingestion.registry import _BANKS, _STATEMENT_PARSERS
 
@@ -53,7 +51,7 @@ def detect_mime(content: bytes) -> str | None:
 # ─── Receipt processing ─────────────────────────────────────────────────────
 
 
-def enqueue_receipt(content: bytes, user_id: str) -> None:
+def enqueue_receipt(content: bytes, user_id: str, plan_id: str) -> None:
     """Base64-encode *content* and dispatch the ``process_receipt`` Celery task.
 
     Raises on enqueue failure so the caller can return an appropriate HTTP error.
@@ -62,7 +60,7 @@ def enqueue_receipt(content: bytes, user_id: str) -> None:
     from app.worker.celery_app import CeleryTask
     from app.worker.tasks import process_receipt
 
-    cast(CeleryTask, process_receipt).delay(image_b64, user_id)
+    cast(CeleryTask, process_receipt).delay(image_b64, user_id, plan_id)
 
     logger.info("enqueue_receipt: queued user=%s size=%d", user_id, len(content))
 
@@ -102,11 +100,11 @@ def resolve_statement_directed(
     db: Session,
     content: bytes,
     bank_slug: str,
-    user: User | CurrentUser,
+    plan_id: str,
 ) -> tuple[BankAccount, str]:
     """Directed flow: the client explicitly specified ``bank_slug``.
 
-    Try every account the user has for this bank.  For banks that issue
+    Try every account the plan has for this bank.  For banks that issue
     locked PDFs we derive the password from each account number in turn
     until one unlocks the PDF.
 
@@ -118,7 +116,7 @@ def resolve_statement_directed(
     candidates = (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == str(user.id),
+            BankAccount.plan_id == plan_id,
             BankAccount.bank_slug == bank_slug,
             BankAccount.deleted_at.is_(None),
         )
@@ -148,9 +146,9 @@ def resolve_statement_directed(
             return candidate, candidate_password
 
     logger.warning(
-        "resolve_statement_directed: no %s account recognised the statement for user=%s",
+        "resolve_statement_directed: no %s account recognised the statement for plan=%s",
         bank_slug,
-        user.id,
+        plan_id,
     )
     raise StatementAccountNotFound(
         "No matching account found. Add the account in MoniMata before uploading its statement."
@@ -160,7 +158,7 @@ def resolve_statement_directed(
 def resolve_statement_auto(
     db: Session,
     content: bytes,
-    user: User | CurrentUser,
+    plan_id: str,
 ) -> tuple[BankAccount, str, str]:
     """Auto-detect flow: no ``bank_slug`` supplied.
 
@@ -184,7 +182,7 @@ def resolve_statement_auto(
     for candidate in (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == str(user.id),
+            BankAccount.plan_id == plan_id,
             BankAccount.bank_slug == resolved_bank_slug,
             BankAccount.deleted_at.is_(None),
         )
@@ -202,10 +200,10 @@ def resolve_statement_auto(
             )
 
     logger.warning(
-        "resolve_statement_auto: no %s account matching number=%s for user=%s",
+        "resolve_statement_auto: no %s account matching number=%s for plan=%s",
         resolved_bank_slug,
         account_number[-4:] if account_number else "????",
-        user.id,
+        plan_id,
     )
     raise StatementAccountNotFound(
         "No matching account found. Add the account in MoniMata before uploading its statement."
