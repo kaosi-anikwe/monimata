@@ -1,16 +1,11 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
-    "experimentalDecorators": true,
-    "useDefineForClassFields": false,
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-native",
-    "forceConsistentCasingInFileNames": true,
     "strict": true,
+    "forceConsistentCasingInFileNames": true,
     "types": ["jest"],
     "paths": {
-      "@/*": ["./*"],
+      "@/*": ["./src/*"],
       "@monimata/shared-types": ["../../libs/shared-types/src/index.ts"]
     }
   },

@@ -51,3 +51,6 @@ app-example
 
 categorization*.md
 *plan.md
+
+# EAS Simulator session config (contains a token)
+.env.eas-simulator
