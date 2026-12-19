@@ -21,7 +21,7 @@ no polling of external APIs.  Tasks here handle work that should be offloaded
 from the request path or needs a scheduled trigger.
 
   categorize_transactions          — enqueued by bank-alert webhook after upsert
-  evaluate_nudges_for_transactions — enqueued by POST /sync/push
+  generate_recurring_transactions  — beat: daily, 00:05 WAT
   deliver_queued_nudges            — beat: 7:05 AM WAT
 """
 
@@ -93,40 +93,18 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
         db.close()
 
 
-# ── evaluate_nudges_for_transactions ─────────────────────────────────────────
+# ── generate_recurring_transactions ──────────────────────────────────────────
 
 
-@celery_app.task(name="app.worker.tasks.evaluate_nudges_for_transactions")
-def evaluate_nudges_for_transactions(transaction_ids: list[str]) -> None:
-    """Evaluate nudge triggers for transactions pushed by the client with a
-    category already set (so categorize_transactions won't run for them).
-
-    Called by POST /sync/push for categorised new/updated transactions.
-    """
-    from app.services.nudge_engine import evaluate_transaction_nudges
-    from app.ws_manager import notify_user
+@celery_app.task(name="app.worker.tasks.generate_recurring_transactions")
+def generate_recurring_transactions() -> None:
+    """Beat: create the transactions every recurring rule has due today."""
+    from app.services.recurring import generate_due_transactions
 
     db = SessionLocal()
     try:
-        from app.models.transaction import Transaction
-
-        user_ids: set[str] = set()
-        for tx_id in transaction_ids:
-            tx = db.get(Transaction, tx_id)
-            if tx:
-                try:
-                    evaluate_transaction_nudges(db, tx)
-                except Exception:
-                    logger.exception("evaluate_transaction_nudges failed for tx=%s", tx_id)
-                user_ids.add(str(tx.user_id))
-        db.commit()
-
-        for uid in user_ids:
-            notify_user(uid, ["nudges"])
-    except Exception:
-        db.rollback()
-        logger.exception("evaluate_nudges_for_transactions failed")
-        raise
+        created = generate_due_transactions(db)
+        logger.info("generate_recurring_transactions: created=%d", created)
     finally:
         db.close()
 

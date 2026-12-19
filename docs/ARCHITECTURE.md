@@ -19,7 +19,6 @@
 10. [AI Nudge Engine](#11-ai-nudge-engine)
 11. [Budget Logic — The YNAB Model](#12-budget-logic--the-ynab-model)
 12. [Frontend Architecture — React Native](#13-frontend-architecture--react-native)
-13. [Offline-First Sync](#14-offline-first-sync)
 14. [Security Architecture](#15-security-architecture)
 15. [Infrastructure & Deployment](#16-infrastructure--deployment)
 16. [Monorepo Structure (Nx)](#17-monorepo-structure-nx)
@@ -641,18 +640,6 @@ PATCH  /nudges/settings                  → update quiet_hours, fatigue_limit, 
 
 ---
 
-### Sync (Delta Sync for WatermelonDB)
-
-```
-GET    /sync/pull?last_pulled_at=<timestamp>   → returns { changes, timestamp }
-POST   /sync/push                              → body: { changes } — sends local writes
-```
-
-These two endpoints are the backbone of the offline-first sync system.
-See Section 14 for full detail.
-
----
-
 ### Knowledge Hub
 
 ```
@@ -1058,83 +1045,6 @@ App Root
 - Red indicator on underfunded categories (available < required_this_month)
 - "Auto-Assign" button fills all underfunded from TBB in one tap (calls `/budget/auto-assign`)
 - Pull-to-refresh triggers a manual sync (re-fetches from server)
-
----
-
-## 14. Offline-First Sync
-
-> **Superseded** by [ADR 0001](./adr/0001-online-only-with-encrypted-cache.md): the mobile app
-> is online-only with an encrypted cache, and WatermelonDB and the `/sync` endpoints are being
-> removed. Kept for reference until the removal lands.
-
-### Architecture
-
-WatermelonDB provides a built-in `synchronize()` function that expects two server
-endpoints:
-
-```
-GET  /sync/pull?last_pulled_at=<unix_ms_timestamp>
-POST /sync/push
-```
-
-**Pull response shape (server → client):**
-
-```json
-{
-  "changes": {
-    "transactions": {
-      "created": [...],
-      "updated": [...],
-      "deleted": ["id1", "id2"]
-    },
-    "categories": { "created": [...], "updated": [...], "deleted": [] },
-    "budget_months": { "created": [...], "updated": [...], "deleted": [] },
-    "nudges": { "created": [...], "updated": [...], "deleted": [] }
-  },
-  "timestamp": 1741392000000
-}
-```
-
-**Push request shape (client → server):**
-
-```json
-{
-  "changes": {
-    "transactions": {
-      "created": [{ "_id": "local-uuid", "source": "manual", ... }],
-      "updated": [{ "id": "server-uuid", "memo": "Updated memo", ... }],
-      "deleted": []
-    },
-    "budget_months": {
-      "updated": [{ "id": "...", "assigned": 12000000 }]
-    }
-  }
-}
-```
-
-The server processes push before pull in each sync cycle to ensure the client sees
-its own writes reflected back.
-
-### What Lives in WatermelonDB
-
-| Data                | Sync'd | Retention               |
-| ------------------- | ------ | ----------------------- |
-| Transactions        | Yes    | Last 90 days            |
-| Categories + groups | Yes    | All                     |
-| Budget months       | Yes    | Current + last 2 months |
-| Category targets    | Yes    | All                     |
-| Nudges              | Yes    | Last 30, unread         |
-| Articles/Nuggets    | No     | Fetched on-demand       |
-| Auth tokens         | No     | Keychain / AsyncStorage |
-| NDPA audit logs     | No     | Server-only             |
-
-### Sync Triggers
-
-1. **App foreground** — on every `AppState` change from background to active
-2. **Pull-to-refresh** — user manually triggers
-3. **WebSocket `sync_complete` event** — server notifies when bank alert processing finishes
-4. **Periodic background fetch** — every 15 minutes when app has background fetch
-   permission (iOS Background Fetch / Android WorkManager)
 
 ---
 

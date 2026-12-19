@@ -42,11 +42,10 @@ class RecurringRule(Base):
     """
     Template for auto-generating transactions on a schedule.
 
-    Generation strategy: lazy — the server inspects ``next_due`` on every sync
-    pull.  For each rule where ``next_due <= today`` we create a transaction
-    instance, then advance ``next_due`` according to the frequency until it is
-    in the future.  This means a user who hasn't synced in 3 months will see
-    catch-up transactions generated in one pull.
+    Generation (``app.services.recurring``): a daily Celery beat job, and the
+    create / edit routes for their own rule, create a transaction for each
+    occurrence where ``next_due <= today``, then advance ``next_due`` until it
+    is in the future. A rule that missed runs catches up in one go.
 
     ``frequency`` options:
       - "daily"     — every day

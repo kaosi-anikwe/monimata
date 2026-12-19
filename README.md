@@ -337,8 +337,6 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `/recurring-rules`      | Recurring transaction rules                                                   |
 | `/uploads/receipt`      | Upload a receipt image or PDF — bank auto-identified                          |
 | `/uploads/statement`    | Upload a bank statement PDF — transactions bulk-imported                      |
-| `/sync/pull`            | WatermelonDB delta pull                                                       |
-| `/sync/push`            | WatermelonDB delta push                                                       |
 | `/ws/events`            | WebSocket real-time events                                                    |
 | `/nudges`               | AI-generated spending nudges                                                  |
 | `/reports`              | Spending, income vs. expense, net worth                                       |

@@ -426,23 +426,6 @@ export interface paths {
      */
     get: operations["age_of_money_reports_age_of_money_get"];
   };
-  "/sync/pull": {
-    /**
-     * Pull
-     * @description Return all records created or updated since last_pulled_at.
-     * Runs lazy recurring-transaction generation before querying.
-     * Scoped to the authenticated user.
-     */
-    get: operations["pull_sync_pull_get"];
-  };
-  "/sync/push": {
-    /**
-     * Push
-     * @description Process client-side writes for all six WatermelonDB tables.
-     * Rate-limited to 60 pushes per user per minute via slowapi.
-     */
-    post: operations["push_sync_push_post"];
-  };
   "/content/posts": {
     /**
      * List Posts
@@ -475,7 +458,7 @@ export interface paths {
     get: operations["list_rules_recurring_rules_get"];
     /**
      * Create Rule
-     * @description Create a new recurring rule. The first occurrence is generated lazily on the next sync.
+     * @description Create a recurring rule. Occurrences due today or earlier are created at once.
      */
     post: operations["create_rule_recurring_rules_post"];
   };
@@ -490,6 +473,9 @@ export interface paths {
     /**
      * Update Rule
      * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
+     *
+     * Occurrences that fall due as a result (for example, resuming a paused rule)
+     * are created at once.
      */
     patch: operations["update_rule_recurring_rules__rule_id__patch"];
   };
@@ -3469,72 +3455,6 @@ export interface operations {
     };
   };
   /**
-   * Pull
-   * @description Return all records created or updated since last_pulled_at.
-   * Runs lazy recurring-transaction generation before querying.
-   * Scoped to the authenticated user.
-   */
-  pull_sync_pull_get: {
-    parameters: {
-      query?: {
-        /** @description Unix millisecond timestamp of last successful pull */
-        last_pulled_at?: number;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Push
-   * @description Process client-side writes for all six WatermelonDB tables.
-   * Rate-limited to 60 pushes per user per minute via slowapi.
-   */
-  push_sync_push_post: {
-    parameters: {
-      query?: {
-        /** @description Unix millisecond timestamp of last successful pull */
-        last_pulled_at?: number;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": {
-          [key: string]: unknown;
-        };
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
    * List Posts
    * @description Return a paginated list of mobile-visible posts.
    */
@@ -3633,7 +3553,7 @@ export interface operations {
   };
   /**
    * Create Rule
-   * @description Create a new recurring rule. The first occurrence is generated lazily on the next sync.
+   * @description Create a recurring rule. Occurrences due today or earlier are created at once.
    */
   create_rule_recurring_rules_post: {
     requestBody: {
@@ -3704,6 +3624,9 @@ export interface operations {
   /**
    * Update Rule
    * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
+   *
+   * Occurrences that fall due as a result (for example, resuming a paused rule)
+   * are created at once.
    */
   update_rule_recurring_rules__rule_id__patch: {
     parameters: {

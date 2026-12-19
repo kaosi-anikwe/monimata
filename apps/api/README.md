@@ -510,7 +510,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 
 ## 9. Real-Time Events
 
-`GET /ws/events` upgrades to a WebSocket connection. After authentication, the server pushes JSON delta events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches and update the WatermelonDB local store without polling.
+`GET /ws/events` upgrades to a WebSocket connection. After authentication, the server pushes JSON delta events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches without polling.
 
 Event payload:
 

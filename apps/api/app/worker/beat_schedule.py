@@ -36,4 +36,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.roll_up_nudge_stats",
         "schedule": crontab(minute=15, hour=23),  # 23:15 UTC = 00:15 WAT
     },
+    # 00:05 WAT daily — create the transactions recurring rules have due today.
+    # Safe to run more than once a day: each occurrence advances the rule.
+    "generate-recurring-transactions": {
+        "task": "app.worker.tasks.generate_recurring_transactions",
+        "schedule": crontab(minute=5, hour=23),  # 23:05 UTC = 00:05 WAT
+    },
 }

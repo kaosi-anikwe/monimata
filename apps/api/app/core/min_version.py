@@ -77,7 +77,6 @@ _PROTECTED_PREFIXES = (
     "/category-groups",
     "/nudges",
     "/reports",
-    "/sync",
     "/content",
     "/recurring-rules",
     "/uploads",
