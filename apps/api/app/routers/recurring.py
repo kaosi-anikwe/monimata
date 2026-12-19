@@ -41,6 +41,7 @@ from app.schemas.recurring import (
     RecurringRuleResponse,
     RecurringRuleUpdate,
 )
+from app.services.recurring import generate_for_rule, today_in_lagos
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -103,7 +104,7 @@ def create_rule(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RecurringRule:
-    """Create a new recurring rule. The first occurrence is generated lazily on the next sync."""
+    """Create a recurring rule. Occurrences due today or earlier are created at once."""
     from app.models.transaction import Transaction
 
     rule = RecurringRule(
@@ -136,6 +137,7 @@ def create_rule(
             )
         parent_tx.recurrence_id = str(rule.id)
 
+    generate_for_rule(db, rule, today_in_lagos())
     db.commit()
     db.refresh(rule)
     return rule
@@ -151,7 +153,11 @@ def update_rule(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> RecurringRule:
-    """Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule."""
+    """Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
+
+    Occurrences that fall due as a result (for example, resuming a paused rule)
+    are created at once.
+    """
     rule = _get_rule_or_404(db, str(rule_id), str(current_user.id))
     if body.is_active is not None:
         rule.is_active = body.is_active
@@ -160,6 +166,7 @@ def update_rule(
     if body.next_due is not None:
         rule.next_due = body.next_due
     rule.updated_at = datetime.now(UTC)
+    generate_for_rule(db, rule, today_in_lagos())
     db.commit()
     db.refresh(rule)
     return rule

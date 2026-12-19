@@ -85,7 +85,6 @@ from app.routers import (  # noqa: E402
     nudges,
     recurring,
     reports,
-    sync,
     transactions,
     uploads,
     webhooks,
@@ -162,7 +161,6 @@ app.include_router(categories.router, prefix="/categories", tags=["categories"])
 app.include_router(categories.groups_router, prefix="/category-groups", tags=["categories"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"])
 app.include_router(reports.router, prefix="/reports", tags=["reports"])
-app.include_router(sync.router, prefix="/sync", tags=["sync"])
 app.include_router(content.router, prefix="/content", tags=["content"])
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
 app.include_router(recurring.router, prefix="/recurring-rules", tags=["recurring"])
