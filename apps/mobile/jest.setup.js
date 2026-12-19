@@ -37,3 +37,80 @@ jest.mock("react-native-reanimated", () => {
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
   };
 });
+
+// Node's fetch, which MSW intercepts, instead of expo/fetch (see jest.environment.js).
+Object.assign(globalThis, globalThis.__nodeFetchGlobals);
+
+// The API and the auth hub, as MSW serves them in tests (src/test/server.ts).
+process.env.EXPO_PUBLIC_API_URL = "http://api.test";
+process.env.EXPO_PUBLIC_CONSOLE_URL = "http://auth.test";
+
+// The phone's keychain and MMKV files, kept outside the module registry so
+// they outlive jest.resetModules() as they outlive the app on a phone.
+// src/test/phone.ts restarts the app and wipes the phone. Each module load is
+// one run of the app (`run`); writes from an earlier run are dropped, since an
+// ended app can't write.
+globalThis.__phone = { keychain: new Map(), files: new Map(), run: 0 };
+
+jest.mock("expo-secure-store", () => {
+  const phone = globalThis.__phone;
+  const run = phone.run;
+  const write = (change) => {
+    if (run === phone.run) change(phone.keychain);
+  };
+  return {
+    AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY: 1,
+    getItem: (key) => phone.keychain.get(key) ?? null,
+    setItem: (key, value) => write((items) => items.set(key, value)),
+    getItemAsync: async (key) => phone.keychain.get(key) ?? null,
+    setItemAsync: async (key, value) => write((items) => items.set(key, value)),
+    deleteItemAsync: async (key) => write((items) => items.delete(key)),
+  };
+});
+
+// MMKV's own Jest mock keeps each instance in memory only. Encryption isn't
+// simulated.
+jest.mock("react-native-mmkv", () => {
+  const phone = globalThis.__phone;
+  const run = phone.run;
+  const alive = () => run === phone.run;
+  const file = (id) => {
+    if (!phone.files.has(id)) phone.files.set(id, new Map());
+    return phone.files.get(id);
+  };
+  const read = (id, key, type) => {
+    const value = phone.files.get(id)?.get(key);
+    return typeof value === type ? value : undefined;
+  };
+  return {
+    createMMKV: ({ id = "mmkv.default" } = {}) => ({
+      id,
+      set: (key, value) => void (alive() && file(id).set(key, value)),
+      getString: (key) => read(id, key, "string"),
+      getNumber: (key) => read(id, key, "number"),
+      getBoolean: (key) => read(id, key, "boolean"),
+      contains: (key) => phone.files.get(id)?.has(key) ?? false,
+      remove: (key) => alive() && file(id).delete(key),
+      getAllKeys: () => [...(phone.files.get(id)?.keys() ?? [])],
+      clearAll: () => void (alive() && file(id).clear()),
+      get size() {
+        return JSON.stringify([...(phone.files.get(id) ?? [])]).length;
+      },
+    }),
+    deleteMMKV: (id) => alive() && phone.files.delete(id),
+    existsMMKV: (id) => phone.files.has(id),
+  };
+});
+
+jest.mock("expo-crypto", () => ({
+  getRandomBytes: (count) =>
+    new Uint8Array(require("node:crypto").randomBytes(count)),
+}));
+
+jest.mock("expo-network", () => ({
+  getNetworkStateAsync: async () => ({
+    isConnected: true,
+    isInternetReachable: true,
+  }),
+  addNetworkStateListener: () => ({ remove() {} }),
+}));

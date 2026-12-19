@@ -1,0 +1,12 @@
+import { isOnlineState } from "../managers";
+
+it.each([
+  [{ isConnected: true, isInternetReachable: true }, true],
+  // Reachability is still being checked.
+  [{ isConnected: true, isInternetReachable: undefined }, true],
+  // Connected to Wi-Fi without internet.
+  [{ isConnected: true, isInternetReachable: false }, false],
+  [{ isConnected: false, isInternetReachable: false }, false],
+])("%o counts as online: %s", (state, online) => {
+  expect(isOnlineState(state)).toBe(online);
+});

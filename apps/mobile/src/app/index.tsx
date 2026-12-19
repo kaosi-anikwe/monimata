@@ -1,6 +1,7 @@
 /**
  * Placeholder landing route until the Plan tab is built (step 7).
- * In development builds it links to the design-system gallery.
+ * In development builds it links to the design-system gallery and the
+ * data-layer check.
  */
 import type { paths } from "@monimata/shared-types";
 import { Link } from "expo-router";
@@ -18,11 +19,18 @@ export default function Placeholder() {
         Rebuild in progress · typed route {healthRoute}
       </Text>
       {__DEV__ && (
-        <Link href="/dev/ui-gallery">
-          <Text variant="headline" tone="brand">
-            Open UI gallery
-          </Text>
-        </Link>
+        <>
+          <Link href="/dev/ui-gallery">
+            <Text variant="headline" tone="brand">
+              Open UI gallery
+            </Text>
+          </Link>
+          <Link href="/dev/data">
+            <Text variant="headline" tone="brand">
+              Open data layer
+            </Text>
+          </Link>
+        </>
       )}
     </View>
   );
