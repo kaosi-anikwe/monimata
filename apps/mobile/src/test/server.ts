@@ -1,0 +1,53 @@
+/**
+ * MSW for data-layer tests. API handlers are typed from the generated schema
+ * (`api.get("/budget", …)`); the auth hub is the fake in authHub.ts.
+ */
+import type { BudgetResponse, paths } from "@monimata/shared-types";
+import { setupServer } from "msw/node";
+import { createOpenApiHttp } from "openapi-msw";
+
+/** The URLs jest.setup.js gives the app. */
+export const API_URL = "http://api.test";
+export const AUTH_URL = "http://auth.test";
+
+export const api = createOpenApiHttp<paths>({ baseUrl: API_URL });
+
+export const server = setupServer();
+
+/** Serves this test file's requests. A request with no handler fails. */
+export function startMswServer(): void {
+  beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+  afterEach(() => server.resetHandlers());
+  afterAll(() => server.close());
+}
+
+export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
+  return {
+    month,
+    tbb,
+    groups: [
+      {
+        id: "group-bills",
+        name: "Bills",
+        sort_order: 0,
+        is_hidden: false,
+        categories: [
+          {
+            id: "category-rent",
+            name: "Rent",
+            sort_order: 0,
+            is_hidden: false,
+            assigned: 500_000,
+            activity: -500_000,
+            available: 0,
+            required_this_month: null,
+            target_amount: null,
+            target_frequency: null,
+            target_behavior: null,
+            target_date: null,
+          },
+        ],
+      },
+    ],
+  };
+}

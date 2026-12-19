@@ -15,7 +15,7 @@ Update this list as each step lands.
 3. [x] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on Android (iOS device build waits on Apple account recovery; the iOS simulator build compiles)
 4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
    - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, SheetScaffold)
-5. [ ] Data layer: API client, auth store, encrypted cache, query keys
+5. [x] Data layer: API client, auth store, encrypted cache, query keys, `/dev/data` screen
 6. [ ] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
 
@@ -51,12 +51,15 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 
 ## Data and state
 
-- **Server data** lives in React Query, fetched through the typed client generated from the API into `@monimata/shared-types`. Pass every query parameter the screen depends on explicitly.
+- **Server data** lives in React Query. Features build their queries in `features/<x>/api/` on `apiQuery(path, init)` from `@/lib/api/client`, typed from `@monimata/shared-types`. The key is `["get", path, init]`, so pass every parameter the screen depends on in `init`; `apiKey(path)` invalidates every query on a route. Changes are `apiRequest(method, path, init)` as a `mutationFn`.
+- **Errors:** every failed request throws an `ApiError` (`@/lib/api/errors`). Branch on its `kind`; show `errorMessage(error)`.
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
-- **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user and plan (ADR 0005). Reads work offline from the cache; a change made offline fails with a clear message (ADR 0001).
-- **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept.
+- **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `signUp`, `signOut`, `useCurrentUser`). The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
+- **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
+- **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access:** screens ask a single access hook whether a feature is available. It allows everything until subscriptions are built.
+- **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone.
 
 ## API changes
 
@@ -64,7 +67,7 @@ An API change lands in the same PR as the screen that needs it: the FastAPI rout
 
 ## Testing
 
-- Unit tests for stores and data hooks, with MSW serving responses typed from the generated API types.
+- Unit tests for stores and data hooks, with MSW serving responses typed from the generated API types. `src/test/` has the MSW server and typed `api` handlers, a fake auth hub that rotates refresh tokens like the real one, and `launchApp()`, which restarts the app with its keychain and MMKV files kept.
 - A component test for every `src/ui` component.
 - Maestro end-to-end flows for log in, assign money, add a transaction and recategorise, added as each flow is built.
 

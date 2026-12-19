@@ -8,13 +8,16 @@ import {
 import { StatusBar } from "expo-status-bar";
 import { useMemo } from "react";
 
+import { DataProvider } from "@/lib/DataProvider";
 import { ThemeProvider, useTheme } from "@/ui";
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <RootStack />
-    </ThemeProvider>
+    <DataProvider>
+      <ThemeProvider>
+        <RootStack />
+      </ThemeProvider>
+    </DataProvider>
   );
 }
 
