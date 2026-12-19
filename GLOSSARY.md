@@ -4,24 +4,24 @@ MoniMata is a zero-based budgeting app for Nigerians, modelled on YNAB: every na
 
 ## Language
 
-**Budget**:
-A user's month-by-month plan of how much money is assigned to each category.
-_Avoid_: Plan (that word is only the label of the tab that shows the **Budget**)
+**Plan**:
+The month-by-month record of how much money is assigned to each **Category**, owned by one or more users.
+_Avoid_: Budget
 
 **Ready to Assign**:
-Money the user has received that has not yet been assigned to any **Category** in the **Budget**.
+Money the user has received that has not yet been assigned to any **Category** in the **Plan**.
 _Avoid_: TBB, To Be Budgeted, unassigned, free money
 
 **Category Group**:
-A named group of **Categories** in the **Budget**.
+A named group of **Categories** in the **Plan**.
 _Avoid_: Section, group (on its own)
 
 **Category**:
-A named job for money in the **Budget**, belonging to one **Category Group**.
+A named job for money in the **Plan**, belonging to one **Category Group**.
 _Avoid_: Envelope, bucket
 
 **Assigned**:
-The money given to a **Category** in one month of the **Budget**.
+The money given to a **Category** in one month of the **Plan**.
 _Avoid_: Budgeted, allocated
 
 **Activity**:
@@ -37,8 +37,12 @@ How much a **Category** needs, and by when, so the user knows what to assign.
 _Avoid_: Goal
 
 **Spotlight**:
-The short list of categories in the current month's **Budget** that need attention: overspent, underfunded, or with a target coming due.
-_Avoid_: Highlights, attention list, priorities
+The view of the **Plan** that shows the user's **Top Priorities** and the **Categories** that need attention (overspent or underfunded).
+_Avoid_: Highlights, attention list
+
+**Top Priority**:
+A **Category** the user has marked as one they never want to miss, shown first in **Spotlight**.
+_Avoid_: Favourite, pinned category
 
 **Article**:
 A short piece of financial-literacy content shown to the user in the app.
