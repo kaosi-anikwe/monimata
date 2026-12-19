@@ -90,7 +90,7 @@ const dark: ColorTokens = {
   text: {
     primary: p.night100,
     secondary: p.night300,
-    meta: p.night400,
+    meta: p.nightBrand, // as in light, meta captions are the brand green
     brand: p.nightBrand,
     onInverse: p.night950,
     onBrandCard: p.mint, // figures on the dark-green target card
@@ -101,7 +101,7 @@ const dark: ColorTokens = {
     danger: p.nightDanger,
   },
   border: {
-    default: p.night700,
+    default: p.night800,
     strong: p.night600,
     selected: p.green300,
   },
@@ -111,11 +111,12 @@ const dark: ColorTokens = {
     brandBright: p.green500,
   },
   action: {
-    primaryTop: p.nightButtonTop,
-    primaryBottom: p.nightButtonBottom,
-    primaryBorder: p.nightButtonTop,
-    onPrimary: p.green900,
-    secondaryBorder: p.night700,
+    // The light theme's ink button, inverted: near-white with ink text
+    primaryTop: p.night100,
+    primaryBottom: p.night200,
+    primaryBorder: p.night100,
+    onPrimary: p.night950,
+    secondaryBorder: p.night800,
     onSecondary: p.night300,
   },
   status: {
@@ -128,11 +129,11 @@ const dark: ColorTokens = {
   },
   overlay: {
     scrim: "rgba(0, 0, 0, 0.55)",
-    glass: "rgba(20, 32, 20, 0.7)",
-    grabber: "rgba(163, 178, 163, 0.4)",
+    glass: "rgba(26, 26, 28, 0.7)",
+    grabber: "rgba(166, 166, 171, 0.4)",
   },
   gradient: {
-    headerWash: ["rgba(26, 39, 26, 0.8)", "rgba(11, 19, 11, 0.8)"],
+    headerWash: ["rgba(26, 26, 28, 0.8)", "rgba(16, 16, 17, 0.8)"],
     targetCard: [p.green800, p.green700],
     progress: [p.green300, p.green500],
   },

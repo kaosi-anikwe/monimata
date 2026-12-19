@@ -4,8 +4,10 @@
  *
  * Light values come from the Figma "MoniMata Brand" variables and the values
  * the polished screens actually use (see docs/figma-audit.md). Figma has no
- * dark mode; the `night*` values are ours, chosen to keep the brand greens and
- * pass WCAG AA for text.
+ * dark mode; the `night*` values are ours. Dark surfaces, borders and grey
+ * text are near-neutral (the same cool ink as the light theme's greys), so
+ * green appears only where it means something: brand text, money states,
+ * selection and progress. Text values pass WCAG AA.
  */
 export const palette = {
   // Brand greens (Figma "MoniMata Brand")
@@ -39,20 +41,19 @@ export const palette = {
   red600: "#C62F2F",
   red50: "#FDE7E7",
 
-  // Dark scheme
-  night950: "#0B130B", // screen
-  night900: "#142014", // card, sheet
-  night850: "#1A271A", // subtle surface
-  night800: "#223022", // track
-  night700: "#263526", // border
-  night600: "#33463A", // strong border
-  night100: "#EEF5EA", // primary text
-  night300: "#A3B2A3", // secondary text
-  night400: "#7E937E", // meta text
-  nightBrand: "#8FD18F", // brand text and links
+  // Dark scheme: neutrals
+  night950: "#101011", // screen
+  night900: "#1A1A1C", // card, sheet
+  night850: "#242426", // subtle surface
+  night800: "#2C2C2F", // track, border
+  night600: "#48484C", // strong border
+  night300: "#A6A6AB", // secondary text
+  night200: "#DEDEE1", // primary button, lower edge
+  night100: "#F4F4F5", // primary text, primary button
+
+  // Dark scheme: colour
+  nightBrand: "#8FD18F", // brand text, links, meta captions
   nightPositive: "#7BCB7E",
   nightWarning: "#F2B35C",
   nightDanger: "#F07A7A",
-  nightButtonTop: "#EEF5EA",
-  nightButtonBottom: "#D9E2D4",
 } as const;
