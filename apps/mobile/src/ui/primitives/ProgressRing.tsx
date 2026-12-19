@@ -1,9 +1,15 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  useAnimatedProps,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import Svg, { Circle } from "react-native-svg";
 
+import { easing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
-import { sizes } from "../tokens";
+import { motion, sizes } from "../tokens";
 import { clamp01, progressColor, type ProgressTone } from "./progressTone";
 
 export type ProgressRingProps = {
@@ -18,7 +24,13 @@ export type ProgressRingProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Circular progress around an icon or emoji (category rows, loan overview). */
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+/**
+ * Circular progress around an icon or emoji (category rows, loan overview).
+ * Like ProgressBar, a new value sweeps the arc round; the first render draws
+ * it in place.
+ */
 export function ProgressRing({
   value,
   size = sizes.ring.size,
@@ -33,6 +45,23 @@ export function ProgressRing({
   const r = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * r;
   const c = size / 2;
+
+  // Starts at the current value, so mounting doesn't animate.
+  const progress = useSharedValue(fraction);
+  useEffect(() => {
+    progress.set(
+      withTiming(fraction, {
+        duration: motion.duration.slow,
+        easing: easing.out,
+      }),
+    );
+  }, [fraction, progress]);
+
+  const arc = useAnimatedProps(() => ({
+    strokeDashoffset: circumference * (1 - progress.get()),
+    // At zero the round cap would still draw a dot.
+    strokeOpacity: progress.get() > 0 ? 1 : 0,
+  }));
 
   return (
     <View
@@ -51,20 +80,18 @@ export function ProgressRing({
           strokeWidth={strokeWidth}
           fill="none"
         />
-        {fraction > 0 && (
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            stroke={progressColor(colors, tone)}
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeDasharray={`${circumference} ${circumference}`}
-            strokeDashoffset={circumference * (1 - fraction)}
-            fill="none"
-            transform={`rotate(-90 ${c} ${c})`}
-          />
-        )}
+        <AnimatedCircle
+          animatedProps={arc}
+          cx={c}
+          cy={c}
+          r={r}
+          stroke={progressColor(colors, tone)}
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          fill="none"
+          transform={`rotate(-90 ${c} ${c})`}
+        />
       </Svg>
       {children}
     </View>

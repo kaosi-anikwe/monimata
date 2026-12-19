@@ -56,3 +56,21 @@ test("segmented pill selects a tab", async () => {
   await fireEvent.press(screen.getByRole("tab", { name: "Spotlight" }));
   expect(onChange).toHaveBeenCalledWith("spotlight");
 });
+
+test("segmented pill hides the indicator's copy of the labels", async () => {
+  await render(
+    <SegmentedPill
+      accessibilityLabel="Transaction type"
+      options={[
+        { value: "outflow", label: "Outflow" },
+        { value: "incoming", label: "Incoming" },
+      ]}
+      value="outflow"
+      onChange={() => {}}
+    />,
+  );
+  expect(screen.getAllByText("Outflow")).toHaveLength(1);
+  expect(
+    screen.getAllByText("Outflow", { includeHiddenElements: true }),
+  ).toHaveLength(2);
+});

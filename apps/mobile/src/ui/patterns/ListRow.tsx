@@ -1,14 +1,9 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import type { ReactNode } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { Icon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
 import { sizes, space } from "../tokens";
@@ -85,19 +80,21 @@ export function ListRow({
     );
   }
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
       accessibilityState={
         accessory === "check" ? { selected: true } : undefined
       }
+      pressedScale={1}
+      pressedOpacity={0.6}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed, style]}
+      style={[styles.row, style]}
     >
       {content}
-    </Pressable>
+    </FeedbackPressable>
   );
 }
 
@@ -110,5 +107,4 @@ const styles = StyleSheet.create({
     paddingVertical: space[1],
   },
   text: { flex: 1, gap: space[0.5] },
-  pressed: { opacity: 0.6 },
 });

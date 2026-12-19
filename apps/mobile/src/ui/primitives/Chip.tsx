@@ -1,16 +1,7 @@
-import {
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import {
-  hitSlopFor,
-  pressedStyle,
-  selectionFeedback,
-} from "../internal/feedback";
+import { FeedbackPressable } from "../internal/FeedbackPressable";
+import { hitSlopFor, selectionFeedback } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, space } from "../tokens";
 import { Text } from "./Text";
@@ -45,7 +36,7 @@ export function Chip({
   const { colors } = useTheme();
   const tone = selected ? "onAccent" : "secondary";
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole={role}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
       accessibilityState={
@@ -60,7 +51,7 @@ export function Chip({
         onPress();
       }}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         selected
           ? {
@@ -71,8 +62,6 @@ export function Chip({
               backgroundColor: colors.background.card,
               borderColor: colors.border.default,
             },
-        disabled && styles.disabled,
-        !disabled && pressedStyle(pressed),
         style,
       ]}
     >
@@ -87,7 +76,7 @@ export function Chip({
           </Text>
         ) : null}
       </View>
-    </Pressable>
+    </FeedbackPressable>
   );
 }
 
@@ -101,5 +90,4 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   content: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  disabled: { opacity: 0.4 },
 });

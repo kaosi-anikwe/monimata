@@ -67,7 +67,17 @@ export const shadows = {
   glow: "0px 0px 18px rgba(168, 224, 99, 0.55)",
 } as const;
 
+/**
+ * Durations (ms) and cubic-bezier curves. `out` is for feedback and anything
+ * appearing or changing value; `inOut` is for things moving across the
+ * screen. There is no ease-in: it starts slow at the moment the user is
+ * watching. `src/ui/internal/motion.ts` turns the curves into Reanimated
+ * easings.
+ */
 export const motion = {
-  duration: { fast: 150, base: 250, slow: 400 },
-  spring: { damping: 18, stiffness: 220, mass: 1 },
+  duration: { press: 120, fast: 150, base: 250, slow: 400 },
+  easing: {
+    out: [0.23, 1, 0.32, 1],
+    inOut: [0.77, 0, 0.175, 1],
+  },
 } as const;

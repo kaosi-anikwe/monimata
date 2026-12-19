@@ -1,16 +1,26 @@
 import {
   ActivityIndicator,
-  Pressable,
   StyleSheet,
-  View,
   type GestureResponderEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Animated, {
+  type CSSTransitionProperties,
+} from "react-native-reanimated";
 
-import { hitSlopFor, impactFeedback, pressedStyle } from "../internal/feedback";
+import { FeedbackPressable } from "../internal/FeedbackPressable";
+import { hitSlopFor, impactFeedback } from "../internal/feedback";
+import { cssEasing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
-import { radius, shadows, sizes, space, type TextStyleName } from "../tokens";
+import {
+  motion,
+  radius,
+  shadows,
+  sizes,
+  space,
+  type TextStyleName,
+} from "../tokens";
 import { Icon, type UntitledIcon } from "./Icon";
 import { Text } from "./Text";
 
@@ -48,7 +58,8 @@ const sizeSpec: Record<
 
 /**
  * Pill button. `lg` stretches to its container (full-width screen actions);
- * smaller sizes hug their label.
+ * smaller sizes hug their label. While loading, the label fades out under a
+ * spinner but keeps its space, so the button doesn't change width.
  */
 export function Button({
   label,
@@ -71,19 +82,20 @@ export function Button({
   const labelColor = primary ? colors.action.onPrimary : colors.text.primary;
 
   return (
-    <Pressable
+    <FeedbackPressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: inactive, busy: loading }}
       disabled={inactive}
+      dimmed={disabled}
       hitSlop={hitSlopFor(height)}
       onPress={(event) => {
         impactFeedback();
         onPress?.(event);
       }}
       testID={testID}
-      style={({ pressed }) => [
+      style={[
         styles.base,
         { height, paddingHorizontal: spec.paddingHorizontal },
         size === "lg" ? styles.stretch : styles.hug,
@@ -98,26 +110,39 @@ export function Button({
               backgroundColor: colors.background.card,
               borderColor: colors.action.secondaryBorder,
             },
-        disabled && styles.disabled,
-        !inactive && pressedStyle(pressed),
         style,
       ]}
     >
-      {loading ? (
-        <ActivityIndicator color={labelColor} />
-      ) : (
-        <View style={styles.content}>
-          {icon && <Icon icon={icon} size={spec.icon} color={labelColor} />}
-          <Text
-            variant={spec.text}
-            style={{ color: labelColor }}
-            numberOfLines={1}
-          >
-            {label}
-          </Text>
-        </View>
-      )}
-    </Pressable>
+      <Animated.View
+        style={[styles.content, { opacity: loading ? 0 : 1 }, fade]}
+        accessibilityElementsHidden={loading}
+        importantForAccessibility={loading ? "no-hide-descendants" : "auto"}
+      >
+        {icon && <Icon icon={icon} size={spec.icon} color={labelColor} />}
+        <Text
+          variant={spec.text}
+          style={{ color: labelColor }}
+          numberOfLines={1}
+        >
+          {label}
+        </Text>
+      </Animated.View>
+      {/* Always mounted so the crossfade is a transition, which also means a
+          button that is loading from its first render shows the spinner at once. */}
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          StyleSheet.absoluteFill,
+          styles.spinner,
+          { opacity: loading ? 1 : 0 },
+          fade,
+        ]}
+      >
+        <ActivityIndicator color={labelColor} animating={loading} />
+      </Animated.View>
+    </FeedbackPressable>
   );
 }
 
@@ -131,5 +156,12 @@ const styles = StyleSheet.create({
   stretch: { alignSelf: "stretch" },
   hug: { alignSelf: "flex-start" },
   content: { flexDirection: "row", alignItems: "center", gap: space[1] },
-  disabled: { opacity: 0.4 },
+  spinner: { alignItems: "center", justifyContent: "center" },
 });
+
+/** Label and spinner crossfade. */
+const fade: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: "opacity",
+  transitionDuration: motion.duration.fast,
+  transitionTimingFunction: cssEasing.out,
+};

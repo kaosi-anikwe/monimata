@@ -30,7 +30,27 @@ test("does not fire while disabled or loading, and reports busy", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Saving" }));
   expect(onPress).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "Saving" })).toBeBusy();
+  // The label stays laid out (so the button keeps its width) but is hidden
+  // from screen readers, which hear the button's own label.
   expect(screen.queryByText("Saving")).toBeNull();
+  expect(
+    screen.getByText("Saving", { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
+test("dims when disabled but not while loading", async () => {
+  await render(
+    <>
+      <Button label="Save" disabled />
+      <Button label="Saving" loading />
+    </>,
+  );
+  expect(screen.getByRole("button", { name: "Save" })).toHaveStyle({
+    opacity: 0.4,
+  });
+  expect(screen.getByRole("button", { name: "Saving" })).toHaveStyle({
+    opacity: 1,
+  });
 });
 
 test("icon button needs and exposes an accessibility label", async () => {
