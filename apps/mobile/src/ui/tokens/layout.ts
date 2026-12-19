@@ -1,0 +1,67 @@
+/**
+ * Spacing, radius, sizes, shadows and motion. Values come from the most
+ * frequent design values snapped to a 4-point grid (2, 6 and 10 are kept
+ * because the design uses them for tight chips and pills).
+ */
+
+/** Spacing scale, named by multiples of 4 (space[4] = 16). */
+export const space = {
+  0: 0,
+  0.5: 2,
+  1: 4,
+  1.5: 6,
+  2: 8,
+  2.5: 10,
+  3: 12,
+  4: 16,
+  5: 20,
+  6: 24,
+  8: 32,
+  10: 40,
+  12: 48,
+} as const;
+
+/** Screen edge padding and card inset. */
+export const layout = {
+  screenPadding: space[4],
+  cardPadding: space[4],
+  rowGap: space[3],
+  sectionGap: space[6],
+} as const;
+
+export const radius = {
+  sm: 8, // icon tiles, chart segments
+  md: 12, // stat tiles, inputs, category rows
+  lg: 16, // cards, list groups, menus, tab bar
+  xl: 24, // bottom sheets (top corners)
+  full: 9999, // pills, chips, buttons, progress bars, avatars
+} as const;
+
+export const sizes = {
+  button: { lg: 48, md: 40, sm: 36, xs: 32 },
+  iconButton: 36,
+  field: 60,
+  row: 60,
+  chip: 30,
+  segmented: 36,
+  tabBar: 66,
+  icon: { xs: 14, sm: 16, md: 20, lg: 24, xl: 30 },
+  iconTile: 36,
+  avatar: { xs: 24, sm: 36, md: 40, xl: 88 },
+  progress: { thin: 6, md: 14, lg: 24 },
+  grabber: { width: 44, height: 6 },
+  switch: { width: 40, height: 20 },
+} as const;
+
+/** `boxShadow` strings (React Native's CSS-style shadows). */
+export const shadows = {
+  menu: "0px 2px 4px rgba(0, 0, 0, 0.08)",
+  button: "0px 6px 12px rgba(16, 16, 17, 0.2)",
+  raised: "0px 6px 14px rgba(0, 0, 0, 0.35)",
+  glow: "0px 0px 18px rgba(168, 224, 99, 0.55)",
+} as const;
+
+export const motion = {
+  duration: { fast: 150, base: 250, slow: 400 },
+  spring: { damping: 18, stiffness: 220, mass: 1 },
+} as const;
