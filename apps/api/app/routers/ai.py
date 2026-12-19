@@ -28,6 +28,7 @@ from app.schemas.ai import (
     AiUsageResponse,
     LlmCategorizeResponse,
 )
+from app.services.plans import member_plan_ids
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -141,7 +142,8 @@ def trigger_llm_categorization(
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> LlmCategorizeResponse:
-    """Manually trigger LLM categorisation for all uncategorised transactions.
+    """Manually trigger LLM categorisation for all uncategorised transactions
+    in every plan the user belongs to, one batch per plan, with the user's key.
 
     Requires an active BYOK credential.  Returns 202 immediately; a push
     notification is sent on completion (success or final failure).
@@ -169,28 +171,33 @@ def trigger_llm_categorization(
             detail="No active AI credential configured. Add one at POST /ai/credentials.",
         )
 
-    tx_ids: list[str] = [
-        str(row.id)
-        for row in db.query(Transaction.id)
+    by_plan: dict[str, list[str]] = {}
+    for tx_id, plan_id in (
+        db.query(Transaction.id, Transaction.plan_id)
         .filter(
-            Transaction.user_id == current_user.id,
+            Transaction.plan_id.in_(member_plan_ids(current_user.id)),
             Transaction.category_id.is_(None),
+            Transaction.is_split.is_(False),
         )
         .all()
-    ]
+    ):
+        by_plan.setdefault(str(plan_id), []).append(str(tx_id))
 
-    if not tx_ids:
+    queued = sum(len(ids) for ids in by_plan.values())
+    if not queued:
         return LlmCategorizeResponse(queued=0)
 
-    cast(CeleryTask, run_llm_categorization).delay(
-        str(current_user.id), tx_ids, notify_on_completion=True
-    )
+    for plan_id, ids in by_plan.items():
+        cast(CeleryTask, run_llm_categorization).delay(
+            str(current_user.id), plan_id, ids, notify_on_completion=True
+        )
     logger.info(
-        "trigger_llm_categorization: queued %d transactions for user=%s",
-        len(tx_ids),
+        "trigger_llm_categorization: queued %d transactions in %d plans for user=%s",
+        queued,
+        len(by_plan),
         current_user.id,
     )
-    return LlmCategorizeResponse(queued=len(tx_ids))
+    return LlmCategorizeResponse(queued=queued)
 
 
 @usage_router.get("/usage", response_model=AiUsageResponse)
@@ -216,14 +223,14 @@ def get_ai_usage(
     # ── Categorisation counts ────────────────────────────────────────────────
     total_categorised: int = (
         db.query(func.count(Transaction.id))
-        .filter(Transaction.user_id == uid, Transaction.category_id.isnot(None))
+        .filter(Transaction.plan_id.in_(member_plan_ids(uid)), Transaction.category_id.isnot(None))
         .scalar()
         or 0
     )
     llm_categorised: int = (
         db.query(func.count(Transaction.id))
         .filter(
-            Transaction.user_id == uid,
+            Transaction.plan_id.in_(member_plan_ids(uid)),
             Transaction.category_id.isnot(None),
             Transaction.categorization_source == "llm",
         )

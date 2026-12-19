@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.conftest import (
-    TEST_USER_ID,
+    PLAN_URL,
+    TEST_PLAN_ID,
     make_account,
     make_category,
     make_group,
@@ -20,7 +21,7 @@ from tests.conftest import (
 class TestMonthlySummary:
     def test_empty_month(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/monthly-summary?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/reports/monthly-summary?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["month"] == "2026-05"
@@ -34,7 +35,7 @@ class TestMonthlySummary:
         cid = make_category(db, gid)
         make_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             acct_id,
             amount=100000,
             tx_type="credit",
@@ -42,14 +43,14 @@ class TestMonthlySummary:
         )
         make_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             acct_id,
             amount=-30000,
             tx_type="debit",
             category_id=cid,
             date=datetime(2026, 5, 15, tzinfo=UTC),
         )
-        resp = client.get("/reports/monthly-summary?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/reports/monthly-summary?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_income"] == 100000
@@ -59,7 +60,7 @@ class TestMonthlySummary:
 class TestIncomeExpenseTrend:
     def test_trend_range(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/income-expense-trend?months=3")
+        resp = client.get(f"{PLAN_URL}/reports/income-expense-trend?months=3")
         assert resp.status_code == 200
         data = resp.json()
         assert "points" in data
@@ -68,7 +69,7 @@ class TestIncomeExpenseTrend:
 class TestSpendingByCategory:
     def test_empty(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/spending-by-category?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/reports/spending-by-category?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["month"] == "2026-05"
@@ -81,7 +82,7 @@ class TestCategoryTrend:
         make_user(db)
         gid = make_group(db)
         cid = make_category(db, gid)
-        resp = client.get(f"/reports/category-trend?category_id={cid}&months=3")
+        resp = client.get(f"{PLAN_URL}/reports/category-trend?category_id={cid}&months=3")
         assert resp.status_code == 200
         data = resp.json()
         assert data["category_id"] == cid
@@ -90,7 +91,7 @@ class TestCategoryTrend:
 class TestTopMerchants:
     def test_empty(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/top-merchants?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/reports/top-merchants?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["merchants"] == []
@@ -99,7 +100,7 @@ class TestTopMerchants:
 class TestBudgetPerformance:
     def test_empty(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/budget-performance?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/reports/budget-performance?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["month"] == "2026-05"
@@ -108,14 +109,18 @@ class TestBudgetPerformance:
 class TestCashFlow:
     def test_cash_flow_monthly(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/cash-flow?start=2026-03&end=2026-05&granularity=monthly")
+        resp = client.get(
+            f"{PLAN_URL}/reports/cash-flow?start=2026-03&end=2026-05&granularity=monthly"
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["granularity"] == "monthly"
 
     def test_cash_flow_daily(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/cash-flow?start=2026-05&end=2026-06&granularity=daily")
+        resp = client.get(
+            f"{PLAN_URL}/reports/cash-flow?start=2026-05&end=2026-06&granularity=daily"
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["granularity"] == "daily"
@@ -124,7 +129,7 @@ class TestCashFlow:
 class TestAccountBalances:
     def test_empty(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/account-balances")
+        resp = client.get(f"{PLAN_URL}/reports/account-balances")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_balance"] == 0
@@ -133,7 +138,7 @@ class TestAccountBalances:
     def test_with_accounts(self, client: TestClient, db: Session):
         make_user(db)
         make_account(db, balance=50000, institution="GTBank")
-        resp = client.get("/reports/account-balances")
+        resp = client.get(f"{PLAN_URL}/reports/account-balances")
         assert resp.status_code == 200
         data = resp.json()
         assert data["total_balance"] == 50000
@@ -143,7 +148,7 @@ class TestAccountBalances:
 class TestAgeOfMoney:
     def test_age_of_money(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/reports/age-of-money")
+        resp = client.get(f"{PLAN_URL}/reports/age-of-money")
         assert resp.status_code == 200
         data = resp.json()
         assert "age_days" in data

@@ -1,0 +1,283 @@
+"""Tests for plans and membership (ADR 0005): the /plans routes, plan-scoped
+access, isolation between plans, deleting a plan, and work that arrives per
+user (bank alerts, notifications) finding the right plan.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, date, datetime
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.models.budget import BudgetMonth
+from app.models.category import Category, CategoryGroup
+from app.models.nudge import Nudge
+from app.models.plan import Plan, PlanMember, PlanRole
+from app.models.recurring_rule import RecurringRule
+from app.models.transaction import Transaction, TransactionSplit
+from app.services.budget_logic import DEFAULT_CATEGORIES
+from app.services.plans import create_plan, member_plan_ids
+from app.services.webhook import find_account_by_last4
+from app.ws_manager import notify_plan
+from tests.conftest import (
+    PLAN_URL,
+    PLAN_URL_2,
+    TEST_PLAN_ID,
+    TEST_PLAN_ID_2,
+    TEST_USER_ID,
+    TEST_USER_ID_2,
+    make_account,
+    make_budget_month,
+    make_category,
+    make_group,
+    make_transaction,
+    make_user,
+)
+
+
+def _join(db: Session, plan_id: str, user_id: str, role: PlanRole = PlanRole.member) -> None:
+    db.add(PlanMember(plan_id=plan_id, user_id=user_id, role=role))
+    db.commit()
+
+
+class TestPlanRoutes:
+    def test_lists_only_the_users_plans(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+
+        plans = client.get("/plans").json()
+
+        assert [(p["id"], p["role"], p["member_count"]) for p in plans] == [
+            (TEST_PLAN_ID, "owner", 1)
+        ]
+
+    def test_lists_shared_plans_with_role_and_members(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+
+        plans = {p["id"]: p for p in client.get("/plans").json()}
+
+        assert plans[TEST_PLAN_ID_2]["role"] == "member"
+        assert plans[TEST_PLAN_ID_2]["member_count"] == 2
+
+    def test_create_seeds_default_categories(self, client: TestClient, db: Session):
+        make_user(db)
+
+        resp = client.post("/plans", json={})
+
+        assert resp.status_code == 201
+        body = resp.json()
+        assert body["name"] == "My plan"
+        assert body["role"] == "owner"
+        assert [m["user_id"] for m in body["members"]] == [TEST_USER_ID]
+        groups = db.query(CategoryGroup).filter(CategoryGroup.plan_id == body["id"]).all()
+        assert sorted(g.name for g in groups) == sorted(name for name, _ in DEFAULT_CATEGORIES)
+        cats = db.query(Category).filter(Category.plan_id == body["id"]).count()
+        assert cats == sum(len(c) for _, c in DEFAULT_CATEGORIES)
+
+    def test_create_with_a_name(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.post("/plans", json={"name": "  Family  "}).json()["name"] == "Family"
+
+    def test_get_plan_lists_members(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID, TEST_USER_ID_2)
+
+        body = client.get(PLAN_URL).json()
+
+        assert [(m["user_id"], m["role"]) for m in body["members"]] == [
+            (TEST_USER_ID, "owner"),
+            (TEST_USER_ID_2, "member"),
+        ]
+        assert body["members"][1]["username"] == f"testuser-{TEST_USER_ID_2[:8]}"
+
+    def test_owner_renames(self, client: TestClient, db: Session):
+        make_user(db)
+        resp = client.patch(PLAN_URL, json={"name": "Household"})
+        assert resp.status_code == 200
+        assert db.get(Plan, TEST_PLAN_ID).name == "Household"
+
+    def test_blank_name_is_rejected(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.patch(PLAN_URL, json={"name": "   "}).status_code == 422
+
+    def test_member_cannot_rename_or_delete(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+
+        assert client.patch(PLAN_URL_2, json={"name": "Mine now"}).status_code == 403
+        assert client.delete(PLAN_URL_2).status_code == 403
+        assert db.get(Plan, TEST_PLAN_ID_2) is not None
+
+
+class TestAccess:
+    def test_a_plan_the_user_is_not_in_is_not_found(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+
+        assert client.get(PLAN_URL_2).status_code == 404
+        assert client.get(f"{PLAN_URL_2}/budget").status_code == 404
+        assert client.get(f"{PLAN_URL_2}/accounts").status_code == 404
+
+    def test_an_unknown_plan_is_not_found(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.get(f"/plans/{uuid.uuid4()}/transactions").status_code == 404
+
+    def test_a_member_works_in_a_shared_plan(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+        make_account(db, TEST_PLAN_ID_2)
+
+        assert len(client.get(f"{PLAN_URL_2}/accounts").json()) == 1
+
+    def test_plans_do_not_see_each_others_data(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+        make_account(db, TEST_PLAN_ID_2)
+        gid = make_group(db, TEST_PLAN_ID_2)
+        make_category(db, gid, TEST_PLAN_ID_2)
+
+        assert client.get(f"{PLAN_URL}/accounts").json() == []
+        assert client.get(f"{PLAN_URL}/budget?month=2026-05").json()["groups"] == []
+
+    def test_category_from_another_plan_is_refused(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        account = make_account(db)
+        foreign_cat = make_category(db, make_group(db, TEST_PLAN_ID_2), TEST_PLAN_ID_2)
+
+        resp = client.post(
+            f"{PLAN_URL}/transactions/manual",
+            json={
+                "account_id": account,
+                "date": "2026-05-10T12:00:00Z",
+                "amount": 5_000,
+                "narration": "Market",
+                "type": "debit",
+                "category_id": foreign_cat,
+            },
+        )
+        assert resp.status_code == 422
+
+    def test_manual_transaction_records_who_added_it(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db)
+        cid = make_category(db, make_group(db))
+
+        resp = client.post(
+            f"{PLAN_URL}/transactions/manual",
+            json={
+                "account_id": account,
+                "date": "2026-05-10T12:00:00Z",
+                "amount": 5_000,
+                "narration": "Market",
+                "type": "debit",
+                "category_id": cid,
+            },
+        )
+
+        assert resp.status_code == 201
+        assert resp.json()["created_by"] == TEST_USER_ID
+        tx = db.get(Transaction, resp.json()["id"])
+        assert tx.plan_id == TEST_PLAN_ID
+
+
+class TestDeletePlan:
+    def test_deletes_everything_in_the_plan_and_nothing_else(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        account = make_account(db)
+        cid = make_category(db, make_group(db))
+        other = make_category(db, make_group(db), name="Rent")
+        make_budget_month(db, TEST_PLAN_ID, cid, "2026-05", assigned=10_000)
+        tx_id = make_transaction(db, TEST_PLAN_ID, account, category_id=cid)
+        split_tx = make_transaction(db, TEST_PLAN_ID, account, amount=-4_000)
+        db.add_all(
+            [
+                TransactionSplit(transaction_id=split_tx, category_id=cid, amount=1_000),
+                TransactionSplit(transaction_id=split_tx, category_id=other, amount=3_000),
+                RecurringRule(
+                    plan_id=TEST_PLAN_ID,
+                    frequency="monthly",
+                    interval=1,
+                    next_due=date(2027, 1, 1),
+                    template={"account_id": account, "amount": -1, "type": "debit"},
+                ),
+                Nudge(user_id=TEST_USER_ID, trigger_type="x", message="m", category_id=cid),
+            ]
+        )
+        db.commit()
+        kept_account = make_account(db, TEST_PLAN_ID_2)
+
+        assert client.delete(PLAN_URL).status_code == 204
+
+        db.expire_all()
+        assert db.get(Plan, TEST_PLAN_ID) is None
+        assert db.get(Transaction, tx_id) is None
+        assert db.query(Category).filter(Category.plan_id == TEST_PLAN_ID).count() == 0
+        assert db.query(BudgetMonth).filter(BudgetMonth.plan_id == TEST_PLAN_ID).count() == 0
+        assert db.query(RecurringRule).filter(RecurringRule.plan_id == TEST_PLAN_ID).count() == 0
+        # The user's nudge survives, without the deleted category.
+        nudge = db.query(Nudge).filter(Nudge.user_id == TEST_USER_ID).one()
+        assert nudge.category_id is None
+        # Another plan is untouched.
+        assert client.get("/plans").json() == []
+        from app.models.bank_account import BankAccount
+
+        assert db.get(BankAccount, kept_account) is not None
+
+
+class TestWorkArrivingPerUser:
+    def test_member_plan_ids(self, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+
+        ids = {pid for (pid,) in db.execute(member_plan_ids(TEST_USER_ID)).all()}
+        assert ids == {TEST_PLAN_ID, TEST_PLAN_ID_2}
+
+    def test_bank_alert_finds_an_account_in_any_of_the_users_plans(self, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        account = make_account(db, TEST_PLAN_ID_2, bank_slug="gtbank")
+
+        assert find_account_by_last4(db, TEST_USER_ID, "gtbank", "0000") is None
+
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+        found = find_account_by_last4(db, TEST_USER_ID, "gtbank", "0000")
+        assert found is not None and found.id == account
+
+    def test_notify_plan_reaches_every_member(self, db: Session, _mock_redis):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID, TEST_USER_ID_2)
+
+        notify_plan(db, TEST_PLAN_ID, ["budget"])
+
+        published = {
+            call.args[0]: json.loads(call.args[1]) for call in _mock_redis.publish.call_args_list
+        }
+        assert set(published) == {f"user:{TEST_USER_ID}:events", f"user:{TEST_USER_ID_2}:events"}
+        assert all(
+            m == {"type": "invalidate", "keys": ["budget"], "plan_id": TEST_PLAN_ID}
+            for m in published.values()
+        )
+
+
+def test_create_plan_service_makes_the_creator_owner(db: Session):
+    make_user(db)
+    plan = create_plan(db, TEST_USER_ID, "Side hustle")
+    db.commit()
+
+    member = db.query(PlanMember).filter(PlanMember.plan_id == plan.id).one()
+    assert (member.user_id, member.role) == (TEST_USER_ID, PlanRole.owner)
+    assert plan.created_by == TEST_USER_ID
+    assert plan.created_at <= datetime.now(UTC)

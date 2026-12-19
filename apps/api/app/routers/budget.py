@@ -33,7 +33,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, get_current_plan
 from app.models.category import Category, CategoryGroup
 from app.models.target import CategoryTarget
 from app.schemas.budget import (
@@ -100,8 +100,8 @@ def _category_response(
     )
 
 
-def _get_category_or_404(db: Session, category_id: str, user_id: str) -> Category:
-    cat = db.query(Category).filter(Category.id == category_id, Category.user_id == user_id).first()
+def _get_category_or_404(db: Session, category_id: str, plan_id: str) -> Category:
+    cat = db.query(Category).filter(Category.id == category_id, Category.plan_id == plan_id).first()
     if cat is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Category {category_id} not found"
@@ -115,7 +115,7 @@ def _get_category_or_404(db: Session, category_id: str, user_id: str) -> Categor
 @router.get("", response_model=BudgetResponse)
 def get_budget(
     month: str = Depends(_month_param),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetResponse:
     """
@@ -123,18 +123,18 @@ def get_budget(
     assigned / activity / available / required_this_month, plus Ready to Assign.
     """
     today = date.today()
-    user_id = str(current_user.id)
+    plan_id = plan.id
     m = parse_month(month)
-    ledger = Ledger.load(db, user_id)
+    ledger = Ledger.load(db, plan_id)
 
     groups = (
         db.query(CategoryGroup)
-        .filter(CategoryGroup.user_id == user_id)
+        .filter(CategoryGroup.plan_id == plan_id)
         .order_by(CategoryGroup.sort_order)
         .all()
     )
     cats = (
-        db.query(Category).filter(Category.user_id == user_id).order_by(Category.sort_order).all()
+        db.query(Category).filter(Category.plan_id == plan_id).order_by(Category.sort_order).all()
     )
     targets = _targets_by_category(db, [str(c.id) for c in cats])
     cats_by_group: dict[str, list[Category]] = {}
@@ -168,18 +168,18 @@ def set_assignment(
     category_id: uuid.UUID,
     body: AssignRequest,
     month: str = Depends(_month_param),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetCategoryResponse:
     """Set (replace) the assigned amount for a category in a month."""
-    user_id = str(current_user.id)
+    plan_id = plan.id
     m = parse_month(month)
-    cat = _get_category_or_404(db, str(category_id), user_id)
+    cat = _get_category_or_404(db, str(category_id), plan_id)
 
-    assignment_row(db, user_id, str(category_id), m).assigned = body.assigned
+    assignment_row(db, plan_id, str(category_id), m).assigned = body.assigned
     db.commit()
 
-    ledger = Ledger.load(db, user_id)
+    ledger = Ledger.load(db, plan_id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
     return _category_response(cat, ledger.category(str(category_id), m), target, date.today())
 
@@ -190,7 +190,7 @@ def set_assignment(
 @router.post("/move", response_model=dict)
 def move_money(
     body: MoveMoneyRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> dict:
     """
@@ -198,7 +198,7 @@ def move_money(
     decrements Assigned on the source and increments it on the destination.
     The source must have at least ``amount`` Available.
     """
-    user_id = str(current_user.id)
+    plan_id = plan.id
 
     if str(body.from_category_id) == str(body.to_category_id):
         raise HTTPException(
@@ -213,9 +213,9 @@ def move_money(
         )
 
     for cat_id in (body.from_category_id, body.to_category_id):
-        _get_category_or_404(db, str(cat_id), user_id)
+        _get_category_or_404(db, str(cat_id), plan_id)
 
-    from_available = Ledger.load(db, user_id).category(str(body.from_category_id), m).available
+    from_available = Ledger.load(db, plan_id).category(str(body.from_category_id), m).available
     if from_available < body.amount:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -225,8 +225,8 @@ def move_money(
             ),
         )
 
-    assignment_row(db, user_id, str(body.from_category_id), m).assigned -= body.amount
-    assignment_row(db, user_id, str(body.to_category_id), m).assigned += body.amount
+    assignment_row(db, plan_id, str(body.from_category_id), m).assigned -= body.amount
+    assignment_row(db, plan_id, str(body.to_category_id), m).assigned += body.amount
     db.commit()
 
     return {
@@ -243,11 +243,11 @@ def move_money(
 @router.get("/tbb", response_model=TBBResponse)
 def get_tbb(
     month: str = Depends(_month_param),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> TBBResponse:
     """Ready to Assign for a month."""
-    ledger = Ledger.load(db, str(current_user.id))
+    ledger = Ledger.load(db, plan.id)
     return TBBResponse(month=month, tbb=ledger.ready_to_assign(parse_month(month)))
 
 
@@ -255,14 +255,14 @@ def get_tbb(
 
 
 def _underfunded(
-    db: Session, user_id: str, m: date, ledger: Ledger, today: date
+    db: Session, plan_id: str, m: date, ledger: Ledger, today: date
 ) -> list[tuple[Category, CategoryTarget, int, int, int]]:
     """Visible categories with a target whose Available is short of it.
 
     Returns (category, target, available, required_this_month, shortfall).
     """
     cats = (
-        db.query(Category).filter(Category.user_id == user_id, Category.is_hidden.is_(False)).all()
+        db.query(Category).filter(Category.plan_id == plan_id, Category.is_hidden.is_(False)).all()
     )
     targets = _targets_by_category(db, [str(c.id) for c in cats])
     result = []
@@ -283,12 +283,12 @@ def _underfunded(
 @router.get("/underfunded", response_model=list[UnderfundedCategoryResponse])
 def list_underfunded(
     month: str = Depends(_month_param),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> list[UnderfundedCategoryResponse]:
     """Return categories where available < required_this_month."""
-    user_id = str(current_user.id)
-    ledger = Ledger.load(db, user_id)
+    plan_id = plan.id
+    ledger = Ledger.load(db, plan_id)
     return [
         UnderfundedCategoryResponse(
             id=uuid.UUID(cat.id),
@@ -298,7 +298,7 @@ def list_underfunded(
             shortfall=shortfall,
         )
         for cat, _, available, req, shortfall in _underfunded(
-            db, user_id, parse_month(month), ledger, date.today()
+            db, plan_id, parse_month(month), ledger, date.today()
         )
     ]
 
@@ -313,7 +313,7 @@ def auto_assign(
         description="Assignment strategy to apply",
     ),
     month: str = Depends(_month_param),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> AutoAssignResponse:
     """
@@ -333,10 +333,10 @@ def auto_assign(
 
     Historical strategies do **not** clamp to Ready to Assign, which may go negative.
     """
-    user_id = str(current_user.id)
+    plan_id = plan.id
     today = date.today()
     m = parse_month(month)
-    ledger = Ledger.load(db, user_id)
+    ledger = Ledger.load(db, plan_id)
 
     assignments_made = 0
     total_assigned = 0  # kobo — net delta
@@ -353,7 +353,7 @@ def auto_assign(
                 still_underfunded=[],
             )
 
-        candidates = _underfunded(db, user_id, m, ledger, today)
+        candidates = _underfunded(db, plan_id, m, ledger, today)
 
         # Priority: dated yearly/custom targets (closest deadline first), then
         # monthly set-aside, monthly refill / balance, weekly, everything else.
@@ -382,7 +382,7 @@ def auto_assign(
                 still_underfunded.append(uuid.UUID(cat.id))
                 continue
             to_assign = min(shortfall, rta)
-            assignment_row(db, user_id, str(cat.id), m).assigned += to_assign
+            assignment_row(db, plan_id, str(cat.id), m).assigned += to_assign
             rta -= to_assign
             total_assigned += to_assign
             assignments_made += 1
@@ -394,7 +394,7 @@ def auto_assign(
         hist_months = [prev1, _prev_month(prev1), _prev_month(_prev_month(prev1))]
         cats = (
             db.query(Category)
-            .filter(Category.user_id == user_id, Category.is_hidden.is_(False))
+            .filter(Category.plan_id == plan_id, Category.is_hidden.is_(False))
             .all()
         )
 
@@ -420,7 +420,7 @@ def auto_assign(
             old_assigned = ledger.category(cid, m).assigned
             if proposed == old_assigned:
                 continue
-            assignment_row(db, user_id, cid, m).assigned = proposed
+            assignment_row(db, plan_id, cid, m).assigned = proposed
             total_assigned += proposed - old_assigned
             assignments_made += 1
 

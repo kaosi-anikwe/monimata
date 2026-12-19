@@ -50,14 +50,15 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
     """
     from app.services.categorization import categorize_transaction
     from app.services.nudge_engine import evaluate_transaction_nudges
-    from app.ws_manager import notify_user
+    from app.ws_manager import notify_plan
 
     db = SessionLocal()
     try:
         from app.models.transaction import Transaction
 
-        user_ids: set[str] = set()
-        unresolved_by_user: dict[str, list[str]] = {}
+        plan_ids: set[str] = set()
+        # (user whose AI key to use, plan) → transactions Tiers 1-3 left uncategorised
+        unresolved: dict[tuple[str, str], list[str]] = {}
         for tx_id in transaction_ids:
             tx = db.get(Transaction, tx_id)
             if tx and tx.category_id is None:
@@ -70,18 +71,21 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
                     except Exception:
                         logger.exception("evaluate_transaction_nudges failed for tx=%s", tx_id)
                 else:
-                    # Tier 1-3 all failed — queue for LLM fallback.
-                    unresolved_by_user.setdefault(str(tx.user_id), []).append(tx_id)
+                    # Tier 1-3 all failed — queue for the LLM fallback, with the
+                    # AI key of the member the transaction came from.
+                    if tx.created_by:
+                        key = (str(tx.created_by), str(tx.plan_id))
+                        unresolved.setdefault(key, []).append(tx_id)
             if tx:
-                user_ids.add(str(tx.user_id))
+                plan_ids.add(str(tx.plan_id))
         db.commit()
 
-        # Enqueue LLM batch per user for any transactions still uncategorised.
-        for uid, ids in unresolved_by_user.items():
-            cast(CeleryTask, run_llm_categorization).delay(uid, ids)
+        # One LLM batch per (user, plan): categories are the plan's own.
+        for (uid, pid), ids in unresolved.items():
+            cast(CeleryTask, run_llm_categorization).delay(uid, pid, ids)
 
-        for uid in user_ids:
-            notify_user(uid, ["transactions", "nudges"])
+        for pid in plan_ids:
+            notify_plan(db, pid, ["transactions", "nudges"])
     except Exception:
         db.rollback()
         logger.exception("categorize_transactions failed")
@@ -186,9 +190,12 @@ def deliver_queued_nudges() -> None:
     max_retries=3,
 )
 def run_llm_categorization(
-    self, user_id: str, tx_ids: list[str], notify_on_completion: bool = False
+    self, user_id: str, plan_id: str, tx_ids: list[str], notify_on_completion: bool = False
 ) -> None:  # type: ignore[misc]
-    """Batch-categorise transactions using the user's BYOK LLM credential.
+    """Batch-categorise one plan's transactions using a member's BYOK LLM credential.
+
+    The transactions must belong to ``plan_id`` and the user must be a member
+    of it; categories come from that plan.
 
     Called by categorize_transactions after Tiers 1-3 leave transactions
     uncategorised.  Errors are handled per-status:
@@ -206,6 +213,7 @@ def run_llm_categorization(
     from app.models.user_ai_usage_log import UserAiUsageLog
     from app.services.llm import LlmHttpError, call_llm
     from app.services.nudge_engine import create_nudge
+    from app.services.plans import member_plan_ids
 
     db = SessionLocal()
     try:
@@ -231,7 +239,8 @@ def run_llm_categorization(
             db.query(Transaction)
             .filter(
                 Transaction.id.in_(tx_ids),
-                Transaction.user_id == user_id,
+                Transaction.plan_id == plan_id,
+                Transaction.plan_id.in_(member_plan_ids(user_id)),
                 Transaction.category_id.is_(None),
             )
             .all()
@@ -239,9 +248,9 @@ def run_llm_categorization(
         if not txs:
             return
 
-        # Load the user's visible categories.
+        # Load the plan's visible categories.
         categories = (
-            db.query(Category).filter(Category.user_id == user_id, ~Category.is_hidden).all()
+            db.query(Category).filter(Category.plan_id == plan_id, ~Category.is_hidden).all()
         )
         category_names = [c.name for c in categories]
         category_by_name = {c.name.lower(): c for c in categories}
@@ -353,7 +362,7 @@ def run_llm_categorization(
         # Success nudge for manual triggers.
         if notify_on_completion:
             from app.models.user import User
-            from app.ws_manager import notify_user
+            from app.ws_manager import notify_plan, notify_user
 
             user_obj = db.get(User, user_id)
             if user_obj:
@@ -380,7 +389,8 @@ def run_llm_categorization(
                     },
                 )
                 db.commit()
-                notify_user(user_id, ["transactions", "nudges"])
+                notify_user(user_id, ["nudges"])
+                notify_plan(db, plan_id, ["transactions"])
     except Exception as exc:
         from celery.exceptions import Retry
 
@@ -491,7 +501,7 @@ def process_bank_statement(
         parse_statement,
     )
     from app.services.nudge_engine import send_statement_failed_push, send_statement_processed_push
-    from app.ws_manager import notify_user
+    from app.ws_manager import notify_plan
 
     bank_display = bank_slug.replace("_", " ").title()
 
@@ -598,7 +608,8 @@ def process_bank_statement(
 
             # Case 3: new transaction
             tx = Transaction(
-                user_id=user_id,
+                plan_id=account.plan_id,
+                created_by=user_id,
                 account_id=account_id,
                 date=tx_date,
                 amount=signed_amount,
@@ -711,7 +722,7 @@ def process_bank_statement(
                 if reconciliation_amount != 0:
                     db.add(
                         Transaction(
-                            user_id=user_id,
+                            plan_id=account.plan_id,
                             account_id=account_id,
                             date=closing_date,
                             amount=reconciliation_amount,
@@ -764,7 +775,7 @@ def process_bank_statement(
             if anchor_for_sb and closing_balance and closing_balance > 0:
                 db.add(
                     Transaction(
-                        user_id=user_id,
+                        plan_id=account.plan_id,
                         account_id=account_id,
                         date=anchor_for_sb.date,
                         amount=closing_balance,
@@ -832,7 +843,7 @@ def process_bank_statement(
                     "process_bank_statement: failed to enqueue categorize_transactions"
                 )
 
-        notify_user(user_id, ["transactions", "budget", "accounts"])
+        notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
         send_statement_processed_push(
             db,
             user=user,
@@ -861,6 +872,7 @@ def process_receipt(
     self,
     image_b64: str,
     user_id: str,
+    plan_id: str,
 ) -> None:
     """Identify the bank and account from a receipt image, then upsert the transaction.
 
@@ -870,6 +882,8 @@ def process_receipt(
         Base64-encoded raw image bytes (JPEG / PNG / WebP).
     user_id:
         UUID string of the ``User`` who uploaded the receipt.
+    plan_id:
+        The plan it was uploaded in; only that plan's accounts are matched.
 
     Flow
     ----
@@ -901,7 +915,7 @@ def process_receipt(
         send_receipt_failed_push,
         send_receipt_processed_push,
     )
-    from app.ws_manager import notify_user
+    from app.ws_manager import notify_plan
 
     db = SessionLocal()
     try:
@@ -943,7 +957,7 @@ def process_receipt(
         candidates = (
             db.query(BankAccount)
             .filter(
-                BankAccount.user_id == user_id,
+                BankAccount.plan_id == plan_id,
                 BankAccount.bank_slug == bank_slug,
                 BankAccount.deleted_at.is_(None),
             )
@@ -1039,7 +1053,8 @@ def process_receipt(
         from app.services.categorization import clean_narration
 
         tx = Transaction(
-            user_id=user_id,
+            plan_id=plan_id,
+            created_by=user_id,
             account_id=account_id,
             date=tx_date,
             amount=signed_amount,
@@ -1079,7 +1094,7 @@ def process_receipt(
         except Exception:
             logger.exception("process_receipt: failed to enqueue categorize_transactions")
 
-        notify_user(user_id, ["transactions", "budget", "accounts"])
+        notify_plan(db, plan_id, ["transactions", "budget", "accounts"])
         send_receipt_processed_push(
             db,
             user=user,

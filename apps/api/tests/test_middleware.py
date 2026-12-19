@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import make_user
+from tests.conftest import PLAN_URL, make_user
 
 
 class TestMinAppVersionMiddleware:
@@ -17,6 +17,6 @@ class TestMinAppVersionMiddleware:
     def test_no_enforcement_when_disabled(self, client: TestClient, db: Session):
         """When MIN_APP_VERSION is empty, no enforcement happens."""
         make_user(db)
-        resp = client.get("/accounts")
+        resp = client.get(f"{PLAN_URL}/accounts")
         # Should succeed without X-App-Version header
         assert resp.status_code == 200

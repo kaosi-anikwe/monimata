@@ -51,7 +51,7 @@ class Nudge(Base):
         JSONB, nullable=True, default=dict
     )  # structured payload for the detail view — schema varies by trigger_type
     category_id: Mapped[str | None] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("categories.id"), nullable=True
+        UUID(as_uuid=False), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True
     )
     rule_id: Mapped[str | None] = mapped_column(
         UUID(as_uuid=False), ForeignKey("nudge_rules.id", ondelete="SET NULL"), nullable=True

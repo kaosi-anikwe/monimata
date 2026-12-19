@@ -96,7 +96,7 @@ def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
         amount = int(tmpl["amount"])
         db.add(
             Transaction(
-                user_id=rule.user_id,
+                plan_id=rule.plan_id,
                 account_id=tmpl["account_id"],
                 date=datetime.combine(due, time(), tzinfo=UTC),
                 amount=amount,

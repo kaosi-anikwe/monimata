@@ -7,10 +7,10 @@ import uuid
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import TEST_USER_ID, make_account, make_user
+from tests.conftest import PLAN_URL, TEST_PLAN_ID, make_account, make_user
 
 
-def _make_recurring_rule(db: Session, user_id: str, account_id: str, **kwargs) -> str:
+def _make_recurring_rule(db: Session, plan_id: str, account_id: str, **kwargs) -> str:
     from datetime import date
 
     from app.models.recurring_rule import RecurringRule
@@ -24,7 +24,7 @@ def _make_recurring_rule(db: Session, user_id: str, account_id: str, **kwargs) -
     }
     rule = RecurringRule(
         id=rule_id,
-        user_id=user_id,
+        plan_id=plan_id,
         frequency=kwargs.get("frequency", "monthly"),
         interval=kwargs.get("interval", 1),
         next_due=kwargs.get("next_due", date(2026, 6, 1)),
@@ -39,15 +39,15 @@ def _make_recurring_rule(db: Session, user_id: str, account_id: str, **kwargs) -
 class TestListRecurringRules:
     def test_empty(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/recurring-rules")
+        resp = client.get(f"{PLAN_URL}/recurring-rules")
         assert resp.status_code == 200
         assert resp.json() == []
 
     def test_returns_rules(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        _make_recurring_rule(db, TEST_USER_ID, acct_id)
-        resp = client.get("/recurring-rules")
+        _make_recurring_rule(db, TEST_PLAN_ID, acct_id)
+        resp = client.get(f"{PLAN_URL}/recurring-rules")
         assert resp.status_code == 200
         assert len(resp.json()) == 1
 
@@ -56,14 +56,14 @@ class TestGetRecurringRule:
     def test_get_existing(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        rule_id = _make_recurring_rule(db, TEST_USER_ID, acct_id)
-        resp = client.get(f"/recurring-rules/{rule_id}")
+        rule_id = _make_recurring_rule(db, TEST_PLAN_ID, acct_id)
+        resp = client.get(f"{PLAN_URL}/recurring-rules/{rule_id}")
         assert resp.status_code == 200
         assert resp.json()["id"] == rule_id
 
     def test_get_not_found(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get(f"/recurring-rules/{uuid.uuid4()}")
+        resp = client.get(f"{PLAN_URL}/recurring-rules/{uuid.uuid4()}")
         assert resp.status_code == 404
 
 
@@ -72,7 +72,7 @@ class TestCreateRecurringRule:
         make_user(db)
         acct_id = make_account(db)
         resp = client.post(
-            "/recurring-rules",
+            f"{PLAN_URL}/recurring-rules",
             json={
                 "frequency": "monthly",
                 "interval": 1,
@@ -93,7 +93,7 @@ class TestCreateRecurringRule:
         make_user(db)
         acct_id = make_account(db)
         resp = client.post(
-            "/recurring-rules",
+            f"{PLAN_URL}/recurring-rules",
             json={
                 "frequency": "monthly",
                 "interval": 0,
@@ -113,9 +113,9 @@ class TestUpdateRecurringRule:
     def test_deactivate_rule(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        rule_id = _make_recurring_rule(db, TEST_USER_ID, acct_id)
+        rule_id = _make_recurring_rule(db, TEST_PLAN_ID, acct_id)
         resp = client.patch(
-            f"/recurring-rules/{rule_id}",
+            f"{PLAN_URL}/recurring-rules/{rule_id}",
             json={"is_active": False},
         )
         assert resp.status_code == 200
@@ -126,11 +126,11 @@ class TestDeleteRecurringRule:
     def test_delete_rule(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)
-        rule_id = _make_recurring_rule(db, TEST_USER_ID, acct_id)
-        resp = client.delete(f"/recurring-rules/{rule_id}")
+        rule_id = _make_recurring_rule(db, TEST_PLAN_ID, acct_id)
+        resp = client.delete(f"{PLAN_URL}/recurring-rules/{rule_id}")
         assert resp.status_code == 204
 
     def test_delete_not_found(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.delete(f"/recurring-rules/{uuid.uuid4()}")
+        resp = client.delete(f"{PLAN_URL}/recurring-rules/{uuid.uuid4()}")
         assert resp.status_code == 404

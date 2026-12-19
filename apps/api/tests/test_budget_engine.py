@@ -15,7 +15,9 @@ from sqlalchemy.orm import Session
 from app.models.transaction import Transaction, TransactionSplit
 from app.services.budget_engine import Ledger, month_of
 from tests.conftest import (
-    TEST_USER_ID,
+    PLAN_URL,
+    TEST_PLAN_ID,
+    TEST_PLAN_ID_2,
     TEST_USER_ID_2,
     make_account,
     make_budget_month,
@@ -41,13 +43,13 @@ def _setup(db: Session) -> tuple[str, str, str]:
 
 
 def _income(db: Session, account_id: str, amount: int, month: date) -> None:
-    make_transaction(db, TEST_USER_ID, account_id, amount=amount, tx_type="credit", date=_on(month))
+    make_transaction(db, TEST_PLAN_ID, account_id, amount=amount, tx_type="credit", date=_on(month))
 
 
 def _spend(db: Session, account_id: str, category_id: str, amount: int, month: date, **kw) -> str:
     return make_transaction(
         db,
-        TEST_USER_ID,
+        TEST_PLAN_ID,
         account_id,
         amount=-amount,
         category_id=category_id,
@@ -57,7 +59,7 @@ def _spend(db: Session, account_id: str, category_id: str, amount: int, month: d
 
 
 def _ledger(db: Session, today: date = APR) -> Ledger:
-    return Ledger.load(db, TEST_USER_ID, today=today)
+    return Ledger.load(db, TEST_PLAN_ID, today=today)
 
 
 class TestActivity:
@@ -71,13 +73,13 @@ class TestActivity:
         assert ledger.category(food, JAN).activity == -5_000
         assert ledger.category(food, FEB).activity == -9_000
 
-    def test_ignores_statement_imports_and_other_users(self, db: Session):
+    def test_ignores_statement_imports_and_other_plans(self, db: Session):
         account, food, _ = _setup(db)
         _spend(db, account, food, 3_000, JAN, source="statement")
         make_user(db, TEST_USER_ID_2)
-        other_account = make_account(db, TEST_USER_ID_2)
+        other_account = make_account(db, TEST_PLAN_ID_2)
         make_transaction(
-            db, TEST_USER_ID_2, other_account, amount=-7_000, category_id=food, date=_on(JAN)
+            db, TEST_PLAN_ID_2, other_account, amount=-7_000, category_id=food, date=_on(JAN)
         )
 
         assert _ledger(db).category(food, JAN).activity == 0
@@ -105,7 +107,7 @@ class TestActivity:
 class TestAvailable:
     def test_positive_balance_carries_into_later_months(self, db: Session):
         account, food, _ = _setup(db)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=10_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=10_000)
         _spend(db, account, food, 4_000, JAN)
 
         ledger = _ledger(db)
@@ -116,7 +118,7 @@ class TestAvailable:
 
     def test_overspending_does_not_carry_into_the_category(self, db: Session):
         account, food, _ = _setup(db)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=5_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=5_000)
         _spend(db, account, food, 8_000, JAN)
 
         ledger = _ledger(db)
@@ -125,7 +127,7 @@ class TestAvailable:
 
     def test_backdated_spending_updates_later_months_at_once(self, db: Session):
         account, food, _ = _setup(db)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=10_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=10_000)
         assert _ledger(db).category(food, MAR).carried_over == 10_000
 
         _spend(db, account, food, 4_000, JAN)
@@ -142,22 +144,22 @@ class TestReadyToAssign:
     def test_income_minus_assigned(self, db: Session):
         account, food, rent = _setup(db)
         _income(db, account, 100_000, JAN)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=30_000)
-        make_budget_month(db, TEST_USER_ID, rent, "2026-01", assigned=50_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=30_000)
+        make_budget_month(db, TEST_PLAN_ID, rent, "2026-01", assigned=50_000)
 
         assert _ledger(db, today=JAN).ready_to_assign(JAN) == 20_000
 
     def test_future_assignments_count_now(self, db: Session):
         account, food, _ = _setup(db)
         _income(db, account, 100_000, JAN)
-        make_budget_month(db, TEST_USER_ID, food, "2026-03", assigned=40_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-03", assigned=40_000)
 
         assert _ledger(db, today=JAN).ready_to_assign(JAN) == 60_000
 
     def test_overspending_comes_out_the_following_month(self, db: Session):
         account, food, _ = _setup(db)
         _income(db, account, 100_000, JAN)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=100_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=100_000)
         _spend(db, account, food, 120_000, JAN)
 
         ledger = _ledger(db, today=FEB)
@@ -167,7 +169,7 @@ class TestReadyToAssign:
     def test_negative_carries_forward(self, db: Session):
         account, food, _ = _setup(db)
         _income(db, account, 10_000, JAN)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=25_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=25_000)
 
         # Over-assigning is not forgiven when the month changes.
         assert _ledger(db, today=MAR).ready_to_assign(MAR) == -15_000
@@ -182,7 +184,7 @@ class TestReadyToAssign:
         account, _, _ = _setup(db)
         make_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             account,
             amount=80_000,
             tx_type="credit",
@@ -194,7 +196,7 @@ class TestReadyToAssign:
     def test_past_month_sees_income_received_since(self, db: Session):
         account, food, _ = _setup(db)
         _income(db, account, 40_000, MAR)
-        make_budget_month(db, TEST_USER_ID, food, "2026-03", assigned=40_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-03", assigned=40_000)
 
         # Viewing January in April: March income and assignment both count.
         assert _ledger(db, today=APR).ready_to_assign(JAN) == 0
@@ -220,7 +222,7 @@ def test_month_of_uses_utc():
 
 
 def _food_activity(client: TestClient, food: str, month: str = "2026-01") -> int:
-    data = client.get(f"/budget?month={month}").json()
+    data = client.get(f"{PLAN_URL}/budget?month={month}").json()
     return next(c for g in data["groups"] for c in g["categories"] if c["id"] == food)["activity"]
 
 
@@ -228,7 +230,7 @@ class TestRoutesCountOnce:
     def test_manual_transaction(self, client: TestClient, db: Session):
         account, food, _ = _setup(db)
         resp = client.post(
-            "/transactions/manual",
+            f"{PLAN_URL}/transactions/manual",
             json={
                 "account_id": account,
                 "date": "2026-01-10T12:00:00Z",
@@ -245,14 +247,14 @@ class TestRoutesCountOnce:
         account, food, rent = _setup(db)
         tx_id = _spend(db, account, food, 5_000, JAN)
 
-        client.patch(f"/transactions/{tx_id}", json={"amount": 7_000})
+        client.patch(f"{PLAN_URL}/transactions/{tx_id}", json={"amount": 7_000})
         assert _food_activity(client, food) == -7_000
 
-        client.patch(f"/transactions/{tx_id}", json={"date": "2026-02-03T12:00:00Z"})
+        client.patch(f"{PLAN_URL}/transactions/{tx_id}", json={"date": "2026-02-03T12:00:00Z"})
         assert _food_activity(client, food) == 0
         assert _food_activity(client, food, "2026-02") == -7_000
 
-        client.patch(f"/transactions/{tx_id}", json={"category_id": rent})
+        client.patch(f"{PLAN_URL}/transactions/{tx_id}", json={"category_id": rent})
         assert _food_activity(client, food, "2026-02") == 0
         assert _food_activity(client, rent, "2026-02") == -7_000
 
@@ -260,7 +262,9 @@ class TestRoutesCountOnce:
         account, food, _ = _setup(db)
         tx_id = _spend(db, account, None, 5_000, JAN)  # type: ignore[arg-type]
 
-        resp = client.post(f"/transactions/{tx_id}/confirm-category", json={"category_id": food})
+        resp = client.post(
+            f"{PLAN_URL}/transactions/{tx_id}/confirm-category", json={"category_id": food}
+        )
         assert resp.status_code == 200
         assert _food_activity(client, food) == -5_000
 
@@ -269,7 +273,7 @@ class TestRoutesCountOnce:
         tx_id = _spend(db, account, food, 10_000, JAN)
 
         resp = client.post(
-            f"/transactions/{tx_id}/split",
+            f"{PLAN_URL}/transactions/{tx_id}/split",
             json={
                 "splits": [
                     {"category_id": food, "amount": 3_000},
@@ -281,24 +285,24 @@ class TestRoutesCountOnce:
         assert _food_activity(client, food) == -3_000
         assert _food_activity(client, rent) == -7_000
 
-        client.delete(f"/transactions/{tx_id}/split")
+        client.delete(f"{PLAN_URL}/transactions/{tx_id}/split")
         assert _food_activity(client, food) == 0
         assert _food_activity(client, rent) == 0
 
     def test_delete(self, client: TestClient, db: Session):
         account, food, _ = _setup(db)
         tx_id = _spend(db, account, food, 5_000, JAN)
-        assert client.delete(f"/transactions/{tx_id}").status_code == 204
+        assert client.delete(f"{PLAN_URL}/transactions/{tx_id}").status_code == 204
         assert _food_activity(client, food) == 0
 
 
 class TestBudgetRoutes:
     def test_assignment_returns_calculated_figures(self, client: TestClient, db: Session):
         account, food, _ = _setup(db)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=10_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=10_000)
         _spend(db, account, food, 4_000, FEB)
 
-        resp = client.patch(f"/budget/{food}?month=2026-02", json={"assigned": 1_000})
+        resp = client.patch(f"{PLAN_URL}/budget/{food}?month=2026-02", json={"assigned": 1_000})
 
         assert resp.status_code == 200
         body = resp.json()
@@ -311,21 +315,27 @@ class TestBudgetRoutes:
 
     def test_move_money_checks_available(self, client: TestClient, db: Session):
         account, food, rent = _setup(db)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=10_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=10_000)
         _spend(db, account, food, 8_000, JAN)
 
         move = {"from_category_id": food, "to_category_id": rent, "month": "2026-01"}
-        assert client.post("/budget/move", json={**move, "amount": 3_000}).status_code == 422
-        assert client.post("/budget/move", json={**move, "amount": 2_000}).status_code == 200
+        assert (
+            client.post(f"{PLAN_URL}/budget/move", json={**move, "amount": 3_000}).status_code
+            == 422
+        )
+        assert (
+            client.post(f"{PLAN_URL}/budget/move", json={**move, "amount": 2_000}).status_code
+            == 200
+        )
         assert _food_activity(client, food) == -8_000
 
     def test_ready_to_assign_route(self, client: TestClient, db: Session):
         account, food, _ = _setup(db)
         _income(db, account, 100_000, JAN)
-        make_budget_month(db, TEST_USER_ID, food, "2026-01", assigned=30_000)
+        make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=30_000)
 
-        assert client.get("/budget/tbb?month=2026-01").json()["tbb"] == 70_000
+        assert client.get(f"{PLAN_URL}/budget/tbb?month=2026-01").json()["tbb"] == 70_000
 
     def test_rejects_a_malformed_month(self, client: TestClient, db: Session):
         _setup(db)
-        assert client.get("/budget?month=2026-13").status_code == 422
+        assert client.get(f"{PLAN_URL}/budget?month=2026-13").status_code == 422

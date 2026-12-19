@@ -5,6 +5,32 @@
 
 
 export interface paths {
+  "/plans": {
+    /**
+     * List Plans
+     * @description Every plan the user belongs to, oldest first.
+     */
+    get: operations["list_plans_plans_get"];
+    /**
+     * Create
+     * @description Create a plan owned by the user, seeded with the default categories.
+     */
+    post: operations["create_plans_post"];
+  };
+  "/plans/{plan_id}": {
+    /** Get Plan */
+    get: operations["get_plan_plans__plan_id__get"];
+    /**
+     * Delete
+     * @description Delete the plan and everything in it, for every member. Owner only.
+     */
+    delete: operations["delete_plans__plan_id__delete"];
+    /**
+     * Rename Plan
+     * @description Rename the plan. Owner only.
+     */
+    patch: operations["rename_plan_plans__plan_id__patch"];
+  };
   "/accounts/supported-banks": {
     /**
      * Supported Banks
@@ -30,264 +56,6 @@ export interface paths {
      * containment (quoted keywords).
      */
     get: operations["gmail_filter_accounts_gmail_filter_get"];
-  };
-  "/accounts/manual": {
-    /**
-     * Add Manual Account
-     * @description Create a manual bank account.
-     *
-     * The alias field is the user-facing display name and is always editable.
-     * account_name mirrors alias on creation and can be updated independently.
-     */
-    post: operations["add_manual_account_accounts_manual_post"];
-  };
-  "/accounts": {
-    /** List Accounts */
-    get: operations["list_accounts_accounts_get"];
-  };
-  "/accounts/{account_id}/alias": {
-    /**
-     * Update Alias
-     * @description Update the display alias for any account (manual or linked).
-     */
-    patch: operations["update_alias_accounts__account_id__alias_patch"];
-  };
-  "/accounts/{account_id}/exclude-from-net-worth": {
-    /**
-     * Update Exclude From Net Worth
-     * @description Toggle whether this account is excluded from the net-worth calculation.
-     */
-    patch: operations["update_exclude_from_net_worth_accounts__account_id__exclude_from_net_worth_patch"];
-  };
-  "/accounts/{account_id}/balance": {
-    /**
-     * Update Manual Balance
-     * @description Update the balance of a manual account via an adjustment transaction.
-     *
-     * The delta between the current computed balance and the target is recorded
-     * as a credit (balance increase) or debit (balance decrease) transaction.
-     * This keeps TBB accurate and lets the user assign the adjustment to a
-     * category — particularly useful when updating from a zero balance.
-     */
-    patch: operations["update_manual_balance_accounts__account_id__balance_patch"];
-  };
-  "/accounts/{account_id}": {
-    /**
-     * Delete Account
-     * @description Soft-delete an account. Transaction history is preserved.
-     */
-    delete: operations["delete_account_accounts__account_id__delete"];
-  };
-  "/accounts/{account_id}/reconcile": {
-    /**
-     * Reconcile Account
-     * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
-     *
-     * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
-     * synthetic MONIMATA_RECONCILIATION transaction is inserted with
-     * category_id=None so the adjustment flows directly into (or out of) TBB.
-     */
-    post: operations["reconcile_account_accounts__account_id__reconcile_post"];
-  };
-  "/transactions": {
-    /** List Transactions */
-    get: operations["list_transactions_transactions_get"];
-  };
-  "/transactions/clusters": {
-    /**
-     * List Clusters
-     * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
-     *
-     * Use this during onboarding to present a card-stack of merchant groups so the
-     * user can categorise hundreds of transactions in a handful of taps.
-     */
-    get: operations["list_clusters_transactions_clusters_get"];
-  };
-  "/transactions/clusters/{cluster_key}": {
-    /**
-     * List Cluster Transactions
-     * @description Return paginated transactions belonging to a specific cluster.
-     *
-     * The server re-derives cluster membership by finding all unique
-     * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
-     * then returns matching uncategorised transactions.
-     */
-    get: operations["list_cluster_transactions_transactions_clusters__cluster_key__get"];
-  };
-  "/transactions/clusters/categorize": {
-    /**
-     * Categorize Cluster
-     * @description Batch-assign a category to every uncategorised transaction in a cluster.
-     *
-     * The server re-derives cluster membership by finding all unique
-     * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
-     * batch-updates the matching transactions and writes a UserCategoryRule.
-     */
-    post: operations["categorize_cluster_transactions_clusters_categorize_post"];
-  };
-  "/transactions/review-queue": {
-    /**
-     * Get Review Queue
-     * @description Return the next uncategorised transaction with top-3 category suggestions.
-     *
-     * Transactions are served oldest-first so the user works through history in
-     * chronological order.  Returns null when the queue is empty.
-     */
-    get: operations["get_review_queue_transactions_review_queue_get"];
-  };
-  "/transactions/{tx_id}": {
-    /** Get Transaction */
-    get: operations["get_transaction_transactions__tx_id__get"];
-    /**
-     * Delete Transaction
-     * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
-     */
-    delete: operations["delete_transaction_transactions__tx_id__delete"];
-    /**
-     * Patch Transaction
-     * @description Patch a transaction. All fields are editable by the owner. Budget
-     * figures follow from the saved transaction (app.services.budget_engine).
-     */
-    patch: operations["patch_transaction_transactions__tx_id__patch"];
-  };
-  "/transactions/{tx_id}/confirm-category": {
-    /**
-     * Confirm Category
-     * @description Confirm or override a category suggestion for a transaction.
-     *
-     * Upserts a UserCategoryRule so future transactions with the same
-     * cleaned_narration are categorised immediately at Tier 1.
-     */
-    post: operations["confirm_category_transactions__tx_id__confirm_category_post"];
-  };
-  "/transactions/{tx_id}/split": {
-    /**
-     * Split Transaction
-     * @description Replace this transaction's category assignment with 2+ split assignments.
-     * The split amounts must sum to ABS(transaction.amount).
-     */
-    post: operations["split_transaction_transactions__tx_id__split_post"];
-    /**
-     * Remove Split
-     * @description Remove all splits, reverting the transaction to uncategorized.
-     */
-    delete: operations["remove_split_transactions__tx_id__split_delete"];
-  };
-  "/transactions/manual": {
-    /**
-     * Create Manual Transaction
-     * @description Create a transaction entered manually by the user.
-     */
-    post: operations["create_manual_transaction_transactions_manual_post"];
-  };
-  "/budget": {
-    /**
-     * Get Budget
-     * @description Full budget view for a month: all groups → categories with carried over /
-     * assigned / activity / available / required_this_month, plus Ready to Assign.
-     */
-    get: operations["get_budget_budget_get"];
-  };
-  "/budget/{category_id}": {
-    /**
-     * Set Assignment
-     * @description Set (replace) the assigned amount for a category in a month.
-     */
-    patch: operations["set_assignment_budget__category_id__patch"];
-  };
-  "/budget/move": {
-    /**
-     * Move Money
-     * @description Move money from one category to another within the same month:
-     * decrements Assigned on the source and increments it on the destination.
-     * The source must have at least ``amount`` Available.
-     */
-    post: operations["move_money_budget_move_post"];
-  };
-  "/budget/tbb": {
-    /**
-     * Get Tbb
-     * @description Ready to Assign for a month.
-     */
-    get: operations["get_tbb_budget_tbb_get"];
-  };
-  "/budget/underfunded": {
-    /**
-     * List Underfunded
-     * @description Return categories where available < required_this_month.
-     */
-    get: operations["list_underfunded_budget_underfunded_get"];
-  };
-  "/budget/auto-assign": {
-    /**
-     * Auto Assign
-     * @description Bulk-assign categories for a month using one of five strategies:
-     *
-     * - **underfunded**          Fill categories behind their targets.
-     *                            Respects target-type priority order and stops
-     *                            when Ready to Assign reaches zero.
-     * - **assigned_last_month**  Mirror each category's assigned amount from
-     *                            the previous calendar month.
-     * - **spent_last_month**     Assign what was actually spent last month
-     *                            (net spending: the negative of Activity).
-     * - **avg_assigned**         3-month average of past assigned amounts
-     *                            (non-zero months only, ceiling-rounded).
-     * - **avg_spent**            3-month average of past net spending
-     *                            (months with spending only, ceiling-rounded).
-     *
-     * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
-     */
-    post: operations["auto_assign_budget_auto_assign_post"];
-  };
-  "/categories": {
-    /**
-     * List Categories
-     * @description Return all category groups with their nested categories.
-     */
-    get: operations["list_categories_categories_get"];
-    /** Create Category */
-    post: operations["create_category_categories_post"];
-  };
-  "/categories/{category_id}": {
-    /**
-     * Delete Category
-     * @description Delete a category if it has no transactions. Otherwise hide it.
-     */
-    delete: operations["delete_category_categories__category_id__delete"];
-    /** Update Category */
-    patch: operations["update_category_categories__category_id__patch"];
-  };
-  "/categories/{category_id}/sort": {
-    /** Sort Category */
-    patch: operations["sort_category_categories__category_id__sort_patch"];
-  };
-  "/categories/{category_id}/target": {
-    /** Get Target */
-    get: operations["get_target_categories__category_id__target_get"];
-    /** Upsert Target */
-    put: operations["upsert_target_categories__category_id__target_put"];
-    /** Delete Target */
-    delete: operations["delete_target_categories__category_id__target_delete"];
-  };
-  "/category-groups": {
-    /** List Groups */
-    get: operations["list_groups_category_groups_get"];
-    /** Create Group */
-    post: operations["create_group_category_groups_post"];
-  };
-  "/category-groups/{group_id}": {
-    /**
-     * Delete Group
-     * @description Delete a group only if it has no categories.
-     * If it has categories, archive it (is_hidden=True) instead.
-     */
-    delete: operations["delete_group_category_groups__group_id__delete"];
-    /** Update Group */
-    patch: operations["update_group_category_groups__group_id__patch"];
-  };
-  "/category-groups/{group_id}/sort": {
-    /** Sort Group */
-    patch: operations["sort_group_category_groups__group_id__sort_patch"];
   };
   "/nudges": {
     /**
@@ -344,88 +112,6 @@ export interface paths {
      */
     post: operations["register_device_nudges_register_device_post"];
   };
-  "/reports/monthly-summary": {
-    /**
-     * Monthly Summary
-     * @description High-level financial snapshot for a single month.
-     *
-     * Returns total income, expenses, net savings, savings rate,
-     * month-over-month comparison, and top spending categories.
-     */
-    get: operations["monthly_summary_reports_monthly_summary_get"];
-  };
-  "/reports/income-expense-trend": {
-    /**
-     * Income Expense Trend
-     * @description Monthly income and expense totals for the last N months.
-     * Suitable for bar/line charts.  Omit *months* to retrieve full history.
-     */
-    get: operations["income_expense_trend_reports_income_expense_trend_get"];
-  };
-  "/reports/spending-by-category": {
-    /**
-     * Spending By Category
-     * @description Full category-level spending breakdown for a month.
-     * Returns each category's total, percentage, count, and average.
-     */
-    get: operations["spending_by_category_reports_spending_by_category_get"];
-  };
-  "/reports/category-trend": {
-    /**
-     * Category Trend
-     * @description A single category's spending over the last N months.
-     * Useful for sparklines or detailed category views.  Omit *months* for full history.
-     */
-    get: operations["category_trend_reports_category_trend_get"];
-  };
-  "/reports/top-merchants": {
-    /**
-     * Top Merchants
-     * @description Top merchants by total spend in a month, grouped by cleaned narration.
-     */
-    get: operations["top_merchants_reports_top_merchants_get"];
-  };
-  "/reports/budget-performance": {
-    /**
-     * Budget Performance
-     * @description Budget vs. actual spending for each budgeted category in a month.
-     */
-    get: operations["budget_performance_reports_budget_performance_get"];
-  };
-  "/reports/cash-flow": {
-    /**
-     * Cash Flow
-     * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
-     */
-    get: operations["cash_flow_reports_cash_flow_get"];
-  };
-  "/reports/account-balances": {
-    /**
-     * Account Balances
-     * @description Current balances for all active accounts and total net worth.
-     */
-    get: operations["account_balances_reports_account_balances_get"];
-  };
-  "/reports/recurring-commitments": {
-    /**
-     * Recurring Commitments
-     * @description Active recurring rules with estimated monthly impact.
-     */
-    get: operations["recurring_commitments_reports_recurring_commitments_get"];
-  };
-  "/reports/age-of-money": {
-    /**
-     * Age Of Money
-     * @description Age of Money — estimates how many days old the money you spend today is.
-     *
-     * Calculated as: total cash balance ÷ average daily spending.
-     * A higher number means you're living on older money (more financial buffer).
-     *
-     * Also returns a trend comparing the current period against the prior
-     * equal-length period (positive = improving).
-     */
-    get: operations["age_of_money_reports_age_of_money_get"];
-  };
   "/content/posts": {
     /**
      * List Posts
@@ -450,58 +136,6 @@ export interface paths {
      */
     post: operations["bank_alert_webhook_webhooks_bank_alerts_post"];
   };
-  "/recurring-rules": {
-    /**
-     * List Rules
-     * @description Return all active recurring rules for the current user.
-     */
-    get: operations["list_rules_recurring_rules_get"];
-    /**
-     * Create Rule
-     * @description Create a recurring rule. Occurrences due today or earlier are created at once.
-     */
-    post: operations["create_rule_recurring_rules_post"];
-  };
-  "/recurring-rules/{rule_id}": {
-    /** Get Rule */
-    get: operations["get_rule_recurring_rules__rule_id__get"];
-    /**
-     * Delete Rule
-     * @description Hard-delete a recurring rule. Past transactions generated by this rule are preserved.
-     */
-    delete: operations["delete_rule_recurring_rules__rule_id__delete"];
-    /**
-     * Update Rule
-     * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
-     *
-     * Occurrences that fall due as a result (for example, resuming a paused rule)
-     * are created at once.
-     */
-    patch: operations["update_rule_recurring_rules__rule_id__patch"];
-  };
-  "/uploads/receipt": {
-    /**
-     * Upload Receipt
-     * @description Upload a transaction receipt image or PDF for background import.
-     *
-     * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-     * Returns ``{"status": "accepted"}`` immediately.
-     */
-    post: operations["upload_receipt_uploads_receipt_post"];
-  };
-  "/uploads/statement": {
-    /**
-     * Upload Statement
-     * @description Upload a bank statement PDF for background import.
-     *
-     * If *bank_slug* is provided the router routes directly to that bank's
-     * parser.  If omitted the bank is auto-detected from the PDF content.
-     *
-     * Accepted formats: PDF only (max 5 MB).
-     * Returns ``{"status": "accepted"}`` immediately.
-     */
-    post: operations["upload_statement_uploads_statement_post"];
-  };
   "/ai/credentials": {
     /** List Credentials */
     get: operations["list_credentials_ai_credentials_get"];
@@ -515,7 +149,8 @@ export interface paths {
   "/ai/categorize": {
     /**
      * Trigger Llm Categorization
-     * @description Manually trigger LLM categorisation for all uncategorised transactions.
+     * @description Manually trigger LLM categorisation for all uncategorised transactions
+     * in every plan the user belongs to, one batch per plan, with the user's key.
      *
      * Requires an active BYOK credential.  Returns 202 immediately; a push
      * notification is sent on completion (success or final failure).
@@ -532,6 +167,398 @@ export interface paths {
      * current-month / lifetime token volumes from ``UserAiUsageLog``.
      */
     get: operations["get_ai_usage_ai_usage_get"];
+  };
+  "/plans/{plan_id}/accounts/manual": {
+    /**
+     * Add Manual Account
+     * @description Create a manual bank account.
+     *
+     * The alias field is the user-facing display name and is always editable.
+     * account_name mirrors alias on creation and can be updated independently.
+     */
+    post: operations["add_manual_account_plans__plan_id__accounts_manual_post"];
+  };
+  "/plans/{plan_id}/accounts": {
+    /** List Accounts */
+    get: operations["list_accounts_plans__plan_id__accounts_get"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/alias": {
+    /**
+     * Update Alias
+     * @description Update the display alias for any account (manual or linked).
+     */
+    patch: operations["update_alias_plans__plan_id__accounts__account_id__alias_patch"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/exclude-from-net-worth": {
+    /**
+     * Update Exclude From Net Worth
+     * @description Toggle whether this account is excluded from the net-worth calculation.
+     */
+    patch: operations["update_exclude_from_net_worth_plans__plan_id__accounts__account_id__exclude_from_net_worth_patch"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/balance": {
+    /**
+     * Update Manual Balance
+     * @description Update the balance of a manual account via an adjustment transaction.
+     *
+     * The delta between the current computed balance and the target is recorded
+     * as a credit (balance increase) or debit (balance decrease) transaction.
+     * This keeps TBB accurate and lets the user assign the adjustment to a
+     * category — particularly useful when updating from a zero balance.
+     */
+    patch: operations["update_manual_balance_plans__plan_id__accounts__account_id__balance_patch"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}": {
+    /**
+     * Delete Account
+     * @description Soft-delete an account. Transaction history is preserved.
+     */
+    delete: operations["delete_account_plans__plan_id__accounts__account_id__delete"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/reconcile": {
+    /**
+     * Reconcile Account
+     * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
+     *
+     * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
+     * synthetic MONIMATA_RECONCILIATION transaction is inserted with
+     * category_id=None so the adjustment flows directly into (or out of) TBB.
+     */
+    post: operations["reconcile_account_plans__plan_id__accounts__account_id__reconcile_post"];
+  };
+  "/plans/{plan_id}/transactions": {
+    /** List Transactions */
+    get: operations["list_transactions_plans__plan_id__transactions_get"];
+  };
+  "/plans/{plan_id}/transactions/clusters": {
+    /**
+     * List Clusters
+     * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
+     *
+     * Use this during onboarding to present a card-stack of merchant groups so the
+     * user can categorise hundreds of transactions in a handful of taps.
+     */
+    get: operations["list_clusters_plans__plan_id__transactions_clusters_get"];
+  };
+  "/plans/{plan_id}/transactions/clusters/{cluster_key}": {
+    /**
+     * List Cluster Transactions
+     * @description Return paginated transactions belonging to a specific cluster.
+     *
+     * The server re-derives cluster membership by finding all unique
+     * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
+     * then returns matching uncategorised transactions.
+     */
+    get: operations["list_cluster_transactions_plans__plan_id__transactions_clusters__cluster_key__get"];
+  };
+  "/plans/{plan_id}/transactions/clusters/categorize": {
+    /**
+     * Categorize Cluster
+     * @description Batch-assign a category to every uncategorised transaction in a cluster.
+     *
+     * The server re-derives cluster membership by finding all unique
+     * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
+     * batch-updates the matching transactions and writes a UserCategoryRule.
+     */
+    post: operations["categorize_cluster_plans__plan_id__transactions_clusters_categorize_post"];
+  };
+  "/plans/{plan_id}/transactions/review-queue": {
+    /**
+     * Get Review Queue
+     * @description Return the next uncategorised transaction with top-3 category suggestions.
+     *
+     * Transactions are served oldest-first so the user works through history in
+     * chronological order.  Returns null when the queue is empty.
+     */
+    get: operations["get_review_queue_plans__plan_id__transactions_review_queue_get"];
+  };
+  "/plans/{plan_id}/transactions/{tx_id}": {
+    /** Get Transaction */
+    get: operations["get_transaction_plans__plan_id__transactions__tx_id__get"];
+    /**
+     * Delete Transaction
+     * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
+     */
+    delete: operations["delete_transaction_plans__plan_id__transactions__tx_id__delete"];
+    /**
+     * Patch Transaction
+     * @description Patch a transaction. All fields are editable by the owner. Budget
+     * figures follow from the saved transaction (app.services.budget_engine).
+     */
+    patch: operations["patch_transaction_plans__plan_id__transactions__tx_id__patch"];
+  };
+  "/plans/{plan_id}/transactions/{tx_id}/confirm-category": {
+    /**
+     * Confirm Category
+     * @description Confirm or override a category suggestion for a transaction.
+     *
+     * Upserts a UserCategoryRule so future transactions with the same
+     * cleaned_narration are categorised immediately at Tier 1.
+     */
+    post: operations["confirm_category_plans__plan_id__transactions__tx_id__confirm_category_post"];
+  };
+  "/plans/{plan_id}/transactions/{tx_id}/split": {
+    /**
+     * Split Transaction
+     * @description Replace this transaction's category assignment with 2+ split assignments.
+     * The split amounts must sum to ABS(transaction.amount).
+     */
+    post: operations["split_transaction_plans__plan_id__transactions__tx_id__split_post"];
+    /**
+     * Remove Split
+     * @description Remove all splits, reverting the transaction to uncategorized.
+     */
+    delete: operations["remove_split_plans__plan_id__transactions__tx_id__split_delete"];
+  };
+  "/plans/{plan_id}/transactions/manual": {
+    /**
+     * Create Manual Transaction
+     * @description Create a transaction entered manually by the user.
+     */
+    post: operations["create_manual_transaction_plans__plan_id__transactions_manual_post"];
+  };
+  "/plans/{plan_id}/budget": {
+    /**
+     * Get Budget
+     * @description Full budget view for a month: all groups → categories with carried over /
+     * assigned / activity / available / required_this_month, plus Ready to Assign.
+     */
+    get: operations["get_budget_plans__plan_id__budget_get"];
+  };
+  "/plans/{plan_id}/budget/{category_id}": {
+    /**
+     * Set Assignment
+     * @description Set (replace) the assigned amount for a category in a month.
+     */
+    patch: operations["set_assignment_plans__plan_id__budget__category_id__patch"];
+  };
+  "/plans/{plan_id}/budget/move": {
+    /**
+     * Move Money
+     * @description Move money from one category to another within the same month:
+     * decrements Assigned on the source and increments it on the destination.
+     * The source must have at least ``amount`` Available.
+     */
+    post: operations["move_money_plans__plan_id__budget_move_post"];
+  };
+  "/plans/{plan_id}/budget/tbb": {
+    /**
+     * Get Tbb
+     * @description Ready to Assign for a month.
+     */
+    get: operations["get_tbb_plans__plan_id__budget_tbb_get"];
+  };
+  "/plans/{plan_id}/budget/underfunded": {
+    /**
+     * List Underfunded
+     * @description Return categories where available < required_this_month.
+     */
+    get: operations["list_underfunded_plans__plan_id__budget_underfunded_get"];
+  };
+  "/plans/{plan_id}/budget/auto-assign": {
+    /**
+     * Auto Assign
+     * @description Bulk-assign categories for a month using one of five strategies:
+     *
+     * - **underfunded**          Fill categories behind their targets.
+     *                            Respects target-type priority order and stops
+     *                            when Ready to Assign reaches zero.
+     * - **assigned_last_month**  Mirror each category's assigned amount from
+     *                            the previous calendar month.
+     * - **spent_last_month**     Assign what was actually spent last month
+     *                            (net spending: the negative of Activity).
+     * - **avg_assigned**         3-month average of past assigned amounts
+     *                            (non-zero months only, ceiling-rounded).
+     * - **avg_spent**            3-month average of past net spending
+     *                            (months with spending only, ceiling-rounded).
+     *
+     * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
+     */
+    post: operations["auto_assign_plans__plan_id__budget_auto_assign_post"];
+  };
+  "/plans/{plan_id}/categories": {
+    /**
+     * List Categories
+     * @description Return all category groups with their nested categories.
+     */
+    get: operations["list_categories_plans__plan_id__categories_get"];
+    /** Create Category */
+    post: operations["create_category_plans__plan_id__categories_post"];
+  };
+  "/plans/{plan_id}/categories/{category_id}": {
+    /**
+     * Delete Category
+     * @description Delete a category if it has no transactions. Otherwise hide it.
+     */
+    delete: operations["delete_category_plans__plan_id__categories__category_id__delete"];
+    /** Update Category */
+    patch: operations["update_category_plans__plan_id__categories__category_id__patch"];
+  };
+  "/plans/{plan_id}/categories/{category_id}/sort": {
+    /** Sort Category */
+    patch: operations["sort_category_plans__plan_id__categories__category_id__sort_patch"];
+  };
+  "/plans/{plan_id}/categories/{category_id}/target": {
+    /** Get Target */
+    get: operations["get_target_plans__plan_id__categories__category_id__target_get"];
+    /** Upsert Target */
+    put: operations["upsert_target_plans__plan_id__categories__category_id__target_put"];
+    /** Delete Target */
+    delete: operations["delete_target_plans__plan_id__categories__category_id__target_delete"];
+  };
+  "/plans/{plan_id}/category-groups": {
+    /** List Groups */
+    get: operations["list_groups_plans__plan_id__category_groups_get"];
+    /** Create Group */
+    post: operations["create_group_plans__plan_id__category_groups_post"];
+  };
+  "/plans/{plan_id}/category-groups/{group_id}": {
+    /**
+     * Delete Group
+     * @description Delete a group only if it has no categories.
+     * If it has categories, archive it (is_hidden=True) instead.
+     */
+    delete: operations["delete_group_plans__plan_id__category_groups__group_id__delete"];
+    /** Update Group */
+    patch: operations["update_group_plans__plan_id__category_groups__group_id__patch"];
+  };
+  "/plans/{plan_id}/category-groups/{group_id}/sort": {
+    /** Sort Group */
+    patch: operations["sort_group_plans__plan_id__category_groups__group_id__sort_patch"];
+  };
+  "/plans/{plan_id}/reports/monthly-summary": {
+    /**
+     * Monthly Summary
+     * @description High-level financial snapshot for a single month.
+     *
+     * Returns total income, expenses, net savings, savings rate,
+     * month-over-month comparison, and top spending categories.
+     */
+    get: operations["monthly_summary_plans__plan_id__reports_monthly_summary_get"];
+  };
+  "/plans/{plan_id}/reports/income-expense-trend": {
+    /**
+     * Income Expense Trend
+     * @description Monthly income and expense totals for the last N months.
+     * Suitable for bar/line charts.  Omit *months* to retrieve full history.
+     */
+    get: operations["income_expense_trend_plans__plan_id__reports_income_expense_trend_get"];
+  };
+  "/plans/{plan_id}/reports/spending-by-category": {
+    /**
+     * Spending By Category
+     * @description Full category-level spending breakdown for a month.
+     * Returns each category's total, percentage, count, and average.
+     */
+    get: operations["spending_by_category_plans__plan_id__reports_spending_by_category_get"];
+  };
+  "/plans/{plan_id}/reports/category-trend": {
+    /**
+     * Category Trend
+     * @description A single category's spending over the last N months.
+     * Useful for sparklines or detailed category views.  Omit *months* for full history.
+     */
+    get: operations["category_trend_plans__plan_id__reports_category_trend_get"];
+  };
+  "/plans/{plan_id}/reports/top-merchants": {
+    /**
+     * Top Merchants
+     * @description Top merchants by total spend in a month, grouped by cleaned narration.
+     */
+    get: operations["top_merchants_plans__plan_id__reports_top_merchants_get"];
+  };
+  "/plans/{plan_id}/reports/budget-performance": {
+    /**
+     * Budget Performance
+     * @description Budget vs. actual spending for each budgeted category in a month.
+     */
+    get: operations["budget_performance_plans__plan_id__reports_budget_performance_get"];
+  };
+  "/plans/{plan_id}/reports/cash-flow": {
+    /**
+     * Cash Flow
+     * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
+     */
+    get: operations["cash_flow_plans__plan_id__reports_cash_flow_get"];
+  };
+  "/plans/{plan_id}/reports/account-balances": {
+    /**
+     * Account Balances
+     * @description Current balances for all active accounts and total net worth.
+     */
+    get: operations["account_balances_plans__plan_id__reports_account_balances_get"];
+  };
+  "/plans/{plan_id}/reports/recurring-commitments": {
+    /**
+     * Recurring Commitments
+     * @description Active recurring rules with estimated monthly impact.
+     */
+    get: operations["recurring_commitments_plans__plan_id__reports_recurring_commitments_get"];
+  };
+  "/plans/{plan_id}/reports/age-of-money": {
+    /**
+     * Age Of Money
+     * @description Age of Money — estimates how many days old the money you spend today is.
+     *
+     * Calculated as: total cash balance ÷ average daily spending.
+     * A higher number means you're living on older money (more financial buffer).
+     *
+     * Also returns a trend comparing the current period against the prior
+     * equal-length period (positive = improving).
+     */
+    get: operations["age_of_money_plans__plan_id__reports_age_of_money_get"];
+  };
+  "/plans/{plan_id}/recurring-rules": {
+    /**
+     * List Rules
+     * @description Return all active recurring rules in the plan.
+     */
+    get: operations["list_rules_plans__plan_id__recurring_rules_get"];
+    /**
+     * Create Rule
+     * @description Create a recurring rule. Occurrences due today or earlier are created at once.
+     */
+    post: operations["create_rule_plans__plan_id__recurring_rules_post"];
+  };
+  "/plans/{plan_id}/recurring-rules/{rule_id}": {
+    /** Get Rule */
+    get: operations["get_rule_plans__plan_id__recurring_rules__rule_id__get"];
+    /**
+     * Delete Rule
+     * @description Hard-delete a recurring rule. Past transactions generated by this rule are preserved.
+     */
+    delete: operations["delete_rule_plans__plan_id__recurring_rules__rule_id__delete"];
+    /**
+     * Update Rule
+     * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
+     *
+     * Occurrences that fall due as a result (for example, resuming a paused rule)
+     * are created at once.
+     */
+    patch: operations["update_rule_plans__plan_id__recurring_rules__rule_id__patch"];
+  };
+  "/plans/{plan_id}/uploads/receipt": {
+    /**
+     * Upload Receipt
+     * @description Upload a transaction receipt image or PDF for background import.
+     *
+     * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
+     * Returns ``{"status": "accepted"}`` immediately.
+     */
+    post: operations["upload_receipt_plans__plan_id__uploads_receipt_post"];
+  };
+  "/plans/{plan_id}/uploads/statement": {
+    /**
+     * Upload Statement
+     * @description Upload a bank statement PDF for background import.
+     *
+     * If *bank_slug* is provided the router routes directly to that bank's
+     * parser.  If omitted the bank is auto-detected from the PDF content.
+     *
+     * Accepted formats: PDF only (max 5 MB).
+     * Returns ``{"status": "accepted"}`` immediately.
+     */
+    post: operations["upload_statement_plans__plan_id__uploads_statement_post"];
   };
   "/health": {
     /** Health Check */
@@ -735,13 +762,13 @@ export interface components {
        */
       created_at: string;
     };
-    /** Body_upload_receipt_uploads_receipt_post */
-    Body_upload_receipt_uploads_receipt_post: {
+    /** Body_upload_receipt_plans__plan_id__uploads_receipt_post */
+    Body_upload_receipt_plans__plan_id__uploads_receipt_post: {
       /** File */
       file: string;
     };
-    /** Body_upload_statement_uploads_statement_post */
-    Body_upload_statement_uploads_statement_post: {
+    /** Body_upload_statement_plans__plan_id__uploads_statement_post */
+    Body_upload_statement_plans__plan_id__uploads_statement_post: {
       /** File */
       file: string;
       /** Bank Slug */
@@ -1438,6 +1465,78 @@ export interface components {
        */
       reason?: string | null;
     };
+    /** PlanCreateRequest */
+    PlanCreateRequest: {
+      /** Name */
+      name?: string | null;
+    };
+    /** PlanMemberResponse */
+    PlanMemberResponse: {
+      /**
+       * User Id
+       * Format: uuid
+       */
+      user_id: string;
+      /** Username */
+      username: string | null;
+      role: components["schemas"]["PlanRole"];
+      /**
+       * Joined At
+       * Format: date-time
+       */
+      joined_at: string;
+    };
+    /** PlanNameRequest */
+    PlanNameRequest: {
+      /** Name */
+      name: string;
+    };
+    /** PlanResponse */
+    PlanResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      role: components["schemas"]["PlanRole"];
+      /** Member Count */
+      member_count: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Members */
+      members: components["schemas"]["PlanMemberResponse"][];
+    };
+    /**
+     * PlanRole
+     * @enum {string}
+     */
+    PlanRole: "owner" | "member";
+    /**
+     * PlanSummary
+     * @description A plan as listed for the current user.
+     */
+    PlanSummary: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      role: components["schemas"]["PlanRole"];
+      /** Member Count */
+      member_count: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
     /**
      * PostDetail
      * @description Full post including Portable Text body.
@@ -1580,10 +1679,10 @@ export interface components {
        */
       id: string;
       /**
-       * User Id
+       * Plan Id
        * Format: uuid
        */
-      user_id: string;
+      plan_id: string;
       /**
        * Frequency
        * @enum {string}
@@ -1783,6 +1882,8 @@ export interface components {
       /** Is Split */
       is_split: boolean;
       source: components["schemas"]["TransactionSource"];
+      /** Created By */
+      created_by?: string | null;
       /** Recurrence Id */
       recurrence_id: string | null;
       /** Splits */
@@ -1943,6 +2044,123 @@ export type external = Record<string, never>;
 export interface operations {
 
   /**
+   * List Plans
+   * @description Every plan the user belongs to, oldest first.
+   */
+  list_plans_plans_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PlanSummary"][];
+        };
+      };
+    };
+  };
+  /**
+   * Create
+   * @description Create a plan owned by the user, seeded with the default categories.
+   */
+  create_plans_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["PlanResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Plan */
+  get_plan_plans__plan_id__get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PlanResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete
+   * @description Delete the plan and everything in it, for every member. Owner only.
+   */
+  delete_plans__plan_id__delete: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Rename Plan
+   * @description Rename the plan. Owner only.
+   */
+  rename_plan_plans__plan_id__patch: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanNameRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PlanResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Supported Banks
    * @description Return every bank that MoniMata can ingest data from.
    *
@@ -1982,993 +2200,6 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Add Manual Account
-   * @description Create a manual bank account.
-   *
-   * The alias field is the user-facing display name and is always editable.
-   * account_name mirrors alias on creation and can be updated independently.
-   */
-  add_manual_account_accounts_manual_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["AddManualAccountRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** List Accounts */
-  list_accounts_accounts_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"][];
-        };
-      };
-    };
-  };
-  /**
-   * Update Alias
-   * @description Update the display alias for any account (manual or linked).
-   */
-  update_alias_accounts__account_id__alias_patch: {
-    parameters: {
-      path: {
-        account_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateAliasRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Update Exclude From Net Worth
-   * @description Toggle whether this account is excluded from the net-worth calculation.
-   */
-  update_exclude_from_net_worth_accounts__account_id__exclude_from_net_worth_patch: {
-    parameters: {
-      path: {
-        account_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateExcludeFromNetWorthRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Update Manual Balance
-   * @description Update the balance of a manual account via an adjustment transaction.
-   *
-   * The delta between the current computed balance and the target is recorded
-   * as a credit (balance increase) or debit (balance decrease) transaction.
-   * This keeps TBB accurate and lets the user assign the adjustment to a
-   * category — particularly useful when updating from a zero balance.
-   */
-  update_manual_balance_accounts__account_id__balance_patch: {
-    parameters: {
-      path: {
-        account_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateManualBalanceRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Delete Account
-   * @description Soft-delete an account. Transaction history is preserved.
-   */
-  delete_account_accounts__account_id__delete: {
-    parameters: {
-      path: {
-        account_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Reconcile Account
-   * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
-   *
-   * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
-   * synthetic MONIMATA_RECONCILIATION transaction is inserted with
-   * category_id=None so the adjustment flows directly into (or out of) TBB.
-   */
-  reconcile_account_accounts__account_id__reconcile_post: {
-    parameters: {
-      path: {
-        account_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ReconcileRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ReconcileResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** List Transactions */
-  list_transactions_transactions_get: {
-    parameters: {
-      query?: {
-        page?: number;
-        limit?: number;
-        account_id?: string | null;
-        category_id?: string | null;
-        /** @description YYYY-MM-DD */
-        start_date?: string | null;
-        /** @description YYYY-MM-DD */
-        end_date?: string | null;
-        uncategorized?: boolean | null;
-        type?: components["schemas"]["TransactionTypeFilter"];
-        /** @description Search narration, cleaned narration, or category name */
-        q?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionListResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * List Clusters
-   * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
-   *
-   * Use this during onboarding to present a card-stack of merchant groups so the
-   * user can categorise hundreds of transactions in a handful of taps.
-   */
-  list_clusters_transactions_clusters_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ClustersResponse"];
-        };
-      };
-    };
-  };
-  /**
-   * List Cluster Transactions
-   * @description Return paginated transactions belonging to a specific cluster.
-   *
-   * The server re-derives cluster membership by finding all unique
-   * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
-   * then returns matching uncategorised transactions.
-   */
-  list_cluster_transactions_transactions_clusters__cluster_key__get: {
-    parameters: {
-      query?: {
-        page?: number;
-        limit?: number;
-      };
-      path: {
-        cluster_key: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionListResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Categorize Cluster
-   * @description Batch-assign a category to every uncategorised transaction in a cluster.
-   *
-   * The server re-derives cluster membership by finding all unique
-   * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
-   * batch-updates the matching transactions and writes a UserCategoryRule.
-   */
-  categorize_cluster_transactions_clusters_categorize_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ClusterCategorizeRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ClusterCategorizeResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Review Queue
-   * @description Return the next uncategorised transaction with top-3 category suggestions.
-   *
-   * Transactions are served oldest-first so the user works through history in
-   * chronological order.  Returns null when the queue is empty.
-   */
-  get_review_queue_transactions_review_queue_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ReviewQueueItem"] | null;
-        };
-      };
-    };
-  };
-  /** Get Transaction */
-  get_transaction_transactions__tx_id__get: {
-    parameters: {
-      path: {
-        tx_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Delete Transaction
-   * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
-   */
-  delete_transaction_transactions__tx_id__delete: {
-    parameters: {
-      query?: {
-        /** @description When true and the transaction has a recurrence_id, also deactivate the recurring rule so no further instances are generated. */
-        cancel_rule?: boolean;
-      };
-      path: {
-        tx_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Patch Transaction
-   * @description Patch a transaction. All fields are editable by the owner. Budget
-   * figures follow from the saved transaction (app.services.budget_engine).
-   */
-  patch_transaction_transactions__tx_id__patch: {
-    parameters: {
-      path: {
-        tx_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["TransactionPatchRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Confirm Category
-   * @description Confirm or override a category suggestion for a transaction.
-   *
-   * Upserts a UserCategoryRule so future transactions with the same
-   * cleaned_narration are categorised immediately at Tier 1.
-   */
-  confirm_category_transactions__tx_id__confirm_category_post: {
-    parameters: {
-      path: {
-        tx_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ConfirmCategoryRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Split Transaction
-   * @description Replace this transaction's category assignment with 2+ split assignments.
-   * The split amounts must sum to ABS(transaction.amount).
-   */
-  split_transaction_transactions__tx_id__split_post: {
-    parameters: {
-      path: {
-        tx_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["TransactionSplitRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Remove Split
-   * @description Remove all splits, reverting the transaction to uncategorized.
-   */
-  remove_split_transactions__tx_id__split_delete: {
-    parameters: {
-      path: {
-        tx_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Create Manual Transaction
-   * @description Create a transaction entered manually by the user.
-   */
-  create_manual_transaction_transactions_manual_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ManualTransactionRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Budget
-   * @description Full budget view for a month: all groups → categories with carried over /
-   * assigned / activity / available / required_this_month, plus Ready to Assign.
-   */
-  get_budget_budget_get: {
-    parameters: {
-      query?: {
-        /** @description YYYY-MM */
-        month?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BudgetResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Set Assignment
-   * @description Set (replace) the assigned amount for a category in a month.
-   */
-  set_assignment_budget__category_id__patch: {
-    parameters: {
-      query?: {
-        /** @description YYYY-MM */
-        month?: string | null;
-      };
-      path: {
-        category_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["AssignRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BudgetCategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Move Money
-   * @description Move money from one category to another within the same month:
-   * decrements Assigned on the source and increments it on the destination.
-   * The source must have at least ``amount`` Available.
-   */
-  move_money_budget_move_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["MoveMoneyRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Tbb
-   * @description Ready to Assign for a month.
-   */
-  get_tbb_budget_tbb_get: {
-    parameters: {
-      query?: {
-        /** @description YYYY-MM */
-        month?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TBBResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * List Underfunded
-   * @description Return categories where available < required_this_month.
-   */
-  list_underfunded_budget_underfunded_get: {
-    parameters: {
-      query?: {
-        /** @description YYYY-MM */
-        month?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["UnderfundedCategoryResponse"][];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Auto Assign
-   * @description Bulk-assign categories for a month using one of five strategies:
-   *
-   * - **underfunded**          Fill categories behind their targets.
-   *                            Respects target-type priority order and stops
-   *                            when Ready to Assign reaches zero.
-   * - **assigned_last_month**  Mirror each category's assigned amount from
-   *                            the previous calendar month.
-   * - **spent_last_month**     Assign what was actually spent last month
-   *                            (net spending: the negative of Activity).
-   * - **avg_assigned**         3-month average of past assigned amounts
-   *                            (non-zero months only, ceiling-rounded).
-   * - **avg_spent**            3-month average of past net spending
-   *                            (months with spending only, ceiling-rounded).
-   *
-   * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
-   */
-  auto_assign_budget_auto_assign_post: {
-    parameters: {
-      query?: {
-        /** @description Assignment strategy to apply */
-        strategy?: components["schemas"]["AutoAssignStrategy"];
-        /** @description YYYY-MM */
-        month?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AutoAssignResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * List Categories
-   * @description Return all category groups with their nested categories.
-   */
-  list_categories_categories_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryGroupWithCategories"][];
-        };
-      };
-    };
-  };
-  /** Create Category */
-  create_category_categories_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CategoryCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["CategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Delete Category
-   * @description Delete a category if it has no transactions. Otherwise hide it.
-   */
-  delete_category_categories__category_id__delete: {
-    parameters: {
-      path: {
-        category_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Update Category */
-  update_category_categories__category_id__patch: {
-    parameters: {
-      path: {
-        category_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CategoryUpdate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Sort Category */
-  sort_category_categories__category_id__sort_patch: {
-    parameters: {
-      query: {
-        sort_order: number;
-      };
-      path: {
-        category_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Get Target */
-  get_target_categories__category_id__target_get: {
-    parameters: {
-      path: {
-        category_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryTargetResponse"] | null;
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Upsert Target */
-  upsert_target_categories__category_id__target_put: {
-    parameters: {
-      path: {
-        category_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CategoryTargetUpsert"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryTargetResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Delete Target */
-  delete_target_categories__category_id__target_delete: {
-    parameters: {
-      path: {
-        category_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** List Groups */
-  list_groups_category_groups_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryGroupWithCategories"][];
-        };
-      };
-    };
-  };
-  /** Create Group */
-  create_group_category_groups_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CategoryGroupCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["CategoryGroupResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Delete Group
-   * @description Delete a group only if it has no categories.
-   * If it has categories, archive it (is_hidden=True) instead.
-   */
-  delete_group_category_groups__group_id__delete: {
-    parameters: {
-      path: {
-        group_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Update Group */
-  update_group_category_groups__group_id__patch: {
-    parameters: {
-      path: {
-        group_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["CategoryGroupUpdate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryGroupResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Sort Group */
-  sort_group_category_groups__group_id__sort_patch: {
-    parameters: {
-      query: {
-        sort_order: number;
-      };
-      path: {
-        group_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryGroupResponse"];
-        };
       };
       /** @description Validation Error */
       422: {
@@ -3192,271 +2423,6 @@ export interface operations {
     };
   };
   /**
-   * Monthly Summary
-   * @description High-level financial snapshot for a single month.
-   *
-   * Returns total income, expenses, net savings, savings rate,
-   * month-over-month comparison, and top spending categories.
-   */
-  monthly_summary_reports_monthly_summary_get: {
-    parameters: {
-      query: {
-        /** @description YYYY-MM */
-        month: string;
-        top_n?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["MonthlySummaryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Income Expense Trend
-   * @description Monthly income and expense totals for the last N months.
-   * Suitable for bar/line charts.  Omit *months* to retrieve full history.
-   */
-  income_expense_trend_reports_income_expense_trend_get: {
-    parameters: {
-      query?: {
-        /** @description Months to look back; omit for all history */
-        months?: number | null;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["IncomeExpenseTrendResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Spending By Category
-   * @description Full category-level spending breakdown for a month.
-   * Returns each category's total, percentage, count, and average.
-   */
-  spending_by_category_reports_spending_by_category_get: {
-    parameters: {
-      query: {
-        month: string;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["SpendingByCategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Category Trend
-   * @description A single category's spending over the last N months.
-   * Useful for sparklines or detailed category views.  Omit *months* for full history.
-   */
-  category_trend_reports_category_trend_get: {
-    parameters: {
-      query: {
-        category_id: string;
-        /** @description Months to look back; omit for all history */
-        months?: number | null;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryTrendResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Top Merchants
-   * @description Top merchants by total spend in a month, grouped by cleaned narration.
-   */
-  top_merchants_reports_top_merchants_get: {
-    parameters: {
-      query: {
-        month: string;
-        limit?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TopMerchantsResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Budget Performance
-   * @description Budget vs. actual spending for each budgeted category in a month.
-   */
-  budget_performance_reports_budget_performance_get: {
-    parameters: {
-      query: {
-        month: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BudgetPerformanceResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Cash Flow
-   * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
-   */
-  cash_flow_reports_cash_flow_get: {
-    parameters: {
-      query: {
-        /** @description Start YYYY-MM */
-        start: string;
-        /** @description End YYYY-MM */
-        end: string;
-        granularity?: components["schemas"]["Granularity"];
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CashFlowResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Account Balances
-   * @description Current balances for all active accounts and total net worth.
-   */
-  account_balances_reports_account_balances_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AccountBalancesResponse"];
-        };
-      };
-    };
-  };
-  /**
-   * Recurring Commitments
-   * @description Active recurring rules with estimated monthly impact.
-   */
-  recurring_commitments_reports_recurring_commitments_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["RecurringCommitmentsResponse"];
-        };
-      };
-    };
-  };
-  /**
-   * Age Of Money
-   * @description Age of Money — estimates how many days old the money you spend today is.
-   *
-   * Calculated as: total cash balance ÷ average daily spending.
-   * A higher number means you're living on older money (more financial buffer).
-   *
-   * Also returns a trend comparing the current period against the prior
-   * equal-length period (positive = improving).
-   */
-  age_of_money_reports_age_of_money_get: {
-    parameters: {
-      query?: {
-        /** @description Days to average over */
-        lookback_days?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AgeOfMoneyResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
    * List Posts
    * @description Return a paginated list of mobile-visible posts.
    */
@@ -3539,186 +2505,6 @@ export interface operations {
       };
     };
   };
-  /**
-   * List Rules
-   * @description Return all active recurring rules for the current user.
-   */
-  list_rules_recurring_rules_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["RecurringRuleResponse"][];
-        };
-      };
-    };
-  };
-  /**
-   * Create Rule
-   * @description Create a recurring rule. Occurrences due today or earlier are created at once.
-   */
-  create_rule_recurring_rules_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RecurringRuleCreate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["RecurringRuleResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Get Rule */
-  get_rule_recurring_rules__rule_id__get: {
-    parameters: {
-      path: {
-        rule_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["RecurringRuleResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Delete Rule
-   * @description Hard-delete a recurring rule. Past transactions generated by this rule are preserved.
-   */
-  delete_rule_recurring_rules__rule_id__delete: {
-    parameters: {
-      path: {
-        rule_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Update Rule
-   * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
-   *
-   * Occurrences that fall due as a result (for example, resuming a paused rule)
-   * are created at once.
-   */
-  update_rule_recurring_rules__rule_id__patch: {
-    parameters: {
-      path: {
-        rule_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RecurringRuleUpdate"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["RecurringRuleResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Upload Receipt
-   * @description Upload a transaction receipt image or PDF for background import.
-   *
-   * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-   * Returns ``{"status": "accepted"}`` immediately.
-   */
-  upload_receipt_uploads_receipt_post: {
-    requestBody: {
-      content: {
-        "multipart/form-data": components["schemas"]["Body_upload_receipt_uploads_receipt_post"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      202: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Upload Statement
-   * @description Upload a bank statement PDF for background import.
-   *
-   * If *bank_slug* is provided the router routes directly to that bank's
-   * parser.  If omitted the bank is auto-detected from the PDF content.
-   *
-   * Accepted formats: PDF only (max 5 MB).
-   * Returns ``{"status": "accepted"}`` immediately.
-   */
-  upload_statement_uploads_statement_post: {
-    requestBody: {
-      content: {
-        "multipart/form-data": components["schemas"]["Body_upload_statement_uploads_statement_post"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      202: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
   /** List Credentials */
   list_credentials_ai_credentials_get: {
     responses: {
@@ -3774,7 +2560,8 @@ export interface operations {
   };
   /**
    * Trigger Llm Categorization
-   * @description Manually trigger LLM categorisation for all uncategorised transactions.
+   * @description Manually trigger LLM categorisation for all uncategorised transactions
+   * in every plan the user belongs to, one batch per plan, with the user's key.
    *
    * Requires an active BYOK credential.  Returns 202 immediately; a push
    * notification is sent on completion (success or final failure).
@@ -3803,6 +2590,1690 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["AiUsageResponse"];
+        };
+      };
+    };
+  };
+  /**
+   * Add Manual Account
+   * @description Create a manual bank account.
+   *
+   * The alias field is the user-facing display name and is always editable.
+   * account_name mirrors alias on creation and can be updated independently.
+   */
+  add_manual_account_plans__plan_id__accounts_manual_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AddManualAccountRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["BankAccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** List Accounts */
+  list_accounts_plans__plan_id__accounts_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BankAccountResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Update Alias
+   * @description Update the display alias for any account (manual or linked).
+   */
+  update_alias_plans__plan_id__accounts__account_id__alias_patch: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateAliasRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BankAccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Update Exclude From Net Worth
+   * @description Toggle whether this account is excluded from the net-worth calculation.
+   */
+  update_exclude_from_net_worth_plans__plan_id__accounts__account_id__exclude_from_net_worth_patch: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateExcludeFromNetWorthRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BankAccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Update Manual Balance
+   * @description Update the balance of a manual account via an adjustment transaction.
+   *
+   * The delta between the current computed balance and the target is recorded
+   * as a credit (balance increase) or debit (balance decrease) transaction.
+   * This keeps TBB accurate and lets the user assign the adjustment to a
+   * category — particularly useful when updating from a zero balance.
+   */
+  update_manual_balance_plans__plan_id__accounts__account_id__balance_patch: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateManualBalanceRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BankAccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete Account
+   * @description Soft-delete an account. Transaction history is preserved.
+   */
+  delete_account_plans__plan_id__accounts__account_id__delete: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Reconcile Account
+   * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
+   *
+   * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
+   * synthetic MONIMATA_RECONCILIATION transaction is inserted with
+   * category_id=None so the adjustment flows directly into (or out of) TBB.
+   */
+  reconcile_account_plans__plan_id__accounts__account_id__reconcile_post: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReconcileRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReconcileResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** List Transactions */
+  list_transactions_plans__plan_id__transactions_get: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+        account_id?: string | null;
+        category_id?: string | null;
+        /** @description YYYY-MM-DD */
+        start_date?: string | null;
+        /** @description YYYY-MM-DD */
+        end_date?: string | null;
+        uncategorized?: boolean | null;
+        type?: components["schemas"]["TransactionTypeFilter"];
+        /** @description Search narration, cleaned narration, or category name */
+        q?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionListResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Clusters
+   * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
+   *
+   * Use this during onboarding to present a card-stack of merchant groups so the
+   * user can categorise hundreds of transactions in a handful of taps.
+   */
+  list_clusters_plans__plan_id__transactions_clusters_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ClustersResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Cluster Transactions
+   * @description Return paginated transactions belonging to a specific cluster.
+   *
+   * The server re-derives cluster membership by finding all unique
+   * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
+   * then returns matching uncategorised transactions.
+   */
+  list_cluster_transactions_plans__plan_id__transactions_clusters__cluster_key__get: {
+    parameters: {
+      query?: {
+        page?: number;
+        limit?: number;
+      };
+      path: {
+        cluster_key: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionListResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Categorize Cluster
+   * @description Batch-assign a category to every uncategorised transaction in a cluster.
+   *
+   * The server re-derives cluster membership by finding all unique
+   * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
+   * batch-updates the matching transactions and writes a UserCategoryRule.
+   */
+  categorize_cluster_plans__plan_id__transactions_clusters_categorize_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ClusterCategorizeRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ClusterCategorizeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Review Queue
+   * @description Return the next uncategorised transaction with top-3 category suggestions.
+   *
+   * Transactions are served oldest-first so the user works through history in
+   * chronological order.  Returns null when the queue is empty.
+   */
+  get_review_queue_plans__plan_id__transactions_review_queue_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewQueueItem"] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Transaction */
+  get_transaction_plans__plan_id__transactions__tx_id__get: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete Transaction
+   * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
+   */
+  delete_transaction_plans__plan_id__transactions__tx_id__delete: {
+    parameters: {
+      query?: {
+        /** @description When true and the transaction has a recurrence_id, also deactivate the recurring rule so no further instances are generated. */
+        cancel_rule?: boolean;
+      };
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Patch Transaction
+   * @description Patch a transaction. All fields are editable by the owner. Budget
+   * figures follow from the saved transaction (app.services.budget_engine).
+   */
+  patch_transaction_plans__plan_id__transactions__tx_id__patch: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransactionPatchRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Confirm Category
+   * @description Confirm or override a category suggestion for a transaction.
+   *
+   * Upserts a UserCategoryRule so future transactions with the same
+   * cleaned_narration are categorised immediately at Tier 1.
+   */
+  confirm_category_plans__plan_id__transactions__tx_id__confirm_category_post: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConfirmCategoryRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Split Transaction
+   * @description Replace this transaction's category assignment with 2+ split assignments.
+   * The split amounts must sum to ABS(transaction.amount).
+   */
+  split_transaction_plans__plan_id__transactions__tx_id__split_post: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransactionSplitRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Remove Split
+   * @description Remove all splits, reverting the transaction to uncategorized.
+   */
+  remove_split_plans__plan_id__transactions__tx_id__split_delete: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Create Manual Transaction
+   * @description Create a transaction entered manually by the user.
+   */
+  create_manual_transaction_plans__plan_id__transactions_manual_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ManualTransactionRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Budget
+   * @description Full budget view for a month: all groups → categories with carried over /
+   * assigned / activity / available / required_this_month, plus Ready to Assign.
+   */
+  get_budget_plans__plan_id__budget_get: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BudgetResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Set Assignment
+   * @description Set (replace) the assigned amount for a category in a month.
+   */
+  set_assignment_plans__plan_id__budget__category_id__patch: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssignRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BudgetCategoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Move Money
+   * @description Move money from one category to another within the same month:
+   * decrements Assigned on the source and increments it on the destination.
+   * The source must have at least ``amount`` Available.
+   */
+  move_money_plans__plan_id__budget_move_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MoveMoneyRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Tbb
+   * @description Ready to Assign for a month.
+   */
+  get_tbb_plans__plan_id__budget_tbb_get: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TBBResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Underfunded
+   * @description Return categories where available < required_this_month.
+   */
+  list_underfunded_plans__plan_id__budget_underfunded_get: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["UnderfundedCategoryResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Auto Assign
+   * @description Bulk-assign categories for a month using one of five strategies:
+   *
+   * - **underfunded**          Fill categories behind their targets.
+   *                            Respects target-type priority order and stops
+   *                            when Ready to Assign reaches zero.
+   * - **assigned_last_month**  Mirror each category's assigned amount from
+   *                            the previous calendar month.
+   * - **spent_last_month**     Assign what was actually spent last month
+   *                            (net spending: the negative of Activity).
+   * - **avg_assigned**         3-month average of past assigned amounts
+   *                            (non-zero months only, ceiling-rounded).
+   * - **avg_spent**            3-month average of past net spending
+   *                            (months with spending only, ceiling-rounded).
+   *
+   * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
+   */
+  auto_assign_plans__plan_id__budget_auto_assign_post: {
+    parameters: {
+      query?: {
+        /** @description Assignment strategy to apply */
+        strategy?: components["schemas"]["AutoAssignStrategy"];
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AutoAssignResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Categories
+   * @description Return all category groups with their nested categories.
+   */
+  list_categories_plans__plan_id__categories_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryGroupWithCategories"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Create Category */
+  create_category_plans__plan_id__categories_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["CategoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete Category
+   * @description Delete a category if it has no transactions. Otherwise hide it.
+   */
+  delete_category_plans__plan_id__categories__category_id__delete: {
+    parameters: {
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Update Category */
+  update_category_plans__plan_id__categories__category_id__patch: {
+    parameters: {
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Sort Category */
+  sort_category_plans__plan_id__categories__category_id__sort_patch: {
+    parameters: {
+      query: {
+        sort_order: number;
+      };
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Target */
+  get_target_plans__plan_id__categories__category_id__target_get: {
+    parameters: {
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryTargetResponse"] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Upsert Target */
+  upsert_target_plans__plan_id__categories__category_id__target_put: {
+    parameters: {
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryTargetUpsert"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryTargetResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Delete Target */
+  delete_target_plans__plan_id__categories__category_id__target_delete: {
+    parameters: {
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** List Groups */
+  list_groups_plans__plan_id__category_groups_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryGroupWithCategories"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Create Group */
+  create_group_plans__plan_id__category_groups_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryGroupCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["CategoryGroupResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete Group
+   * @description Delete a group only if it has no categories.
+   * If it has categories, archive it (is_hidden=True) instead.
+   */
+  delete_group_plans__plan_id__category_groups__group_id__delete: {
+    parameters: {
+      path: {
+        group_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Update Group */
+  update_group_plans__plan_id__category_groups__group_id__patch: {
+    parameters: {
+      path: {
+        group_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryGroupUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryGroupResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Sort Group */
+  sort_group_plans__plan_id__category_groups__group_id__sort_patch: {
+    parameters: {
+      query: {
+        sort_order: number;
+      };
+      path: {
+        group_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryGroupResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Monthly Summary
+   * @description High-level financial snapshot for a single month.
+   *
+   * Returns total income, expenses, net savings, savings rate,
+   * month-over-month comparison, and top spending categories.
+   */
+  monthly_summary_plans__plan_id__reports_monthly_summary_get: {
+    parameters: {
+      query: {
+        /** @description YYYY-MM */
+        month: string;
+        top_n?: number;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["MonthlySummaryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Income Expense Trend
+   * @description Monthly income and expense totals for the last N months.
+   * Suitable for bar/line charts.  Omit *months* to retrieve full history.
+   */
+  income_expense_trend_plans__plan_id__reports_income_expense_trend_get: {
+    parameters: {
+      query?: {
+        /** @description Months to look back; omit for all history */
+        months?: number | null;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["IncomeExpenseTrendResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Spending By Category
+   * @description Full category-level spending breakdown for a month.
+   * Returns each category's total, percentage, count, and average.
+   */
+  spending_by_category_plans__plan_id__reports_spending_by_category_get: {
+    parameters: {
+      query: {
+        month: string;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SpendingByCategoryResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Category Trend
+   * @description A single category's spending over the last N months.
+   * Useful for sparklines or detailed category views.  Omit *months* for full history.
+   */
+  category_trend_plans__plan_id__reports_category_trend_get: {
+    parameters: {
+      query: {
+        category_id: string;
+        /** @description Months to look back; omit for all history */
+        months?: number | null;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategoryTrendResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Top Merchants
+   * @description Top merchants by total spend in a month, grouped by cleaned narration.
+   */
+  top_merchants_plans__plan_id__reports_top_merchants_get: {
+    parameters: {
+      query: {
+        month: string;
+        limit?: number;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TopMerchantsResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Budget Performance
+   * @description Budget vs. actual spending for each budgeted category in a month.
+   */
+  budget_performance_plans__plan_id__reports_budget_performance_get: {
+    parameters: {
+      query: {
+        month: string;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BudgetPerformanceResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Cash Flow
+   * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
+   */
+  cash_flow_plans__plan_id__reports_cash_flow_get: {
+    parameters: {
+      query: {
+        /** @description Start YYYY-MM */
+        start: string;
+        /** @description End YYYY-MM */
+        end: string;
+        granularity?: components["schemas"]["Granularity"];
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CashFlowResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Account Balances
+   * @description Current balances for all active accounts and total net worth.
+   */
+  account_balances_plans__plan_id__reports_account_balances_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AccountBalancesResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Recurring Commitments
+   * @description Active recurring rules with estimated monthly impact.
+   */
+  recurring_commitments_plans__plan_id__reports_recurring_commitments_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecurringCommitmentsResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Age Of Money
+   * @description Age of Money — estimates how many days old the money you spend today is.
+   *
+   * Calculated as: total cash balance ÷ average daily spending.
+   * A higher number means you're living on older money (more financial buffer).
+   *
+   * Also returns a trend comparing the current period against the prior
+   * equal-length period (positive = improving).
+   */
+  age_of_money_plans__plan_id__reports_age_of_money_get: {
+    parameters: {
+      query?: {
+        /** @description Days to average over */
+        lookback_days?: number;
+        /** @description Comma-separated account UUIDs to include */
+        account_ids?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AgeOfMoneyResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Rules
+   * @description Return all active recurring rules in the plan.
+   */
+  list_rules_plans__plan_id__recurring_rules_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecurringRuleResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Create Rule
+   * @description Create a recurring rule. Occurrences due today or earlier are created at once.
+   */
+  create_rule_plans__plan_id__recurring_rules_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecurringRuleCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["RecurringRuleResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Rule */
+  get_rule_plans__plan_id__recurring_rules__rule_id__get: {
+    parameters: {
+      path: {
+        rule_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecurringRuleResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Delete Rule
+   * @description Hard-delete a recurring rule. Past transactions generated by this rule are preserved.
+   */
+  delete_rule_plans__plan_id__recurring_rules__rule_id__delete: {
+    parameters: {
+      path: {
+        rule_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Update Rule
+   * @description Update is_active, ends_on, or next_due. Set is_active=false to pause / stop the rule.
+   *
+   * Occurrences that fall due as a result (for example, resuming a paused rule)
+   * are created at once.
+   */
+  update_rule_plans__plan_id__recurring_rules__rule_id__patch: {
+    parameters: {
+      path: {
+        rule_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RecurringRuleUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["RecurringRuleResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Upload Receipt
+   * @description Upload a transaction receipt image or PDF for background import.
+   *
+   * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
+   * Returns ``{"status": "accepted"}`` immediately.
+   */
+  upload_receipt_plans__plan_id__uploads_receipt_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_receipt_plans__plan_id__uploads_receipt_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Upload Statement
+   * @description Upload a bank statement PDF for background import.
+   *
+   * If *bank_slug* is provided the router routes directly to that bank's
+   * parser.  If omitted the bank is auto-detected from the PDF content.
+   *
+   * Accepted formats: PDF only (max 5 MB).
+   * Returns ``{"status": "accepted"}`` immediately.
+   */
+  upload_statement_plans__plan_id__uploads_statement_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_upload_statement_plans__plan_id__uploads_statement_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

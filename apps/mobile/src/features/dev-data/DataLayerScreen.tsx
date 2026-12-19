@@ -1,7 +1,8 @@
 /**
  * Data-layer check (development builds only). Shows the backend this build
- * talks to, the session, a few cached API reads and a change, so sign-in, the
- * on-device cache and offline behaviour can be checked on a phone.
+ * talks to, the session, the user's first plan with a few cached reads from
+ * it, and a change, so sign-in, the on-device cache and offline behaviour can
+ * be checked on a phone.
  */
 import {
   onlineManager,
@@ -175,12 +176,70 @@ function currentMonth(): string {
 }
 
 function ServerData() {
-  const month = currentMonth();
-  const budget = useQuery(
-    apiQuery("/budget", { params: { query: { month } } }),
+  const plans = useQuery(apiQuery("/plans"));
+  const plan = plans.data?.[0];
+  return (
+    <>
+      <ListGroup title="Plan">
+        <ListRow
+          title={plan ? plan.name : "Plans"}
+          subtitle={
+            plan
+              ? `${plan.role} · ${plan.member_count} member${plan.member_count === 1 ? "" : "s"} · ${status(plans)}`
+              : status(plans)
+          }
+          trailing={plans.data && <Text>{plans.data.length}</Text>}
+        />
+        {plans.data?.length === 0 && <CreatePlan />}
+      </ListGroup>
+      {plan && <PlanData planId={plan.id} />}
+    </>
   );
-  const accounts = useQuery(apiQuery("/accounts"));
-  const groups = useQuery(apiQuery("/category-groups"));
+}
+
+/** A new account has no plan until the app makes one. */
+function CreatePlan() {
+  const queryClient = useQueryClient();
+  const create = useMutation({
+    mutationFn: () => apiRequest("post", "/plans", { body: {} }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: apiQuery("/plans").queryKey }),
+  });
+  return (
+    <ListRow
+      title="No plan yet"
+      subtitle={
+        create.error
+          ? errorMessage(create.error)
+          : "Sends POST /plans, which adds the default categories"
+      }
+      trailing={
+        <Button
+          label="Create"
+          size="sm"
+          variant="secondary"
+          loading={create.isPending}
+          onPress={() => create.mutate()}
+        />
+      }
+    />
+  );
+}
+
+function PlanData({ planId }: { planId: string }) {
+  const month = currentMonth();
+  const inPlan = { path: { plan_id: planId } };
+  const budget = useQuery(
+    apiQuery("/plans/{plan_id}/budget", {
+      params: { ...inPlan, query: { month } },
+    }),
+  );
+  const accounts = useQuery(
+    apiQuery("/plans/{plan_id}/accounts", { params: inPlan }),
+  );
+  const groups = useQuery(
+    apiQuery("/plans/{plan_id}/category-groups", { params: inPlan }),
+  );
   return (
     <ListGroup title="Server data">
       <ListRow

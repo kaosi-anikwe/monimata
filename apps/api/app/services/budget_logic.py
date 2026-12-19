@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy.orm import Session
 
 from app.models.category import Category, CategoryGroup
-from app.models.user import User
 
 if TYPE_CHECKING:
     from app.services.budget_engine import CategoryMonth
@@ -150,7 +149,7 @@ def required_this_month(target, bm: CategoryMonth | None, today: date) -> int | 
 
 # ── Default category seeding ──────────────────────────────────────────────────
 
-# Standard category groups and categories seeded for every new user.
+# Standard category groups and categories seeded into every new plan.
 # Keep category names concise and recognizable for Nigerians.
 DEFAULT_CATEGORIES: list[tuple[str, list[str]]] = [
     (
@@ -180,28 +179,24 @@ DEFAULT_CATEGORIES: list[tuple[str, list[str]]] = [
 ]
 
 
-def seed_default_categories(db: Session, user: User) -> None:
-    """
-    Create the standard category groups and categories for a new user.
-    Called synchronously inside the registration transaction.
+def seed_default_categories(db: Session, plan_id: str) -> None:
+    """Create the standard category groups and categories in a new plan.
+
+    Flushes but does not commit; the caller owns the transaction.
     """
     for group_order, (group_name, cat_names) in enumerate(DEFAULT_CATEGORIES):
-        group = CategoryGroup(
-            user_id=str(user.id),
-            name=group_name,
-            sort_order=group_order,
-        )
+        group = CategoryGroup(plan_id=plan_id, name=group_name, sort_order=group_order)
         db.add(group)
         db.flush()  # get group.id
 
         for cat_order, cat_name in enumerate(cat_names):
             db.add(
                 Category(
-                    user_id=str(user.id),
+                    plan_id=plan_id,
                     group_id=str(group.id),
                     name=cat_name,
                     sort_order=cat_order,
                 )
             )
-
-    logger.info("Seeded default categories for user %s", user.id)
+    db.flush()
+    logger.info("Seeded default categories for plan %s", plan_id)

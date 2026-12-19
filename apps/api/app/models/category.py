@@ -30,7 +30,6 @@ if TYPE_CHECKING:
     from app.models.budget import BudgetMonth
     from app.models.target import CategoryTarget
     from app.models.transaction import Transaction
-    from app.models.user import User
 
 
 class CategoryGroup(Base):
@@ -39,8 +38,11 @@ class CategoryGroup(Base):
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -58,7 +60,6 @@ class CategoryGroup(Base):
     )
 
     # relationships
-    user: Mapped[User] = relationship(back_populates="category_groups")
     categories: Mapped[list[Category]] = relationship(
         back_populates="group", cascade="all, delete-orphan"
     )
@@ -70,8 +71,11 @@ class Category(Base):
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     group_id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), ForeignKey("category_groups.id"), nullable=False
@@ -92,7 +96,6 @@ class Category(Base):
     )
 
     # relationships
-    user: Mapped[User] = relationship(back_populates="categories")
     group: Mapped[CategoryGroup] = relationship(back_populates="categories")
     transactions: Mapped[list[Transaction]] = relationship(back_populates="category")
     target: Mapped[CategoryTarget | None] = relationship(

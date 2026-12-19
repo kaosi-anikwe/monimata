@@ -26,7 +26,6 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.transaction import Transaction
-    from app.models.user import User
 
 
 class BankAccount(Base):
@@ -35,8 +34,11 @@ class BankAccount(Base):
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
-    user_id: Mapped[str] = mapped_column(
-        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False),
+        ForeignKey("plans.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
     )
     institution: Mapped[str] = mapped_column(Text, nullable=False)
     # Machine-readable registry slug, e.g. "opay", "gtbank".  Set from the
@@ -71,7 +73,6 @@ class BankAccount(Base):
     )
 
     # relationships
-    user: Mapped["User"] = relationship(back_populates="bank_accounts")
     transactions: Mapped[list["Transaction"]] = relationship(
         back_populates="account", cascade="all, delete-orphan"
     )

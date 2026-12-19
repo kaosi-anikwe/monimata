@@ -122,7 +122,7 @@ KEYWORD_RULES: list[tuple[re.Pattern[str], str]] = [
 # -- Helpers -----------------------------------------------------------------
 
 
-def _find_category_by_name(db: Session, user_id: str, name: str) -> str | None:
+def _find_category_by_name(db: Session, plan_id: str, name: str) -> str | None:
     """Resolve a canonical merchant category name to a user category id.
 
     Falls through three strategies so users whose categories are named
@@ -143,7 +143,7 @@ def _find_category_by_name(db: Session, user_id: str, name: str) -> str | None:
     cat = (
         db.query(Category)
         .filter(
-            Category.user_id == user_id,
+            Category.plan_id == plan_id,
             Category.name.ilike(f"%{name}%"),
             ~Category.is_hidden,
         )
@@ -158,7 +158,7 @@ def _find_category_by_name(db: Session, user_id: str, name: str) -> str | None:
         cat = (
             db.query(Category)
             .filter(
-                Category.user_id == user_id,
+                Category.plan_id == plan_id,
                 Category.name.ilike(f"%{token}%"),
                 ~Category.is_hidden,
             )
@@ -168,7 +168,7 @@ def _find_category_by_name(db: Session, user_id: str, name: str) -> str | None:
             return cat.id
 
     # 3. Fuzzy fallback against all visible categories.
-    all_cats = db.query(Category).filter(Category.user_id == user_id, ~Category.is_hidden).all()
+    all_cats = db.query(Category).filter(Category.plan_id == plan_id, ~Category.is_hidden).all()
     best_id: str | None = None
     best_score: int = 0
     for c in all_cats:
@@ -186,7 +186,7 @@ def _find_category_by_name(db: Session, user_id: str, name: str) -> str | None:
 _VECTOR_DISTANCE_THRESHOLD = 0.25
 
 
-def _vector_lookup(db: Session, user_id: str, key: str) -> tuple[str, int] | None:
+def _vector_lookup(db: Session, plan_id: str, key: str) -> tuple[str, int] | None:
     """Find the nearest UserCategoryRule embedding by cosine distance.
 
     Returns (category_id, confidence 70-95) or None.
@@ -199,7 +199,7 @@ def _vector_lookup(db: Session, user_id: str, key: str) -> tuple[str, int] | Non
     has_embeddings = (
         db.query(UserCategoryRule.id)
         .filter(
-            UserCategoryRule.user_id == user_id,
+            UserCategoryRule.plan_id == plan_id,
             UserCategoryRule.embedding.isnot(None),
         )
         .first()
@@ -224,13 +224,13 @@ def _vector_lookup(db: Session, user_id: str, key: str) -> tuple[str, int] | Non
             SELECT category_id,
                    (embedding <=> CAST(:vec AS vector)) AS distance
             FROM user_category_rules
-            WHERE user_id = :uid
+            WHERE plan_id = :pid
               AND embedding IS NOT NULL
             ORDER BY embedding <=> CAST(:vec AS vector)
             LIMIT 1
             """
         ),
-        {"vec": str(query_vec), "uid": user_id},
+        {"vec": str(query_vec), "pid": plan_id},
     ).fetchone()
 
     if row is None or row.distance > _VECTOR_DISTANCE_THRESHOLD:
@@ -268,7 +268,7 @@ def categorize_transaction(db: Session, tx: Any) -> str | None:
     rule = (
         db.query(UserCategoryRule)
         .filter(
-            UserCategoryRule.user_id == tx.user_id,
+            UserCategoryRule.plan_id == tx.plan_id,
             UserCategoryRule.cleaned_narration == key,
         )
         .first()
@@ -283,7 +283,7 @@ def categorize_transaction(db: Session, tx: Any) -> str | None:
     # Tier 2a: global merchant JSON substring match
     for token, category_name in _MERCHANT_TOKENS.items():
         if token in key:
-            cat_id = _find_category_by_name(db, tx.user_id, category_name)
+            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
             if cat_id:
                 tx.categorization_source = "global_merchant"
                 tx.category_confidence = 90
@@ -292,14 +292,14 @@ def categorize_transaction(db: Session, tx: Any) -> str | None:
     # Tier 2b: regex keyword rules
     for pattern, category_name in KEYWORD_RULES:
         if pattern.search(extended_key):
-            cat_id = _find_category_by_name(db, tx.user_id, category_name)
+            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
             if cat_id:
                 tx.categorization_source = "keyword"
                 tx.category_confidence = 75
                 return cat_id
 
     # Tier 2c: vector similarity search against UserCategoryRule embeddings
-    vec_result = _vector_lookup(db, tx.user_id, key)
+    vec_result = _vector_lookup(db, tx.plan_id, key)
     if vec_result:
         cat_id, confidence = vec_result
         tx.categorization_source = "vector"
@@ -370,7 +370,7 @@ def get_category_suggestions(
     rule = (
         db.query(UserCategoryRule)
         .filter(
-            UserCategoryRule.user_id == tx.user_id,
+            UserCategoryRule.plan_id == tx.plan_id,
             UserCategoryRule.cleaned_narration == key,
         )
         .first()
@@ -383,7 +383,7 @@ def get_category_suggestions(
         if len(suggestions) >= limit:
             break
         if token in key:
-            cat_id = _find_category_by_name(db, tx.user_id, category_name)
+            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
             if cat_id:
                 _add(cat_id, 90, "global_merchant")
 
@@ -392,15 +392,15 @@ def get_category_suggestions(
         if len(suggestions) >= limit:
             break
         if pattern.search(extended_key):
-            cat_id = _find_category_by_name(db, tx.user_id, category_name)
+            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
             if cat_id:
                 _add(cat_id, 75, "keyword")
 
     # Tier 3: heuristic engine candidates (scored, not just the winner)
     if len(suggestions) < limit:
         engine = HeuristicEngine()
-        candidates = engine._get_candidates(db, tx.user_id, extended_key)  # noqa: SLF001
-        history = engine._get_history(db, tx.user_id)  # noqa: SLF001
+        candidates = engine._get_candidates(db, tx.plan_id, extended_key)  # noqa: SLF001
+        history = engine._get_history(db, tx.plan_id)  # noqa: SLF001
         from app.services.categorization.scoring import ScoringContext
 
         context = ScoringContext(tx=tx, history=history)

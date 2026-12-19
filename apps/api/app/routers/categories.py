@@ -32,7 +32,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, get_current_plan
 from app.models.category import Category, CategoryGroup
 from app.models.target import CategoryTarget
 from app.models.transaction import Transaction
@@ -59,10 +59,10 @@ groups_router = APIRouter()  # /category-groups
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def _get_group_or_404(db: Session, group_id: str, user_id: str) -> CategoryGroup:
+def _get_group_or_404(db: Session, group_id: str, plan_id: str) -> CategoryGroup:
     g = (
         db.query(CategoryGroup)
-        .filter(CategoryGroup.id == group_id, CategoryGroup.user_id == user_id)
+        .filter(CategoryGroup.id == group_id, CategoryGroup.plan_id == plan_id)
         .first()
     )
     if g is None:
@@ -74,12 +74,12 @@ def _get_group_or_404(db: Session, group_id: str, user_id: str) -> CategoryGroup
 
 @groups_router.get("", response_model=list[CategoryGroupWithCategories])
 def list_groups(
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> list[CategoryGroup]:
     return (
         db.query(CategoryGroup)
-        .filter(CategoryGroup.user_id == str(current_user.id))
+        .filter(CategoryGroup.plan_id == plan.id)
         .order_by(CategoryGroup.sort_order)
         .all()
     )
@@ -88,20 +88,18 @@ def list_groups(
 @groups_router.post("", response_model=CategoryGroupResponse, status_code=status.HTTP_201_CREATED)
 def create_group(
     body: CategoryGroupCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> CategoryGroup:
     # Default sort_order: append after existing groups
     if body.sort_order is None:
-        max_order = (
-            db.query(CategoryGroup).filter(CategoryGroup.user_id == str(current_user.id)).count()
-        )
+        max_order = db.query(CategoryGroup).filter(CategoryGroup.plan_id == plan.id).count()
         sort_order = max_order
     else:
         sort_order = body.sort_order
 
     group = CategoryGroup(
-        user_id=str(current_user.id),
+        plan_id=plan.id,
         name=body.name,
         sort_order=sort_order,
     )
@@ -115,10 +113,10 @@ def create_group(
 def update_group(
     group_id: UUID,
     body: CategoryGroupUpdate,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> CategoryGroup:
-    group = _get_group_or_404(db, str(group_id), str(current_user.id))
+    group = _get_group_or_404(db, str(group_id), plan.id)
     if body.name is not None:
         group.name = body.name
     if body.sort_order is not None:
@@ -134,17 +132,17 @@ def update_group(
 @groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_group(
     group_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
     """
     Delete a group only if it has no categories.
     If it has categories, archive it (is_hidden=True) instead.
     """
-    group = _get_group_or_404(db, str(group_id), str(current_user.id))
+    group = _get_group_or_404(db, str(group_id), plan.id)
     has_categories = (
         db.query(Category)
-        .filter(Category.group_id == str(group_id), Category.user_id == str(current_user.id))
+        .filter(Category.group_id == str(group_id), Category.plan_id == plan.id)
         .first()
     ) is not None
 
@@ -162,10 +160,10 @@ def delete_group(
 def sort_group(
     group_id: UUID,
     sort_order: int,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> CategoryGroup:
-    group = _get_group_or_404(db, str(group_id), str(current_user.id))
+    group = _get_group_or_404(db, str(group_id), plan.id)
     group.sort_order = sort_order
     group.updated_at = datetime.now(UTC)
     db.commit()
@@ -178,8 +176,8 @@ def sort_group(
 # ══════════════════════════════════════════════════════════════════════════════
 
 
-def _get_category_or_404(db: Session, category_id: str, user_id: str) -> Category:
-    c = db.query(Category).filter(Category.id == category_id, Category.user_id == user_id).first()
+def _get_category_or_404(db: Session, category_id: str, plan_id: str) -> Category:
+    c = db.query(Category).filter(Category.id == category_id, Category.plan_id == plan_id).first()
     if c is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
     return c
@@ -187,13 +185,13 @@ def _get_category_or_404(db: Session, category_id: str, user_id: str) -> Categor
 
 @router.get("", response_model=list[CategoryGroupWithCategories])
 def list_categories(
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> list[CategoryGroup]:
     """Return all category groups with their nested categories."""
     return (
         db.query(CategoryGroup)
-        .filter(CategoryGroup.user_id == str(current_user.id))
+        .filter(CategoryGroup.plan_id == plan.id)
         .order_by(CategoryGroup.sort_order)
         .all()
     )
@@ -202,18 +200,18 @@ def list_categories(
 @router.post("", response_model=CategoryResponse, status_code=status.HTTP_201_CREATED)
 def create_category(
     body: CategoryCreate,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Category:
     # Verify the group belongs to this user
-    _get_group_or_404(db, str(body.group_id), str(current_user.id))
+    _get_group_or_404(db, str(body.group_id), plan.id)
 
     if body.sort_order is None:
         existing_count = (
             db.query(Category)
             .filter(
                 Category.group_id == str(body.group_id),
-                Category.user_id == str(current_user.id),
+                Category.plan_id == plan.id,
             )
             .count()
         )
@@ -222,7 +220,7 @@ def create_category(
         sort_order = body.sort_order
 
     cat = Category(
-        user_id=str(current_user.id),
+        plan_id=plan.id,
         group_id=str(body.group_id),
         name=body.name,
         sort_order=sort_order,
@@ -237,14 +235,14 @@ def create_category(
 def update_category(
     category_id: UUID,
     body: CategoryUpdate,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Category:
-    cat = _get_category_or_404(db, str(category_id), str(current_user.id))
+    cat = _get_category_or_404(db, str(category_id), plan.id)
     if body.name is not None:
         cat.name = body.name
     if body.group_id is not None:
-        _get_group_or_404(db, str(body.group_id), str(current_user.id))
+        _get_group_or_404(db, str(body.group_id), plan.id)
         cat.group_id = str(body.group_id)
     if body.sort_order is not None:
         cat.sort_order = body.sort_order
@@ -259,18 +257,18 @@ def update_category(
 @router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_category(
     category_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
     """
     Delete a category if it has no transactions. Otherwise hide it.
     """
-    cat = _get_category_or_404(db, str(category_id), str(current_user.id))
+    cat = _get_category_or_404(db, str(category_id), plan.id)
     has_transactions = (
         db.query(Transaction)
         .filter(
             Transaction.category_id == str(category_id),
-            Transaction.user_id == str(current_user.id),
+            Transaction.plan_id == plan.id,
         )
         .first()
     ) is not None
@@ -289,10 +287,10 @@ def delete_category(
 def sort_category(
     category_id: UUID,
     sort_order: int,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Category:
-    cat = _get_category_or_404(db, str(category_id), str(current_user.id))
+    cat = _get_category_or_404(db, str(category_id), plan.id)
     cat.sort_order = sort_order
     cat.updated_at = datetime.now(UTC)
     db.commit()
@@ -308,10 +306,10 @@ def sort_category(
 @router.get("/{category_id}/target", response_model=CategoryTargetResponse | None)
 def get_target(
     category_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> CategoryTarget | None:
-    _get_category_or_404(db, str(category_id), str(current_user.id))
+    _get_category_or_404(db, str(category_id), plan.id)
     return db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
 
 
@@ -319,10 +317,10 @@ def get_target(
 def upsert_target(
     category_id: UUID,
     body: CategoryTargetUpsert,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> CategoryTarget:
-    _get_category_or_404(db, str(category_id), str(current_user.id))
+    _get_category_or_404(db, str(category_id), plan.id)
 
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
     if target is None:
@@ -345,10 +343,10 @@ def upsert_target(
 @router.delete("/{category_id}/target", status_code=status.HTTP_204_NO_CONTENT)
 def delete_target(
     category_id: UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    _get_category_or_404(db, str(category_id), str(current_user.id))
+    _get_category_or_404(db, str(category_id), plan.id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
     if target:
         db.delete(target)

@@ -53,6 +53,7 @@ class TransactionResponse(BaseModel):
     memo: str | None
     is_split: bool
     source: TransactionSource
+    created_by: UUID | None = None  # the member it came from; None when MoniMata made it
     recurrence_id: UUID | None
     splits: list[TransactionSplitResponse]
     created_at: datetime

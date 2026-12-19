@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from tests.conftest import (
-    TEST_USER_ID,
+    PLAN_URL,
+    TEST_PLAN_ID,
     make_account,
     make_budget_month,
     make_category,
@@ -22,7 +23,7 @@ from tests.conftest import (
 class TestGetBudget:
     def test_empty_budget(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/budget?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/budget?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["month"] == "2026-05"
@@ -33,17 +34,17 @@ class TestGetBudget:
         make_user(db)
         gid = make_group(db, name="Needs")
         cid = make_category(db, gid, name="Food")
-        make_budget_month(db, TEST_USER_ID, cid, "2026-05", assigned=50000)
+        make_budget_month(db, TEST_PLAN_ID, cid, "2026-05", assigned=50000)
         make_transaction(
             db,
-            TEST_USER_ID,
+            TEST_PLAN_ID,
             make_account(db),
             amount=-20000,
             category_id=cid,
             date=datetime(2026, 5, 10, tzinfo=UTC),
         )
 
-        resp = client.get("/budget?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/budget?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert len(data["groups"]) == 1
@@ -62,7 +63,7 @@ class TestSetAssignment:
         cid = make_category(db, gid, name="Food")
 
         resp = client.patch(
-            f"/budget/{cid}?month=2026-05",
+            f"{PLAN_URL}/budget/{cid}?month=2026-05",
             json={"assigned": 100000},
         )
         assert resp.status_code == 200
@@ -74,7 +75,7 @@ class TestSetAssignment:
         gid = make_group(db)
         cid = make_category(db, gid)
         resp = client.patch(
-            f"/budget/{cid}?month=2026-05",
+            f"{PLAN_URL}/budget/{cid}?month=2026-05",
             json={"assigned": -100},
         )
         assert resp.status_code == 422
@@ -82,7 +83,7 @@ class TestSetAssignment:
     def test_nonexistent_category(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.patch(
-            f"/budget/{uuid.uuid4()}?month=2026-05",
+            f"{PLAN_URL}/budget/{uuid.uuid4()}?month=2026-05",
             json={"assigned": 100},
         )
         assert resp.status_code == 404
@@ -94,10 +95,10 @@ class TestMoveMoney:
         gid = make_group(db)
         cat1 = make_category(db, gid, name="Food")
         cat2 = make_category(db, gid, name="Transport")
-        make_budget_month(db, TEST_USER_ID, cat1, "2026-05", assigned=50000)
+        make_budget_month(db, TEST_PLAN_ID, cat1, "2026-05", assigned=50000)
 
         resp = client.post(
-            "/budget/move",
+            f"{PLAN_URL}/budget/move",
             json={
                 "from_category_id": cat1,
                 "to_category_id": cat2,
@@ -114,7 +115,7 @@ class TestMoveMoney:
         gid = make_group(db)
         cid = make_category(db, gid)
         resp = client.post(
-            "/budget/move",
+            f"{PLAN_URL}/budget/move",
             json={
                 "from_category_id": cid,
                 "to_category_id": cid,
@@ -131,7 +132,7 @@ class TestMoveMoney:
         cat2 = make_category(db, gid, name="Transport")
         # cat1 has 0 available
         resp = client.post(
-            "/budget/move",
+            f"{PLAN_URL}/budget/move",
             json={
                 "from_category_id": cat1,
                 "to_category_id": cat2,
@@ -146,7 +147,7 @@ class TestMoveMoney:
         gid = make_group(db)
         cid = make_category(db, gid)
         resp = client.post(
-            "/budget/move",
+            f"{PLAN_URL}/budget/move",
             json={
                 "from_category_id": cid,
                 "to_category_id": str(uuid.uuid4()),
@@ -162,7 +163,7 @@ class TestMoveMoney:
         cat1 = make_category(db, gid, name="A")
         cat2 = make_category(db, gid, name="B")
         resp = client.post(
-            "/budget/move",
+            f"{PLAN_URL}/budget/move",
             json={
                 "from_category_id": cat1,
                 "to_category_id": cat2,
@@ -176,7 +177,7 @@ class TestMoveMoney:
 class TestGetTBB:
     def test_get_tbb(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/budget/tbb?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/budget/tbb?month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert "tbb" in data
@@ -186,7 +187,7 @@ class TestGetTBB:
 class TestListUnderfunded:
     def test_no_underfunded(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.get("/budget/underfunded?month=2026-05")
+        resp = client.get(f"{PLAN_URL}/budget/underfunded?month=2026-05")
         assert resp.status_code == 200
         assert resp.json() == []
 
@@ -194,7 +195,7 @@ class TestListUnderfunded:
 class TestAutoAssign:
     def test_underfunded_strategy_no_tbb(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.post("/budget/auto-assign?strategy=underfunded&month=2026-05")
+        resp = client.post(f"{PLAN_URL}/budget/auto-assign?strategy=underfunded&month=2026-05")
         assert resp.status_code == 200
         data = resp.json()
         assert data["assignments_made"] == 0
@@ -203,9 +204,11 @@ class TestAutoAssign:
         make_user(db)
         gid = make_group(db)
         cid = make_category(db, gid, name="Food")
-        make_budget_month(db, TEST_USER_ID, cid, "2026-04", assigned=30000)
+        make_budget_month(db, TEST_PLAN_ID, cid, "2026-04", assigned=30000)
 
-        resp = client.post("/budget/auto-assign?strategy=assigned_last_month&month=2026-05")
+        resp = client.post(
+            f"{PLAN_URL}/budget/auto-assign?strategy=assigned_last_month&month=2026-05"
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert data["strategy"] == "assigned_last_month"

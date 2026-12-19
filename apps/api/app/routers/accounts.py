@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, get_current_user
 from app.core.security import encrypt_pii
 from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
@@ -61,16 +61,18 @@ from app.schemas.accounts import (
 )
 from app.services.ingestion import get_bank, list_supported_banks
 from app.services.ingestion.registry import BankInfo
-from app.ws_manager import notify_user
+from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter()  # plan-scoped: /plans/{plan_id}/accounts
+# Per user, not per plan: the bank list and the user's forwarding filter.
+user_router = APIRouter()  # /accounts
 
 
 # ── GET /accounts/supported-banks ───────────────────────────────────────────
 
 
-@router.get("/supported-banks", response_model=list[SupportedBankResponse])
+@user_router.get("/supported-banks", response_model=list[SupportedBankResponse])
 def supported_banks() -> list[SupportedBankResponse]:
     """Return every bank that MoniMata can ingest data from.
 
@@ -90,7 +92,7 @@ def supported_banks() -> list[SupportedBankResponse]:
 # ── GET /accounts/gmail-filter ──────────────────────────────────────────────
 
 
-@router.get("/gmail-filter", response_class=Response)
+@user_router.get("/gmail-filter", response_class=Response)
 def gmail_filter(
     bank_slugs: list[str] = Query(..., alias="bank_slugs"),
     current_user: CurrentUser = Depends(get_current_user),
@@ -151,7 +153,7 @@ def gmail_filter(
 @router.post("/manual", response_model=BankAccountResponse, status_code=status.HTTP_201_CREATED)
 async def add_manual_account(
     payload: AddManualAccountRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BankAccount:
     """Create a manual bank account.
@@ -174,7 +176,7 @@ async def add_manual_account(
     for candidate in (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == current_user.id,
+            BankAccount.plan_id == plan.id,
             BankAccount.account_number.isnot(None),
             BankAccount.deleted_at.is_(None),
         )
@@ -195,7 +197,7 @@ async def add_manual_account(
             pass  # malformed blob — skip
 
     bank_account = BankAccount(
-        user_id=current_user.id,
+        plan_id=plan.id,
         institution=payload.institution,
         bank_slug=payload.bank_slug,
         account_name=payload.alias,
@@ -218,7 +220,8 @@ async def add_manual_account(
         from app.services.categorization import clean_narration
 
         opening_tx = Transaction(
-            user_id=current_user.id,
+            plan_id=plan.id,
+            created_by=plan.user_id,
             account_id=bank_account.id,
             date=datetime.now(UTC),
             amount=bank_account.balance,
@@ -233,7 +236,7 @@ async def add_manual_account(
 
     # Push invalidation so the mobile client refreshes TBB, net worth, and
     # the transactions list without requiring a manual pull-to-refresh.
-    notify_user(current_user.id, ["accounts", "transactions", "budget"])
+    notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
 
     return bank_account
 
@@ -243,13 +246,13 @@ async def add_manual_account(
 
 @router.get("", response_model=list[BankAccountResponse])
 def list_accounts(
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> list[BankAccountResponse]:
     accounts = (
         db.query(BankAccount)
         .filter(
-            BankAccount.user_id == current_user.id,
+            BankAccount.plan_id == plan.id,
             BankAccount.deleted_at.is_(None),
         )
         .all()
@@ -280,11 +283,11 @@ def list_accounts(
 def update_alias(
     account_id: str,
     payload: UpdateAliasRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BankAccount:
     """Update the display alias for any account (manual or linked)."""
-    account = _get_live_account_or_404(db, account_id, current_user.id)
+    account = _get_live_account_or_404(db, account_id, plan.id)
     account.alias = payload.alias.strip()
     db.commit()
     db.refresh(account)
@@ -298,15 +301,15 @@ def update_alias(
 def update_exclude_from_net_worth(
     account_id: str,
     payload: UpdateExcludeFromNetWorthRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BankAccount:
     """Toggle whether this account is excluded from the net-worth calculation."""
-    account = _get_live_account_or_404(db, account_id, current_user.id)
+    account = _get_live_account_or_404(db, account_id, plan.id)
     account.exclude_from_net_worth = payload.exclude_from_net_worth
     db.commit()
     db.refresh(account)
-    notify_user(current_user.id, ["accounts"])
+    notify_plan(db, plan.id, ["accounts"])
     return account
 
 
@@ -317,7 +320,7 @@ def update_exclude_from_net_worth(
 def update_manual_balance(
     account_id: str,
     payload: UpdateManualBalanceRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BankAccount:
     """Update the balance of a manual account via an adjustment transaction.
@@ -327,7 +330,7 @@ def update_manual_balance(
     This keeps TBB accurate and lets the user assign the adjustment to a
     category — particularly useful when updating from a zero balance.
     """
-    account = _get_live_account_or_404(db, account_id, current_user.id)
+    account = _get_live_account_or_404(db, account_id, plan.id)
 
     current_balance: int = account.starting_balance + int(
         db.query(func.sum(Transaction.amount)).filter(Transaction.account_id == account_id).scalar()
@@ -351,7 +354,8 @@ def update_manual_balance(
         bal_narration = payload.note or "Balance adjustment"
         db.add(
             Transaction(
-                user_id=current_user.id,
+                plan_id=plan.id,
+                created_by=plan.user_id,
                 account_id=account.id,
                 date=now,
                 amount=delta,
@@ -368,7 +372,7 @@ def update_manual_balance(
 
     db.commit()
     db.refresh(account)
-    notify_user(current_user.id, ["accounts", "transactions", "budget"])
+    notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
     return account
 
 
@@ -378,11 +382,11 @@ def update_manual_balance(
 @router.delete("/{account_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_account(
     account_id: str,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
     """Soft-delete an account. Transaction history is preserved."""
-    account = _get_live_account_or_404(db, account_id, current_user.id)
+    account = _get_live_account_or_404(db, account_id, plan.id)
     account.deleted_at = datetime.now(UTC)
     db.commit()
 
@@ -394,7 +398,7 @@ def delete_account(
 def reconcile_account(
     account_id: str,
     payload: ReconcileRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> ReconcileResponse:
     """Anchor the tracked balance to a verified real-world balance (spec §8.3).
@@ -403,7 +407,7 @@ def reconcile_account(
     synthetic MONIMATA_RECONCILIATION transaction is inserted with
     category_id=None so the adjustment flows directly into (or out of) TBB.
     """
-    account = _get_live_account_or_404(db, account_id, current_user.id)
+    account = _get_live_account_or_404(db, account_id, plan.id)
 
     tracked_balance: int = account.starting_balance + int(
         db.query(func.sum(Transaction.amount)).filter(Transaction.account_id == account_id).scalar()
@@ -421,7 +425,8 @@ def reconcile_account(
     from app.services.categorization import clean_narration
 
     tx = Transaction(
-        user_id=str(current_user.id),
+        plan_id=plan.id,
+        created_by=plan.user_id,
         account_id=account.id,
         date=datetime.now(UTC),
         amount=delta,
@@ -434,7 +439,7 @@ def reconcile_account(
     db.add(tx)
     db.commit()
 
-    notify_user(str(current_user.id), ["accounts", "transactions", "budget"])
+    notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
 
     return ReconcileResponse(
         delta=delta,
@@ -446,13 +451,13 @@ def reconcile_account(
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _get_live_account_or_404(db: Session, account_id: str, user_id: str) -> BankAccount:
+def _get_live_account_or_404(db: Session, account_id: str, plan_id: str) -> BankAccount:
     """Fetch a non-deleted account belonging to user; raises 404 otherwise."""
     account = (
         db.query(BankAccount)
         .filter(
             BankAccount.id == account_id,
-            BankAccount.user_id == user_id,
+            BankAccount.plan_id == plan_id,
             BankAccount.deleted_at.is_(None),
         )
         .first()

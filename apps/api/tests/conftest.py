@@ -88,6 +88,16 @@ TEST_USER_ID = str(uuid.uuid4())
 TEST_USER_ID_2 = str(uuid.uuid4())
 TEST_USERNAME = "testuser"
 
+# make_user gives each test user a plan they own; budget data goes in it.
+TEST_PLAN_ID = str(uuid.uuid4())
+TEST_PLAN_ID_2 = str(uuid.uuid4())
+_PLAN_OF = {TEST_USER_ID: TEST_PLAN_ID, TEST_USER_ID_2: TEST_PLAN_ID_2}
+_OWNER_OF = {plan: user for user, plan in _PLAN_OF.items()}
+
+# Prefix for plan-scoped routes: client.get(f"{PLAN_URL}/budget").
+PLAN_URL = f"/plans/{TEST_PLAN_ID}"
+PLAN_URL_2 = f"/plans/{TEST_PLAN_ID_2}"
+
 
 # ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -132,10 +142,10 @@ def _create_tables():
     import app.models.bank_account  # noqa: F401
     import app.models.budget  # noqa: F401
     import app.models.category  # noqa: F401
-    import app.models.narration_map  # noqa: F401
     import app.models.nudge  # noqa: F401
     import app.models.nudge_rule  # noqa: F401
     import app.models.nudge_stat  # noqa: F401
+    import app.models.plan  # noqa: F401
     import app.models.recurring_rule  # noqa: F401
     import app.models.target  # noqa: F401
     import app.models.transaction  # noqa: F401
@@ -226,18 +236,27 @@ def unauth_client(db: Session) -> Generator[TestClient, None, None]:
 # ── Factory helpers ───────────────────────────────────────────────────────────
 
 
-def make_user(db: Session, user_id: str = TEST_USER_ID) -> None:
-    """Insert a user row into the test database."""
+def make_user(db: Session, user_id: str = TEST_USER_ID) -> str:
+    """Insert a user and a plan they own (no categories). Returns the plan id.
+
+    TEST_USER_ID owns TEST_PLAN_ID and TEST_USER_ID_2 owns TEST_PLAN_ID_2.
+    """
+    from app.models.plan import Plan, PlanMember, PlanRole
     from app.models.user import User
 
-    user = User(id=user_id, username=f"testuser-{user_id[:8]}")
-    db.add(user)
+    plan_id = _PLAN_OF.get(user_id) or str(uuid.uuid4())
+    db.add(User(id=user_id, username=f"testuser-{user_id[:8]}"))
+    db.flush()
+    db.add(Plan(id=plan_id, name="My plan", created_by=user_id))
+    db.flush()
+    db.add(PlanMember(plan_id=plan_id, user_id=user_id, role=PlanRole.owner))
     db.commit()
+    return plan_id
 
 
 def make_account(
     db: Session,
-    user_id: str = TEST_USER_ID,
+    plan_id: str = TEST_PLAN_ID,
     *,
     balance: int = 0,
     institution: str = "Test Bank",
@@ -249,7 +268,7 @@ def make_account(
     account_id = str(uuid.uuid4())
     acct = BankAccount(
         id=account_id,
-        user_id=user_id,
+        plan_id=plan_id,
         institution=institution,
         bank_slug=bank_slug,
         account_name="Test Account",
@@ -267,7 +286,7 @@ def make_account(
 
 def make_group(
     db: Session,
-    user_id: str = TEST_USER_ID,
+    plan_id: str = TEST_PLAN_ID,
     name: str = "Test Group",
     sort_order: int = 0,
 ) -> str:
@@ -277,7 +296,7 @@ def make_group(
     group_id = str(uuid.uuid4())
     group = CategoryGroup(
         id=group_id,
-        user_id=user_id,
+        plan_id=plan_id,
         name=name,
         sort_order=sort_order,
     )
@@ -289,7 +308,7 @@ def make_group(
 def make_category(
     db: Session,
     group_id: str,
-    user_id: str = TEST_USER_ID,
+    plan_id: str = TEST_PLAN_ID,
     name: str = "Test Category",
     sort_order: int = 0,
 ) -> str:
@@ -299,7 +318,7 @@ def make_category(
     cat_id = str(uuid.uuid4())
     cat = Category(
         id=cat_id,
-        user_id=user_id,
+        plan_id=plan_id,
         group_id=group_id,
         name=name,
         sort_order=sort_order,
@@ -311,7 +330,7 @@ def make_category(
 
 def make_transaction(
     db: Session,
-    user_id: str,
+    plan_id: str,
     account_id: str,
     *,
     amount: int = -5000,
@@ -327,7 +346,8 @@ def make_transaction(
     tx_id = str(uuid.uuid4())
     tx = Transaction(
         id=tx_id,
-        user_id=user_id,
+        plan_id=plan_id,
+        created_by=_OWNER_OF.get(plan_id),
         account_id=account_id,
         date=date or datetime.now(UTC),
         amount=amount,
@@ -344,7 +364,7 @@ def make_transaction(
 
 def make_budget_month(
     db: Session,
-    user_id: str,
+    plan_id: str,
     category_id: str,
     month: str,
     *,
@@ -357,7 +377,7 @@ def make_budget_month(
     bm_id = str(uuid.uuid4())
     bm = BudgetMonth(
         id=bm_id,
-        user_id=user_id,
+        plan_id=plan_id,
         category_id=category_id,
         month=str_to_month_date(month),
         assigned=assigned,

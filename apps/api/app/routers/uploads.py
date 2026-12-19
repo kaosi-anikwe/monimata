@@ -36,7 +36,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentUser, get_current_user
+from app.core.deps import CurrentPlan, get_current_plan
 from app.core.limiter import limiter
 from app.services.upload import (
     StatementAccountNotFound,
@@ -61,7 +61,7 @@ _MAX_FILE_BYTES = 5 * 1024 * 1024
 async def upload_receipt(
     request: Request,
     file: UploadFile = File(...),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
 ) -> dict:
     """Upload a transaction receipt image or PDF for background import.
 
@@ -87,7 +87,7 @@ async def upload_receipt(
         )
 
     try:
-        enqueue_receipt(content, str(current_user.id))
+        enqueue_receipt(content, plan.user_id, plan.id)
     except Exception:
         logger.exception("uploads.receipt: failed to enqueue process_receipt")
         raise HTTPException(
@@ -104,7 +104,7 @@ async def upload_statement(
     request: Request,
     file: UploadFile = File(...),
     bank_slug: str | None = Form(None),
-    current_user: CurrentUser = Depends(get_current_user),
+    plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> dict:
     """Upload a bank statement PDF for background import.
@@ -145,12 +145,10 @@ async def upload_statement(
     # ── Resolve account ──────────────────────────────────────────────────────
     try:
         if bank_slug is not None:
-            account, pdf_password = resolve_statement_directed(db, content, bank_slug, current_user)
+            account, pdf_password = resolve_statement_directed(db, content, bank_slug, plan.id)
             resolved_bank_slug = bank_slug
         else:
-            account, resolved_bank_slug, pdf_password = resolve_statement_auto(
-                db, content, current_user
-            )
+            account, resolved_bank_slug, pdf_password = resolve_statement_auto(db, content, plan.id)
     except StatementValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     except StatementAccountNotFound as exc:
@@ -164,7 +162,7 @@ async def upload_statement(
             filename,
             resolved_bank_slug,
             str(account.id),
-            str(current_user.id),
+            plan.user_id,
             pdf_password,
         )
     except Exception:
