@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoniMata",
     "slug": "monimata-mobile",
-    "version": "0.8.0",
+    "version": "0.9.0",
     "orientation": "portrait",
     "scheme": "monimata-mobile",
     "userInterfaceStyle": "automatic",
@@ -35,10 +35,6 @@
       "package": "ng.monimata",
       "googleServicesFile": "google-services.json"
     },
-    "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
-    },
     "plugins": [
       "expo-router",
       [
@@ -54,20 +50,17 @@
           }
         }
       ],
-      "expo-image",
-      "expo-secure-store",
-      "expo-sqlite",
-      "@react-native-community/datetimepicker",
       [
-        "expo-notifications",
+        "expo-font",
         {
-          "icon": "./assets/icons/notification-icon.png",
-          "color": "#0F7B3F",
-          "sounds": [],
-          "iosDisplayInForeground": true
+          "fonts": [
+            "./assets/fonts/Manrope-Regular.ttf",
+            "./assets/fonts/Manrope-Medium.ttf",
+            "./assets/fonts/Manrope-SemiBold.ttf",
+            "./assets/fonts/Manrope-Bold.ttf"
+          ]
         }
       ],
-      "@sentry/react-native",
       [
         "@sentry/react-native/expo",
         {
@@ -76,35 +69,8 @@
           "organization": "desktop-technologies-limited"
         }
       ],
-      "./plugins/withWatermelonDBJSI",
-      "./plugins/withSQLCipher",
-      "./plugins/withSQLCipherIOS",
       "./plugins/withMonorepoRoot",
-      [
-        "expo-share-intent",
-        {
-          "iosActivationRules": {
-            "NSExtensionActivationSupportsImageWithMaxCount": 1,
-            "NSExtensionActivationSupportsFileWithMaxCount": 1
-          },
-          "androidIntentFilters": ["image/*", "application/pdf"]
-        }
-      ],
-      [
-        "expo-quick-actions",
-        {
-          "androidIcons": {
-            "add_transaction_icon": {
-              "foregroundImage": "./assets/icons/adaptive-icon.png",
-              "backgroundColor": "#2D6A2D"
-            },
-            "upload_receipt_icon": {
-              "foregroundImage": "./assets/icons/adaptive-icon.png",
-              "backgroundColor": "#2D6A2D"
-            }
-          }
-        }
-      ]
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true,

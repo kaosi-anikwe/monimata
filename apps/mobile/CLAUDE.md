@@ -20,7 +20,7 @@ Update this list as each step lands.
 
 ## Legacy code
 
-Until step 3, the v1 app lives in `app/`, `components/`, `hooks/`, `lib/`, `store/`, `services/`, `database/`, `types/`, `utils/`. After step 3 it exists only at the tag `mobile-v1-archive`, checked out read-only at `../monimata-v1`. New code goes in `src/`. Treat v1 as reference: port a piece of logic deliberately, into its new home, with tests.
+The v1 app exists only at the tag `mobile-v1-archive`, checked out read-only at `../monimata-v1` (create it with `git worktree add --detach ../monimata-v1 mobile-v1-archive` if missing). New code goes in `src/`. Treat v1 as reference: port a piece of logic deliberately, into its new home, with tests.
 
 ## Layout
 
