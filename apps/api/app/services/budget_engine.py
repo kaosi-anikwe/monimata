@@ -34,7 +34,7 @@ from it and from transactions, so no stored figure can drift (ADR 0002):
   of M or of the current month, whichever is later. A negative figure carries
   forward: it means more was assigned than the user has.
 
-Months are calendar months in UTC, like the rest of the API.
+Months are calendar months in Lagos time (``app/core/clock.py``).
 
 All amounts are integer kobo.
 """
@@ -44,11 +44,12 @@ from __future__ import annotations
 import uuid
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import date
 
-from sqlalchemy import Date, case, cast, func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
+from app.core.clock import current_month, sql_month
 from app.models.budget import BudgetMonth
 from app.models.transaction import Transaction, TransactionSource, TransactionSplit
 
@@ -57,25 +58,9 @@ def month_start(d: date) -> date:
     return d.replace(day=1)
 
 
-def current_month() -> date:
-    return datetime.now(UTC).date().replace(day=1)
-
-
-def month_of(moment: datetime) -> date:
-    """The UTC calendar month (first day) a transaction's timestamp falls in."""
-    if moment.tzinfo is not None:
-        moment = moment.astimezone(UTC)
-    return moment.date().replace(day=1)
-
-
 def parse_month(month: str) -> date:
     """'YYYY-MM' → the first day of that month."""
     return date(int(month[:4]), int(month[5:7]), 1)
-
-
-def _tx_month(column):  # type: ignore[no-untyped-def]
-    """SQL expression: the UTC calendar month (first day) of a timestamptz column."""
-    return cast(func.date_trunc("month", func.timezone("UTC", column)), Date)
 
 
 @dataclass(frozen=True)
@@ -132,7 +117,7 @@ class Ledger:
         )
 
         activity: dict[str, dict[date, int]] = defaultdict(lambda: defaultdict(int))
-        tx_month = _tx_month(Transaction.date)
+        tx_month = sql_month(Transaction.date)
         for cat_id, month, total in (
             db.query(Transaction.category_id, tx_month, func.sum(Transaction.amount))
             .filter(

@@ -29,24 +29,17 @@ import calendar
 import json
 import logging
 from datetime import UTC, date, datetime, time, timedelta
-from zoneinfo import ZoneInfo
 
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSource
 from app.services.categorization import clean_narration
 
 logger = logging.getLogger(__name__)
-
-# Rules fall due by the calendar in Nigeria, where the users are.
-LAGOS = ZoneInfo("Africa/Lagos")
-
-
-def today_in_lagos() -> date:
-    return datetime.now(LAGOS).date()
 
 
 def advance_next_due(rule: RecurringRule, from_date: date) -> date:
@@ -127,7 +120,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> int:
     A rule that fails (for example, its account was deleted) is rolled back and
     logged without stopping the others.
     """
-    today = today or today_in_lagos()
+    today = today or clock.today()
     rule_ids = [
         rid
         for (rid,) in db.query(RecurringRule.id)

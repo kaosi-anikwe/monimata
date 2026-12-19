@@ -373,7 +373,7 @@ $$\text{RTA}(M) = \text{Received} - \sum \text{Assigned (every month)} - \sum_{m
   - **Overspent** is the cash overspending of a month: the sum of the negative Available figures. It does not carry into the category; it comes out of Ready to Assign the following month.
   - A negative Ready to Assign carries forward: it means more was assigned than the user has.
 
-Months are calendar months in UTC. `tests/test_budget_engine.py` pins each rule down.
+Months are calendar months in Lagos time (see below). `tests/test_budget_engine.py` pins each rule down.
 
 ### Inflow classification — Type A vs Type B
 
@@ -564,4 +564,4 @@ Two steps run on every commit:
 - **Never use `float` for money.** All amounts are `int` (kobo).
 - **Never store `available`.** Always derive it from `carried_over + assigned + activity`.
 - **Never sum all credits for TBB.** Only `category_id IS NULL` transactions feed TBB.
-- **All timestamps are UTC.** Convert to WAT only at the display layer or for nudge quiet-hour evaluation.
+- **Timestamps are stored in UTC; days and months are Lagos days and months.** A transaction at 00:30 on 1 June in Lagos belongs to June. Work out "today", "this month", a month's or day's bounds and the month a transaction falls in with `app/core/clock.py` (in SQL: `clock.local()` / `clock.sql_month()`), never with `date.today()` or UTC dates.

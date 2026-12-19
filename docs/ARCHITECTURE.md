@@ -138,7 +138,8 @@ that also queues writes (manual transactions, category assignments) for server s
 ### Design Rules
 
 - All primary keys are UUIDs (not auto-increment integers — avoids enumeration attacks)
-- All timestamps are `TIMESTAMPTZ` (timezone-aware, stored as UTC)
+- All timestamps are `TIMESTAMPTZ` (timezone-aware, stored as UTC). Days and months (budget
+  months, reports, date filters) are calendar days and months in Lagos (`app/core/clock.py`)
 - Money columns are `BIGINT` in kobo
 - Sensitive columns (account numbers) are AES-256 encrypted at the application layer
   before storage
