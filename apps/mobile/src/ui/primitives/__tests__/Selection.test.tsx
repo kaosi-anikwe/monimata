@@ -7,7 +7,15 @@ import { SegmentedPill } from "../SegmentedPill";
 
 test("chip reports selection and its count", async () => {
   const onPress = jest.fn();
-  await render(<Chip label="Underfunded" count={3} selected role="radio" onPress={onPress} />);
+  await render(
+    <Chip
+      label="Underfunded"
+      count={3}
+      selected
+      role="radio"
+      onPress={onPress}
+    />,
+  );
   const chip = screen.getByRole("radio", { name: "Underfunded, 3" });
   expect(chip).toBeChecked();
   expect(chip).toHaveStyle({ backgroundColor: colorSchemes.light.accent.lime });
@@ -16,8 +24,17 @@ test("chip reports selection and its count", async () => {
 });
 
 test("option row is a checkbox with a visible check when selected", async () => {
-  await render(<OptionRow label="Stop living paycheck to paycheck" emoji="💸" selected onPress={() => {}} />);
-  expect(screen.getByRole("checkbox", { name: "Stop living paycheck to paycheck" })).toBeChecked();
+  await render(
+    <OptionRow
+      label="Stop living paycheck to paycheck"
+      emoji="💸"
+      selected
+      onPress={() => {}}
+    />,
+  );
+  expect(
+    screen.getByRole("checkbox", { name: "Stop living paycheck to paycheck" }),
+  ).toBeChecked();
 });
 
 test("segmented pill selects a tab", async () => {

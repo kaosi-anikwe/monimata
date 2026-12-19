@@ -5,11 +5,15 @@ import { ThemeProvider } from "../../theme/ThemeProvider";
 import { colorSchemes, textStyles } from "../../tokens";
 import { Text } from "../Text";
 
-const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
+const styleOf = (text: string) =>
+  StyleSheet.flatten(screen.getByText(text).props.style);
 
 test("defaults to the body style in the primary tone", async () => {
   await render(<Text>Hello</Text>);
-  expect(styleOf("Hello")).toMatchObject({ ...textStyles.body, color: colorSchemes.light.text.primary });
+  expect(styleOf("Hello")).toMatchObject({
+    ...textStyles.body,
+    color: colorSchemes.light.text.primary,
+  });
 });
 
 test("applies the variant and tone", async () => {
@@ -18,7 +22,10 @@ test("applies the variant and tone", async () => {
       Overspent
     </Text>,
   );
-  expect(styleOf("Overspent")).toMatchObject({ ...textStyles.headline, color: colorSchemes.light.text.danger });
+  expect(styleOf("Overspent")).toMatchObject({
+    ...textStyles.headline,
+    color: colorSchemes.light.text.danger,
+  });
 });
 
 test("money styles use tabular figures", async () => {

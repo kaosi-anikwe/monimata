@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Image,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, type TextStyleName } from "../tokens";
@@ -25,7 +31,10 @@ const initialsVariant: Record<AvatarSize, TextStyleName> = {
 /** Up to two initials (first and last word); `max` 1 for the smallest avatars. */
 export function initials(name: string, max: 1 | 2 = 2): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 && max === 2 ? [words[0], words[words.length - 1]] : words.slice(0, 1);
+  const letters =
+    words.length > 1 && max === 2
+      ? [words[0], words[words.length - 1]]
+      : words.slice(0, 1);
   return letters.map((w) => [...w][0]?.toUpperCase() ?? "").join("");
 }
 
@@ -41,12 +50,24 @@ export function Avatar({ name, uri, size = "md", style }: AvatarProps) {
       accessible
       accessibilityRole="image"
       accessibilityLabel={name}
-      style={[styles.base, { width: px, height: px, backgroundColor: colors.background.brandTint }, style]}
+      style={[
+        styles.base,
+        { width: px, height: px, backgroundColor: colors.background.brandTint },
+        style,
+      ]}
     >
       {showImage ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} onError={() => setFailed(true)} />
+        <Image
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          onError={() => setFailed(true)}
+        />
       ) : (
-        <Text variant={initialsVariant[size]} tone="brand" maxFontSizeMultiplier={1.2}>
+        <Text
+          variant={initialsVariant[size]}
+          tone="brand"
+          maxFontSizeMultiplier={1.2}
+        >
           {initials(name, size === "xs" ? 1 : 2)}
         </Text>
       )}
@@ -55,5 +76,10 @@ export function Avatar({ name, uri, size = "md", style }: AvatarProps) {
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.full, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  base: {
+    borderRadius: radius.full,
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

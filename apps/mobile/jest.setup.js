@@ -3,7 +3,13 @@
 // end value immediately. Extend it when src/ui uses more of the API.
 jest.mock("react-native-reanimated", () => {
   const { View, Text, ScrollView, Image } = require("react-native");
-  const Animated = { View, Text, ScrollView, Image, createAnimatedComponent: (c) => c };
+  const Animated = {
+    View,
+    Text,
+    ScrollView,
+    Image,
+    createAnimatedComponent: (c) => c,
+  };
   const toValue = (v) => v;
   return {
     __esModule: true,

@@ -4,7 +4,12 @@ import { Chip } from "../primitives/Chip";
 import { Text } from "../primitives/Text";
 import { space } from "../tokens";
 
-export type ChipOption<T extends string> = { value: T; label: string; emoji?: string; count?: number };
+export type ChipOption<T extends string> = {
+  value: T;
+  label: string;
+  emoji?: string;
+  count?: number;
+};
 
 type Common<T extends string> = {
   options: readonly ChipOption<T>[];
@@ -24,11 +29,16 @@ export type ChipGroupProps<T extends string> = Common<T> &
 /** Wrapping group of chips with single or multiple selection. */
 export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
   const { options, label, accessibilityLabel, style } = props;
-  const isSelected = (v: T) => (props.multiple ? props.value.includes(v) : props.value === v);
+  const isSelected = (v: T) =>
+    props.multiple ? props.value.includes(v) : props.value === v;
 
   const toggle = (v: T) => {
     if (props.multiple) {
-      props.onChange(props.value.includes(v) ? props.value.filter((x) => x !== v) : [...props.value, v]);
+      props.onChange(
+        props.value.includes(v)
+          ? props.value.filter((x) => x !== v)
+          : [...props.value, v],
+      );
     } else {
       props.onChange(v);
     }
@@ -37,7 +47,11 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
   return (
     <View style={[styles.group, style]}>
       {label ? <Text variant="bodyStrong">{label}</Text> : null}
-      <View accessibilityRole={props.multiple ? undefined : "radiogroup"} accessibilityLabel={accessibilityLabel ?? label} style={styles.chips}>
+      <View
+        accessibilityRole={props.multiple ? undefined : "radiogroup"}
+        accessibilityLabel={accessibilityLabel ?? label}
+        style={styles.chips}
+      >
         {options.map((o) => (
           <Chip
             key={o.value}

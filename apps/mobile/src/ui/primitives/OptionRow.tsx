@@ -1,5 +1,11 @@
 import { Check } from "@untitledui/icons/Check";
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { pressedStyle, selectionFeedback } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
@@ -24,7 +30,16 @@ export type OptionRowProps = {
  * brand tint, a lime border and a check, so selection never relies on colour
  * alone.
  */
-export function OptionRow({ label, selected, onPress, emoji, role = "checkbox", disabled = false, testID, style }: OptionRowProps) {
+export function OptionRow({
+  label,
+  selected,
+  onPress,
+  emoji,
+  role = "checkbox",
+  disabled = false,
+  testID,
+  style,
+}: OptionRowProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -40,8 +55,14 @@ export function OptionRow({ label, selected, onPress, emoji, role = "checkbox", 
       style={({ pressed }) => [
         styles.base,
         selected
-          ? { backgroundColor: colors.background.brandTint, borderColor: colors.border.selected }
-          : { backgroundColor: colors.background.card, borderColor: colors.border.default },
+          ? {
+              backgroundColor: colors.background.brandTint,
+              borderColor: colors.border.selected,
+            }
+          : {
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.default,
+            },
         disabled && styles.disabled,
         !disabled && pressedStyle(pressed),
         style,
@@ -51,7 +72,9 @@ export function OptionRow({ label, selected, onPress, emoji, role = "checkbox", 
       <Text variant="bodyLarge" style={styles.label}>
         {label}
       </Text>
-      <View style={styles.check}>{selected ? <Icon icon={Check} size="md" tone="brand" /> : null}</View>
+      <View style={styles.check}>
+        {selected ? <Icon icon={Check} size="md" tone="brand" /> : null}
+      </View>
     </Pressable>
   );
 }

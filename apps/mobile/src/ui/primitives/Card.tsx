@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewProps,
+  type ViewStyle,
+} from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, radius } from "../tokens";
@@ -13,7 +19,13 @@ export type CardProps = Omit<ViewProps, "style"> & {
   style?: StyleProp<ViewStyle>;
 };
 
-export function Card({ variant = "outlined", padded = true, children, style, ...props }: CardProps) {
+export function Card({
+  variant = "outlined",
+  padded = true,
+  children,
+  style,
+  ...props
+}: CardProps) {
   const { colors } = useTheme();
   const outlined = variant === "outlined";
   return (
@@ -21,8 +33,16 @@ export function Card({ variant = "outlined", padded = true, children, style, ...
       style={[
         styles.base,
         outlined
-          ? { backgroundColor: colors.background.card, borderColor: colors.border.default, borderWidth: 1, borderRadius: radius.lg }
-          : { backgroundColor: colors.background.subtle, borderRadius: radius.md },
+          ? {
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.default,
+              borderWidth: 1,
+              borderRadius: radius.lg,
+            }
+          : {
+              backgroundColor: colors.background.subtle,
+              borderRadius: radius.md,
+            },
         padded && styles.padded,
         style,
       ]}

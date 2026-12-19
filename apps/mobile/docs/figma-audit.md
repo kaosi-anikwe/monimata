@@ -13,15 +13,16 @@ Layers, from `apps/mobile/CLAUDE.md`:
 - **Polished screens are the source of truth.** They are mostly loose frames. Of the Components page, only the onboarding option row, chips, the overspent banner, the intro pager and the auth field and button are used. The Components page's tab bar (5 tabs) and budget row are older than the polished screens and should be treated as outdated.
 - **Colours.** One variable collection, "MoniMata Brand", with 21 colours in **Light mode only**:
 
-  | Group | Variables |
-  |---|---|
-  | Backgrounds | `background` #f5f9f0, `surface` #eef9e4, `surfaceElevated` #e0f2d0, `surfaceHigh` #cae8b4, `card` #ffffff |
-  | Brand | `brand` #2d6a2d, `brandBright` #4caf50, `lime` #a8e063, `darkGreen` #0d1f0d, `darkGreenMid` #1a3a1a |
-  | Text | `textPrimary` #0d1f0d, `textSecondary` #3d5c3d, `textMeta` #7a9a7a, `textTertiary` #b0c8b0, `onBrand` #ffffff |
-  | Borders | `border` #2d6a2d1f, `borderStrong` #2d6a2d40 |
-  | Budget states | `warning` #9a6200, `warningSurface` #fff1d6, `danger` #c62f2f, `dangerSurface` #fde7e7 |
+  | Group         | Variables                                                                                                     |
+  | ------------- | ------------------------------------------------------------------------------------------------------------- |
+  | Backgrounds   | `background` #f5f9f0, `surface` #eef9e4, `surfaceElevated` #e0f2d0, `surfaceHigh` #cae8b4, `card` #ffffff     |
+  | Brand         | `brand` #2d6a2d, `brandBright` #4caf50, `lime` #a8e063, `darkGreen` #0d1f0d, `darkGreenMid` #1a3a1a           |
+  | Text          | `textPrimary` #0d1f0d, `textSecondary` #3d5c3d, `textMeta` #7a9a7a, `textTertiary` #b0c8b0, `onBrand` #ffffff |
+  | Borders       | `border` #2d6a2d1f, `borderStrong` #2d6a2d40                                                                  |
+  | Budget states | `warning` #9a6200, `warningSurface` #fff1d6, `danger` #c62f2f, `dangerSurface` #fde7e7                        |
 
   Most fills in the screens are raw values rather than bound variables. Where variables are bound, several come from the Untitled UI kit (`text-tertiary` #535862, `border-secondary` #e9eaeb) and the Apple iOS kit (`Border` #dadada, `Background/Primary`), not from MoniMata Brand.
+
 - **Type.** App text is **Manrope** (Regular, Medium, SemiBold) as raw text properties. The only text style is the Apple kit's SF Pro Text, used by the status bar. There is no MoniMata type scale as variables or styles.
 - **Spacing and radius.** No variables. Values are raw per frame.
 - **Icons.** Mostly **Untitled UI** icons (`chevron-right`, `home-05`, `bell-01`, `coins-stacked-03`, `bank`, `wallet-02` and about 60 more), with a few Phosphor, Hugeicons and Streamline icons mixed in. Category chips and onboarding options use **emoji** (🛒, 🚗, 💡).
@@ -29,33 +30,33 @@ Layers, from `apps/mobile/CLAUDE.md`:
 
 ## Navigation
 
-| Figma | Layer | Notes |
-|---|---|---|
-| Tab bar: **Plan, Accounts, Reflect**, plus a separate round **+** button | Native navigation | iOS 26 tab bar. The separate button sits where iOS puts a search tab; check in step 3 that native tabs can host a non-search action there. On Android it becomes a Material bottom bar, with **+** as a floating action button. |
-| Header: back chevron, centred title, trailing action (Edit, Save, ⋯, settings gear, filter) | Native navigation | Stack header. |
-| Plan header: avatar + greeting, "+ Assign", bell, ⋯ | Branded custom | Not a standard header. The ⋯ opens a native menu. |
-| Bottom sheets: month picker, filter views, review transactions, top priorities, cover overspending, new category, choose payee / account / category, add account, filter, invite | Native navigation | Sheet presentation with detents and a grab handle. |
-| Confirmation sheets with illustrations: delete transaction, hide group, reconcile | Native navigation | Sheet with branded content. |
-| Success screens: transaction added, account added, your plan is ready | Native navigation | Full-screen modal with a branded body. |
-| Segmented pills: Categories / Spotlight, Overview / Activity, Month / Preset, All / Assigned / Moved, All / Cleared / Uncleared, Outflow / Incoming | Branded custom | Green fill pill. A native segmented control would not match the brand. Built once and reused. |
+| Figma                                                                                                                                                                            | Layer             | Notes                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab bar: **Plan, Accounts, Reflect**, plus a separate round **+** button                                                                                                         | Native navigation | iOS 26 tab bar. The separate button sits where iOS puts a search tab; check in step 3 that native tabs can host a non-search action there. On Android it becomes a Material bottom bar, with **+** as a floating action button. |
+| Header: back chevron, centred title, trailing action (Edit, Save, ⋯, settings gear, filter)                                                                                      | Native navigation | Stack header.                                                                                                                                                                                                                   |
+| Plan header: avatar + greeting, "+ Assign", bell, ⋯                                                                                                                              | Branded custom    | Not a standard header. The ⋯ opens a native menu.                                                                                                                                                                               |
+| Bottom sheets: month picker, filter views, review transactions, top priorities, cover overspending, new category, choose payee / account / category, add account, filter, invite | Native navigation | Sheet presentation with detents and a grab handle.                                                                                                                                                                              |
+| Confirmation sheets with illustrations: delete transaction, hide group, reconcile                                                                                                | Native navigation | Sheet with branded content.                                                                                                                                                                                                     |
+| Success screens: transaction added, account added, your plan is ready                                                                                                            | Native navigation | Full-screen modal with a branded body.                                                                                                                                                                                          |
+| Segmented pills: Categories / Spotlight, Overview / Activity, Month / Preset, All / Assigned / Moved, All / Cleared / Uncleared, Outflow / Incoming                              | Branded custom    | Green fill pill. A native segmented control would not match the brand. Built once and reused.                                                                                                                                   |
 
 ## Native controls
 
-| Figma | Control | Screens |
-|---|---|---|
-| "Cleared" toggle | Switch, brand tint | Add details, Transaction detail |
-| ⋯ menus (Open plan / Edit / Filter; Reconcile / Hide reconciled / Link to bank / Edit account; Hide group / Delete group / Rename) | Context menu. System icons are used here. | Plan, Account detail, Edit plan |
-| Date fields ("Needed by", "Date") | Date picker, compact | Add details, targets |
-| Month picker sheet | Branded 12-month grid with a year switcher, replacing the day calendar in Figma (a plan month needs only month and year) | Plan |
-| Amount entry (Add transaction, Monthly income) | System number pad with a branded amount display above it | Add transaction, Monthly income |
-| Text entry | System keyboard | Forms |
-| Reorder list with drag handles | List with move support (SwiftUI `onMove`; check Compose) | Reorder |
-| Settings, Profile, Plan settings, App icon picker: grouped rows with icons and chevrons | Form / Section | Profile, Settings, Plan settings, App icon |
-| FAQ rows that expand | Disclosure group | Help center |
-| Invite: Share, Copy link | Share sheet and clipboard | MoniMata together |
-| Apple sign-in | Apple's own sign-in button (required by App Store rules) | Create account, Sign in |
-| Google sign-in | Google sign-in SDK; button can be branded | Create account, Sign in |
-| Alternate app icons | Native alternate-icon API (config plugin) | App icon |
+| Figma                                                                                                                              | Control                                                                                                                  | Screens                                    |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| "Cleared" toggle                                                                                                                   | Switch, brand tint                                                                                                       | Add details, Transaction detail            |
+| ⋯ menus (Open plan / Edit / Filter; Reconcile / Hide reconciled / Link to bank / Edit account; Hide group / Delete group / Rename) | Context menu. System icons are used here.                                                                                | Plan, Account detail, Edit plan            |
+| Date fields ("Needed by", "Date")                                                                                                  | Date picker, compact                                                                                                     | Add details, targets                       |
+| Month picker sheet                                                                                                                 | Branded 12-month grid with a year switcher, replacing the day calendar in Figma (a plan month needs only month and year) | Plan                                       |
+| Amount entry (Add transaction, Monthly income)                                                                                     | System number pad with a branded amount display above it                                                                 | Add transaction, Monthly income            |
+| Text entry                                                                                                                         | System keyboard                                                                                                          | Forms                                      |
+| Reorder list with drag handles                                                                                                     | List with move support (SwiftUI `onMove`; check Compose)                                                                 | Reorder                                    |
+| Settings, Profile, Plan settings, App icon picker: grouped rows with icons and chevrons                                            | Form / Section                                                                                                           | Profile, Settings, Plan settings, App icon |
+| FAQ rows that expand                                                                                                               | Disclosure group                                                                                                         | Help center                                |
+| Invite: Share, Copy link                                                                                                           | Share sheet and clipboard                                                                                                | MoniMata together                          |
+| Apple sign-in                                                                                                                      | Apple's own sign-in button (required by App Store rules)                                                                 | Create account, Sign in                    |
+| Google sign-in                                                                                                                     | Google sign-in SDK; button can be branded                                                                                | Create account, Sign in                    |
+| Alternate app icons                                                                                                                | Native alternate-icon API (config plugin)                                                                                | App icon                                   |
 
 ## Branded custom components
 
@@ -135,34 +136,34 @@ Grouped by where they first appear. "Reused" means two or more features use it, 
 
 Checked against `apps/api` on 2026-12-19. The API has no plan entity: every table is keyed on the user. Auth, profile and subscription fields live in the private auth service and were not checked.
 
-| Design feature | Screens | API today |
-|---|---|---|
-| Budget view, assign, move money, hide / reorder / create categories, targets (monthly, weekly, yearly, by date, refill, set aside) | Plan, Edit plan, category detail, targets, cover overspending | Supported, with the gaps already planned in step 6 (bulk reorder, auto-assign preview). |
-| Nudges list, read and dismiss | Bell on Plan | Supported. |
-| Age of money | Profile | Supported, as balance ÷ average daily spend. |
-| Spending breakdown by month, category trend | Reflect | Supported for a single month. No "Preset" ranges. |
-| Articles | Help center ("Read") | Supported (CMS posts). |
-| New-transactions review | Plan, Review transactions | Partial: review queue and confirm-category exist. No separate "approved" state. |
-| Reconcile | Account detail | Partial: adjusts the balance. No cleared flag, no locking, no "hide reconciled". |
-| Account types (current, savings, cash, mobile money, credit card, line of credit, mortgage, loans, other debt) | Add account, select account type | Partial: free-text type, only SAVINGS and CURRENT in use. Accounts need a bank and NUBAN, so a cash account can't be created. |
-| Closed accounts | Accounts | Partial: soft delete only. No close, reopen or list closed. |
-| Net worth: assets vs debts, trend over time | Accounts, Reflect, Networth | Partial: current total only. No liabilities, no history series. |
-| Bank search ("Popular in Nigeria", banks and wallets) | Add account | Partial: fixed list of 6 email-parser banks, no type, no search. |
-| Payees (choose, add, recents) | Add details | Missing: narration only. |
-| Loan details (original balance, APR, minimum payment, interest paid, payoff timeline, loan target) | Car loan, Rent target | Missing. |
-| History of moves and assignments | Recent moves, category detail | Missing: assigned amounts are overwritten in place. |
-| Snoozed categories | Filter views | Missing. |
-| Top priorities (user-picked categories) | Spotlight | Missing. |
-| Category emoji | Chips, pickers, onboarding | Missing. |
-| Onboarding answers and a generated starter plan; "how did you hear about us" | Onboarding | Missing: a fixed default category seed exists, run by the auth service. |
-| Plan entity: name, open plan, delete plan, fresh start | Plan menu, Plan settings | Missing. |
-| Shared plans (up to 5 people, invites, share link) | MoniMata together, Profile | Missing. |
-| Plan currency, number and date format | Plan settings, onboarding | Missing: currency per account only. |
-| Linked bank accounts via an open-banking partner, "Link to bank" | Add account, Account detail | Missing: transactions arrive by email bank alerts only. |
-| Video lessons, audio tips, FAQs, support chat | Help center | Missing. |
-| Trial, paywall, subscriptions | Onboarding, Profile, Settings | Not in this repo (private auth service). |
-| Google and Apple sign-in | Create account, Sign in | Not in this repo (private auth service). |
-| Alternate app icons | App icon | App-only, no API needed. |
+| Design feature                                                                                                                     | Screens                                                       | API today                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Budget view, assign, move money, hide / reorder / create categories, targets (monthly, weekly, yearly, by date, refill, set aside) | Plan, Edit plan, category detail, targets, cover overspending | Supported, with the gaps already planned in step 6 (bulk reorder, auto-assign preview).                                       |
+| Nudges list, read and dismiss                                                                                                      | Bell on Plan                                                  | Supported.                                                                                                                    |
+| Age of money                                                                                                                       | Profile                                                       | Supported, as balance ÷ average daily spend.                                                                                  |
+| Spending breakdown by month, category trend                                                                                        | Reflect                                                       | Supported for a single month. No "Preset" ranges.                                                                             |
+| Articles                                                                                                                           | Help center ("Read")                                          | Supported (CMS posts).                                                                                                        |
+| New-transactions review                                                                                                            | Plan, Review transactions                                     | Partial: review queue and confirm-category exist. No separate "approved" state.                                               |
+| Reconcile                                                                                                                          | Account detail                                                | Partial: adjusts the balance. No cleared flag, no locking, no "hide reconciled".                                              |
+| Account types (current, savings, cash, mobile money, credit card, line of credit, mortgage, loans, other debt)                     | Add account, select account type                              | Partial: free-text type, only SAVINGS and CURRENT in use. Accounts need a bank and NUBAN, so a cash account can't be created. |
+| Closed accounts                                                                                                                    | Accounts                                                      | Partial: soft delete only. No close, reopen or list closed.                                                                   |
+| Net worth: assets vs debts, trend over time                                                                                        | Accounts, Reflect, Networth                                   | Partial: current total only. No liabilities, no history series.                                                               |
+| Bank search ("Popular in Nigeria", banks and wallets)                                                                              | Add account                                                   | Partial: fixed list of 6 email-parser banks, no type, no search.                                                              |
+| Payees (choose, add, recents)                                                                                                      | Add details                                                   | Missing: narration only.                                                                                                      |
+| Loan details (original balance, APR, minimum payment, interest paid, payoff timeline, loan target)                                 | Car loan, Rent target                                         | Missing.                                                                                                                      |
+| History of moves and assignments                                                                                                   | Recent moves, category detail                                 | Missing: assigned amounts are overwritten in place.                                                                           |
+| Snoozed categories                                                                                                                 | Filter views                                                  | Missing.                                                                                                                      |
+| Top priorities (user-picked categories)                                                                                            | Spotlight                                                     | Missing.                                                                                                                      |
+| Category emoji                                                                                                                     | Chips, pickers, onboarding                                    | Missing.                                                                                                                      |
+| Onboarding answers and a generated starter plan; "how did you hear about us"                                                       | Onboarding                                                    | Missing: a fixed default category seed exists, run by the auth service.                                                       |
+| Plan entity: name, open plan, delete plan, fresh start                                                                             | Plan menu, Plan settings                                      | Missing.                                                                                                                      |
+| Shared plans (up to 5 people, invites, share link)                                                                                 | MoniMata together, Profile                                    | Missing.                                                                                                                      |
+| Plan currency, number and date format                                                                                              | Plan settings, onboarding                                     | Missing: currency per account only.                                                                                           |
+| Linked bank accounts via an open-banking partner, "Link to bank"                                                                   | Add account, Account detail                                   | Missing: transactions arrive by email bank alerts only.                                                                       |
+| Video lessons, audio tips, FAQs, support chat                                                                                      | Help center                                                   | Missing.                                                                                                                      |
+| Trial, paywall, subscriptions                                                                                                      | Onboarding, Profile, Settings                                 | Not in this repo (private auth service).                                                                                      |
+| Google and Apple sign-in                                                                                                           | Create account, Sign in                                       | Not in this repo (private auth service).                                                                                      |
+| Alternate app icons                                                                                                                | App icon                                                      | App-only, no API needed.                                                                                                      |
 
 ## Decisions from the audit
 
@@ -180,11 +181,11 @@ Checked against `apps/api` on 2026-12-19. The API has no plan entity: every tabl
 
 Each is needed before its feature is built, not before the shell, tokens or data layer.
 
-| Decision | Needed before |
-|---|---|
-| Open-banking partner for linked accounts, and whether email Bank Alerts stay alongside it | Linked bank accounts |
+| Decision                                                                                                                            | Needed before                   |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Open-banking partner for linked accounts, and whether email Bank Alerts stay alongside it                                           | Linked bank accounts            |
 | Billing: App Store / Play in-app purchase directly or through a service, and how the private auth service learns about entitlements | Subscriptions and trial paywall |
-| Google and Apple sign-in support in the private auth service | Auth |
-| Which currencies a plan can use, and how amounts in non-kobo currencies are stored | Plan settings, onboarding |
-| Where video lessons and audio tips are hosted (the CMS already serves articles), and which support-chat provider to use | Help |
-| How shared-plan members see each other's changes live (the API already has a WebSocket channel) | MoniMata Together |
+| Google and Apple sign-in support in the private auth service                                                                        | Auth                            |
+| Which currencies a plan can use, and how amounts in non-kobo currencies are stored                                                  | Plan settings, onboarding       |
+| Where video lessons and audio tips are hosted (the CMS already serves articles), and which support-chat provider to use             | Help                            |
+| How shared-plan members see each other's changes live (the API already has a WebSocket channel)                                     | MoniMata Together               |

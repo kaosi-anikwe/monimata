@@ -68,7 +68,13 @@ const light = {
   },
 } as const;
 
-type Widen<T> = { [K in keyof T]: T[K] extends readonly string[] ? readonly string[] : T[K] extends object ? Widen<T[K]> : string };
+type Widen<T> = {
+  [K in keyof T]: T[K] extends readonly string[]
+    ? readonly string[]
+    : T[K] extends object
+      ? Widen<T[K]>
+      : string;
+};
 export type ColorTokens = Widen<typeof light>;
 
 const dark: ColorTokens = {

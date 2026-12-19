@@ -43,7 +43,14 @@ export function ProgressRing({
       style={[{ width: size, height: size }, styles.center, style]}
     >
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={c} cy={c} r={r} stroke={colors.background.track} strokeWidth={strokeWidth} fill="none" />
+        <Circle
+          cx={c}
+          cy={c}
+          r={r}
+          stroke={colors.background.track}
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
         {fraction > 0 && (
           <Circle
             cx={c}

@@ -27,10 +27,14 @@ module.exports = defineConfig([
   },
   {
     files: ["src/features/**/*.{ts,tsx}", "src/lib/**/*.{ts,tsx}"],
-    rules: { "no-restricted-imports": ["error", { patterns: [nativeUi, routes] }] },
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [nativeUi, routes] }],
+    },
   },
   {
     files: ["src/ui/**/*.{ts,tsx}"],
-    rules: { "no-restricted-imports": ["error", { patterns: [features, routes] }] },
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [features, routes] }],
+    },
   },
 ]);

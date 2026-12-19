@@ -16,7 +16,14 @@ test("does not fire while disabled or loading, and reports busy", async () => {
   await render(
     <>
       <Button label="Save" disabled onPress={onPress} />
-      <Button label="Saving" loading onPress={onPress} icon={Plus} size="xs" variant="secondary" />
+      <Button
+        label="Saving"
+        loading
+        onPress={onPress}
+        icon={Plus}
+        size="xs"
+        variant="secondary"
+      />
     </>,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Save" }));
@@ -28,7 +35,13 @@ test("does not fire while disabled or loading, and reports busy", async () => {
 
 test("icon button needs and exposes an accessibility label", async () => {
   const onPress = jest.fn();
-  await render(<IconButton icon={Plus} accessibilityLabel="Notifications" onPress={onPress} />);
+  await render(
+    <IconButton
+      icon={Plus}
+      accessibilityLabel="Notifications"
+      onPress={onPress}
+    />,
+  );
   await fireEvent.press(screen.getByRole("button", { name: "Notifications" }));
   expect(onPress).toHaveBeenCalled();
 });

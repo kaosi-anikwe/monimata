@@ -15,7 +15,14 @@ export type IconTileProps = {
 export function IconTile({ icon, style }: IconTileProps) {
   const { colors } = useTheme();
   return (
-    <View importantForAccessibility="no-hide-descendants" style={[styles.base, { backgroundColor: colors.background.subtle }, style]}>
+    <View
+      importantForAccessibility="no-hide-descendants"
+      style={[
+        styles.base,
+        { backgroundColor: colors.background.subtle },
+        style,
+      ]}
+    >
       {typeof icon === "string" ? (
         <Text variant="headline" maxFontSizeMultiplier={1.2}>
           {icon}

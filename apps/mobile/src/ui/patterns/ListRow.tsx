@@ -1,7 +1,13 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { Icon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
@@ -55,16 +61,25 @@ export function ListRow({
         )}
       </View>
       {trailing}
-      {accessory === "chevron" && <Icon icon={ChevronRight} size="md" tone="secondary" />}
+      {accessory === "chevron" && (
+        <Icon icon={ChevronRight} size="md" tone="secondary" />
+      )}
       {accessory === "check" && <Icon icon={Check} size="md" tone="brand" />}
     </>
   );
 
-  const label = accessibilityLabel ?? (typeof subtitle === "string" ? `${title}, ${subtitle}` : title);
+  const label =
+    accessibilityLabel ??
+    (typeof subtitle === "string" ? `${title}, ${subtitle}` : title);
 
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={accessibilityLabel} testID={testID} style={[styles.row, style]}>
+      <View
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        testID={testID}
+        style={[styles.row, style]}
+      >
         {content}
       </View>
     );
@@ -74,7 +89,9 @@ export function ListRow({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={accessory === "check" ? { selected: true } : undefined}
+      accessibilityState={
+        accessory === "check" ? { selected: true } : undefined
+      }
       onPress={onPress}
       testID={testID}
       style={({ pressed }) => [styles.row, pressed && styles.pressed, style]}
@@ -85,7 +102,13 @@ export function ListRow({
 }
 
 const styles = StyleSheet.create({
-  row: { minHeight: sizes.touchTarget, flexDirection: "row", alignItems: "center", gap: space[2.5], paddingVertical: space[1] },
+  row: {
+    minHeight: sizes.touchTarget,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+    paddingVertical: space[1],
+  },
   text: { flex: 1, gap: space[0.5] },
   pressed: { opacity: 0.6 },
 });

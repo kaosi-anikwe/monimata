@@ -26,8 +26,12 @@ test("signed tone colours inflows only", async () => {
       <Amount kobo={-500} tone="signed" testID="out" />
     </>,
   );
-  expect(screen.getByTestId("in")).toHaveStyle({ color: colorSchemes.light.text.positive });
-  expect(screen.getByTestId("out")).toHaveStyle({ color: colorSchemes.light.text.primary });
+  expect(screen.getByTestId("in")).toHaveStyle({
+    color: colorSchemes.light.text.positive,
+  });
+  expect(screen.getByTestId("out")).toHaveStyle({
+    color: colorSchemes.light.text.primary,
+  });
 });
 
 test("hidden amounts hide the digits from sight and screen readers", async () => {

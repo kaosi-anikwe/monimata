@@ -12,7 +12,10 @@ export type FormatNairaOptions = {
 };
 
 /** Formats kobo as naira: 1845000 → "₦18,450.00", -1845000 → "−₦18,450.00". */
-export function formatNaira(kobo: number, { decimals = true, sign = "negative" }: FormatNairaOptions = {}): string {
+export function formatNaira(
+  kobo: number,
+  { decimals = true, sign = "negative" }: FormatNairaOptions = {},
+): string {
   const negative = kobo < 0;
   const abs = Math.abs(Math.round(kobo));
   const naira = decimals ? Math.floor(abs / 100) : Math.round(abs / 100);
@@ -25,7 +28,10 @@ export function formatNaira(kobo: number, { decimals = true, sign = "negative" }
 /** Spoken form for screen readers: "minus 18,450 naira 50 kobo". */
 export function spokenNaira(kobo: number): string {
   const abs = Math.abs(Math.round(kobo));
-  const naira = String(Math.floor(abs / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const naira = String(Math.floor(abs / 100)).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ",",
+  );
   const k = abs % 100;
   return `${kobo < 0 ? "minus " : ""}${naira} naira${k ? ` ${k} kobo` : ""}`;
 }
@@ -44,8 +50,18 @@ export type AmountProps = Omit<TextProps, "children" | "tone"> &
   };
 
 /** Naira amount with tabular figures. */
-export function Amount({ kobo, decimals, sign, tone = "primary", hidden = false, variant = "bodyStrong", style, ...props }: AmountProps) {
-  const resolvedTone: TextTone = tone === "signed" ? (kobo > 0 ? "positive" : "primary") : tone;
+export function Amount({
+  kobo,
+  decimals,
+  sign,
+  tone = "primary",
+  hidden = false,
+  variant = "bodyStrong",
+  style,
+  ...props
+}: AmountProps) {
+  const resolvedTone: TextTone =
+    tone === "signed" ? (kobo > 0 ? "positive" : "primary") : tone;
   return (
     <Text
       variant={variant}

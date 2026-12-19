@@ -1,6 +1,16 @@
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
-import { hitSlopFor, pressedStyle, selectionFeedback } from "../internal/feedback";
+import {
+  hitSlopFor,
+  pressedStyle,
+  selectionFeedback,
+} from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, space } from "../tokens";
 import { Text } from "./Text";
@@ -21,14 +31,28 @@ export type ChipProps = {
 };
 
 /** Selectable pill: lime fill when selected, outlined otherwise. */
-export function Chip({ label, selected, onPress, emoji, count, role = "button", disabled = false, testID, style }: ChipProps) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  emoji,
+  count,
+  role = "button",
+  disabled = false,
+  testID,
+  style,
+}: ChipProps) {
   const { colors } = useTheme();
   const tone = selected ? "onAccent" : "secondary";
   return (
     <Pressable
       accessibilityRole={role}
       accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
-      accessibilityState={role === "button" ? { selected, disabled } : { checked: selected, disabled }}
+      accessibilityState={
+        role === "button"
+          ? { selected, disabled }
+          : { checked: selected, disabled }
+      }
       disabled={disabled}
       hitSlop={hitSlopFor(sizes.chip)}
       onPress={() => {
@@ -39,8 +63,14 @@ export function Chip({ label, selected, onPress, emoji, count, role = "button", 
       style={({ pressed }) => [
         styles.base,
         selected
-          ? { backgroundColor: colors.accent.lime, borderColor: colors.accent.lime }
-          : { backgroundColor: colors.background.card, borderColor: colors.border.default },
+          ? {
+              backgroundColor: colors.accent.lime,
+              borderColor: colors.accent.lime,
+            }
+          : {
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.default,
+            },
         disabled && styles.disabled,
         !disabled && pressedStyle(pressed),
         style,

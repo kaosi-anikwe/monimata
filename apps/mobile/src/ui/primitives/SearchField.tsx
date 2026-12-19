@@ -1,12 +1,23 @@
 import { SearchLg } from "@untitledui/icons/SearchLg";
 import { XCircle } from "@untitledui/icons/XCircle";
-import { Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type ViewStyle,
+} from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, space, textStyles } from "../tokens";
 import { Icon } from "./Icon";
 
-export type SearchFieldProps = Omit<TextInputProps, "style" | "value" | "onChangeText" | "placeholderTextColor"> & {
+export type SearchFieldProps = Omit<
+  TextInputProps,
+  "style" | "value" | "onChangeText" | "placeholderTextColor"
+> & {
   value: string;
   onChangeText: (text: string) => void;
   /** e.g. "Search payees". Also the accessibility label. */
@@ -15,10 +26,18 @@ export type SearchFieldProps = Omit<TextInputProps, "style" | "value" | "onChang
 };
 
 /** Grey rounded search box with a magnifier and a clear button. */
-export function SearchField({ value, onChangeText, placeholder, style, ...inputProps }: SearchFieldProps) {
+export function SearchField({
+  value,
+  onChangeText,
+  placeholder,
+  style,
+  ...inputProps
+}: SearchFieldProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.box, { backgroundColor: colors.background.subtle }, style]}>
+    <View
+      style={[styles.box, { backgroundColor: colors.background.subtle }, style]}
+    >
       <Icon icon={SearchLg} size="md" tone="secondary" />
       <TextInput
         accessibilityRole="search"
@@ -34,7 +53,12 @@ export function SearchField({ value, onChangeText, placeholder, style, ...inputP
         {...inputProps}
       />
       {value.length > 0 && (
-        <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={space[3]} onPress={() => onChangeText("")}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+          hitSlop={space[3]}
+          onPress={() => onChangeText("")}
+        >
           <Icon icon={XCircle} size="md" tone="secondary" />
         </Pressable>
       )}

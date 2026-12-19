@@ -40,7 +40,11 @@ import {
   useTheme,
 } from "@/ui";
 
-export function ComponentGallery({ Section }: { Section: (props: { title: string; children: ReactNode }) => ReactNode }) {
+export function ComponentGallery({
+  Section,
+}: {
+  Section: (props: { title: string; children: ReactNode }) => ReactNode;
+}) {
   return (
     <>
       <Section title="Buttons">
@@ -48,15 +52,48 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
         <Button label="Create account" loading />
         <Button label="Continue" disabled />
         <View style={styles.wrap}>
-          <Button size="sm" label="Add account" icon={Plus} onPress={() => {}} />
-          <Button size="sm" variant="secondary" label="Assign" icon={Plus} onPress={() => {}} />
-          <Button size="xs" label="Add Account" icon={Plus} onPress={() => {}} />
-          <Button size="md" variant="secondary" label="Edit" onPress={() => {}} />
+          <Button
+            size="sm"
+            label="Add account"
+            icon={Plus}
+            onPress={() => {}}
+          />
+          <Button
+            size="sm"
+            variant="secondary"
+            label="Assign"
+            icon={Plus}
+            onPress={() => {}}
+          />
+          <Button
+            size="xs"
+            label="Add Account"
+            icon={Plus}
+            onPress={() => {}}
+          />
+          <Button
+            size="md"
+            variant="secondary"
+            label="Edit"
+            onPress={() => {}}
+          />
         </View>
         <View style={styles.wrap}>
-          <IconButton icon={Bell01} accessibilityLabel="Notifications" onPress={() => {}} />
-          <IconButton icon={DotsVertical} accessibilityLabel="More" onPress={() => {}} />
-          <IconButton icon={DotsVertical} accessibilityLabel="More, disabled" disabled />
+          <IconButton
+            icon={Bell01}
+            accessibilityLabel="Notifications"
+            onPress={() => {}}
+          />
+          <IconButton
+            icon={DotsVertical}
+            accessibilityLabel="More"
+            onPress={() => {}}
+          />
+          <IconButton
+            icon={DotsVertical}
+            accessibilityLabel="More, disabled"
+            disabled
+          />
         </View>
       </Section>
 
@@ -69,24 +106,47 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
       </Section>
 
       <Section title="Progress">
-        <ProgressBar value={0.25} size="thin" tone="lime" accessibilityLabel="Question 1 of 4" />
+        <ProgressBar
+          value={0.25}
+          size="thin"
+          tone="lime"
+          accessibilityLabel="Question 1 of 4"
+        />
         <ProgressBar value={0.38} accessibilityLabel="Car loan, 38% paid off" />
-        <ProgressBar value={0.7} tone="warning" accessibilityLabel="Groceries, 70% spent" />
+        <ProgressBar
+          value={0.7}
+          tone="warning"
+          accessibilityLabel="Groceries, 70% spent"
+        />
         <TargetCard />
         <View style={styles.wrap}>
           <ProgressRing value={1} accessibilityLabel="Rent, funded">
             <Text variant="body">🏠</Text>
           </ProgressRing>
-          <ProgressRing value={0.45} tone="warning" accessibilityLabel="Food, underfunded">
+          <ProgressRing
+            value={0.45}
+            tone="warning"
+            accessibilityLabel="Food, underfunded"
+          >
             <Text variant="body">🍲</Text>
           </ProgressRing>
-          <ProgressRing value={0.8} tone="danger" accessibilityLabel="Transport, overspent">
+          <ProgressRing
+            value={0.8}
+            tone="danger"
+            accessibilityLabel="Transport, overspent"
+          >
             <Text variant="body">🚗</Text>
           </ProgressRing>
           <ProgressRing value={0} accessibilityLabel="Gym, not assigned yet">
             <Text variant="body">🏋️</Text>
           </ProgressRing>
-          <ProgressRing value={0.38} size={98} strokeWidth={10} tone="brand" accessibilityLabel="Loan, 38% paid">
+          <ProgressRing
+            value={0.38}
+            size={98}
+            strokeWidth={10}
+            tone="brand"
+            accessibilityLabel="Loan, 38% paid"
+          >
             <Amount kobo={121550000} variant="micro" />
           </ProgressRing>
         </View>
@@ -108,12 +168,45 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
       </Section>
 
       <Section title="Lists">
-        <ListGroup title="Cash" titleAccessory={<Text variant="captionStrong" tone="secondary">View detail</Text>}>
-          <ListRow leading={<IconTile icon={Bank} />} title="GTBank Current" subtitle="3 uncleared" trailing={<Amount kobo={84230000} />} onPress={() => {}} />
-          <ListRow leading={<IconTile icon={PiggyBank01} />} title="Kuda Savings" subtitle="Savings" trailing={<Amount kobo={31000000} />} onPress={() => {}} />
-          <ListRow leading={<IconTile icon="🛒" />} title="Shoprite Lekki" subtitle="Groceries · Uncleared" trailing={<Amount kobo={-1845000} />} />
-          <ListRow title="Plan settings" accessory="chevron" onPress={() => {}} />
-          <ListRow leading={<IconTile icon={ShoppingCart01} />} title="Groceries" accessory="check" onPress={() => {}} />
+        <ListGroup
+          title="Cash"
+          titleAccessory={
+            <Text variant="captionStrong" tone="secondary">
+              View detail
+            </Text>
+          }
+        >
+          <ListRow
+            leading={<IconTile icon={Bank} />}
+            title="GTBank Current"
+            subtitle="3 uncleared"
+            trailing={<Amount kobo={84230000} />}
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon={PiggyBank01} />}
+            title="Kuda Savings"
+            subtitle="Savings"
+            trailing={<Amount kobo={31000000} />}
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon="🛒" />}
+            title="Shoprite Lekki"
+            subtitle="Groceries · Uncleared"
+            trailing={<Amount kobo={-1845000} />}
+          />
+          <ListRow
+            title="Plan settings"
+            accessory="chevron"
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon={ShoppingCart01} />}
+            title="Groceries"
+            accessory="check"
+            onPress={() => {}}
+          />
         </ListGroup>
       </Section>
 
@@ -125,8 +218,22 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
           <Avatar name="Adaeze Okafor" size="xl" />
           <Avatar name="Broken Photo" uri="https://invalid.example/photo.png" />
         </View>
-        <AvatarStack people={[{ name: "Alex Smith" }, { name: "Ada Obi" }, { name: "Bayo Lawal" }]} />
-        <AvatarStack people={[{ name: "Alex Smith" }, { name: "Ada Obi" }, { name: "Bayo Lawal" }, { name: "Chidi Eze" }, { name: "Dami Ade" }]} />
+        <AvatarStack
+          people={[
+            { name: "Alex Smith" },
+            { name: "Ada Obi" },
+            { name: "Bayo Lawal" },
+          ]}
+        />
+        <AvatarStack
+          people={[
+            { name: "Alex Smith" },
+            { name: "Ada Obi" },
+            { name: "Bayo Lawal" },
+            { name: "Chidi Eze" },
+            { name: "Dami Ade" },
+          ]}
+        />
       </Section>
 
       <Section title="Empty state">
@@ -135,7 +242,11 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
           title="Start working with real numbers"
           body="Add spending accounts to fund Ready to Assign"
           action={{ label: "Add account", icon: Plus, onPress: () => {} }}
-          secondaryAction={{ label: "Watch how it works", icon: PlayCircle, onPress: () => {} }}
+          secondaryAction={{
+            label: "Watch how it works",
+            icon: PlayCircle,
+            onPress: () => {},
+          }}
         />
       </Section>
 
@@ -147,8 +258,20 @@ export function ComponentGallery({ Section }: { Section: (props: { title: string
             footer={<Button label="Cover ₦4,200.00" onPress={() => {}} />}
           >
             <ListGroup>
-              <ListRow leading={<IconTile icon="🍲" />} title="Food" subtitle="Available" trailing={<Amount kobo={2500000} />} onPress={() => {}} />
-              <ListRow leading={<IconTile icon="🎬" />} title="Fun money" subtitle="Available" trailing={<Amount kobo={800000} />} onPress={() => {}} />
+              <ListRow
+                leading={<IconTile icon="🍲" />}
+                title="Food"
+                subtitle="Available"
+                trailing={<Amount kobo={2500000} />}
+                onPress={() => {}}
+              />
+              <ListRow
+                leading={<IconTile icon="🎬" />}
+                title="Fun money"
+                subtitle="Available"
+                trailing={<Amount kobo={800000} />}
+                onPress={() => {}}
+              />
             </ListGroup>
           </SheetScaffold>
         </View>
@@ -163,12 +286,43 @@ function Fields() {
   const [search, setSearch] = useState("");
   return (
     <>
-      <TextField label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <TextField label="Password" value={password} onChangeText={setPassword} secure autoComplete="new-password" />
-      <TextField label="Email" value="adaeze@" onChangeText={() => {}} error="Enter a valid email address" />
-      <SelectField label="Date" value="Today, 14 Nov" icon={Calendar} onPress={() => {}} />
-      <SelectField label="Category" placeholder="Choose a category" onPress={() => {}} />
-      <SearchField value={search} onChangeText={setSearch} placeholder="Search payees" />
+      <TextField
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+      />
+      <TextField
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secure
+        autoComplete="new-password"
+      />
+      <TextField
+        label="Email"
+        value="adaeze@"
+        onChangeText={() => {}}
+        error="Enter a valid email address"
+      />
+      <SelectField
+        label="Date"
+        value="Today, 14 Nov"
+        icon={Calendar}
+        onPress={() => {}}
+      />
+      <SelectField
+        label="Category"
+        placeholder="Choose a category"
+        onPress={() => {}}
+      />
+      <SearchField
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search payees"
+      />
     </>
   );
 }
@@ -178,8 +332,12 @@ function Selection() {
   const [flow, setFlow] = useState<"outflow" | "incoming">("outflow");
   const [filter, setFilter] = useState<"all" | "cleared" | "uncleared">("all");
   const [reasons, setReasons] = useState<string[]>(["debt"]);
-  const [duration, setDuration] = useState<"monthly" | "weekly" | "yearly" | null>("monthly");
-  const [bills, setBills] = useState<("rent" | "power" | "data" | "transport")[]>(["rent"]);
+  const [duration, setDuration] = useState<
+    "monthly" | "weekly" | "yearly" | null
+  >("monthly");
+  const [bills, setBills] = useState<
+    ("rent" | "power" | "data" | "transport")[]
+  >(["rent"]);
   const [chip, setChip] = useState(true);
 
   return (
@@ -235,20 +393,35 @@ function Selection() {
         onChange={setBills}
       />
       <View style={styles.wrap}>
-        <Chip label="Underfunded" count={2} selected={chip} onPress={() => setChip(!chip)} />
+        <Chip
+          label="Underfunded"
+          count={2}
+          selected={chip}
+          onPress={() => setChip(!chip)}
+        />
         <Chip label="Disabled" selected={false} disabled onPress={() => {}} />
       </View>
       {[
         { value: "debt", label: "Pay off debt", emoji: "💳" },
         { value: "save", label: "Save for something big", emoji: "🎯" },
-        { value: "paycheck", label: "Stop living paycheck to paycheck", emoji: "💸" },
+        {
+          value: "paycheck",
+          label: "Stop living paycheck to paycheck",
+          emoji: "💸",
+        },
       ].map((o) => (
         <OptionRow
           key={o.value}
           label={o.label}
           emoji={o.emoji}
           selected={reasons.includes(o.value)}
-          onPress={() => setReasons(reasons.includes(o.value) ? reasons.filter((r) => r !== o.value) : [...reasons, o.value])}
+          onPress={() =>
+            setReasons(
+              reasons.includes(o.value)
+                ? reasons.filter((r) => r !== o.value)
+                : [...reasons, o.value],
+            )
+          }
         />
       ))}
     </>
@@ -261,12 +434,22 @@ function TargetCard() {
   return (
     <Card
       padded
-      style={{ borderWidth: 0, gap: space[3], backgroundColor: from, experimental_backgroundImage: `linear-gradient(112deg, ${from}, ${to})` }}
+      style={{
+        borderWidth: 0,
+        gap: space[3],
+        backgroundColor: from,
+        experimental_backgroundImage: `linear-gradient(112deg, ${from}, ${to})`,
+      }}
     >
       <Text variant="bodyStrong" tone="onBrandCardStrong">
         Rent Target
       </Text>
-      <ProgressBar value={1} size="lg" glow accessibilityLabel="Rent target, fully funded" />
+      <ProgressBar
+        value={1}
+        size="lg"
+        glow
+        accessibilityLabel="Rent target, fully funded"
+      />
       <Text variant="title2" tone="onBrandCardStrong">
         100%
       </Text>
@@ -275,6 +458,11 @@ function TargetCard() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space[3] },
+  wrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[3],
+  },
   sheetFrame: { height: 420, borderRadius: 24, overflow: "hidden" },
 });

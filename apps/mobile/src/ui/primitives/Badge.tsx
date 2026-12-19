@@ -12,7 +12,10 @@ export type BadgeProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const spec: Record<BadgeTone, { bg: (c: ColorTokens) => string; text: TextTone }> = {
+const spec: Record<
+  BadgeTone,
+  { bg: (c: ColorTokens) => string; text: TextTone }
+> = {
   neutral: { bg: (c) => c.background.subtle, text: "secondary" },
   positive: { bg: (c) => c.status.positiveTint, text: "positive" },
   warning: { bg: (c) => c.status.warningTint, text: "warning" },
@@ -23,7 +26,9 @@ const spec: Record<BadgeTone, { bg: (c: ColorTokens) => string; text: TextTone }
 export function Badge({ label, tone = "neutral", style }: BadgeProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.base, { backgroundColor: spec[tone].bg(colors) }, style]}>
+    <View
+      style={[styles.base, { backgroundColor: spec[tone].bg(colors) }, style]}
+    >
       <Text variant="captionStrong" tone={spec[tone].text}>
         {label}
       </Text>

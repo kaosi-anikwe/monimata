@@ -16,7 +16,12 @@ export type ListGroupProps = {
 };
 
 /** Outlined card of rows separated by dividers, with an optional section title. */
-export function ListGroup({ title, titleAccessory, children, style }: ListGroupProps) {
+export function ListGroup({
+  title,
+  titleAccessory,
+  children,
+  style,
+}: ListGroupProps) {
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={[styles.section, style]}>
@@ -42,7 +47,12 @@ export function ListGroup({ title, titleAccessory, children, style }: ListGroupP
 
 const styles = StyleSheet.create({
   section: { gap: space[2.5] },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space[3] },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+  },
   card: { paddingVertical: space[2] },
   divider: { marginVertical: space[1] },
 });

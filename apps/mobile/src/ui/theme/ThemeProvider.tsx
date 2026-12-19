@@ -1,7 +1,11 @@
 import { createContext, use, useMemo, type ReactNode } from "react";
 import { useColorScheme } from "react-native";
 
-import { colorSchemes, type ColorSchemeName, type ColorTokens } from "../tokens";
+import {
+  colorSchemes,
+  type ColorSchemeName,
+  type ColorTokens,
+} from "../tokens";
 
 export type Theme = { scheme: ColorSchemeName; colors: ColorTokens };
 
@@ -12,10 +16,20 @@ const ThemeContext = createContext<Theme | null>(null);
  * setting (the "Display options" preference); leave it undefined to follow
  * the system.
  */
-export function ThemeProvider({ scheme, children }: { scheme?: ColorSchemeName; children: ReactNode }) {
+export function ThemeProvider({
+  scheme,
+  children,
+}: {
+  scheme?: ColorSchemeName;
+  children: ReactNode;
+}) {
   const system = useColorScheme();
-  const resolved: ColorSchemeName = scheme ?? (system === "dark" ? "dark" : "light");
-  const value = useMemo(() => ({ scheme: resolved, colors: colorSchemes[resolved] }), [resolved]);
+  const resolved: ColorSchemeName =
+    scheme ?? (system === "dark" ? "dark" : "light");
+  const value = useMemo(
+    () => ({ scheme: resolved, colors: colorSchemes[resolved] }),
+    [resolved],
+  );
   return <ThemeContext value={value}>{children}</ThemeContext>;
 }
 

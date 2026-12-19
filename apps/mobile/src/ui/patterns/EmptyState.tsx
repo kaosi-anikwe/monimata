@@ -23,12 +23,28 @@ export type EmptyStateProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function EmptyState({ title, body, illustration, action, secondaryAction, framed = true, style }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  body,
+  illustration,
+  action,
+  secondaryAction,
+  framed = true,
+  style,
+}: EmptyStateProps) {
   const content = (
     <View style={styles.content}>
-      {illustration ? <View importantForAccessibility="no-hide-descendants">{illustration}</View> : null}
+      {illustration ? (
+        <View importantForAccessibility="no-hide-descendants">
+          {illustration}
+        </View>
+      ) : null}
       <View style={styles.text}>
-        <Text variant="headline" style={styles.center} accessibilityRole="header">
+        <Text
+          variant="headline"
+          style={styles.center}
+          accessibilityRole="header"
+        >
           {title}
         </Text>
         {body ? (
@@ -39,15 +55,34 @@ export function EmptyState({ title, body, illustration, action, secondaryAction,
       </View>
       {action || secondaryAction ? (
         <View style={styles.actions}>
-          {action ? <Button size="sm" label={action.label} icon={action.icon} onPress={action.onPress} style={styles.selfCenter} /> : null}
+          {action ? (
+            <Button
+              size="sm"
+              label={action.label}
+              icon={action.icon}
+              onPress={action.onPress}
+              style={styles.selfCenter}
+            />
+          ) : null}
           {secondaryAction ? (
-            <Button size="sm" variant="secondary" label={secondaryAction.label} icon={secondaryAction.icon} onPress={secondaryAction.onPress} style={styles.selfCenter} />
+            <Button
+              size="sm"
+              variant="secondary"
+              label={secondaryAction.label}
+              icon={secondaryAction.icon}
+              onPress={secondaryAction.onPress}
+              style={styles.selfCenter}
+            />
           ) : null}
         </View>
       ) : null}
     </View>
   );
-  return framed ? <Card style={[styles.card, style]}>{content}</Card> : <View style={style}>{content}</View>;
+  return framed ? (
+    <Card style={[styles.card, style]}>{content}</Card>
+  ) : (
+    <View style={style}>{content}</View>
+  );
 }
 
 const styles = StyleSheet.create({

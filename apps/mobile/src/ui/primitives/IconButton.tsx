@@ -1,4 +1,10 @@
-import { Pressable, StyleSheet, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { hitSlopFor, impactFeedback, pressedStyle } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
@@ -16,7 +22,14 @@ export type IconButtonProps = {
 };
 
 /** Round outlined icon button (bell, ⋯ in the Plan header). */
-export function IconButton({ icon, accessibilityLabel, onPress, disabled = false, testID, style }: IconButtonProps) {
+export function IconButton({
+  icon,
+  accessibilityLabel,
+  onPress,
+  disabled = false,
+  testID,
+  style,
+}: IconButtonProps) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -32,7 +45,10 @@ export function IconButton({ icon, accessibilityLabel, onPress, disabled = false
       testID={testID}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: colors.background.card, borderColor: colors.border.default },
+        {
+          backgroundColor: colors.background.card,
+          borderColor: colors.border.default,
+        },
         disabled && styles.disabled,
         !disabled && pressedStyle(pressed),
         style,

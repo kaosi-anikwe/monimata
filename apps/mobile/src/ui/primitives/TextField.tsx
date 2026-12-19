@@ -27,14 +27,35 @@ type FieldChromeProps = {
 };
 
 /** The 60pt bordered box with a small label on top, shared by both fields. */
-function FieldChrome({ label, focused, error, trailing, children, style }: FieldChromeProps) {
+function FieldChrome({
+  label,
+  focused,
+  error,
+  trailing,
+  children,
+  style,
+}: FieldChromeProps) {
   const { colors } = useTheme();
-  const borderColor = error ? colors.text.danger : focused ? colors.text.brand : colors.border.default;
+  const borderColor = error
+    ? colors.text.danger
+    : focused
+      ? colors.text.brand
+      : colors.border.default;
   return (
     <View style={[styles.wrapper, style]}>
-      <View style={[styles.box, { backgroundColor: colors.background.card, borderColor }]}>
+      <View
+        style={[
+          styles.box,
+          { backgroundColor: colors.background.card, borderColor },
+        ]}
+      >
         <View style={styles.column}>
-          <Text variant="caption" tone="secondary" importantForAccessibility="no" accessibilityElementsHidden>
+          <Text
+            variant="caption"
+            tone="secondary"
+            importantForAccessibility="no"
+            accessibilityElementsHidden
+          >
             {label}
           </Text>
           {children}
@@ -50,7 +71,10 @@ function FieldChrome({ label, focused, error, trailing, children, style }: Field
   );
 }
 
-export type TextFieldProps = Omit<TextInputProps, "style" | "placeholderTextColor" | "secureTextEntry"> & {
+export type TextFieldProps = Omit<
+  TextInputProps,
+  "style" | "placeholderTextColor" | "secureTextEntry"
+> & {
   label: string;
   /** Hides the value and adds a show/hide toggle (passwords). */
   secure?: boolean;
@@ -60,7 +84,15 @@ export type TextFieldProps = Omit<TextInputProps, "style" | "placeholderTextColo
 };
 
 /** Text input with its label inside the box (Figma "Auth Field"). */
-export function TextField({ label, secure = false, error, style, onFocus, onBlur, ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  secure = false,
+  error,
+  style,
+  onFocus,
+  onBlur,
+  ...inputProps
+}: TextFieldProps) {
   const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
@@ -69,7 +101,9 @@ export function TextField({ label, secure = false, error, style, onFocus, onBlur
   const toggle = secure ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={hidden ? `Show ${label.toLowerCase()}` : `Hide ${label.toLowerCase()}`}
+      accessibilityLabel={
+        hidden ? `Show ${label.toLowerCase()}` : `Hide ${label.toLowerCase()}`
+      }
       hitSlop={space[3]}
       onPress={() => setHidden((h) => !h)}
     >
@@ -79,7 +113,13 @@ export function TextField({ label, secure = false, error, style, onFocus, onBlur
 
   return (
     <Pressable onPress={() => input.current?.focus()} accessible={false}>
-      <FieldChrome label={label} focused={focused} error={error} trailing={toggle} style={style}>
+      <FieldChrome
+        label={label}
+        focused={focused}
+        error={error}
+        trailing={toggle}
+        style={style}
+      >
         <TextInput
           ref={input}
           accessibilityLabel={label}
@@ -118,22 +158,44 @@ export type SelectFieldProps = {
 };
 
 /** Looks like a TextField but opens a picker, sheet or date picker. */
-export function SelectField({ label, value, placeholder, onPress, icon = ChevronRight, error, disabled = false, testID, style }: SelectFieldProps) {
+export function SelectField({
+  label,
+  value,
+  placeholder,
+  onPress,
+  icon = ChevronRight,
+  error,
+  disabled = false,
+  testID,
+  style,
+}: SelectFieldProps) {
   const empty = !value;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${label}, ${empty ? placeholder ?? "not set" : value}`}
+      accessibilityLabel={`${label}, ${empty ? (placeholder ?? "not set") : value}`}
       accessibilityHint={error}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       testID={testID}
-      style={({ pressed }) => [disabled && styles.disabled, !disabled && pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [
+        disabled && styles.disabled,
+        !disabled && pressed && { opacity: 0.7 },
+      ]}
     >
-      <FieldChrome label={label} error={error} trailing={<Icon icon={icon} size="md" tone="secondary" />} style={style}>
-        <Text variant="body" tone={empty ? "secondary" : "primary"} numberOfLines={1}>
-          {empty ? placeholder ?? " " : value}
+      <FieldChrome
+        label={label}
+        error={error}
+        trailing={<Icon icon={icon} size="md" tone="secondary" />}
+        style={style}
+      >
+        <Text
+          variant="body"
+          tone={empty ? "secondary" : "primary"}
+          numberOfLines={1}
+        >
+          {empty ? (placeholder ?? " ") : value}
         </Text>
       </FieldChrome>
     </Pressable>
@@ -157,4 +219,3 @@ const styles = StyleSheet.create({
   input: { ...textStyles.body, padding: 0, margin: 0 },
   disabled: { opacity: 0.4 },
 });
-

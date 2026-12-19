@@ -18,4 +18,5 @@ export function progressColor(colors: ColorTokens, tone: ProgressTone): string {
   }
 }
 
-export const clamp01 = (value: number) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
+export const clamp01 = (value: number) =>
+  Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0;

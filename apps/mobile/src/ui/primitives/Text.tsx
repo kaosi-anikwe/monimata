@@ -1,7 +1,12 @@
 import { Text as RNText, type TextProps as RNTextProps } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
-import { numericStyles, textStyles, type ColorTokens, type TextStyleName } from "../tokens";
+import {
+  numericStyles,
+  textStyles,
+  type ColorTokens,
+  type TextStyleName,
+} from "../tokens";
 
 export type TextTone = keyof ColorTokens["text"];
 
@@ -17,7 +22,12 @@ export type TextProps = RNTextProps & {
  * from tokens. Text scales with the system text size; give containers room to
  * grow instead of capping it.
  */
-export function Text({ variant = "body", tone = "primary", style, ...props }: TextProps) {
+export function Text({
+  variant = "body",
+  tone = "primary",
+  style,
+  ...props
+}: TextProps) {
   const { colors } = useTheme();
   return (
     <RNText

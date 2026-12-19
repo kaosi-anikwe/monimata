@@ -18,9 +18,15 @@ test("progress bar clamps and announces its percentage", async () => {
       <ProgressBar value={Number.NaN} accessibilityLabel="Unknown" />
     </>,
   );
-  expect(screen.getByRole("progressbar", { name: "Car loan" })).toHaveAccessibilityValue({ now: 38 });
-  expect(screen.getByRole("progressbar", { name: "Overfunded" })).toHaveAccessibilityValue({ now: 100 });
-  expect(screen.getByRole("progressbar", { name: "Unknown" })).toHaveAccessibilityValue({ now: 0 });
+  expect(
+    screen.getByRole("progressbar", { name: "Car loan" }),
+  ).toHaveAccessibilityValue({ now: 38 });
+  expect(
+    screen.getByRole("progressbar", { name: "Overfunded" }),
+  ).toHaveAccessibilityValue({ now: 100 });
+  expect(
+    screen.getByRole("progressbar", { name: "Unknown" }),
+  ).toHaveAccessibilityValue({ now: 0 });
 });
 
 test("progress ring wraps its centre content", async () => {
@@ -29,7 +35,9 @@ test("progress ring wraps its centre content", async () => {
       <RNText>🏠</RNText>
     </ProgressRing>,
   );
-  expect(screen.getByRole("progressbar", { name: "Rent, half funded" })).toHaveAccessibilityValue({ now: 50 });
+  expect(
+    screen.getByRole("progressbar", { name: "Rent, half funded" }),
+  ).toHaveAccessibilityValue({ now: 50 });
   expect(screen.getByText("🏠")).toBeTruthy();
 });
 
@@ -50,7 +58,11 @@ test("badge, card and icon tile render their content", async () => {
       <IconTile icon="🛒" />
     </Card>,
   );
-  expect(screen.getByTestId("card")).toHaveStyle({ backgroundColor: colorSchemes.light.background.subtle });
-  expect(screen.getByText("40")).toHaveStyle({ color: colorSchemes.light.text.positive });
+  expect(screen.getByTestId("card")).toHaveStyle({
+    backgroundColor: colorSchemes.light.background.subtle,
+  });
+  expect(screen.getByText("40")).toHaveStyle({
+    color: colorSchemes.light.text.positive,
+  });
   expect(screen.getByText("🛒", { includeHiddenElements: true })).toBeTruthy();
 });

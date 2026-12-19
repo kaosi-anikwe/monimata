@@ -1,4 +1,12 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type GestureResponderEvent, type StyleProp, type ViewStyle } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { hitSlopFor, impactFeedback, pressedStyle } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
@@ -28,7 +36,10 @@ export type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const sizeSpec: Record<ButtonSize, { text: TextStyleName; paddingHorizontal: number; icon: "xs" | "sm" | "md" }> = {
+const sizeSpec: Record<
+  ButtonSize,
+  { text: TextStyleName; paddingHorizontal: number; icon: "xs" | "sm" | "md" }
+> = {
   lg: { text: "headline", paddingHorizontal: space[6], icon: "md" },
   md: { text: "bodyStrong", paddingHorizontal: space[5], icon: "sm" },
   sm: { text: "bodyStrong", paddingHorizontal: space[4], icon: "sm" },
@@ -83,7 +94,10 @@ export function Button({
               borderColor: colors.action.primaryBorder,
               boxShadow: size === "lg" ? shadows.button : undefined,
             }
-          : { backgroundColor: colors.background.card, borderColor: colors.action.secondaryBorder },
+          : {
+              backgroundColor: colors.background.card,
+              borderColor: colors.action.secondaryBorder,
+            },
         disabled && styles.disabled,
         !inactive && pressedStyle(pressed),
         style,
@@ -94,7 +108,11 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {icon && <Icon icon={icon} size={spec.icon} color={labelColor} />}
-          <Text variant={spec.text} style={{ color: labelColor }} numberOfLines={1}>
+          <Text
+            variant={spec.text}
+            style={{ color: labelColor }}
+            numberOfLines={1}
+          >
             {label}
           </Text>
         </View>

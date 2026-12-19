@@ -17,7 +17,14 @@ export type ProgressBarProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export function ProgressBar({ value, size = "md", tone = "brand", glow = false, accessibilityLabel, style }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  size = "md",
+  tone = "brand",
+  glow = false,
+  accessibilityLabel,
+  style,
+}: ProgressBarProps) {
   const { colors } = useTheme();
   const fraction = clamp01(value);
   const height = sizes.progress[size];
@@ -29,7 +36,11 @@ export function ProgressBar({ value, size = "md", tone = "brand", glow = false, 
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
-      style={[styles.track, { height, backgroundColor: colors.background.track }, style]}
+      style={[
+        styles.track,
+        { height, backgroundColor: colors.background.track },
+        style,
+      ]}
     >
       {fraction > 0 && (
         <View
@@ -39,7 +50,10 @@ export function ProgressBar({ value, size = "md", tone = "brand", glow = false, 
               width: `${fraction * 100}%`,
               minWidth: height,
               backgroundColor: progressColor(colors, tone),
-              experimental_backgroundImage: tone === "brand" ? `linear-gradient(90deg, ${from}, ${to})` : undefined,
+              experimental_backgroundImage:
+                tone === "brand"
+                  ? `linear-gradient(90deg, ${from}, ${to})`
+                  : undefined,
               boxShadow: glow ? shadows.glow : undefined,
             },
           ]}
@@ -50,6 +64,10 @@ export function ProgressBar({ value, size = "md", tone = "brand", glow = false, 
 }
 
 const styles = StyleSheet.create({
-  track: { borderRadius: radius.full, overflow: "hidden", alignSelf: "stretch" },
+  track: {
+    borderRadius: radius.full,
+    overflow: "hidden",
+    alignSelf: "stretch",
+  },
   fill: { height: "100%", borderRadius: radius.full },
 });
