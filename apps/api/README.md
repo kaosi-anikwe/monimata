@@ -58,8 +58,8 @@ apps/api/
 │   ├── routers/            # FastAPI routers (one file per URL prefix)
 │   ├── schemas/            # Pydantic request/response schemas
 │   ├── services/
-│   │   ├── budget_logic.py         # TBB, carry-forward, required_this_month, category seeding
-│   │   ├── budget_events.py        # SQLAlchemy event listeners — BudgetMonth.activity sync
+│   │   ├── budget_engine.py        # Activity, Available, Ready to Assign: calculated on read
+│   │   ├── budget_logic.py         # Month helpers, required_this_month, category seeding
 │   │   ├── nudge_engine.py         # Nudge trigger evaluation, quiet hours, fatigue limits
 │   │   ├── push_service.py         # Expo push notification delivery
 │   │   ├── email.py                # Transactional email (registration, alerts)
@@ -330,107 +330,36 @@ If the user has stored an API key under `/ai/credentials`, the pipeline decrypts
 
 ## 7. Zero-Based Budget Engine
 
-MoniMata implements a strict **YNAB-style Zero-Based Budget**: every Kobo that enters the system must be explicitly assigned to a category before it can be considered "planned." Money not assigned sits in the **TBB (To Be Budgeted / Ready to Assign)** pool.
+MoniMata implements a strict **YNAB-style Zero-Based Budget**: every Kobo that enters the system must be explicitly assigned to a category before it can be considered "planned." Money not assigned sits in **Ready to Assign** (called `tbb` in the API).
 
 ### Core concepts
 
 | Term             | Meaning                                                                                   |
 | ---------------- | ----------------------------------------------------------------------------------------- |
-| **TBB**          | Unallocated liquid cash available to budget this month                                    |
+| **Ready to Assign** | Money received that has not been assigned to any category                            |
 | **Assigned**     | How much the user has explicitly earmarked for a category this month                      |
 | **Activity**     | Net transaction flow in the category this month (negative = spending, positive = refunds) |
 | **Available**    | `carried_over + assigned + activity` — the live spendable balance                         |
 | **Carried Over** | The closing Available from the prior month (clamped to zero if negative)                  |
 
-### The Global Accounting Invariant
+### Figures are calculated, not stored
 
-At any instant, the following equation must hold:
+`app/services/budget_engine.py` is the only place budget figures are worked out (ADR 0002). Only **Assigned** is stored: `budget_months` holds one row per `(user_id, category_id, month)`, with `month` the 1st of the month. Everything else is calculated from those rows and from transactions each time it is read, so a back-dated transaction, a recategorisation or an edit to an old assignment shows up in every later month at once, with nothing to keep in step.
 
-$$\sum \text{Null-category inflows} = \text{TBB} + \sum \text{Available across all categories}$$
+`Ledger.load(db, user_id)` runs three grouped queries (assignments, Activity per category and month, money entering Ready to Assign per month) and answers any category and month from them:
 
-A single-Kobo deviation means the ledger is corrupt.
+- **Activity** (category, month): the category's transactions in the month plus split lines naming it (split amounts are positive; the parent's type gives the sign). Statement imports are excluded: they are history, already reflected in the starting balance.
+- **Available** (category, month): `carried_over + assigned + activity`, where `carried_over = max(0, previous month's Available)`. A month with no data passes its carry through unchanged.
+- **Ready to Assign** (month M):
 
-### BudgetMonth — the snapshot model
+$$\text{RTA}(M) = \text{Received} - \sum \text{Assigned (every month)} - \sum_{m < M} \text{Overspent}(m)$$
 
-`app/models/budget.py` holds one row per `(user_id, category_id, month)` where `month` is a `DATE` column normalised to the 1st of the month:
+  - **Received** is every uncategorised, unsplit, non-statement transaction (income, `MONIMATA_STARTING_BALANCE`, reconciliation adjustments) dated up to the end of M or of the current month, whichever is later.
+  - Assignments in future months count now, as in YNAB.
+  - **Overspent** is the cash overspending of a month: the sum of the negative Available figures. It does not carry into the category; it comes out of Ready to Assign the following month.
+  - A negative Ready to Assign carries forward: it means more was assigned than the user has.
 
-```python
-class BudgetMonth(Base):
-    user_id:      UUID
-    category_id:  UUID
-    month:        date          # always 1st of month (e.g. 2026-05-01)
-    assigned:     int           # kobo — user-set allocation
-    activity:     int           # kobo — computed by event listeners
-    carried_over: int           # kobo — stamped at month rollover
-
-    @property
-    def available(self) -> int:
-        return self.carried_over + self.assigned + self.activity
-```
-
-`available` is never persisted — it is always derived. This means the only write paths are `assigned` (user action), `activity` (event listener), and `carried_over` (month rollover), making the model easy to reason about.
-
-### TBB formula
-
-`compute_tbb()` in `budget_logic.py`:
-
-$$\text{TBB}(M) = \text{NetNullFlow}(M) - \text{Assigned}(M) + \max(0,\ \text{TBB}(M-1))$$
-
-Where **NetNullFlow** is the algebraic sum of all transactions with `category_id IS NULL` in month M — this includes:
-
-- **Positive (credits):** Salary, dividends, cash deposits, `MONIMATA_STARTING_BALANCE` — they increase TBB.
-- **Negative (system debits):** `MONIMATA_OVERSPEND_DEDUCTION`, negative reconciliation adjustments — they reduce TBB.
-
-Categorised transactions (non-null `category_id`) are completely excluded from TBB — they belong to their category's `activity` instead.
-
-Recursion is capped at 12 months and short-circuits at the first empty month, so a fresh user's TBB is computed in a single DB query in practice.
-
-### Activity sync — SQLAlchemy event listeners
-
-`app/services/budget_events.py` registers `after_insert`, `after_update`, and `after_delete` listeners on the `Transaction` mapper. These listeners fire atomically inside the same database connection as the transaction commit:
-
-```
-Transaction inserted (category_id = X, amount = −5000, month = 2026-05)
-    ↓
-after_insert fires
-    ├── _upsert_budget_month_row(…)    — INSERT ON CONFLICT DO NOTHING (ensures row exists)
-    └── _delta_activity(…, delta=−5000) — UPDATE budget_months SET activity = activity + delta
-```
-
-For `after_update`, the listener reverses the old contribution and applies the new one atomically. For `after_delete`, the old amount is reversed out. Because all mutations use SQLAlchemy Core `connection.execute()` calls rather than ORM-level session operations, there is no risk of re-entrant flushes or identity-map corruption.
-
-Listeners are registered at process startup in both `app/main.py` (API process) and `app/worker/tasks.py` (Celery process) via:
-
-```python
-from app.services import budget_events as _budget_events  # noqa: F401
-```
-
-The import side-effect is sufficient — no explicit registration call is needed.
-
-### Lazy month rollover
-
-MoniMata deliberately avoids cron-job batch processing at midnight on the 1st (the "Midnight Stampede"). Instead, `ensure_budget_month_initialized()` lazily stamps the new month's `BudgetMonth` rows on first access:
-
-```
-User opens app on June 1st (or a worker processes a June transaction)
-    ↓
-ensure_budget_month_initialized(db, user_id, "2026-06") called
-    ├── Check: any BudgetMonth row for user/2026-06 exists? → return (cache hit)
-    └── No rows → load May's closing snapshots
-              ↓
-        For each category in May:
-          new carried_over = max(0, may.available)   ← deficit clamped to 0
-          INSERT BudgetMonth(month=2026-06, carried_over=…, assigned=0, activity=0)
-              ↓
-        Overspend deduction:
-          total_deficit = sum(−may.available for categories where may.available < 0)
-          if total_deficit > 0:
-              INSERT Transaction(amount=−total_deficit, narration="MONIMATA_OVERSPEND_DEDUCTION",
-                                 category_id=None, source=system)
-              ← This negative null-category amount reduces TBB for June automatically
-```
-
-The overspend deduction ensures that liquid cash that physically left the system in May is also removed from June's TBB pool, preserving the Global Accounting Invariant.
+Months are calendar months in UTC. `tests/test_budget_engine.py` pins each rule down.
 
 ### Inflow classification — Type A vs Type B
 
@@ -457,18 +386,6 @@ For **weekly** targets, the engine counts the exact number of occurrences of `ta
 
 For **yearly / custom** sinking funds, the shortfall is spread evenly over the months remaining until `target_date` using `ceil(needed / months_left)`.
 
-### Retroactive cascade
-
-When a user edits an assignment in a past month, all subsequent months' `carried_over` values are stale. The `set_assignment` endpoint detects past-month edits and enqueues `recalculate_carried_over_cascade`:
-
-```python
-# In routers/budget.py (set_assignment endpoint):
-if month < date.today().strftime("%Y-%m"):
-    recalculate_carried_over_cascade.delay(user_id, category_id, month)
-```
-
-The Celery task (`worker/tasks.py`) walks forward month-by-month from the edited month to today, recomputing `carried_over = max(0, prev.available)` for each subsequent row.
-
 ### Account reconciliation
 
 `POST /accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in kobo). The endpoint:
@@ -478,7 +395,7 @@ The Celery task (`worker/tasks.py`) walks forward month-by-month from the edited
 3. If `delta != 0`, inserts a `MONIMATA_RECONCILIATION` transaction with `category_id = None` and `source = system`.
 4. Returns the delta and the new balance.
 
-Because the reconciliation transaction has no `category_id`, the delta flows directly into TBB — a positive delta injects cash into the pool, a negative delta removes it, keeping the Global Accounting Invariant intact.
+Because the reconciliation transaction has no `category_id`, the delta flows directly into Ready to Assign: a positive delta adds to it, a negative delta takes from it.
 
 ---
 
@@ -497,7 +414,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |
 | `weekly_review_nudges`             | Beat — Friday 5:00 PM WAT             | Sends weekly spending summary nudges                                                                                       |
 | `embed_category_rule`              | After a UserCategoryRule is created   | Generates and stores a vector embedding for Tier 2c                                                                        |
-| `recalculate_carried_over_cascade` | After a past-month assignment edit    | Re-stamps `carried_over` forward to today for the affected category                                                        |
+| `generate_recurring_transactions`  | Beat — 00:05 WAT daily                | Creates the transactions recurring rules have due today (`app/services/recurring.py`)                                      |
 
 ### Beat schedule
 
@@ -505,6 +422,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | ------------------------ | ----------------------- |
 | Daily 7:05 AM WAT        | `deliver_queued_nudges` |
 | Every Friday 5:00 PM WAT | `weekly_review_nudges`  |
+| Daily 00:05 WAT          | `generate_recurring_transactions` |
 
 ---
 

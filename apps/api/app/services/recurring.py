@@ -37,10 +37,6 @@ from sqlalchemy.orm import Session
 from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSource
-
-# Registers the Transaction listeners that keep budget activity in step; the
-# transactions created here rely on them.
-from app.services import budget_events as _budget_events  # noqa: F401
 from app.services.categorization import clean_narration
 
 logger = logging.getLogger(__name__)
@@ -78,7 +74,7 @@ def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
     """Create a transaction for every occurrence of ``rule`` due on or before ``today``.
 
     Advances ``next_due`` past ``today`` and deactivates the rule once it passes
-    ``ends_on``. Budget activity follows from the Transaction listeners; the
+    ``ends_on``. Budget figures follow from the transactions themselves; the
     account balance moves here, as it does for a manual transaction. Flushes but
     does not commit. Returns the number of transactions created.
     """

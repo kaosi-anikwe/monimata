@@ -37,7 +37,6 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_current_user
 from app.models.bank_account import BankAccount
-from app.models.budget import BudgetMonth
 from app.models.category import Category, CategoryGroup
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction
@@ -64,6 +63,7 @@ from app.schemas.reports import (
     TopCategorySpend,
     TopMerchantsResponse,
 )
+from app.services.budget_engine import Ledger
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -481,21 +481,16 @@ def budget_performance(
     """
     m = _parse_month(month)
 
+    ledger = Ledger.load(db, str(user.id))
     rows = (
         db.query(
-            BudgetMonth.category_id,
+            Category.id.label("category_id"),
             Category.name.label("category_name"),
             CategoryGroup.name.label("group_name"),
-            BudgetMonth.assigned,
-            BudgetMonth.activity,
-            BudgetMonth.carried_over,
         )
-        .join(Category, BudgetMonth.category_id == Category.id)
         .join(CategoryGroup, Category.group_id == CategoryGroup.id)
-        .filter(
-            BudgetMonth.user_id == user.id,
-            BudgetMonth.month == m,
-        )
+        .filter(Category.user_id == user.id)
+        .order_by(CategoryGroup.sort_order, Category.sort_order)
         .all()
     )
 
@@ -505,9 +500,12 @@ def budget_performance(
     total_available = 0
 
     for r in rows:
-        assigned = int(r.assigned)
-        spent = abs(int(r.activity))  # activity is negative for spending
-        available = int(r.carried_over) + assigned + int(r.activity)
+        if not ledger.has_data(str(r.category_id), m):
+            continue
+        cm = ledger.category(str(r.category_id), m)
+        assigned = cm.assigned
+        spent = abs(cm.activity)  # activity is negative for spending
+        available = cm.available
         utilization = round(spent / assigned * 100, 1) if assigned > 0 else 0.0
 
         total_assigned += assigned

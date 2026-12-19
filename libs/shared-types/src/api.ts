@@ -145,11 +145,8 @@ export interface paths {
     delete: operations["delete_transaction_transactions__tx_id__delete"];
     /**
      * Patch Transaction
-     * @description Patch a transaction. All fields are editable by the owner.
-     *
-     * Budget activity is recalculated atomically — one undo of the old state,
-     * one application of the new state — to avoid double-counting when amount,
-     * type, date, and/or category change in the same request.
+     * @description Patch a transaction. All fields are editable by the owner. Budget
+     * figures follow from the saved transaction (app.services.budget_engine).
      */
     patch: operations["patch_transaction_transactions__tx_id__patch"];
   };
@@ -186,9 +183,8 @@ export interface paths {
   "/budget": {
     /**
      * Get Budget
-     * @description Full budget view for a month:
-     * all groups → categories with assigned / activity / available / required_this_month,
-     * plus the global TBB.
+     * @description Full budget view for a month: all groups → categories with carried over /
+     * assigned / activity / available / required_this_month, plus Ready to Assign.
      */
     get: operations["get_budget_budget_get"];
   };
@@ -202,13 +198,17 @@ export interface paths {
   "/budget/move": {
     /**
      * Move Money
-     * @description Atomically move kobo from one category to another within the same month.
-     * Decrements assigned on source, increments on destination.
+     * @description Move money from one category to another within the same month:
+     * decrements Assigned on the source and increments it on the destination.
+     * The source must have at least ``amount`` Available.
      */
     post: operations["move_money_budget_move_post"];
   };
   "/budget/tbb": {
-    /** Get Tbb */
+    /**
+     * Get Tbb
+     * @description Ready to Assign for a month.
+     */
     get: operations["get_tbb_budget_tbb_get"];
   };
   "/budget/underfunded": {
@@ -225,17 +225,17 @@ export interface paths {
      *
      * - **underfunded**          Fill categories behind their targets.
      *                            Respects target-type priority order and stops
-     *                            when TBB reaches zero (TBB-capped).
+     *                            when Ready to Assign reaches zero.
      * - **assigned_last_month**  Mirror each category's assigned amount from
      *                            the previous calendar month.
      * - **spent_last_month**     Assign what was actually spent last month
-     *                            (abs of activity).
+     *                            (net spending: the negative of Activity).
      * - **avg_assigned**         3-month average of past assigned amounts
      *                            (non-zero months only, ceiling-rounded).
-     * - **avg_spent**            3-month average of past spending amounts
-     *                            (non-zero months only, ceiling-rounded).
+     * - **avg_spent**            3-month average of past net spending
+     *                            (months with spending only, ceiling-rounded).
      *
-     * Historical strategies do **not** clamp to TBB; TBB may go negative.
+     * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
      */
     post: operations["auto_assign_budget_auto_assign_post"];
   };
@@ -780,6 +780,8 @@ export interface components {
       sort_order: number;
       /** Is Hidden */
       is_hidden: boolean;
+      /** Carried Over */
+      carried_over: number;
       /** Assigned */
       assigned: number;
       /** Activity */
@@ -2360,11 +2362,8 @@ export interface operations {
   };
   /**
    * Patch Transaction
-   * @description Patch a transaction. All fields are editable by the owner.
-   *
-   * Budget activity is recalculated atomically — one undo of the old state,
-   * one application of the new state — to avoid double-counting when amount,
-   * type, date, and/or category change in the same request.
+   * @description Patch a transaction. All fields are editable by the owner. Budget
+   * figures follow from the saved transaction (app.services.budget_engine).
    */
   patch_transaction_transactions__tx_id__patch: {
     parameters: {
@@ -2508,9 +2507,8 @@ export interface operations {
   };
   /**
    * Get Budget
-   * @description Full budget view for a month:
-   * all groups → categories with assigned / activity / available / required_this_month,
-   * plus the global TBB.
+   * @description Full budget view for a month: all groups → categories with carried over /
+   * assigned / activity / available / required_this_month, plus Ready to Assign.
    */
   get_budget_budget_get: {
     parameters: {
@@ -2570,8 +2568,9 @@ export interface operations {
   };
   /**
    * Move Money
-   * @description Atomically move kobo from one category to another within the same month.
-   * Decrements assigned on source, increments on destination.
+   * @description Move money from one category to another within the same month:
+   * decrements Assigned on the source and increments it on the destination.
+   * The source must have at least ``amount`` Available.
    */
   move_money_budget_move_post: {
     requestBody: {
@@ -2596,7 +2595,10 @@ export interface operations {
       };
     };
   };
-  /** Get Tbb */
+  /**
+   * Get Tbb
+   * @description Ready to Assign for a month.
+   */
   get_tbb_budget_tbb_get: {
     parameters: {
       query?: {
@@ -2651,17 +2653,17 @@ export interface operations {
    *
    * - **underfunded**          Fill categories behind their targets.
    *                            Respects target-type priority order and stops
-   *                            when TBB reaches zero (TBB-capped).
+   *                            when Ready to Assign reaches zero.
    * - **assigned_last_month**  Mirror each category's assigned amount from
    *                            the previous calendar month.
    * - **spent_last_month**     Assign what was actually spent last month
-   *                            (abs of activity).
+   *                            (net spending: the negative of Activity).
    * - **avg_assigned**         3-month average of past assigned amounts
    *                            (non-zero months only, ceiling-rounded).
-   * - **avg_spent**            3-month average of past spending amounts
-   *                            (non-zero months only, ceiling-rounded).
+   * - **avg_spent**            3-month average of past net spending
+   *                            (months with spending only, ceiling-rounded).
    *
-   * Historical strategies do **not** clamp to TBB; TBB may go negative.
+   * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
    */
   auto_assign_budget_auto_assign_post: {
     parameters: {
