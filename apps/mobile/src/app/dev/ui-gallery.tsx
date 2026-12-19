@@ -17,6 +17,7 @@ import { Eye } from "@untitledui/icons/Eye";
 import { Edit03 } from "@untitledui/icons/Edit03";
 import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { Redirect, Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useState, type ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
@@ -80,7 +81,17 @@ function Gallery({
 
   return (
     <>
-      <Stack.Screen options={{ headerShown: true, title: "UI gallery" }} />
+      <Stack.Screen
+        options={{
+          headerShown: true,
+          title: "UI gallery",
+          // The gallery's scheme can differ from the app's, so the header
+          // follows the gallery toggle rather than the navigation theme.
+          headerStyle: { backgroundColor: colors.background.screen },
+          headerTintColor: colors.text.primary,
+        }}
+      />
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <ScrollView
         style={{ backgroundColor: colors.background.screen }}
         contentContainerStyle={styles.content}
