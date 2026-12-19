@@ -44,7 +44,7 @@ All money is stored as **kobo** (`BIGINT`). ₦150.00 → `15000`. Floats never 
 ```
 apps/api/
 ├── alembic/
-│   └── versions/           # Sequential Alembic migrations (0001_ … 0021_)
+│   └── versions/           # Alembic migrations, <revision>_<description>.py
 ├── app/
 │   ├── main.py             # FastAPI factory: router includes, middleware, Sentry, event listeners
 │   ├── core/
@@ -156,7 +156,7 @@ docker compose up --build                     # API on http://localhost:8000
 docker compose --profile worker up --build    # plus the Celery worker and beat
 ```
 
-- **Database:** migration files are not in this repo, so the container creates any missing tables from the models on start (`DB_CREATE_TABLES=true`, [`scripts/create_tables.py`](scripts/create_tables.py)). It waits for the hub to create `users` first, because the hub's model of that table has the sign-in columns this API's model leaves out.
+- **Database:** the container runs `alembic upgrade head` on start, after waiting for the hub to create `users` ([`scripts/wait_for_users.py`](scripts/wait_for_users.py)). The hub owns that table; the API's tables refer to it. A database made before migrations were committed (by the old `create_tables` script) is already at the first two revisions: mark it once with `docker compose exec api uv run alembic stamp c06ab866a5ea`.
 - **Images:** the API runs a light image built with `EMBEDDINGS=false`, without PyTorch or the embedding model, because only the Celery worker loads the model. The worker image is the full production build, several GB larger.
 - **Code changes:** `app/` is mounted into the container and uvicorn reloads on change.
 - **The phone:** for a development build on a USB-connected Android device, `adb reverse tcp:8000 tcp:8000` and `adb reverse tcp:8001 tcp:8001` make the API and the hub reachable at `localhost`.
@@ -562,14 +562,17 @@ Narration returned from `parse()` should be the raw bank narration string. `clea
 
 ## 12. Database Migrations
 
-Migrations live in `alembic/versions/` and are numbered sequentially (`0001_` … `0021_` as of v1.2.0).
+Migrations live in `alembic/versions/`. The API shares its database with the auth hub, which owns `users` and keeps its own migration history (version table `alembic_version_admin`); `alembic/env.py` leaves `users` out of this one.
 
 ```bash
 # Apply all pending migrations
 alembic upgrade head
 
 # Create a new migration (auto-generate from model diff)
-alembic revision --autogenerate -m "short_description"
+alembic revision --autogenerate -m "short description"
+
+# Check that the migrations match the models
+alembic check
 
 # Check current state
 alembic current
@@ -578,9 +581,12 @@ alembic current
 alembic downgrade -1
 ```
 
+CI applies every migration to an empty database, checks the result against the models, rolls all the way back and applies them again.
+
 ### Convention
 
-- Migration filenames: `NNNN_short_snake_case_description.py`
+- Migration filenames: `<revision>_short_snake_case_description.py`, with the description also as the docstring's first line.
+- `downgrade()` undoes everything `upgrade()` creates, enum types included (`sa.Enum(name=...).drop(...)`), so CI's round trip passes.
 - Always include a `downgrade()` function, even if it's a no-op with a comment explaining why rollback is destructive.
 - Enum additions (`ALTER TYPE … ADD VALUE`) in PostgreSQL cannot be rolled back within a transaction — add a comment to `downgrade()` noting this.
 
