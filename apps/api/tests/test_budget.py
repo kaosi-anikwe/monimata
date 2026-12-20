@@ -54,7 +54,12 @@ class TestGetBudget:
         assert cats[0]["assigned"] == 50000
         assert cats[0]["activity"] == -20000
         assert cats[0]["available"] == 30000
-        assert cats[0]["target_progress"] is None
+        assert cats[0]["progress"] == {
+            "spent": 20000,
+            "available": 30000,
+            "needed": 0,
+            "overspent": 0,
+        }
         assert data["groups"][0]["available"] == 30000
 
     def test_group_available_leaves_out_hidden_categories(self, client: TestClient, db: Session):

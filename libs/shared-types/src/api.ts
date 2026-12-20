@@ -832,8 +832,7 @@ export interface components {
       available: number;
       /** Required This Month */
       required_this_month: number | null;
-      /** Target Progress */
-      target_progress: number | null;
+      progress: components["schemas"]["CategoryProgress"];
       /** Target Amount */
       target_amount: number | null;
       /** Target Frequency */
@@ -974,6 +973,22 @@ export interface components {
       is_hidden: boolean;
       /** Categories */
       categories: components["schemas"]["CategoryResponse"][];
+    };
+    /**
+     * CategoryProgress
+     * @description The parts a category's progress bar and ring draw, in minor units:
+     * spending covered by this month's funding, funding not yet spent, what the
+     * target still needs, and how far Available is below zero.
+     */
+    CategoryProgress: {
+      /** Spent */
+      spent: number;
+      /** Available */
+      available: number;
+      /** Needed */
+      needed: number;
+      /** Overspent */
+      overspent: number;
     };
     /** CategoryResponse */
     CategoryResponse: {
