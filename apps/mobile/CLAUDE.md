@@ -14,7 +14,7 @@ Update this list as each step lands.
 2. [x] Figma audit: tag every component as native control, native navigation, or branded custom
 3. [x] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on Android (iOS device build waits on Apple account recovery; the iOS simulator build compiles)
 4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
-   - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, SheetScaffold)
+   - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, Sheet on `@expo/ui` BottomSheet)
 5. [x] Data layer: API client, auth store, encrypted cache, query keys, `/dev/data` screen
 6. [x] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
    - [x] 6a. Remove `/sync`; recurring transactions come from a daily job and the recurring-rule routes

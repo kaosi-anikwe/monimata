@@ -4,14 +4,17 @@
  * back; then the paywall starts the trial, and only then is the plan created
  * from the answers (Q67, Q73).
  */
-import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { StyleSheet } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { passwordIsValid } from "@/lib/auth/passwords";
-import { completeSignUp, requestSignUp } from "@/lib/auth/session";
+import {
+  completeSignUp,
+  requestSignUp,
+  type SignInResult,
+} from "@/lib/auth/session";
 import { legalUrls } from "@/lib/config";
 import { Button, space, Text, TextField } from "@/ui";
 
@@ -23,6 +26,7 @@ import { ProviderButtons } from "../components/ProviderButtons";
 import { confirmSuccess } from "../confirm";
 import { afterSignIn } from "../finish";
 import { emailProblem, signUpCodeMessage, signUpMessage } from "../forms";
+import { ExistingAccountSheet } from "../sheets/ExistingAccountSheet";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
 import { goBack, goTo, setReset, setSignUp, useOnboarding } from "../store";
@@ -40,6 +44,14 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const valid = passwordIsValid(password);
+  // Q69: Google or Apple found an account that already exists.
+  const [existing, setExisting] = useState<SignInResult | null>(null);
+
+  function continueExisting() {
+    if (!existing) return;
+    setExisting(null);
+    afterSignIn(existing);
+  }
 
   async function submit() {
     const emailIssue = emailProblem(email);
@@ -132,7 +144,7 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           // Q69: an account that already exists says so before going on.
           onSignedIn={(result) => {
             if (result.newUser) afterSignIn(result);
-            else router.push("/existing-account");
+            else setExisting(result);
           }}
         />
       </Rise>
@@ -157,6 +169,11 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           .
         </Text>
       </Rise>
+      <ExistingAccountSheet
+        email={existing?.email ?? ""}
+        isPresented={existing !== null}
+        onContinue={continueExisting}
+      />
     </AuthPage>
   );
 }

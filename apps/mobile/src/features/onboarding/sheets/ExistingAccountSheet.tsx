@@ -1,39 +1,27 @@
 /**
  * Q69: Google or Apple on Create account found an account that already
  * exists. Rather than drop the user somewhere unexpected, this says so;
- * closing it (Continue or a swipe) goes on as a sign-in would.
+ * closing it (Continue, a swipe or back) goes on as a sign-in would.
  */
-import { router } from "expo-router";
-import { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { Button, Sheet, Text } from "@/ui";
 
-import { meQuery } from "@/lib/auth/gateway";
-import { useCurrentUser } from "@/lib/auth/session";
-import { queryClient } from "@/lib/query/queryClient";
-import { Button, SheetScaffold, Text } from "@/ui";
-
-import { afterSignIn } from "../finish";
-
-export function ExistingAccountSheet() {
-  const { data: me } = useCurrentUser();
-  const email = me?.email ?? "";
-
-  // Leaving the sheet, however it's closed, carries on.
-  useEffect(
-    () => () =>
-      afterSignIn({
-        email: queryClient.getQueryData(meQuery.queryKey)?.email ?? "",
-      }),
-    [],
-  );
-
+export function ExistingAccountSheet({
+  email,
+  isPresented,
+  onContinue,
+}: {
+  email: string;
+  isPresented: boolean;
+  /** However the sheet is closed. */
+  onContinue: () => void;
+}) {
   return (
-    <SheetScaffold
+    <Sheet
+      isPresented={isPresented}
+      onDismiss={onContinue}
       title="Welcome back"
       subtitle="You already have a MoniMata account, so we’ve signed you in to it."
-      scroll={false}
-      style={styles.sheet}
-      footer={<Button label="Continue" onPress={() => router.back()} />}
+      footer={<Button label="Continue" onPress={onContinue} />}
     >
       {email ? (
         <Text variant="body" tone="secondary">
@@ -43,11 +31,6 @@ export function ExistingAccountSheet() {
           </Text>
         </Text>
       ) : null}
-    </SheetScaffold>
+    </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  // Sized to its content (the route's fitToContents detent).
-  sheet: { flex: 0 },
-});

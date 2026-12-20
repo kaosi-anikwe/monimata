@@ -48,6 +48,18 @@ import {
 
 startMswServer();
 
+// Google's account picker, answered with the account `mockGoogleAccount` names
+// (the fake hub reads `google:<email>` tokens).
+let mockGoogleAccount = "";
+jest.mock("@/lib/auth/providers", () => ({
+  ...jest.requireActual("@/lib/auth/providers"),
+  googleSignInRequest: async () => ({
+    id_token: `google:${mockGoogleAccount}`,
+    first_name: null,
+    last_name: null,
+  }),
+}));
+
 const frame: Frame = { width: 402, height: 874, top: 47, bottom: 34 };
 const NEW_PASSWORD = "Kobo2027!x"; // ggignore
 
@@ -260,6 +272,33 @@ describe("Create account", () => {
     await fireEvent.changeText(screen.getByLabelText("Code"), "000000");
     expect(await screen.findByText(/That code is wrong/)).toBeTruthy();
     expect(useSession.getState().status).toBe("signedOut");
+  });
+
+  it("says so when Google finds an existing account, then carries on (Q69)", async () => {
+    mockGoogleAccount = ada.email;
+    answered();
+    goTo("createAccount");
+    await show(<CreateAccountPage frame={frame} />);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    expect(
+      await screen.findByRole("header", { name: "Welcome back" }),
+    ).toBeTruthy();
+    // Nothing has moved on yet, and the answers are still there.
+    expect(state()).toMatchObject({
+      step: "createAccount",
+      answers: { firstName: "Adaeze" },
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.queryByRole("header", { name: "Welcome back" })).toBeNull();
+    // Ada has a plan and a subscription: signed in, the app opens on it.
+    expect(state().signedInAs).toBe(ada.email);
+    expect(useSession.getState()).toMatchObject({
+      status: "signedIn",
+      planId: PLAN_ID,
+    });
   });
 
   it("points a known email to Sign in", async () => {

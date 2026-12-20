@@ -12,7 +12,6 @@
  * (Q72), two days before it ends.
  */
 import { useQuery } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -47,6 +46,7 @@ import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
 
 import { planOptionsQuery } from "../api/offerings";
 import { FormMessage } from "../components/FormMessage";
+import { PlansSheet } from "../sheets/PlansSheet";
 import { SignedInAs } from "../components/SignedInAs";
 import { BellIcon, StarIcon, UnlockIcon } from "../components/TimelineIcons";
 import { confirmSuccess } from "../confirm";
@@ -96,6 +96,7 @@ export function PaywallPage() {
   const [busy, setBusy] = useState<Busy>(null);
   const [done, setDone] = useState<Busy>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [plansOpen, setPlansOpen] = useState(false);
 
   async function purchase() {
     if (!option) return;
@@ -237,7 +238,7 @@ export function PaywallPage() {
             <LinkButton
               label="View all plans"
               disabled={!options.data?.length || working}
-              onPress={() => router.push("/plans")}
+              onPress={() => setPlansOpen(true)}
             />
           </Rise>
           <Rise index={5} style={styles.legal}>
@@ -255,6 +256,11 @@ export function PaywallPage() {
           </Rise>
         </View>
       </ScrollView>
+
+      <PlansSheet
+        isPresented={plansOpen}
+        onDismiss={() => setPlansOpen(false)}
+      />
 
       {!onboarding && (
         <Pressable

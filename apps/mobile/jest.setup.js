@@ -168,3 +168,17 @@ jest.mock("expo-splash-screen", () => ({
 jest.mock("react-native-purchases", () =>
   require("./src/test/purchases").purchasesMock(),
 );
+
+// The native bottom sheet (SwiftUI / Compose) can't run under Jest: the
+// stand-in shows its React Native content while presented. The rest of
+// @expo/ui is used as it is.
+jest.mock("@expo/ui", () => {
+  const actual = jest.requireActual("@expo/ui");
+  const { createElement, Fragment } = require("react");
+  return {
+    ...actual,
+    BottomSheet: ({ isPresented, children }) =>
+      isPresented ? createElement(Fragment, null, children) : null,
+    RNHostView: ({ children }) => children,
+  };
+});

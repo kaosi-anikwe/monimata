@@ -5,10 +5,8 @@
  * relabels the plan's amounts, it doesn't convert them.
  */
 import { Check } from "@untitledui/icons/Check";
-import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   CURRENCIES,
@@ -16,7 +14,7 @@ import {
   flag,
   type Currency,
 } from "@/lib/money/currencies";
-import { Icon, layout, space, Text, TextField, useTheme } from "@/ui";
+import { Icon, layout, Sheet, space, Text, TextField, useTheme } from "@/ui";
 
 import { setPlanCurrency, useOnboarding } from "../store";
 
@@ -38,9 +36,13 @@ function matches(c: Currency, query: string): boolean {
   );
 }
 
-export function CurrencySheet() {
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+export function CurrencySheet({
+  isPresented,
+  onDismiss,
+}: {
+  isPresented: boolean;
+  onDismiss: () => void;
+}) {
   const selected =
     useOnboarding((state) => state.planCurrency) ?? DEFAULT_CURRENCY;
   const [query, setQuery] = useState("");
@@ -50,14 +52,14 @@ export function CurrencySheet() {
   );
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background.sheet }]}>
-      <View style={styles.header}>
-        <Text variant="title3" accessibilityRole="header">
-          Plan currency
-        </Text>
-        <Text tone="secondary">
-          Amounts in your plan show in this currency.
-        </Text>
+    <Sheet
+      isPresented={isPresented}
+      onDismiss={onDismiss}
+      size="tall"
+      title="Plan currency"
+      subtitle="Amounts in your plan show in this currency."
+    >
+      <View style={styles.body}>
         <TextField
           label="Search"
           value={query}
@@ -66,30 +68,31 @@ export function CurrencySheet() {
           autoCapitalize="none"
           returnKeyType="search"
         />
+        <FlatList
+          style={styles.list}
+          data={shown}
+          keyExtractor={(c) => c.code}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          ListEmptyComponent={
+            <Text tone="secondary" style={styles.empty}>
+              No currency matches “{query.trim()}”.
+            </Text>
+          }
+          renderItem={({ item }) => (
+            <CurrencyRow
+              currency={item}
+              selected={item.code === selected}
+              onPress={() => {
+                setPlanCurrency(item.code);
+                setQuery("");
+                onDismiss();
+              }}
+            />
+          )}
+        />
       </View>
-      <FlatList
-        data={shown}
-        keyExtractor={(c) => c.code}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingBottom: insets.bottom + space[4] }}
-        ListEmptyComponent={
-          <Text tone="secondary" style={styles.empty}>
-            No currency matches “{query.trim()}”.
-          </Text>
-        }
-        renderItem={({ item }) => (
-          <CurrencyRow
-            currency={item}
-            selected={item.code === selected}
-            onPress={() => {
-              setPlanCurrency(item.code);
-              router.back();
-            }}
-          />
-        )}
-      />
-    </View>
+    </Sheet>
   );
 }
 
@@ -146,13 +149,8 @@ export function FlagCircle({ currency: c }: { currency: Currency }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: {
-    gap: space[2],
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: space[6],
-    paddingBottom: space[3],
-  },
+  body: { flex: 1, gap: space[3] },
+  list: { flex: 1, marginHorizontal: -layout.screenPadding },
   empty: { textAlign: "center", padding: space[6] },
   row: {
     flexDirection: "row",

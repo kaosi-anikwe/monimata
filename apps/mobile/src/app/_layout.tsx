@@ -15,7 +15,7 @@ import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
 import { hideSplash, holdSplash, splashIsShowing } from "@/lib/splash";
-import { radius, ThemeProvider, useTheme } from "@/ui";
+import { ThemeProvider, useTheme } from "@/ui";
 
 // The native splash stays until the first screen has drawn (lib/splash).
 holdSplash();
@@ -112,12 +112,6 @@ function RootStack() {
           </Stack.Protected>
           <Stack.Protected guard={!inApp} redirectTo={{ name: "(app)" }}>
             <Stack.Screen name="onboarding" />
-            <Stack.Screen name="existing-account" options={fitSheet} />
-            <Stack.Screen name="plans" options={fitSheet} />
-            <Stack.Screen
-              name="currency"
-              options={{ ...fitSheet, sheetAllowedDetents: [0.92] }}
-            />
           </Stack.Protected>
           <Stack.Screen
             name="dev/ui-gallery"
@@ -133,15 +127,6 @@ function RootStack() {
     </NavigationThemeProvider>
   );
 }
-
-/** A native sheet sized to its content (SheetScaffold routes). */
-const fitSheet = {
-  presentation: "formSheet",
-  sheetAllowedDetents: "fitToContents",
-  sheetGrabberVisible: true,
-  sheetCornerRadius: radius.xl,
-  animation: "default",
-} as const;
 
 const styles = StyleSheet.create({
   root: { flex: 1 },

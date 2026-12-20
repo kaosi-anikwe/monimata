@@ -5,45 +5,48 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { Check } from "@untitledui/icons/Check";
-import { router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useSession } from "@/lib/auth/session";
 import type { Billing, PlanOption } from "@/lib/purchases/purchases";
-import {
-  Button,
-  Icon,
-  radius,
-  SheetScaffold,
-  space,
-  Text,
-  useTheme,
-} from "@/ui";
+import { Button, Icon, radius, Sheet, space, Text, useTheme } from "@/ui";
 
 import { planOptionsQuery, yearlySaving } from "../api/offerings";
 import { setBilling, useOnboarding } from "../store";
 
-export function PlansSheet() {
+export function PlansSheet({
+  isPresented,
+  onDismiss,
+}: {
+  isPresented: boolean;
+  onDismiss: () => void;
+}) {
   const userId = useSession((state) => state.userId);
   const { data: options = [] } = useQuery(planOptionsQuery(userId));
   const current = useOnboarding((state) => state.billing);
   const [picked, setPicked] = useState<Billing>(current);
+  // Each time it opens, it starts from the plan the paywall shows.
+  const [wasPresented, setWasPresented] = useState(isPresented);
+  if (isPresented !== wasPresented) {
+    setWasPresented(isPresented);
+    if (isPresented) setPicked(current);
+  }
   const saving = yearlySaving(options);
 
   return (
-    <SheetScaffold
+    <Sheet
+      isPresented={isPresented}
+      onDismiss={onDismiss}
       title="All plans"
       subtitle="Both have every feature. Cancel any time in your store settings."
-      scroll={false}
-      style={styles.sheet}
       footer={
         <Button
           label="Continue"
           disabled={options.length === 0}
           onPress={() => {
             setBilling(picked);
-            router.back();
+            onDismiss();
           }}
         />
       }
@@ -63,7 +66,7 @@ export function PlansSheet() {
           />
         ))}
       </View>
-    </SheetScaffold>
+    </Sheet>
   );
 }
 
@@ -151,8 +154,7 @@ function PlanCard({
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 0 },
-  options: { gap: space[3], marginTop: space[4] },
+  options: { gap: space[3] },
   card: {
     flexDirection: "row",
     alignItems: "center",

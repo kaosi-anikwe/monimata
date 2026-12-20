@@ -35,7 +35,7 @@ import {
   SearchField,
   SegmentedPill,
   SelectField,
-  SheetScaffold,
+  Sheet,
   space,
   Text,
   TextField,
@@ -211,31 +211,8 @@ export function ComponentGallery({
         />
       </Section>
 
-      <Section title="Sheet scaffold">
-        <View style={styles.sheetFrame}>
-          <SheetScaffold
-            title="Cover overspending"
-            subtitle="Move money from a category with money available."
-            footer={<Button label="Cover ₦4,200.00" onPress={() => {}} />}
-          >
-            <ListGroup>
-              <ListRow
-                leading={<IconTile icon="🍲" />}
-                title="Food"
-                subtitle="Available"
-                trailing={<Amount amount={25000000} currency="NGN" />}
-                onPress={() => {}}
-              />
-              <ListRow
-                leading={<IconTile icon="🎬" />}
-                title="Fun money"
-                subtitle="Available"
-                trailing={<Amount amount={8000000} currency="NGN" />}
-                onPress={() => {}}
-              />
-            </ListGroup>
-          </SheetScaffold>
-        </View>
+      <Section title="Sheet">
+        <SheetDemo />
       </Section>
     </>
   );
@@ -549,5 +526,44 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
   },
-  sheetFrame: { height: 420, borderRadius: 24, overflow: "hidden" },
 });
+
+/** Opens a native bottom sheet with list content and a footer action. */
+function SheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        label="Open sheet"
+        variant="secondary"
+        onPress={() => setOpen(true)}
+      />
+      <Sheet
+        isPresented={open}
+        onDismiss={() => setOpen(false)}
+        title="Cover overspending"
+        subtitle="Move money from a category with money available."
+        footer={
+          <Button label="Cover ₦4,200.00" onPress={() => setOpen(false)} />
+        }
+      >
+        <ListGroup>
+          <ListRow
+            leading={<IconTile icon="🍲" />}
+            title="Food"
+            subtitle="Available"
+            trailing={<Amount amount={25000000} currency="NGN" />}
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon="🎬" />}
+            title="Fun money"
+            subtitle="Available"
+            trailing={<Amount amount={8000000} currency="NGN" />}
+            onPress={() => {}}
+          />
+        </ListGroup>
+      </Sheet>
+    </>
+  );
+}

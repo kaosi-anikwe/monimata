@@ -10,7 +10,6 @@
  */
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import { Check } from "@untitledui/icons/Check";
-import { router } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
@@ -39,7 +38,7 @@ import { BottomActions } from "../components/QuestionPage";
 import { Piece, SlideMotionProvider, type Idle } from "../intro/motion";
 import { Rise, usePageMotion } from "../stage/enter";
 import { fit, springs, type Frame } from "../stage/poses";
-import { FlagCircle } from "../sheets/CurrencySheet";
+import { CurrencySheet, FlagCircle } from "../sheets/CurrencySheet";
 import { useOnboarding } from "../store";
 import {
   CoinFarLeft,
@@ -166,6 +165,7 @@ export function ReadyPage({ frame }: { frame: Frame }) {
   const picked = useOnboarding((state) => state.planCurrency);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [currencyOpen, setCurrencyOpen] = useState(false);
   const name = me?.first_name || answeredName;
   const shown = currency(picked ?? DEFAULT_CURRENCY);
 
@@ -347,7 +347,7 @@ export function ReadyPage({ frame }: { frame: Frame }) {
             accessibilityRole="button"
             accessibilityLabel={`Plan currency: ${shown.name}`}
             accessibilityHint="Choose another currency"
-            onPress={() => router.push("/currency")}
+            onPress={() => setCurrencyOpen(true)}
             disabled={saving}
             style={({ pressed }) => [
               styles.card,
@@ -371,6 +371,11 @@ export function ReadyPage({ frame }: { frame: Frame }) {
           </Pressable>
         </Rise>
       </View>
+
+      <CurrencySheet
+        isPresented={currencyOpen}
+        onDismiss={() => setCurrencyOpen(false)}
+      />
 
       <BottomActions>
         <FormMessage message={message} />

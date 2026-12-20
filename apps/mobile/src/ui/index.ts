@@ -53,10 +53,7 @@ export {
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
-export {
-  SheetScaffold,
-  type SheetScaffoldProps,
-} from "./patterns/SheetScaffold";
+export { Sheet, type SheetProps } from "./patterns/Sheet";
 
 // Theme and tokens
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
