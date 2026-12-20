@@ -15,6 +15,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { AppState } from "react-native";
 import { create } from "zustand";
 
 import { apiRequest } from "../api/client";
@@ -270,12 +271,37 @@ export function recheckAccess(): Promise<boolean> {
   return rechecking;
 }
 
-setSubscriptionRequiredHandler(() => {
-  // A burst of refused requests asks once; a plan whose owner lapsed (the
-  // user's own access is fine) doesn't ask again on every request.
+/**
+ * Asks the hub again, at most every 30 seconds: a burst of refused requests
+ * asks once, and a plan whose owner lapsed (the user's own access is fine)
+ * doesn't ask on every request.
+ */
+function askAgain(): void {
   if (rechecking || Date.now() - lastRecheck < 30_000) return;
   if (useSession.getState().status !== "signedIn") return;
   void recheckAccess().catch(() => {});
+}
+
+setSubscriptionRequiredHandler(askAgain);
+
+// The token's end date is only what the hub knew when it was issued: a
+// renewal since then moved it. Ask before locking the user out, and again
+// whenever a locked app comes back (renewed in the store app, or on another
+// phone, or the store's word reached the hub late).
+let accessTimer: ReturnType<typeof setTimeout> | null = null;
+useSession.subscribe((state, previous) => {
+  if (state.accessUntil === previous.accessUntil) return;
+  if (accessTimer) clearTimeout(accessTimer);
+  accessTimer = null;
+  const left = (state.accessUntil ?? 0) - Date.now();
+  // setTimeout can't wait longer than about 24 days; a later end date is
+  // checked again when the app next starts.
+  if (left > 0 && left < 2 ** 31 - 1) {
+    accessTimer = setTimeout(askAgain, left + 50);
+  }
+});
+AppState.addEventListener("change", (status) => {
+  if (status === "active" && !hasAccess()) askAgain();
 });
 
 /** Ends the session and erases the user's data from the phone. */

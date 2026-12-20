@@ -373,6 +373,36 @@ describe("access (Q73)", () => {
     expect(sessionState().status).toBe("signedIn");
   });
 
+  it("asks the hub before locking the user out", async () => {
+    // Access runs out in a second; the store renewed it meanwhile.
+    hub.subscribe(ada.id, 1.2 / 86_400);
+    await signInAs(ada);
+    expect(app.session.hasAccess()).toBe(true);
+    hub.subscribe(ada.id);
+
+    await waitFor(() => expect(hub.calls.subscriptionRefresh).toBe(1), {
+      timeout: 3000,
+    });
+    await waitFor(() =>
+      expect(sessionState().accessUntil).toBeGreaterThan(Date.now() + 1000),
+    );
+    expect(app.session.hasAccess()).toBe(true);
+  });
+
+  it("asks again when a locked app comes back to the foreground", async () => {
+    hub.lapse(ada.id);
+    await signInAs(ada);
+    expect(app.session.hasAccess()).toBe(false);
+    hub.subscribe(ada.id);
+
+    app.toForeground();
+    await waitFor(() => expect(app.session.hasAccess()).toBe(true));
+    // An app with access doesn't ask on every return.
+    const asked = hub.calls.subscriptionRefresh;
+    app.toForeground();
+    expect(hub.calls.subscriptionRefresh).toBe(asked);
+  });
+
   it("ends RevenueCat's customer at sign-out", async () => {
     await signInAs(ada);
     await waitFor(() => expect(store().userId).toBe(ada.id));
