@@ -22,7 +22,7 @@ import { goTo } from "../store";
 
 export const PROOF = {
   quote:
-    "Running out of money by the 20th is common. Giving every naira a job is how you stop it.",
+    "Running out of money unexpectedly is common. Giving every naira a job is how you stop it.",
   byline: "Why we built MoniMata 💚",
 };
 
