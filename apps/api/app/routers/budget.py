@@ -149,25 +149,27 @@ def get_budget(
     for cat in cats:
         cats_by_group.setdefault(str(cat.group_id), []).append(cat)
 
-    group_responses = [
-        BudgetGroupResponse(
+    def group_response(group: CategoryGroup) -> BudgetGroupResponse:
+        categories = [
+            _category_response(
+                cat,
+                ledger.category(str(cat.id), m),
+                targets.get(str(cat.id)),
+                today,
+                plan.currency,
+            )
+            for cat in cats_by_group.get(str(group.id), [])
+        ]
+        return BudgetGroupResponse(
             id=uuid.UUID(group.id),
             name=group.name,
             sort_order=group.sort_order,
             is_hidden=group.is_hidden,
-            categories=[
-                _category_response(
-                    cat,
-                    ledger.category(str(cat.id), m),
-                    targets.get(str(cat.id)),
-                    today,
-                    plan.currency,
-                )
-                for cat in cats_by_group.get(str(group.id), [])
-            ],
+            available=sum(c.available for c in categories if not c.is_hidden),
+            categories=categories,
         )
-        for group in groups
-    ]
+
+    group_responses = [group_response(group) for group in groups]
 
     return BudgetResponse(month=month, tbb=ledger.ready_to_assign(m), groups=group_responses)
 

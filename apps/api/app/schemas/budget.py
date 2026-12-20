@@ -55,6 +55,7 @@ class BudgetGroupResponse(BaseModel):
     name: str
     sort_order: int
     is_hidden: bool
+    available: int  # minor units: the Available of its categories that aren't hidden
     categories: list[BudgetCategoryResponse]
 
 

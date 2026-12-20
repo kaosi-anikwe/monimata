@@ -856,6 +856,8 @@ export interface components {
       sort_order: number;
       /** Is Hidden */
       is_hidden: boolean;
+      /** Available */
+      available: number;
       /** Categories */
       categories: components["schemas"]["BudgetCategoryResponse"][];
     };
