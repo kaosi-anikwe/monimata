@@ -25,16 +25,22 @@ export function SignedInAs({
   return (
     <Rise index={index}>
       <View
+        accessible
+        accessibilityLabel={`Signed in as ${email}`}
         accessibilityRole="text"
         style={[styles.row, centred && styles.centred]}
       >
         <Icon icon={CheckCircle} size="sm" color={colors.text.positive} />
-        <Text variant="caption" tone="secondary" style={styles.text}>
-          Signed in as{" "}
+        {/* Two texts in a wrapping row: at large text sizes the address
+            moves to its own line instead of breaking in the middle. */}
+        <View style={[styles.text, centred && styles.centred]}>
+          <Text variant="caption" tone="secondary">
+            Signed in as
+          </Text>
           <Text variant="captionStrong" tone="primary">
             {email}
           </Text>
-        </Text>
+        </View>
       </View>
     </Rise>
   );
@@ -43,5 +49,10 @@ export function SignedInAs({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   centred: { justifyContent: "center" },
-  text: { flexShrink: 1 },
+  text: {
+    flexShrink: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: space[1],
+  },
 });

@@ -3,16 +3,14 @@
  * store prices and trial. Picking one changes what the paywall sells. Figma
  * has no frame for it; it follows the questionnaire's option cards.
  */
-import { useQuery } from "@tanstack/react-query";
 import { Check } from "@untitledui/icons/Check";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
-import { useSession } from "@/lib/auth/session";
 import type { Billing, PlanOption } from "@/lib/purchases/purchases";
 import { Button, Icon, radius, Sheet, space, Text, useTheme } from "@/ui";
 
-import { planOptionsQuery, yearlySaving } from "../api/offerings";
+import { usePlanOptions, yearlySaving } from "../api/offerings";
 import { setBilling, useOnboarding } from "../store";
 
 export function PlansSheet({
@@ -22,8 +20,7 @@ export function PlansSheet({
   isPresented: boolean;
   onDismiss: () => void;
 }) {
-  const userId = useSession((state) => state.userId);
-  const { data: options = [] } = useQuery(planOptionsQuery(userId));
+  const { data: options = [] } = usePlanOptions();
   const current = useOnboarding((state) => state.billing);
   const [picked, setPicked] = useState<Billing>(current);
   // Each time it opens, it starts from the plan the paywall shows.

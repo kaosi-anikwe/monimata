@@ -11,7 +11,6 @@
  * (Q71); the reminder before the trial ends is emailed by the auth hub
  * (Q72), two days before it ends.
  */
-import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -32,8 +31,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { errorMessage } from "@/lib/api/errors";
-import { subscriptionQuery } from "@/lib/auth/gateway";
-import { recheckAccess, signOut, useSession } from "@/lib/auth/session";
+import { recheckAccess, signOut } from "@/lib/auth/session";
 import {
   buy,
   PurchaseCancelled,
@@ -44,7 +42,7 @@ import {
 } from "@/lib/purchases/purchases";
 import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
 
-import { planOptionsQuery } from "../api/offerings";
+import { useHadAccess, usePlanOptions } from "../api/offerings";
 import { FormMessage } from "../components/FormMessage";
 import { PlansSheet } from "../sheets/PlansSheet";
 import { SignedInAs } from "../components/SignedInAs";
@@ -74,21 +72,15 @@ type Busy = "buy" | "restore" | null;
 export function PaywallPage() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const userId = useSession((state) => state.userId);
-  const hasPlan = useSession((state) => state.planId !== null);
-  // Had a trial or subscription before (the hub remembers when it ended):
-  // this is the lock screen, not a first offer.
-  const subscription = useQuery(subscriptionQuery);
-  const lapsed = hasPlan || Boolean(subscription.data?.access_until);
+  // Had a trial or subscription before: this is the lock screen, not a
+  // first offer, and there's no second trial.
+  const lapsed = useHadAccess();
   // Part way through onboarding (answers on this phone): no way out but on
   // (Q70). Anyone else can sign out instead.
   const onboarding = useOnboarding((state) => state.template !== null);
   const billing = useOnboarding((state) => state.billing);
   const available = purchasesAvailable();
-  const options = useQuery({
-    ...planOptionsQuery(userId),
-    enabled: available,
-  });
+  const options = usePlanOptions();
   const option =
     options.data?.find((o) => o.billing === billing) ?? options.data?.[0];
   const trialDays = option?.trialDays ?? null;
@@ -192,10 +184,13 @@ export function PaywallPage() {
     <View style={StyleSheet.absoluteFill}>
       <ScrollView
         showsVerticalScrollIndicator={false}
+        // Starts under the status bar, so what scrolls up (at large text
+        // sizes) goes out of sight instead of under the clock.
+        style={{ marginTop: insets.top }}
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + TITLE_TOP,
+            paddingTop: TITLE_TOP,
             paddingBottom: Math.max(insets.bottom, space[4]) + space[2],
           },
         ]}

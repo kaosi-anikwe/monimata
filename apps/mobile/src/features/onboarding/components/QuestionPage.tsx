@@ -12,6 +12,8 @@ import { Button, layout, sizes, space, Text, useTheme } from "@/ui";
 
 import { Rise } from "../stage/enter";
 
+import { PROGRESS_HEADER_BOTTOM } from "./ProgressHeader";
+
 /** Figma: titles start 62 pt under the status bar. */
 export const QUESTION_TOP = 62;
 
@@ -66,10 +68,13 @@ export function QuestionPage({
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        // Starts under the back button and progress bar, so what scrolls up
+        // (at large text sizes) goes out of sight instead of under them.
+        style={{ marginTop: insets.top + PROGRESS_HEADER_BOTTOM }}
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + QUESTION_TOP,
+            paddingTop: QUESTION_TOP - PROGRESS_HEADER_BOTTOM,
             paddingBottom: inlineAction
               ? bottom
               : bottom + actionHeight + space[3],
