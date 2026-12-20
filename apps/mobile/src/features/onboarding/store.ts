@@ -1,9 +1,17 @@
 /**
  * Where the user is in onboarding. The flow is one route with steps, so the
  * stage can carry the logo and coins across pages (docs/onboarding-motion.md).
+ *
+ * The questionnaire's progress (step, answers, the template they built) is
+ * kept on the device, so closing the app part way resumes where the user
+ * left. It is erased once the plan is created or the user signs out.
  */
+import type { PlanTemplate } from "@monimata/shared-types";
 import { create } from "zustand";
 
+import { deviceStorage } from "@/lib/storage/storage";
+
+import { noAnswers, type Answers } from "./questionnaire";
 import type { PoseName } from "./stage/poses";
 
 export type Step =
@@ -12,7 +20,22 @@ export type Step =
   | "signIn"
   | "forgotEmail"
   | "forgotCode"
-  | "forgotPassword";
+  | "forgotPassword"
+  // The questionnaire, in the order it's asked.
+  | "firstName"
+  | "heardFrom"
+  | "goals"
+  | "socialProof"
+  | "letsBuild"
+  | "household"
+  | "debts"
+  | "transport"
+  | "fun"
+  | "building"
+  | "preview"
+  // Saving the plan to a new account.
+  | "createAccount"
+  | "verifyEmail";
 
 /** The stage pose each step shows. */
 export const poseForStep: Record<Step, PoseName> = {
@@ -22,7 +45,59 @@ export const poseForStep: Record<Step, PoseName> = {
   forgotEmail: "auth",
   forgotCode: "auth",
   forgotPassword: "auth",
+  firstName: "question",
+  heardFrom: "question",
+  goals: "question",
+  socialProof: "question",
+  letsBuild: "build",
+  household: "question",
+  debts: "question",
+  transport: "question",
+  fun: "question",
+  building: "building",
+  preview: "question",
+  createAccount: "auth",
+  verifyEmail: "auth",
 };
+
+/**
+ * How full the questionnaire's progress bar is on each step that shows it
+ * (Figma's fills out of 256).
+ */
+export const progressForStep: Partial<Record<Step, number>> = {
+  firstName: 0.12,
+  heardFrom: 0.2,
+  goals: 0.25,
+  socialProof: 0.38,
+  letsBuild: 0.38,
+  household: 0.5,
+  debts: 0.5,
+  transport: 0.64,
+  fun: 0.79,
+  preview: 0.92,
+};
+
+/** Steps a signed-in user without a plan can be on: the questionnaire. */
+const QUESTIONNAIRE: readonly Step[] = [
+  "firstName",
+  "heardFrom",
+  "goals",
+  "socialProof",
+  "letsBuild",
+  "household",
+  "debts",
+  "transport",
+  "fun",
+  "building",
+  "preview",
+];
+
+/** Steps worth coming back to after the app was closed. */
+const RESUMABLE: readonly Step[] = [...QUESTIONNAIRE, "createAccount"];
+
+export function isQuestionnaireStep(step: Step): boolean {
+  return QUESTIONNAIRE.includes(step);
+}
 
 type OnboardingState = {
   step: Step;
@@ -32,6 +107,16 @@ type OnboardingState = {
   direction: 1 | -1;
   /** Password reset in progress. */
   reset: { email: string; token: string | null };
+  answers: Answers;
+  /** The starter plan built from the answers; null until Building runs. */
+  template: PlanTemplate | null;
+  /**
+   * The account waiting for its emailed code. The password stays in memory
+   * only: it's needed again to resend the code.
+   */
+  signUp: { email: string; password: string };
+  /** Why saving the plan failed, shown on the preview. */
+  saveError: string | null;
 };
 
 const initial: OnboardingState = {
@@ -39,6 +124,10 @@ const initial: OnboardingState = {
   history: [],
   direction: 1,
   reset: { email: "", token: null },
+  answers: noAnswers,
+  template: null,
+  signUp: { email: "", password: "" },
+  saveError: null,
 };
 
 export const useOnboarding = create<OnboardingState>()(() => initial);
@@ -77,11 +166,141 @@ export function returnTo(step: Step): void {
   });
 }
 
+/** Moves on without keeping this step to come back to (Building → preview). */
+export function replaceWith(step: Step): void {
+  useOnboarding.setState({ step, direction: 1 });
+}
+
+/**
+ * From the preview back to the first question that shapes the plan. The
+ * questions before it stay behind it, even for a user who resumed at the
+ * preview with no way back yet.
+ */
+export function editAnswers(): void {
+  const { history } = useOnboarding.getState();
+  const index = history.lastIndexOf("household");
+  useOnboarding.setState({
+    step: "household",
+    history:
+      index >= 0
+        ? history.slice(0, index)
+        : QUESTIONNAIRE.slice(0, QUESTIONNAIRE.indexOf("household")),
+    direction: -1,
+  });
+}
+
 export function setReset(reset: Partial<OnboardingState["reset"]>): void {
   useOnboarding.setState((state) => ({ reset: { ...state.reset, ...reset } }));
 }
 
-/** Start over at Welcome (after sign-out, or once signed in). */
+/** Answers the template doesn't depend on. */
+const NOT_IN_TEMPLATE: readonly (keyof Answers)[] = ["firstName", "heardFrom"];
+
+/**
+ * Changes answers. Changing one the template is built from means building
+ * it again.
+ */
+export function setAnswers(answers: Partial<Answers>): void {
+  const reshapes = Object.keys(answers).some(
+    (key) => !NOT_IN_TEMPLATE.includes(key as keyof Answers),
+  );
+  useOnboarding.setState((state) => ({
+    answers: { ...state.answers, ...answers },
+    template: reshapes ? null : state.template,
+  }));
+}
+
+export function setTemplate(template: PlanTemplate): void {
+  useOnboarding.setState({ template });
+}
+
+export function setSignUp(signUp: OnboardingState["signUp"]): void {
+  useOnboarding.setState({ signUp });
+}
+
+export function setSaveError(saveError: string | null): void {
+  useOnboarding.setState({ saveError });
+}
+
+/**
+ * A signed-in user without a plan starts here: at the preview if they
+ * already built one on this phone, otherwise at the first question (with
+ * the name their account has). There's no way back to the signed-out pages.
+ */
+export function startSignedIn(firstName: string | null): void {
+  const { answers, template } = useOnboarding.getState();
+  useOnboarding.setState({
+    step: template ? "preview" : "firstName",
+    history: [],
+    direction: 1,
+    answers:
+      answers.firstName || !firstName ? answers : { ...answers, firstName },
+  });
+}
+
+/** Start over at Welcome, forgetting any progress (signed out, or done). */
 export function resetOnboarding(): void {
   useOnboarding.setState(initial);
+  deviceStorage().remove(PROGRESS_KEY);
+}
+
+// ── Keeping progress on the device ─────────────────────────────────────────
+
+const PROGRESS_KEY = "onboarding.progress";
+
+type SavedProgress = Pick<
+  OnboardingState,
+  "step" | "history" | "answers" | "template"
+> & { email: string };
+
+/** Saves progress on every change to it. Returns the unsubscribe. */
+export function keepProgress(): () => void {
+  return useOnboarding.subscribe((state, previous) => {
+    const changed =
+      state.step !== previous.step ||
+      state.answers !== previous.answers ||
+      state.template !== previous.template ||
+      state.signUp.email !== previous.signUp.email;
+    if (!changed) return;
+    // Before the questionnaire (Welcome, Sign in) only answers are worth
+    // keeping, and only if there are any.
+    if (!RESUMABLE.includes(state.step) && state.answers === noAnswers) return;
+    // The code page comes back as Create account: resending the code needs
+    // the password, which isn't kept.
+    const codePage = state.step === "verifyEmail";
+    const saved: SavedProgress = {
+      step: codePage ? "createAccount" : state.step,
+      history: codePage ? state.history.slice(0, -1) : state.history,
+      answers: state.answers,
+      template: state.template,
+      email: state.signUp.email,
+    };
+    deviceStorage().set(PROGRESS_KEY, JSON.stringify(saved));
+  });
+}
+
+/**
+ * Puts back the progress saved on this phone. A step outside the
+ * questionnaire (Sign in, Forgot password) starts over at Welcome, with the
+ * answers kept.
+ */
+export function restoreProgress(): void {
+  const raw = deviceStorage().getString(PROGRESS_KEY);
+  if (!raw) return;
+  let saved: SavedProgress;
+  try {
+    saved = JSON.parse(raw) as SavedProgress;
+  } catch {
+    deviceStorage().remove(PROGRESS_KEY);
+    return;
+  }
+  const resumable = RESUMABLE.includes(saved.step);
+  useOnboarding.setState({
+    step: resumable ? saved.step : "welcome",
+    history: resumable ? saved.history : [],
+    direction: 1,
+    answers: { ...noAnswers, ...saved.answers },
+    template: saved.template,
+    signUp: { email: saved.email ?? "", password: "" },
+  });
 }

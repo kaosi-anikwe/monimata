@@ -79,6 +79,25 @@ const light = {
     panelEdge: p.green300,
     pagerActive: p.green900,
     pagerIdle: p.green200,
+    /** Building your plan: lime fading down the top of the page. */
+    buildingWash: ["rgba(168, 224, 99, 0.18)", "rgba(168, 224, 99, 0)"],
+    /** The social-proof card: its speech bubble, rings and avatars. */
+    proof: {
+      bubble: [p.green500, p.green700, p.green800],
+      onBubble: p.white,
+      onBubbleMuted: p.green100,
+      ring: "rgba(202, 232, 180, 0.3)",
+      outline: p.white,
+      avatars: [
+        [p.green200, p.green300],
+        [p.green300, p.green500],
+        ["#FFF1D6", p.green300],
+        [p.green150, p.green500],
+      ],
+      stickerTop: [p.green500, p.green700],
+      stickerText: p.green700,
+      stickerFace: p.white,
+    },
     /** The intro illustrations' cards, rings and glows. */
     art: {
       card: p.white,
@@ -175,6 +194,23 @@ const dark: ColorTokens = {
     panelEdge: "rgba(168, 224, 99, 0.5)",
     pagerActive: p.green300,
     pagerIdle: p.night800,
+    buildingWash: ["rgba(168, 224, 99, 0.12)", "rgba(168, 224, 99, 0)"],
+    proof: {
+      bubble: [p.green500, p.green700, p.green800],
+      onBubble: p.white,
+      onBubbleMuted: p.green100,
+      ring: "rgba(168, 224, 99, 0.12)",
+      outline: p.night900,
+      avatars: [
+        [p.green200, p.green300],
+        [p.green300, p.green500],
+        ["#FFF1D6", p.green300],
+        [p.green150, p.green500],
+      ],
+      stickerTop: [p.green500, p.green700],
+      stickerText: p.green700,
+      stickerFace: p.night100,
+    },
     art: {
       card: p.night900,
       cardBorder: p.night800,

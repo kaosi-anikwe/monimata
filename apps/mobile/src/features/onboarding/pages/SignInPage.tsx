@@ -9,6 +9,7 @@ import { AuthPage } from "../components/AuthPage";
 import { FormMessage } from "../components/FormMessage";
 import { PromptLink } from "../components/PromptLink";
 import { ProviderButtons } from "../components/ProviderButtons";
+import { continueSignedIn } from "../finish";
 import { emailProblem, signInMessage } from "../forms";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
@@ -32,8 +33,10 @@ export function SignInPage({ frame }: { frame: Frame }) {
     if (emailIssue || passwordIssue) return;
     setSubmitting(true);
     try {
-      // Signed in: the root layout leaves onboarding.
       await signIn({ email: email.trim(), password });
+      // With a plan the root layout opens the app; without one, the
+      // questionnaire makes it.
+      continueSignedIn();
     } catch (error) {
       setMessage(signInMessage(error));
       setSubmitting(false);
@@ -116,7 +119,11 @@ export function SignInPage({ frame }: { frame: Frame }) {
         <FormMessage message={message} />
       </Rise>
       <Rise index={6}>
-        <ProviderButtons disabled={submitting} onError={setMessage} />
+        <ProviderButtons
+          disabled={submitting}
+          onError={setMessage}
+          onSignedIn={continueSignedIn}
+        />
       </Rise>
     </AuthPage>
   );

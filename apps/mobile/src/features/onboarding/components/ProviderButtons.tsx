@@ -28,13 +28,19 @@ export function ProviderButtons({
   onSignedIn,
   onError,
   disabled,
+  firstName,
 }: {
-  /** After the session starts; `newUser` when this sign-in created the account. */
-  onSignedIn?: (result: SignInResult) => void;
+  /**
+   * After the session starts; `newUser` when this sign-in created the
+   * account. The button keeps spinning until a returned promise settles.
+   */
+  onSignedIn?: (result: SignInResult) => void | Promise<void>;
   /** A message to show, or null to clear the last one. */
   onError: (message: string | null) => void;
   /** Another sign-in is running. */
   disabled?: boolean;
+  /** The name the questionnaire asked for, for a new account. */
+  firstName?: string;
 }) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState<Provider | null>(null);
@@ -44,8 +50,10 @@ export function ProviderButtons({
     setBusy(provider);
     try {
       const result =
-        provider === "google" ? await withGoogle() : await withApple();
-      if (result) onSignedIn?.(result);
+        provider === "google"
+          ? await withGoogle(firstName)
+          : await withApple(firstName);
+      if (result) await onSignedIn?.(result);
     } catch (error) {
       onError(providerErrorMessage(error));
     } finally {
@@ -87,15 +95,24 @@ export function ProviderButtons({
   );
 }
 
-/** Each returns null when the user cancels. */
-async function withGoogle(): Promise<SignInResult | null> {
+/**
+ * Each returns null when the user cancels. A name given in the
+ * questionnaire wins over the provider's (Apple may give none).
+ */
+async function withGoogle(firstName?: string): Promise<SignInResult | null> {
   const request = await googleSignInRequest();
-  return request ? signInWithGoogle(request) : null;
+  if (!request) return null;
+  return signInWithGoogle(
+    firstName ? { ...request, first_name: firstName } : request,
+  );
 }
 
-async function withApple(): Promise<SignInResult | null> {
+async function withApple(firstName?: string): Promise<SignInResult | null> {
   const request = await appleSignInRequest();
-  return request ? signInWithApple(request) : null;
+  if (!request) return null;
+  return signInWithApple(
+    firstName ? { ...request, first_name: firstName } : request,
+  );
 }
 
 function providerErrorMessage(error: unknown): string {

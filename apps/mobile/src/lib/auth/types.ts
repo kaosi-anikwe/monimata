@@ -16,6 +16,12 @@ export type SignUpRequest = {
   phone?: string | null;
 };
 
+/** Sign-up waits for the 6-digit code the hub emailed to `email`. */
+export type SignUpPending = { email: string; expires_in: number };
+
+/** The emailed code, which creates the account. */
+export type VerifySignUpRequest = { email: string; code: string };
+
 /** Returned in the body because the app sends `X-App-Platform`. */
 export type TokenPair = { access_token: string; refresh_token: string };
 
@@ -48,6 +54,8 @@ export type User = {
   last_name: string | null;
   phone: string | null;
   role: "user" | "admin";
+  /** The user has shown they receive mail at `email`. */
+  email_verified: boolean;
   identity_verified: boolean;
   onboarded: boolean;
   streak: number;

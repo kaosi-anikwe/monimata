@@ -223,6 +223,7 @@ def create_category(
         plan_id=plan.id,
         group_id=str(body.group_id),
         name=body.name,
+        emoji=body.emoji or None,
         sort_order=sort_order,
     )
     db.add(cat)
@@ -241,6 +242,8 @@ def update_category(
     cat = _get_category_or_404(db, str(category_id), plan.id)
     if body.name is not None:
         cat.name = body.name
+    if "emoji" in body.model_fields_set:
+        cat.emoji = body.emoji or None
     if body.group_id is not None:
         _get_group_or_404(db, str(body.group_id), plan.id)
         cat.group_id = str(body.group_id)

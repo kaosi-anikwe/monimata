@@ -395,6 +395,10 @@ function Selection() {
     ("rent" | "power" | "data" | "transport")[]
   >(["rent"]);
   const [chip, setChip] = useState(true);
+  const [fun, setFun] = useState<("eating" | "owambe" | "travel")[]>([
+    "owambe",
+  ]);
+  const [heard, setHeard] = useState(false);
 
   return (
     <>
@@ -457,6 +461,25 @@ function Selection() {
         />
         <Chip label="Disabled" selected={false} disabled onPress={() => {}} />
       </View>
+      <ChipGroup
+        multiple
+        appearance="tint"
+        accessibilityLabel="Going out & social"
+        options={[
+          { value: "eating", label: "Eating out", emoji: "🍲" },
+          { value: "owambe", label: "Owambe & events", emoji: "🎊" },
+          { value: "travel", label: "Travel", emoji: "✈️" },
+        ]}
+        value={fun}
+        onChange={setFun}
+      />
+      <OptionRow
+        role="radio"
+        label="A friend's email"
+        leading={<Icon icon={Mail01} size="md" tone="secondary" />}
+        selected={heard}
+        onPress={() => setHeard(!heard)}
+      />
       {[
         { value: "debt", label: "Pay off debt", emoji: "💳" },
         { value: "save", label: "Save for something big", emoji: "🎯" },

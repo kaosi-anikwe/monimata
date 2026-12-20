@@ -1,4 +1,5 @@
 import { Check } from "@untitledui/icons/Check";
+import type { ReactNode } from "react";
 import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useReducedMotion,
@@ -18,6 +19,8 @@ export type OptionRowProps = {
   selected: boolean;
   onPress: () => void;
   emoji?: string;
+  /** Drawn where the emoji goes, for an option with a mark (a brand logo). */
+  leading?: ReactNode;
   /** `checkbox` for multi-select questions, `radio` for single-select. */
   role?: "radio" | "checkbox";
   disabled?: boolean;
@@ -35,6 +38,7 @@ export function OptionRow({
   selected,
   onPress,
   emoji,
+  leading,
   role = "checkbox",
   disabled = false,
   testID,
@@ -70,7 +74,7 @@ export function OptionRow({
         style,
       ]}
     >
-      {emoji ? <Text variant="title4">{emoji}</Text> : null}
+      {leading ?? (emoji ? <Text variant="title4">{emoji}</Text> : null)}
       <Text variant="bodyLarge" style={styles.label}>
         {label}
       </Text>

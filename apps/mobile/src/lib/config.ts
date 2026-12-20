@@ -23,6 +23,28 @@ export const appVersion = Constants.expoConfig?.version ?? "0.0.0";
 /** Sent as `X-App-Platform`; the auth hub returns tokens in the body when present. */
 export const appPlatform = Platform.OS;
 
+/**
+ * Google OAuth clients (Google Cloud project "monimata"). Client IDs aren't
+ * secrets: the web client is the audience of the ID token the auth hub
+ * checks, and iOS signs in through its own client. Android clients have no
+ * ID to configure: Google matches the package name and signing certificate.
+ * `EXPO_PUBLIC_GOOGLE_*` overrides them for another project.
+ */
+export const googleClientIds = {
+  web:
+    process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ??
+    "996924486177-im4ubdit3g8uhelc0ucr011rirt7aeo4.apps.googleusercontent.com",
+  ios:
+    process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ??
+    "996924486177-4b1g4hbbu8vuh3qp5ffjokvvfq5dfa2o.apps.googleusercontent.com",
+};
+
+/** The legal pages sign-up agrees to (the same as the v1 app's). */
+export const legalUrls = {
+  terms: "https://monimata.ng/terms-of-service",
+  privacy: "https://monimata.ng/privacy-policy",
+} as const;
+
 export class ConfigError extends Error {
   name = "ConfigError";
 }

@@ -18,7 +18,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 
-import { authUrl, requireUrl } from "../config";
+import { authUrl, googleClientIds, requireUrl } from "../config";
 import type { AppleSignInRequest, GoogleSignInRequest } from "./types";
 
 /** The provider can't be used on this build or phone. */
@@ -31,8 +31,6 @@ export class ProviderFailedError extends Error {
   name = "ProviderFailedError";
 }
 
-const googleWebClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 const appleServicesId =
   process.env.EXPO_PUBLIC_APPLE_SERVICES_ID ?? "ng.monimata.signin";
 
@@ -44,14 +42,11 @@ export const APPLE_REDIRECT = "monimata-mobile://auth/apple";
 let googleConfigured = false;
 
 export async function googleSignInRequest(): Promise<GoogleSignInRequest | null> {
-  if (!googleWebClientId) {
-    throw new ProviderUnavailableError("Google sign-in isn't set up yet.");
-  }
   if (!googleConfigured) {
     // The ID token is addressed to the web client, which the hub accepts.
     GoogleSignin.configure({
-      webClientId: googleWebClientId,
-      iosClientId: googleIosClientId,
+      webClientId: googleClientIds.web,
+      iosClientId: googleClientIds.ios,
     });
     googleConfigured = true;
   }

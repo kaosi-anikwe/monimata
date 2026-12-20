@@ -135,6 +135,10 @@ require(
     "../../node_modules/@react-native-google-signin/google-signin/jest/build/jest/setup.js",
   ),
 );
+// Gesture Handler binds to its native module when imported (the intro's
+// pager); its own setup swaps the module for a stand-in.
+require("react-native-gesture-handler/jestSetup");
+
 jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,

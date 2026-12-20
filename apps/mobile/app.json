@@ -73,7 +73,12 @@
       "./plugins/withMonorepoRoot",
       "expo-status-bar",
       "expo-secure-store",
-      "@react-native-google-signin/google-signin",
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.996924486177-4b1g4hbbu8vuh3qp5ffjokvvfq5dfa2o"
+        }
+      ],
       "expo-web-browser"
     ],
     "experiments": {
