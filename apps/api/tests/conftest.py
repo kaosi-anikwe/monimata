@@ -147,6 +147,7 @@ def _create_tables():
     import app.models.nudge_stat  # noqa: F401
     import app.models.plan  # noqa: F401
     import app.models.recurring_rule  # noqa: F401
+    import app.models.subscription  # noqa: F401
     import app.models.target  # noqa: F401
     import app.models.transaction  # noqa: F401
     import app.models.user  # noqa: F401
@@ -236,10 +237,11 @@ def unauth_client(db: Session) -> Generator[TestClient, None, None]:
 # ── Factory helpers ───────────────────────────────────────────────────────────
 
 
-def make_user(db: Session, user_id: str = TEST_USER_ID) -> str:
+def make_user(db: Session, user_id: str = TEST_USER_ID, *, subscribed: bool = True) -> str:
     """Insert a user and a plan they own (no categories). Returns the plan id.
 
     TEST_USER_ID owns TEST_PLAN_ID and TEST_USER_ID_2 owns TEST_PLAN_ID_2.
+    The user is subscribed (Q73) unless ``subscribed=False``.
     """
     from app.models.plan import Plan, PlanMember, PlanRole
     from app.models.user import User
@@ -247,11 +249,25 @@ def make_user(db: Session, user_id: str = TEST_USER_ID) -> str:
     plan_id = _PLAN_OF.get(user_id) or str(uuid.uuid4())
     db.add(User(id=user_id, username=f"testuser-{user_id[:8]}"))
     db.flush()
+    if subscribed:
+        subscribe(db, user_id)
     db.add(Plan(id=plan_id, name="My plan", created_by=user_id))
     db.flush()
     db.add(PlanMember(plan_id=plan_id, user_id=user_id, role=PlanRole.owner))
     db.commit()
     return plan_id
+
+
+def subscribe(db: Session, user_id: str, *, days: float = 30) -> None:
+    """Give the user access ending ``days`` from now (negative: ended)."""
+    from datetime import timedelta
+
+    from app.models.subscription import Subscription
+
+    row = db.get(Subscription, user_id) or Subscription(user_id=user_id)
+    row.access_until = datetime.now(UTC) + timedelta(days=days)
+    db.add(row)
+    db.flush()
 
 
 def make_account(

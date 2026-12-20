@@ -1,16 +1,16 @@
 import { Plus } from "@untitledui/icons/Plus";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import { useState } from "react";
-import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { Amount } from "../../primitives/Amount";
 import { Button } from "../../primitives/Button";
+import { Text } from "../../primitives/Text";
 import { AvatarStack } from "../AvatarStack";
 import { ChipGroup } from "../ChipGroup";
 import { EmptyState } from "../EmptyState";
 import { ListGroup } from "../ListGroup";
 import { ListRow } from "../ListRow";
-import { SheetScaffold } from "../SheetScaffold";
+import { Sheet } from "../Sheet";
 
 const options = [
   { value: "rent", label: "Rent", emoji: "🏠" },
@@ -61,7 +61,7 @@ test("list group separates rows and pressable rows read as one button", async ()
       <ListRow
         title="GTBank Current"
         subtitle="3 uncleared"
-        trailing={<Amount kobo={84230000} />}
+        trailing={<Amount amount={842300000} currency="NGN" />}
         accessory="chevron"
         onPress={onPress}
       />
@@ -108,25 +108,38 @@ test("empty state shows its action", async () => {
   expect(onPress).toHaveBeenCalled();
 });
 
-test("sheet scaffold pins its footer", async () => {
-  await render(
-    <SafeAreaProvider
-      initialMetrics={{
-        frame: { x: 0, y: 0, width: 402, height: 874 },
-        insets: { top: 47, left: 0, right: 0, bottom: 34 },
-      }}
+test("a sheet shows its title, body and footer only while presented", async () => {
+  const onDismiss = jest.fn();
+  const view = await render(
+    <Sheet
+      isPresented={false}
+      onDismiss={onDismiss}
+      title="Cover overspending"
+      subtitle="Move money from another category"
+      footer={<Button label="Cover ₦4,200.00" onPress={onDismiss} />}
     >
-      <SheetScaffold
-        title="Cover overspending"
-        subtitle="Move money from another category"
-        footer={<Button label="Cover ₦4,200.00" />}
-      >
-        <></>
-      </SheetScaffold>
-    </SafeAreaProvider>,
+      <Text>Food</Text>
+    </Sheet>,
+  );
+  expect(screen.queryByText("Cover overspending")).toBeNull();
+
+  await view.rerender(
+    <Sheet
+      isPresented
+      onDismiss={onDismiss}
+      title="Cover overspending"
+      subtitle="Move money from another category"
+      footer={<Button label="Cover ₦4,200.00" onPress={onDismiss} />}
+    >
+      <Text>Food</Text>
+    </Sheet>,
   );
   expect(
     screen.getByRole("header", { name: "Cover overspending" }),
   ).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Cover ₦4,200.00" })).toBeTruthy();
+  expect(screen.getByText("Food")).toBeTruthy();
+  await fireEvent.press(
+    screen.getByRole("button", { name: "Cover ₦4,200.00" }),
+  );
+  expect(onDismiss).toHaveBeenCalled();
 });

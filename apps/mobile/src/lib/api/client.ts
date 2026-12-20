@@ -30,6 +30,7 @@ import { getAccessToken } from "../auth/tokens";
 import { refreshAccessToken } from "../auth/refresh";
 import { ApiError } from "./errors";
 import { createAuthFetch } from "./fetch";
+import { markSubscriptionRequired } from "./subscription";
 import { markUpgradeRequired } from "./upgrade";
 
 /** Sends the stored access token and refreshes it on a 401. */
@@ -38,6 +39,7 @@ export const authFetch = createAuthFetch({
   refreshAccessToken,
   isOnline: () => onlineManager.isOnline(),
   onUpgradeRequired: markUpgradeRequired,
+  onSubscriptionRequired: markSubscriptionRequired,
 });
 
 const client = createClient<paths>({ baseUrl: apiUrl ?? "", fetch: authFetch });

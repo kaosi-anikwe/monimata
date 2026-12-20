@@ -20,6 +20,7 @@ import {
 } from "@/lib/auth/session";
 import { Button, space, Text, useTheme } from "@/ui";
 
+import { confirmSuccess, holdingOnboarding } from "../confirm";
 import { AppleMark, GoogleMark } from "./BrandMarks";
 
 type Provider = "google" | "apple";
@@ -31,8 +32,9 @@ export function ProviderButtons({
   firstName,
 }: {
   /**
-   * After the session starts; `newUser` when this sign-in created the
-   * account. The button keeps spinning until a returned promise settles.
+   * After the session starts and the button has shown its tick; `newUser`
+   * when this sign-in created the account. The tick stays until the page
+   * moves on.
    */
   onSignedIn?: (result: SignInResult) => void | Promise<void>;
   /** A message to show, or null to clear the last one. */
@@ -44,24 +46,29 @@ export function ProviderButtons({
 }) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState<Provider | null>(null);
+  const [done, setDone] = useState<Provider | null>(null);
 
   async function run(provider: Provider) {
     onError(null);
     setBusy(provider);
     try {
-      const result =
-        provider === "google"
-          ? await withGoogle(firstName)
-          : await withApple(firstName);
-      if (result) await onSignedIn?.(result);
+      const result = await holdingOnboarding(() =>
+        provider === "google" ? withGoogle(firstName) : withApple(firstName),
+      );
+      if (!result) return;
+      // Q66: a tick on the button and a success tap before moving on.
+      setDone(provider);
+      await confirmSuccess();
+      await onSignedIn?.(result);
     } catch (error) {
+      setDone(null);
       onError(providerErrorMessage(error));
     } finally {
       setBusy(null);
     }
   }
 
-  const inactive = disabled || busy !== null;
+  const inactive = disabled || busy !== null || done !== null;
   return (
     <View style={styles.group}>
       <View style={styles.or} accessibilityElementsHidden>
@@ -80,7 +87,8 @@ export function ProviderButtons({
         size="provider"
         leading={<GoogleMark size={18} />}
         loading={busy === "google"}
-        disabled={inactive && busy !== "google"}
+        done={done === "google"}
+        disabled={inactive && busy !== "google" && done !== "google"}
         onPress={() => void run("google")}
       />
       <Button
@@ -88,7 +96,8 @@ export function ProviderButtons({
         size="provider"
         leading={<AppleMark height={19.6} color={colors.action.onPrimary} />}
         loading={busy === "apple"}
-        disabled={inactive && busy !== "apple"}
+        done={done === "apple"}
+        disabled={inactive && busy !== "apple" && done !== "apple"}
         onPress={() => void run("apple")}
       />
     </View>

@@ -21,6 +21,8 @@ export type AuthFetchOptions = {
   refreshAccessToken: () => Promise<string | null>;
   isOnline: () => boolean;
   onUpgradeRequired?: () => void;
+  /** A 402: the user's trial or subscription has ended (Q73). */
+  onSubscriptionRequired?: () => void;
   timeoutMs?: number;
   /** Defaults to the global `fetch`, read at call time. */
   fetch?: (request: Request, init?: RequestInit) => Promise<Response>;
@@ -65,6 +67,11 @@ export function createAuthFetch(options: AuthFetchOptions): AuthFetch {
     }
   }
 
+  function notice(status: number) {
+    if (status === 426) options.onUpgradeRequired?.();
+    if (status === 402) options.onSubscriptionRequired?.();
+  }
+
   return async function authFetch(request) {
     if (!READS.has(request.method.toUpperCase()) && !options.isOnline()) {
       throw new ApiError("offline");
@@ -76,7 +83,7 @@ export function createAuthFetch(options: AuthFetchOptions): AuthFetch {
     const retry = token ? request.clone() : null;
 
     const response = await send(request);
-    if (response.status === 426) options.onUpgradeRequired?.();
+    notice(response.status);
     // Without a token, a 401 is the answer itself (say, a wrong password).
     if (response.status !== 401 || !retry) return response;
 
@@ -89,7 +96,7 @@ export function createAuthFetch(options: AuthFetchOptions): AuthFetch {
     if (!freshToken) return response;
     retry.headers.set("Authorization", `Bearer ${freshToken}`);
     const retried = await send(retry);
-    if (retried.status === 426) options.onUpgradeRequired?.();
+    notice(retried.status);
     return retried;
   };
 }

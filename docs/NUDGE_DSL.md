@@ -92,7 +92,7 @@ The `conds` field is a recursive logical tree of conditions:
 {
   "op": "AND",
   "rules": [
-    { "fact": "tx.amt", "op": "gte", "val": 5000000 },
+    { "fact": "tx.amt", "op": "gte", "val": 50000000 },
     { "fact": "cat.spend_pct", "op": "gt", "val": 0.8 },
     {
       "op": "OR",
@@ -128,7 +128,7 @@ Facts are dot-notated paths into the runtime context built by `hydrate_context()
 
 | Fact              | Type                         | Description                                                               |
 | ----------------- | ---------------------------- | ------------------------------------------------------------------------- |
-| `tx.amt`          | `NairaAmount` (int subclass) | Amount in kobo. Negative for debits. Renders as `₦X,XXX.XX` in templates. |
+| `tx.amt`          | `Money` (int subclass) | Amount in milliunits (ADR 0006). Negative for debits. Renders in the plan's currency, e.g. `₦X,XXX.XX`. |
 | `tx.type`         | `string`                     | `"debit"` or `"credit"`                                                   |
 | `tx.cid`          | `string \| None`             | Category ID (UUID)                                                        |
 | `tx.dt`           | `string`                     | ISO 8601 datetime string (used by temporal operators)                     |
@@ -143,9 +143,9 @@ All `None` when the transaction is uncategorised or has no active budget.
 | --------------- | ---------------- | ----------------------------------------------------------------- |
 | `cat.name`      | `string`         | Category name, e.g. `"Food & Drinks"`                             |
 | `cat.type`      | `string \| None` | Target frequency: `"weekly"`, `"monthly"`, `"yearly"`, `"custom"` |
-| `cat.amt`       | `NairaAmount`    | Budget assigned for the period (kobo)                             |
-| `cat.spent`     | `NairaAmount`    | Absolute spending so far (kobo)                                   |
-| `cat.rem`       | `NairaAmount`    | Budget remaining (kobo)                                           |
+| `cat.amt`       | `Money`          | Budget assigned for the period (milliunits)                       |
+| `cat.spent`     | `Money`          | Absolute spending so far (milliunits)                             |
+| `cat.rem`       | `Money`          | Budget remaining (milliunits)                                     |
 | `cat.spend_pct` | `float`          | Spend ratio `0.0–1.0+` (can exceed 1.0 when over budget)          |
 | `cat.tx_pct`    | `float`          | This transaction as a fraction of the budget                      |
 | `cat.time_pct`  | `float`          | Fraction of the budget period elapsed (frequency-aware)           |
@@ -232,7 +232,7 @@ All `None` when the transaction is uncategorised or has no active budget.
 Templates use Python's `str.format()` with the hydrated context. Any fact from the context tree is available:
 
 ```
-{tx.amt}            →  ₦50,000.00  (NairaAmount auto-formats)
+{tx.amt}            →  ₦50,000.00  (Money formats in the plan's currency)
 {tx.time_display}   →  3:45 PM
 {cat.name}          →  Food & Drinks
 {cat.spend_pct:.0%} →  82%
@@ -240,7 +240,7 @@ Templates use Python's `str.format()` with the hydrated context. Any fact from t
 {hist.match_count}  →  5
 ```
 
-All `cat.*` amount fields (`amt`, `spent`, `rem`) are `NairaAmount` instances — they render as `₦X,XXX.XX` by default but support standard format specs when needed.
+All `cat.*` amount fields (`amt`, `spent`, `rem`) are `Money` instances — they render in the plan's currency (`₦X,XXX.XX` for naira) by default but support standard format specs when needed.
 
 ---
 
@@ -347,11 +347,12 @@ When a DSL nudge fires, the push notification `data` payload contains the **full
   "transaction_id": "tx-789",
   "category_id": "cat-456",
   "category_name": "Food & Drinks",
-  "amount_kobo": -4500000,
+  "amount": -45000000,
+  "currency": "NGN",
   "match_count": 5,
   "spend_pct": 0.82,
-  "budget_amount_kobo": 10000000,
-  "budget_remaining_kobo": 1800000
+  "budget_amount": 100000000,
+  "budget_remaining": 18000000
 }
 ```
 
@@ -446,7 +447,7 @@ Fire on any debit over ₦50,000:
   "days_back": 0,
   "conds": {
     "op": "AND",
-    "rules": [{ "fact": "tx.amt", "op": "lte", "val": -5000000 }]
+    "rules": [{ "fact": "tx.amt", "op": "lte", "val": -50000000 }]
   },
   "action": {
     "tmpls": [
@@ -458,7 +459,7 @@ Fire on any debit over ₦50,000:
 }
 ```
 
-> **Note**: Debit amounts are negative in kobo, so `tx.amt lte -5000000` means "amount is ₦50,000 or more".
+> **Note**: Amounts are milliunits (ADR 0006) and debits are negative, so `tx.amt lte -50000000` means "amount is ₦50,000 or more". Thresholds are absolute, so a rule written for naira means something else in a plan with another currency.
 
 ### Example 4: Weekend late-night spending with history
 
@@ -512,7 +513,7 @@ Fire on a large credit (over ₦100,000) to a categorised account:
   "days_back": 0,
   "conds": {
     "op": "AND",
-    "rules": [{ "fact": "tx.amt", "op": "gte", "val": 10000000 }]
+    "rules": [{ "fact": "tx.amt", "op": "gte", "val": 100000000 }]
   },
   "action": {
     "tmpls": [
@@ -625,7 +626,7 @@ When `categorize_transactions` finishes processing a transaction:
 
 4. **History loading** — If any surviving rule needs historical context (`days_back > 0`), a single query fetches all transactions within the largest lookback window.
 
-5. **Context hydration** — `hydrate_context(tx, cat, bm, history, target)` builds the runtime context tree with all computed fields (spend ratios, time ratios, NairaAmount formatting, etc.).
+5. **Context hydration** — `hydrate_context(tx, cat, bm, history, target)` builds the runtime context tree with all computed fields (spend ratios, time ratios, Money formatting in the plan's currency, etc.).
 
 6. **Batch evaluation** — `run_dsl_rules(rules, context)` iterates each rule, resets `hist.match_count` per-rule, and calls `evaluate_rule()` recursively on the conditions tree.
 

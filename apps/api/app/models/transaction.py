@@ -65,7 +65,7 @@ class Transaction(Base):
     date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     amount: Mapped[int] = mapped_column(
         BigInteger, nullable=False
-    )  # kobo; negative=debit, positive=credit
+    )  # minor units; negative=debit, positive=credit
     narration: Mapped[str] = mapped_column(Text, nullable=False)
     type: Mapped[str] = mapped_column(String(10), nullable=False)  # "debit" | "credit"
     balance_after: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
@@ -137,7 +137,7 @@ class TransactionSplit(Base):
     category_id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), ForeignKey("categories.id"), nullable=False
     )
-    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # kobo; positive only
+    amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # minor units; positive only
     memo: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # relationships

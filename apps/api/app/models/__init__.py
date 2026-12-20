@@ -24,6 +24,7 @@ from app.models.nudge_stat import NudgeStat
 from app.models.onboarding import OnboardingAnswers
 from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.recurring_rule import RecurringRule
+from app.models.subscription import Subscription
 from app.models.target import CategoryTarget
 from app.models.transaction import Transaction, TransactionSplit
 from app.models.user import User
@@ -33,6 +34,7 @@ from app.models.user_category_rule import UserCategoryRule
 
 __all__ = [
     "User",
+    "Subscription",
     "Plan",
     "PlanMember",
     "PlanRole",

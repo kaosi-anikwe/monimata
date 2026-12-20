@@ -85,12 +85,14 @@ that also queues writes (manual transactions, category assignments) for server s
 
 ### Money Representation
 
-**Always store money in kobo (integer), never Naira floats.**
+**Always store money as integer milliunits (thousandths of the plan's currency), never floats.** See ADR 0006.
 
-- ₦150.00 is stored as `15000` (kobo)
-- Division to Naira happens only at the UI display layer
+- ₦150.00 is stored as `150000`
+- Formatting happens only at the display layer, with the plan's currency
 - Floating point arithmetic on money introduces rounding bugs that compound over time
-- All amounts in the API, database, and business logic use kobo integers
+- All amounts in the API, database, and business logic are milliunit integers
+
+The schemas and examples below predate ADR 0006 and still say kobo.
 
 ---
 
@@ -1192,7 +1194,7 @@ A quick lookup for "why did we do it this way?"
 | Data storage primary    | PostgreSQL (server)                                   | Bank alerts arrive at the server; AI analysis is server-side; multi-device; NDPA compliance |
 | Device storage          | WatermelonDB cache                                    | Offline reads, fast UI, delta sync protocol built-in                                        |
 | Transaction ingestion   | Cloudflare email-worker → `/webhooks/bank-alerts`     | No third-party bank API dependency; works with any bank that sends email alerts             |
-| Money representation    | Integer kobo                                          | No floating point rounding bugs                                                             |
+| Money representation    | Integer milliunits (ADR 0006)                         | No floating point rounding bugs; one scale for every currency                               |
 | Goals / sinking funds   | Category target (`category_targets` table)            | Mirrors YNAB: target is a property of the category, not a separate entity                   |
 | `available` field       | Never stored, always computed                         | Ensures budget self-heals when transactions are re-categorized                              |
 | Bank-alert webhook auth | Shared secret + `hmac.compare_digest`                 | Constant-time comparison prevents timing attacks; no external PKI required                  |

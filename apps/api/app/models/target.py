@@ -66,7 +66,7 @@ class CategoryTarget(Base):
     frequency: Mapped[str] = mapped_column(Text, nullable=False)
     # "set_aside" | "refill" | "balance"
     behavior: Mapped[str] = mapped_column(Text, nullable=False, default="set_aside")
-    target_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # kobo, > 0
+    target_amount: Mapped[int] = mapped_column(BigInteger, nullable=False)  # minor units, > 0
     # Scheduling ─────────────────────────────────────────────────────────────
     day_of_week: Mapped[int | None] = mapped_column(
         Integer, nullable=True

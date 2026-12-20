@@ -35,6 +35,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 
 
@@ -114,6 +115,119 @@ class TestPlanRoutes:
         assert client.patch(PLAN_URL_2, json={"name": "Mine now"}).status_code == 403
         assert client.delete(PLAN_URL_2).status_code == 403
         assert db.get(Plan, TEST_PLAN_ID_2) is not None
+
+
+class TestCurrency:
+    def test_a_plan_is_in_naira_unless_told_otherwise(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.post("/plans", json={}).json()["currency"] == "NGN"
+        assert client.get("/plans").json()[0]["currency"] == "NGN"
+
+    def test_create_in_another_currency(self, client: TestClient, db: Session):
+        make_user(db)
+        body = client.post("/plans", json={"currency": "usd"}).json()
+        assert body["currency"] == "USD"
+        assert db.get(Plan, body["id"]).currency == "USD"
+
+    def test_any_currency_whatever_its_decimals(self, client: TestClient, db: Session):
+        make_user(db)
+        for code in ("JPY", "KWD", "XOF"):
+            assert client.post("/plans", json={"currency": code}).status_code == 201, code
+
+    def test_unknown_currencies_are_refused(self, client: TestClient, db: Session):
+        make_user(db)
+        for code in ("XAU", "ABC", ""):
+            assert client.post("/plans", json={"currency": code}).status_code == 422, code
+
+    def test_owner_changes_the_currency_without_touching_amounts(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        group = make_group(db)
+        category = make_category(db, group)
+        make_budget_month(db, TEST_PLAN_ID, category, "2026-12", assigned=250_000_00)
+
+        resp = client.patch(PLAN_URL, json={"currency": "GHS"})
+
+        assert resp.status_code == 200
+        assert resp.json()["currency"] == "GHS"
+        assert resp.json()["name"] == "My plan"
+        assert db.query(BudgetMonth).one().assigned == 250_000_00
+
+    def test_a_patch_needs_something_to_change(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.patch(PLAN_URL, json={}).status_code == 422
+        assert client.patch(PLAN_URL, json={"currency": "XAU"}).status_code == 422
+
+    def test_a_member_cannot_change_the_currency(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+        assert client.patch(PLAN_URL_2, json={"currency": "USD"}).status_code == 403
+
+
+class TestSubscriptionRequired:
+    """Q73: no active trial or subscription, no plan data."""
+
+    def test_nothing_works_without_a_subscription(self, client: TestClient, db: Session):
+        make_user(db, subscribed=False)
+
+        for method, url in [
+            ("get", "/plans"),
+            ("post", "/plans"),
+            ("get", PLAN_URL),
+            ("patch", PLAN_URL),
+            ("get", f"{PLAN_URL}/budget?month=2026-12"),
+            ("get", f"{PLAN_URL}/accounts"),
+            ("get", f"{PLAN_URL}/transactions"),
+            ("get", "/nudges"),
+            ("get", "/content/posts"),
+            ("get", "/ai/credentials"),
+        ]:
+            resp = client.request(method, url, json={"name": "x"})
+            assert resp.status_code == 402, (method, url, resp.status_code)
+            assert resp.json()["detail"] == "subscription_required"
+
+    def test_an_ended_subscription_stops_access_at_once(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.get(f"{PLAN_URL}/accounts").status_code == 200
+
+        subscribe(db, TEST_USER_ID, days=-0.001)
+
+        assert client.get(f"{PLAN_URL}/accounts").status_code == 402
+
+    def test_the_starter_plan_and_supported_banks_stay_open(self, client: TestClient, db: Session):
+        make_user(db, subscribed=False)
+        assert client.post("/plan-templates", json={}).status_code == 200
+        assert client.get("/accounts/supported-banks").status_code == 200
+
+    def test_a_plan_someone_else_owns_is_still_not_found(self, client: TestClient, db: Session):
+        make_user(db, subscribed=False)
+        make_user(db, TEST_USER_ID_2)
+        assert client.get(PLAN_URL_2).status_code == 404
+
+    def test_the_owners_subscription_covers_the_members(self, client: TestClient, db: Session):
+        make_user(db, subscribed=False)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+
+        assert client.get(f"{PLAN_URL_2}/accounts").status_code == 200
+        assert client.get("/nudges").status_code == 200
+        assert [p["id"] for p in client.get("/plans").json()] == [TEST_PLAN_ID, TEST_PLAN_ID_2]
+        # Their own plan isn't covered by someone else's subscription.
+        assert client.get(f"{PLAN_URL}/accounts").status_code == 402
+        # A new plan would be theirs, so it needs their own.
+        assert client.post("/plans", json={}).status_code == 402
+
+    def test_members_lose_access_when_the_owners_ends(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+
+        subscribe(db, TEST_USER_ID_2, days=-1)
+
+        assert client.get(f"{PLAN_URL_2}/accounts").status_code == 402
+        assert client.get(f"{PLAN_URL}/accounts").status_code == 200
 
 
 class TestAccess:

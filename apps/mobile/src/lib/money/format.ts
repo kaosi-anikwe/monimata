@@ -1,0 +1,64 @@
+/**
+ * Formatting money (ADR 0006). The API sends every amount as integer
+ * milliunits, thousandths of the plan's currency; the currency's decimals
+ * decide what's shown: 1_234_560 NGN is "₦1,234.56", 500_000 JPY is "¥500".
+ */
+import { currency as currencyOf } from "./currencies";
+
+export const MILLIUNITS = 1000;
+
+const MINUS = "\u2212";
+
+export type AmountSign = "negative" | "always";
+
+export type FormatMoneyOptions = {
+  /** Show the fraction (".00"). Defaults to true; headline balances drop it. */
+  decimals?: boolean;
+  /** `negative`: only "−". `always`: "+" on positive amounts too (inflows). */
+  sign?: AmountSign;
+};
+
+function group(digits: number): string {
+  return String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** Whole units and the fraction's digits, rounded to the currency's coin. */
+function parts(amount: number, decimals: number, showFraction: boolean) {
+  const abs = Math.abs(Math.round(amount));
+  if (!showFraction || decimals === 0) {
+    return { whole: Math.round(abs / MILLIUNITS), fraction: "" };
+  }
+  const minor = Math.round(abs / 10 ** (3 - decimals));
+  const scale = 10 ** decimals;
+  return {
+    whole: Math.floor(minor / scale),
+    fraction: `.${String(minor % scale).padStart(decimals, "0")}`,
+  };
+}
+
+/** 1_845_000 NGN → "₦1,845.00"; -1_845_000 → "−₦1,845.00"; MAD → "MAD 12.00". */
+export function formatMoney(
+  amount: number,
+  code: string,
+  { decimals = true, sign = "negative" }: FormatMoneyOptions = {},
+): string {
+  const c = currencyOf(code);
+  const { whole, fraction } = parts(amount, c.decimals, decimals);
+  const prefix =
+    amount < 0 ? MINUS : sign === "always" && amount > 0 ? "+" : "";
+  const symbol = c.symbol === c.code ? `${c.code} ` : c.symbol;
+  return `${prefix}${symbol}${group(whole)}${fraction}`;
+}
+
+/** Spoken form for screen readers: "minus 18,450.50 Nigerian Naira". */
+export function spokenMoney(amount: number, code: string): string {
+  const c = currencyOf(code);
+  const { whole, fraction } = parts(amount, c.decimals, true);
+  const shown = fraction.replace(/^\.0+$/, "");
+  return `${amount < 0 ? "minus " : ""}${group(whole)}${shown} ${c.name}`;
+}
+
+/** Whole units typed by the user → milliunits. */
+export function toMilliunits(units: number): number {
+  return Math.round(units * MILLIUNITS);
+}

@@ -573,7 +573,7 @@ def process_bank_statement(
         from app.services.categorization import clean_narration
 
         for txn in parsed_txns:
-            signed_amount = -txn.amount_kobo if txn.transaction_type == "debit" else txn.amount_kobo
+            signed_amount = -txn.amount if txn.transaction_type == "debit" else txn.amount
             narration = txn.narration or f"{bank_display} {txn.transaction_type.capitalize()}"
             tx_date = txn.transaction_date or datetime.now(UTC)
 
@@ -585,7 +585,7 @@ def process_bank_statement(
                 existing.narration = narration
                 existing.cleaned_narration = clean_narration(narration)
                 existing.type = txn.transaction_type
-                existing.balance_after = txn.balance_kobo
+                existing.balance_after = txn.balance
                 existing.source = TransactionSource.statement
                 updated_ids.append(str(existing.id))
                 continue
@@ -598,7 +598,7 @@ def process_bank_statement(
                 manual_match.date = tx_date
                 manual_match.narration = narration
                 manual_match.cleaned_narration = clean_narration(narration)
-                manual_match.balance_after = txn.balance_kobo
+                manual_match.balance_after = txn.balance
                 manual_match.source = TransactionSource.statement
                 manual_match.external_ref = txn.transaction_ref
                 updated_ids.append(str(manual_match.id))
@@ -616,7 +616,7 @@ def process_bank_statement(
                 narration=narration,
                 cleaned_narration=clean_narration(narration),
                 type=txn.transaction_type,
-                balance_after=txn.balance_kobo,
+                balance_after=txn.balance,
                 source=TransactionSource.statement,
                 external_ref=txn.transaction_ref,
             )
@@ -1036,7 +1036,7 @@ def process_receipt(
                         db,
                         user=user,
                         bank_name=bank_display,
-                        amount_kobo=abs(parsed.amount_kobo),
+                        amount=abs(parsed.amount),
                         transaction_id=str(existing.id),
                     )
                 except Exception:
@@ -1044,9 +1044,7 @@ def process_receipt(
                 return
 
         # ── Build transaction ─────────────────────────────────────────────────
-        signed_amount = (
-            -parsed.amount_kobo if parsed.transaction_type == "debit" else parsed.amount_kobo
-        )
+        signed_amount = -parsed.amount if parsed.transaction_type == "debit" else parsed.amount
         narration = parsed.narration or f"{bank_display} {parsed.transaction_type.capitalize()}"
         tx_date = parsed.transaction_date or datetime.now(UTC)
 
@@ -1061,7 +1059,7 @@ def process_receipt(
             narration=narration,
             cleaned_narration=clean_narration(narration),
             type=parsed.transaction_type,
-            balance_after=parsed.balance_kobo,
+            balance_after=parsed.balance,
             source=TransactionSource.receipt,
             external_ref=parsed.transaction_ref,
         )
@@ -1099,7 +1097,7 @@ def process_receipt(
             db,
             user=user,
             bank_name=bank_display,
-            amount_kobo=abs(signed_amount),
+            amount=abs(signed_amount),
             direction=parsed.transaction_type,
             transaction_id=tx_id,
         )

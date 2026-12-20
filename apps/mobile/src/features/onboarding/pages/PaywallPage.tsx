@@ -1,0 +1,543 @@
+/**
+ * The paywall (Figma 74:19163, "O15 — Trial paywall"). A new account comes
+ * here from Create account (Q67); nothing in the app works without a trial
+ * or subscription (Q73), so its plan is created only once the trial starts.
+ *
+ * The same page is the lock screen for a user whose trial or subscription
+ * has ended, with "Sign out" where Figma has ✕ (Q70). A user who has had the
+ * trial sees the plans without it.
+ *
+ * Prices and the trial's length come from the store through RevenueCat
+ * (Q71); the reminder before the trial ends is emailed by the auth hub
+ * (Q72), two days before it ends.
+ */
+import { useEffect, useState, type ReactNode } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { errorMessage } from "@/lib/api/errors";
+import { recheckAccess, signOut } from "@/lib/auth/session";
+import {
+  buy,
+  PurchaseCancelled,
+  purchaseErrorMessage,
+  purchasesAvailable,
+  restore,
+  type PlanOption,
+} from "@/lib/purchases/purchases";
+import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
+
+import { useHadAccess, usePlanOptions } from "../api/offerings";
+import { FormMessage } from "../components/FormMessage";
+import { PlansSheet } from "../sheets/PlansSheet";
+import { SignedInAs } from "../components/SignedInAs";
+import { BellIcon, StarIcon, UnlockIcon } from "../components/TimelineIcons";
+import { confirmSuccess } from "../confirm";
+import { continueWithAccess } from "../finish";
+import { Enter, SlideMotionProvider } from "../intro/motion";
+import { Rise, usePageMotion } from "../stage/enter";
+import { springs } from "../stage/poses";
+import { useOnboarding } from "../store";
+
+/** Figma: the title starts 58 pt under the status bar; ✕ sits 15 pt under it. */
+const TITLE_TOP = 58;
+const CLOSE_TOP = 15;
+
+const STORE_NAME = Platform.OS === "ios" ? "App Store" : "Google Play";
+
+const BENEFITS =
+  "Get unlimited accounts and categories, Targets, Spotlight, Reflect and MoniMata Together.";
+
+/** How often to ask the hub after a purchase before giving up for now. */
+const CONFIRM_TRIES = 3;
+const CONFIRM_GAP_MS = 1500;
+
+type Busy = "buy" | "restore" | null;
+
+export function PaywallPage() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  // Had a trial or subscription before: this is the lock screen, not a
+  // first offer, and there's no second trial.
+  const lapsed = useHadAccess();
+  // Part way through onboarding (answers on this phone): no way out but on
+  // (Q70). Anyone else can sign out instead.
+  const onboarding = useOnboarding((state) => state.template !== null);
+  const billing = useOnboarding((state) => state.billing);
+  const available = purchasesAvailable();
+  const options = usePlanOptions();
+  const option =
+    options.data?.find((o) => o.billing === billing) ?? options.data?.[0];
+  const trialDays = option?.trialDays ?? null;
+
+  const [busy, setBusy] = useState<Busy>(null);
+  const [done, setDone] = useState<Busy>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [plansOpen, setPlansOpen] = useState(false);
+
+  async function purchase() {
+    if (!option) return;
+    setMessage(null);
+    setBusy("buy");
+    try {
+      await buy(option);
+    } catch (error) {
+      setBusy(null);
+      if (!(error instanceof PurchaseCancelled)) {
+        setMessage(purchaseErrorMessage(error));
+      }
+      return;
+    }
+    await confirmAccess("buy");
+  }
+
+  async function restorePurchase() {
+    setMessage(null);
+    setBusy("restore");
+    try {
+      await restore();
+    } catch (error) {
+      setBusy(null);
+      setMessage(purchaseErrorMessage(error));
+      return;
+    }
+    await confirmAccess("restore");
+  }
+
+  /** The store says yes; access counts once the hub agrees (Q73). */
+  async function confirmAccess(kind: "buy" | "restore") {
+    try {
+      if (!(await hubConfirms())) {
+        setBusy(null);
+        setMessage(
+          kind === "restore"
+            ? `There's no MoniMata subscription on this ${STORE_NAME} account.`
+            : "Your purchase went through, but we couldn't confirm it yet. Tap Restore purchase in a moment.",
+        );
+        return;
+      }
+    } catch (error) {
+      setBusy(null);
+      setMessage(errorMessage(error));
+      return;
+    }
+    setDone(kind);
+    await confirmSuccess();
+    // The app if they have a plan; otherwise it's created (then Ready), or
+    // the questionnaire makes it.
+    await continueWithAccess();
+  }
+
+  const title = trialDays
+    ? "How your free trial works"
+    : lapsed
+      ? "Your subscription has ended"
+      : "Subscribe to MoniMata";
+
+  const steps: TimelineStep[] = trialDays
+    ? [
+        { icon: UnlockIcon, title: "Today", body: BENEFITS },
+        {
+          icon: BellIcon,
+          title: `Day ${trialDays - 2}`,
+          body: "Get a reminder 2 days before your free trial ends.",
+        },
+        {
+          icon: StarIcon,
+          title: `Day ${trialDays}`,
+          body: "You’ll be charged this day. Cancel at least 24 hours before.",
+        },
+      ]
+    : [
+        { icon: UnlockIcon, title: "Everything in MoniMata", body: BENEFITS },
+        lapsed
+          ? {
+              icon: StarIcon,
+              title: "Your plan is waiting",
+              body: "Everything you set up is just as you left it.",
+            }
+          : {
+              icon: StarIcon,
+              title: "Cancel any time",
+              body: `In your ${STORE_NAME} settings, at least 24 hours before it renews.`,
+            },
+      ];
+
+  const working = busy !== null || done !== null;
+
+  return (
+    <View style={StyleSheet.absoluteFill}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        // Starts under the status bar, so what scrolls up (at large text
+        // sizes) goes out of sight instead of under the clock.
+        style={{ marginTop: insets.top }}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: TITLE_TOP,
+            paddingBottom: Math.max(insets.bottom, space[4]) + space[2],
+          },
+        ]}
+      >
+        <View style={styles.top}>
+          <Rise index={0}>
+            <Text
+              variant="largeTitle1"
+              accessibilityRole="header"
+              style={styles.title}
+            >
+              {title}
+            </Text>
+          </Rise>
+          <SignedInAs index={1} centred />
+          <Timeline steps={steps} />
+        </View>
+
+        <View style={styles.bottom}>
+          <Rise index={3}>
+            <Price
+              option={option}
+              trialDays={trialDays}
+              loading={available && options.isPending}
+              failed={!available || options.isError}
+              onRetry={() => void options.refetch()}
+            />
+          </Rise>
+          <Rise index={4} style={styles.actions}>
+            <Button
+              label={
+                trialDays ? `Start ${trialDays}-day free trial` : "Subscribe"
+              }
+              disabled={!option || (working && busy !== "buy")}
+              loading={busy === "buy"}
+              done={done === "buy"}
+              onPress={() => void purchase()}
+            />
+            <FormMessage message={message} />
+            <LinkButton
+              label="View all plans"
+              disabled={!options.data?.length || working}
+              onPress={() => setPlansOpen(true)}
+            />
+          </Rise>
+          <Rise index={5} style={styles.legal}>
+            <Text variant="caption" tone="secondary" style={styles.centred}>
+              {trialDays
+                ? `Cancel your subscription up to 24 hours before the trial ends. You are only charged after ${trialDays} days.`
+                : `Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your ${STORE_NAME} settings.`}
+            </Text>
+            <LinkButton
+              label={busy === "restore" ? "Restoring…" : "Restore purchase"}
+              strong
+              disabled={working || !available}
+              onPress={() => void restorePurchase()}
+            />
+          </Rise>
+        </View>
+      </ScrollView>
+
+      <PlansSheet
+        isPresented={plansOpen}
+        onDismiss={() => setPlansOpen(false)}
+      />
+
+      {!onboarding && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void signOut()}
+          disabled={working}
+          hitSlop={space[2]}
+          style={({ pressed }) => [
+            styles.signOut,
+            {
+              top: insets.top + CLOSE_TOP,
+              backgroundColor: colors.background.subtle,
+              opacity: pressed ? 0.6 : 1,
+            },
+          ]}
+        >
+          <Text variant="captionStrong">Sign out</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Asks the hub until it has heard of the purchase. */
+async function hubConfirms(): Promise<boolean> {
+  for (let attempt = 1; attempt <= CONFIRM_TRIES; attempt += 1) {
+    if (await recheckAccess()) return true;
+    if (attempt < CONFIRM_TRIES) {
+      await new Promise((resolve) => setTimeout(resolve, CONFIRM_GAP_MS));
+    }
+  }
+  return false;
+}
+
+type TimelineStep = {
+  icon: (props: { color: string }) => ReactNode;
+  title: string;
+  body: string;
+};
+
+/**
+ * Figma's track: from 10 pt above the first step to 48 pt into the last;
+ * its lime tail from 8 pt into the last step, fading over 120 pt.
+ */
+const TRACK_LEAD = 10;
+const TRACK_INTO_LAST = 48;
+const TAIL_INTO_LAST = 8;
+const TAIL_HEIGHT = 120;
+
+/** The rail fills top to bottom from here (ms into the page), over this long. */
+const RAIL_START = 150;
+const RAIL_MS = 700;
+
+/**
+ * The trial's milestones on a rail that fills from the top as each one pops
+ * in, its lime tail fading in once it's full.
+ */
+function Timeline({ steps }: { steps: TimelineStep[] }) {
+  const { colors } = useTheme();
+  const t = colors.onboarding.paywall;
+  const page = usePageMotion();
+  const [lastTop, setLastTop] = useState<number | null>(null);
+  const fill = useSharedValue(page.reduced ? 1 : 0);
+
+  useEffect(() => {
+    if (page.reduced) return;
+    fill.set(
+      withDelay(
+        page.baseDelay + RAIL_START,
+        withTiming(1, {
+          duration: RAIL_MS,
+          easing: Easing.bezier(...motion.easing.out),
+        }),
+      ),
+    );
+  }, [fill, page.baseDelay, page.reduced]);
+
+  const trackStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleY: fill.get() }],
+  }));
+  const tailStyle = useAnimatedStyle(() => ({
+    opacity: Math.max(0, (fill.get() - 0.8) * 5),
+  }));
+  /** When milestone `i` pops: as the fill reaches it. */
+  const at = (i: number) =>
+    RAIL_START + (i / Math.max(1, steps.length - 1)) * RAIL_MS * 0.8;
+
+  return (
+    <SlideMotionProvider
+      value={{ play: true, active: true, delay: page.baseDelay }}
+    >
+      <View style={styles.timeline}>
+        {lastTop !== null && (
+          <>
+            <Animated.View
+              style={[
+                styles.tail,
+                {
+                  top: lastTop + TAIL_INTO_LAST,
+                  experimental_backgroundImage: `linear-gradient(180deg, ${t.tail[0]}, ${t.tail[1]})`,
+                },
+                tailStyle,
+              ]}
+            />
+            <Animated.View
+              style={[
+                styles.track,
+                {
+                  top: 0,
+                  height: lastTop + TRACK_INTO_LAST,
+                  backgroundColor: t.track,
+                  borderColor: t.trackBorder,
+                },
+                trackStyle,
+              ]}
+            />
+          </>
+        )}
+        {steps.map((step, i) => (
+          <View
+            key={step.title}
+            style={styles.step}
+            onLayout={
+              i === steps.length - 1
+                ? (event: LayoutChangeEvent) =>
+                    setLastTop(event.nativeEvent.layout.y)
+                : undefined
+            }
+          >
+            <View style={styles.icon}>
+              <Enter at={at(i)} from={{ scale: 0.3 }} spring={springs.pop}>
+                <step.icon color={t.icon} />
+              </Enter>
+            </View>
+            <View style={styles.stepText}>
+              <Enter at={at(i) + 60} from={{ x: 16 }}>
+                <Text variant="title4" style={styles.stepTitle}>
+                  {step.title}
+                </Text>
+                <Text variant="body" tone="secondary">
+                  {step.body}
+                </Text>
+              </Enter>
+            </View>
+          </View>
+        ))}
+      </View>
+    </SlideMotionProvider>
+  );
+}
+
+function Price({
+  option,
+  trialDays,
+  loading,
+  failed,
+  onRetry,
+}: {
+  option: PlanOption | undefined;
+  trialDays: number | null;
+  loading: boolean;
+  failed: boolean;
+  onRetry: () => void;
+}) {
+  if (loading) {
+    return (
+      <View style={styles.price}>
+        <ActivityIndicator accessibilityLabel="Loading prices" />
+      </View>
+    );
+  }
+  if (failed || !option) {
+    return (
+      <View style={styles.price}>
+        <Text variant="body" tone="secondary" style={styles.centred}>
+          {purchasesAvailable()
+            ? "Couldn't load the plans."
+            : "Subscriptions aren't available in this version of MoniMata."}
+        </Text>
+        {purchasesAvailable() ? (
+          <LinkButton label="Try again" strong onPress={onRetry} />
+        ) : null}
+      </View>
+    );
+  }
+  const yearly = option.billing === "yearly";
+  return (
+    <View style={styles.price}>
+      {trialDays ? (
+        <Text variant="lead" tone="secondary" style={styles.centred}>
+          {`${trialDays}-day free trial, then`}
+        </Text>
+      ) : null}
+      <Text variant="lead" tone="secondary" style={styles.centred}>
+        <Text variant="headline" tone="primary">
+          {`${option.price} per ${yearly ? "year" : "month"}`}
+        </Text>
+        {yearly && option.perMonth ? ` (${option.perMonth} / month)` : ""}
+      </Text>
+    </View>
+  );
+}
+
+function LinkButton({
+  label,
+  onPress,
+  disabled,
+  strong = false,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  strong?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={space[2]}
+      style={styles.link}
+    >
+      {({ pressed }) => (
+        <Text
+          variant={strong ? "bodyStrong" : "body"}
+          tone={strong ? "primary" : "secondary"}
+          style={{ opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }}
+        >
+          {label}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    flexGrow: 1,
+    justifyContent: "space-between",
+    paddingHorizontal: layout.screenPadding,
+    gap: space[8],
+  },
+  top: { gap: space[6] },
+  title: { textAlign: "center", paddingHorizontal: space[4] },
+  centred: { textAlign: "center" },
+  timeline: { gap: space[6], paddingTop: TRACK_LEAD },
+  track: {
+    position: "absolute",
+    transformOrigin: "top",
+    left: 0,
+    width: 34,
+    borderRadius: radius.full,
+    borderWidth: 1,
+  },
+  tail: {
+    position: "absolute",
+    left: 0,
+    width: 34,
+    height: TAIL_HEIGHT,
+    borderRadius: radius.full,
+  },
+  step: { flexDirection: "row", gap: 22 },
+  icon: { width: 34, alignItems: "center", paddingTop: 2 },
+  stepText: { flex: 1 },
+  stepTitle: { marginBottom: space[1.5] },
+  bottom: { gap: space[3] },
+  price: { alignItems: "center", gap: space[1], minHeight: 46 },
+  actions: { gap: space[2] },
+  legal: { gap: space[3], paddingHorizontal: space[1] },
+  link: {
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  signOut: {
+    position: "absolute",
+    right: layout.screenPadding,
+    minHeight: 32,
+    paddingHorizontal: space[3],
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+});

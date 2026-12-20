@@ -1,7 +1,8 @@
 /**
  * Create account (Figma 76:1849, "Save your plan") and the emailed code that
  * finishes it (Q62, Q63). The hub creates the account only once the code is
- * back; then the plan is created from the answers and the app opens.
+ * back; then the paywall starts the trial, and only then is the plan created
+ * from the answers (Q67, Q73).
  */
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
@@ -9,7 +10,11 @@ import { StyleSheet } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { passwordIsValid } from "@/lib/auth/passwords";
-import { completeSignUp, requestSignUp } from "@/lib/auth/session";
+import {
+  completeSignUp,
+  requestSignUp,
+  type SignInResult,
+} from "@/lib/auth/session";
 import { legalUrls } from "@/lib/config";
 import { Button, space, Text, TextField } from "@/ui";
 
@@ -18,8 +23,10 @@ import { FormMessage } from "../components/FormMessage";
 import { PasswordRules } from "../components/PasswordRules";
 import { PromptLink } from "../components/PromptLink";
 import { ProviderButtons } from "../components/ProviderButtons";
-import { saveNewPlan } from "../finish";
+import { confirmSuccess, holdingOnboarding } from "../confirm";
+import { afterSignIn } from "../finish";
 import { emailProblem, signUpCodeMessage, signUpMessage } from "../forms";
+import { ExistingAccountSheet } from "../sheets/ExistingAccountSheet";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
 import { goBack, goTo, setReset, setSignUp, useOnboarding } from "../store";
@@ -37,6 +44,14 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const valid = passwordIsValid(password);
+  // Q69: Google or Apple found an account that already exists.
+  const [existing, setExisting] = useState<SignInResult | null>(null);
+
+  function continueExisting() {
+    if (!existing) return;
+    setExisting(null);
+    afterSignIn(existing);
+  }
 
   async function submit() {
     const emailIssue = emailProblem(email);
@@ -126,8 +141,11 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           disabled={submitting}
           firstName={firstName || undefined}
           onError={setMessage}
-          // An account that already has a plan opens the app as it is.
-          onSignedIn={saveNewPlan}
+          // Q69: an account that already exists says so before going on.
+          onSignedIn={(result) => {
+            if (result.newUser) afterSignIn(result);
+            else setExisting(result);
+          }}
         />
       </Rise>
       <Rise index={7}>
@@ -151,6 +169,11 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           .
         </Text>
       </Rise>
+      <ExistingAccountSheet
+        email={existing?.email ?? ""}
+        isPresented={existing !== null}
+        onContinue={continueExisting}
+      />
     </AuthPage>
   );
 }
@@ -161,6 +184,7 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  const [done, setDone] = useState(false);
   const [wait, setWait] = useState(RESEND_SECONDS);
   const [resending, setResending] = useState(false);
 
@@ -173,17 +197,21 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
   async function check(value: string) {
     setMessage(null);
     setChecking(true);
+    let result;
     try {
-      await completeSignUp({ email, code: value });
+      result = await holdingOnboarding(() =>
+        completeSignUp({ email, code: value }),
+      );
     } catch (error) {
       setMessage(signUpCodeMessage(error));
       setCode("");
       setChecking(false);
       return;
     }
-    // Signed up: the plan is next. On success the app opens; on failure the
-    // new account lands on the preview to try again.
-    await saveNewPlan();
+    setDone(true);
+    await confirmSuccess();
+    // Signed up: the paywall is next (Q67).
+    afterSignIn(result);
   }
 
   async function resend() {
@@ -229,6 +257,7 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
         <Button
           label="Create account"
           loading={checking}
+          done={done}
           disabled={code.length < CODE_LENGTH}
           onPress={() => void check(code)}
         />

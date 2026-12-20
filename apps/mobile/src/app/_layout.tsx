@@ -11,9 +11,9 @@ import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
-import { LaunchCurtain } from "@/features/onboarding";
+import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
 import { DataProvider } from "@/lib/DataProvider";
-import { useSession } from "@/lib/auth/session";
+import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
 import { hideSplash, holdSplash, splashIsShowing } from "@/lib/splash";
 import { ThemeProvider, useTheme } from "@/ui";
 
@@ -35,17 +35,43 @@ export default function RootLayout() {
 function RootStack() {
   const { scheme, colors } = useTheme();
   const status = useSession((state) => state.status);
-  // The app needs a plan; a signed-in user without one is still in
-  // onboarding, which makes it.
-  const inApp = useSession(
-    (state) => state.status === "signedIn" && state.planId !== null,
-  );
+  // The app needs a running trial or subscription (Q73) and a plan; a
+  // signed-in user without either is still in onboarding: the paywall, or
+  // the questionnaire that makes the plan.
+  const hasAccess = useHasAccess();
+  // Onboarding holds the screen while a sign-in confirms (the tick, or the
+  // existing-account sheet), then lets the app open.
+  const holding = useOnboarding((state) => state.holding);
+  const inApp =
+    useSession(
+      (state) => state.status === "signedIn" && state.planId !== null,
+    ) &&
+    hasAccess &&
+    !holding;
+  const { data: me } = useCurrentUser();
   const pathname = usePathname();
   // A cold start into the app plays the launch curtain over it (Q56).
   // Decided once, when the session is known; null until then.
   const [curtain, setCurtain] = useState<boolean | null>(null);
   if (curtain === null && status !== "restoring") {
     setCurtain(inApp && splashIsShowing());
+  }
+  // Q68: arriving in the app from onboarding later (signing in, or
+  // subscribing again) plays it with "Welcome back". Not from "Your plan is
+  // ready", which is its own welcome.
+  const [wasInApp, setWasInApp] = useState(inApp);
+  const [greeting, setGreeting] = useState<string | null>(null);
+  if (wasInApp !== inApp) {
+    setWasInApp(inApp);
+    if (
+      inApp &&
+      curtain === false &&
+      useOnboarding.getState().step !== "ready"
+    ) {
+      setGreeting(
+        me?.first_name ? `Welcome back, ${me.first_name}` : "Welcome back",
+      );
+    }
   }
 
   // Native headers and screen backgrounds read the navigation theme.
@@ -99,6 +125,9 @@ function RootStack() {
           <Stack.Screen name="dev/data" options={{ animation: "default" }} />
         </Stack>
         {curtain && <LaunchCurtain onDone={() => setCurtain(false)} />}
+        {greeting !== null && (
+          <LaunchCurtain greeting={greeting} onDone={() => setGreeting(null)} />
+        )}
       </View>
     </NavigationThemeProvider>
   );

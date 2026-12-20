@@ -35,7 +35,7 @@ import {
   SearchField,
   SegmentedPill,
   SelectField,
-  SheetScaffold,
+  Sheet,
   space,
   Text,
   TextField,
@@ -52,6 +52,7 @@ export function ComponentGallery({
       <Section title="Buttons">
         <Button label="Continue" onPress={() => {}} />
         <Button label="Create account" loading />
+        <Button label="Sign in" done />
         <Button label="Continue" disabled />
         <ProviderDemoButton />
         <View style={styles.wrap}>
@@ -108,12 +109,17 @@ export function ComponentGallery({
       </Section>
 
       <Section title="Amounts and badges">
-        <Amount kobo={1200000} variant="display" decimals={false} />
-        <Amount kobo={1200000} variant="display" hidden />
-        <Amount kobo={-1845000} />
-        <Amount kobo={3500000} sign="always" tone="signed" />
-        <Amount kobo={-420000} tone="danger" />
-        <Amount kobo={-650000} tone="warning" />
+        <Amount
+          amount={12000000}
+          currency="NGN"
+          variant="display"
+          decimals={false}
+        />
+        <Amount amount={12000000} currency="NGN" variant="display" hidden />
+        <Amount amount={-18450000} currency="NGN" />
+        <Amount amount={35000000} currency="NGN" sign="always" tone="signed" />
+        <Amount amount={-4200000} currency="NGN" tone="danger" />
+        <Amount amount={-6500000} currency="NGN" tone="warning" />
         <View style={styles.wrap}>
           <Badge label="40" tone="positive" />
           <Badge label="Underfunded" tone="warning" />
@@ -135,21 +141,21 @@ export function ComponentGallery({
             leading={<IconTile icon={Bank} />}
             title="GTBank Current"
             subtitle="3 uncleared"
-            trailing={<Amount kobo={84230000} />}
+            trailing={<Amount amount={842300000} currency="NGN" />}
             onPress={() => {}}
           />
           <ListRow
             leading={<IconTile icon={PiggyBank01} />}
             title="Kuda Savings"
             subtitle="Savings"
-            trailing={<Amount kobo={31000000} />}
+            trailing={<Amount amount={310000000} currency="NGN" />}
             onPress={() => {}}
           />
           <ListRow
             leading={<IconTile icon="🛒" />}
             title="Shoprite Lekki"
             subtitle="Groceries · Uncleared"
-            trailing={<Amount kobo={-1845000} />}
+            trailing={<Amount amount={-18450000} currency="NGN" />}
           />
           <ListRow
             title="Plan settings"
@@ -205,31 +211,8 @@ export function ComponentGallery({
         />
       </Section>
 
-      <Section title="Sheet scaffold">
-        <View style={styles.sheetFrame}>
-          <SheetScaffold
-            title="Cover overspending"
-            subtitle="Move money from a category with money available."
-            footer={<Button label="Cover ₦4,200.00" onPress={() => {}} />}
-          >
-            <ListGroup>
-              <ListRow
-                leading={<IconTile icon="🍲" />}
-                title="Food"
-                subtitle="Available"
-                trailing={<Amount kobo={2500000} />}
-                onPress={() => {}}
-              />
-              <ListRow
-                leading={<IconTile icon="🎬" />}
-                title="Fun money"
-                subtitle="Available"
-                trailing={<Amount kobo={800000} />}
-                onPress={() => {}}
-              />
-            </ListGroup>
-          </SheetScaffold>
-        </View>
+      <Section title="Sheet">
+        <SheetDemo />
       </Section>
     </>
   );
@@ -315,7 +298,7 @@ function Progress() {
           tone="brand"
           accessibilityLabel="Loan paid"
         >
-          <Amount kobo={121550000} variant="micro" />
+          <Amount amount={1215500000} currency="NGN" variant="micro" />
         </ProgressRing>
       </View>
       <Button
@@ -543,5 +526,44 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[3],
   },
-  sheetFrame: { height: 420, borderRadius: 24, overflow: "hidden" },
 });
+
+/** Opens a native bottom sheet with list content and a footer action. */
+function SheetDemo() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        label="Open sheet"
+        variant="secondary"
+        onPress={() => setOpen(true)}
+      />
+      <Sheet
+        isPresented={open}
+        onDismiss={() => setOpen(false)}
+        title="Cover overspending"
+        subtitle="Move money from a category with money available."
+        footer={
+          <Button label="Cover ₦4,200.00" onPress={() => setOpen(false)} />
+        }
+      >
+        <ListGroup>
+          <ListRow
+            leading={<IconTile icon="🍲" />}
+            title="Food"
+            subtitle="Available"
+            trailing={<Amount amount={25000000} currency="NGN" />}
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon="🎬" />}
+            title="Fun money"
+            subtitle="Available"
+            trailing={<Amount amount={8000000} currency="NGN" />}
+            onPress={() => {}}
+          />
+        </ListGroup>
+      </Sheet>
+    </>
+  );
+}

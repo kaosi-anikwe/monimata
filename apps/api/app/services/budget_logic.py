@@ -19,7 +19,7 @@ Budget business logic: month helpers, target funding (required_this_month)
 and default category seeding. The figures themselves (Activity, Available,
 Ready to Assign) come from ``app.services.budget_engine``.
 
-All money values are in kobo.
+All money values are in minor units.
 """
 
 from __future__ import annotations
@@ -32,6 +32,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from app.core.currencies import DEFAULT_CURRENCY
+from app.core.money import round_up
 from app.models.category import Category, CategoryGroup
 
 if TYPE_CHECKING:
@@ -51,10 +53,13 @@ def str_to_month_date(month: str) -> date:
 # ── required_this_month ───────────────────────────────────────────────────────
 
 
-def required_this_month(target, bm: CategoryMonth | None, today: date) -> int | None:
+def required_this_month(
+    target, bm: CategoryMonth | None, today: date, currency: str = DEFAULT_CURRENCY
+) -> int | None:
     """
-    Return the kobo amount that should be assigned this month to meet the target.
-    Returns None if the target is unknown or inapplicable.
+    Return the amount (milliunits) that should be assigned this month to meet
+    the target. Returns None if the target is unknown or inapplicable. A share
+    of a sinking fund rounds up to the currency's smallest coin.
 
     Implements three behavior models (spec §7.1):
       set_aside — fund fresh each period, ignoring carried-over rollover
@@ -125,7 +130,7 @@ def required_this_month(target, bm: CategoryMonth | None, today: date) -> int | 
             return total_needed  # past due — assign the full shortfall now
 
         months_left = (target_dt.year - today.year) * 12 + (target_dt.month - today.month) + 1
-        return ceil(total_needed / max(1, months_left))
+        return round_up(ceil(total_needed / max(1, months_left)), currency)
 
     return None
 

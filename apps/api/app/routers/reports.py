@@ -17,7 +17,7 @@
 """
 Reports router — comprehensive financial analytics.
 
-All amounts are returned in **kobo** (1 NGN = 100 kobo) to match the rest
+All amounts are returned in **minor units** (1 NGN = 100 minor units) to match the rest
 of the API.  Expenses are always returned as positive numbers for display
 convenience.
 """

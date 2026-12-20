@@ -12,4 +12,5 @@ export const easing = {
 export const cssEasing = {
   out: cubicBezier(...motion.easing.out),
   inOut: cubicBezier(...motion.easing.inOut),
+  overshoot: cubicBezier(...motion.easing.overshoot),
 };

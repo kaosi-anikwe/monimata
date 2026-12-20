@@ -44,6 +44,20 @@ export const textStyles = {
     lineHeight: 44,
     letterSpacing: -0.5,
   },
+  /** The paywall's title ("How your free trial works"). */
+  largeTitle1: {
+    fontFamily: fonts.semibold,
+    fontSize: 30,
+    lineHeight: 35,
+    letterSpacing: -0.6,
+  },
+  /** "Welcome, Ada! 🎉" on Your plan is ready. */
+  largeTitle2: {
+    fontFamily: fonts.semibold,
+    fontSize: 28,
+    lineHeight: 34,
+    letterSpacing: -0.56,
+  },
   /** Auth and success titles. */
   title1: {
     fontFamily: fonts.bold,

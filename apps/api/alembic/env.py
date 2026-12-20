@@ -39,7 +39,8 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
-_TABLES: set[str] = {t.name for t in target_metadata.tables.values()} - {"users"}
+# The auth hub owns users and subscriptions; this app only maps them.
+_TABLES: set[str] = {t.name for t in target_metadata.tables.values()} - {"users", "subscriptions"}
 
 
 def include_object(object, name, type_, reflected, compare_to):

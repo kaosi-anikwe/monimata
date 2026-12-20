@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from xml.etree.ElementTree import fromstring
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -24,6 +25,17 @@ class TestSupportedBanks:
 
 
 class TestGmailFilter:
+    @pytest.fixture(autouse=True)
+    def _user(self, db: Session) -> None:
+        make_user(db)
+
+    def test_needs_a_subscription(self, client: TestClient, db: Session):
+        from tests.conftest import TEST_USER_ID, subscribe
+
+        subscribe(db, TEST_USER_ID, days=-1)
+        resp = client.get("/accounts/gmail-filter", params={"bank_slugs": ["gtbank"]})
+        assert resp.status_code == 402
+
     def test_returns_xml_for_valid_bank(self, client: TestClient):
         resp = client.get("/accounts/gmail-filter", params={"bank_slugs": ["gtbank"]})
         assert resp.status_code == 200

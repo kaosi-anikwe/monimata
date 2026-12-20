@@ -1,4 +1,4 @@
-/** Welcome, intro, Sign in and Forgot password, for a signed-out user. */
+/** Onboarding: Welcome to the questionnaire, sign-in, the paywall and Ready. */
 import { OnboardingScreen } from "@/features/onboarding";
 
 export default function OnboardingRoute() {

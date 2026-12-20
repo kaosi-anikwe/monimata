@@ -1,11 +1,14 @@
 /**
- * The questionnaire's two calls: the starter plan its answers build (shown
- * before sign-up), and creating the plan once there's an account.
+ * The questionnaire's calls: the starter plan its answers build (shown
+ * before sign-up), creating the plan once the trial has started, and saving
+ * the currency picked on "Your plan is ready".
  */
 import type { PlanTemplate } from "@monimata/shared-types";
 
 import { apiRequest } from "@/lib/api/client";
-import { choosePlan, findPlan } from "@/lib/auth/session";
+import { choosePlan } from "@/lib/auth/session";
+import { queryClient } from "@/lib/query/queryClient";
+import { planQuery } from "@/lib/plan/currentPlan";
 
 import { answersForApi, type Answers } from "../questionnaire";
 
@@ -17,15 +20,40 @@ export function buildTemplate(answers: Answers): Promise<PlanTemplate> {
   });
 }
 
+/** The first of the user's plans, if they have one. Needs access. */
+export async function existingPlanId(): Promise<string | null> {
+  const plans = await apiRequest("get", "/plans");
+  return plans[0]?.id ?? null;
+}
+
 /**
- * Creates the signed-in user's plan from their answers and makes it the
- * current plan, which takes them into the app. If they already have one (an
- * earlier try got through before failing), that one is used instead.
+ * Creates the signed-in user's plan from their answers and returns its id;
+ * the app opens once Ready's "Start planning" chooses it. If they already
+ * have one (an earlier try got through before failing), that one is used.
  */
-export async function createPlan(answers: Answers): Promise<void> {
-  if (await findPlan()) return;
+export async function createPlan(answers: Answers): Promise<string> {
+  const existing = await existingPlanId();
+  if (existing) return existing;
   const plan = await apiRequest("post", "/plans", {
     body: { onboarding: answersForApi(answers) },
   });
-  choosePlan(plan.id);
+  return plan.id;
+}
+
+/**
+ * "Start planning": saves the currency if the user changed it (Q74: the
+ * amounts are relabelled, not converted), then opens the app on the plan.
+ */
+export async function startPlanning(
+  planId: string,
+  currency: string | null,
+): Promise<void> {
+  if (currency) {
+    const plan = await apiRequest("patch", "/plans/{plan_id}", {
+      params: { path: { plan_id: planId } },
+      body: { currency },
+    });
+    queryClient.setQueryData(planQuery(planId).queryKey, plan);
+  }
+  choosePlan(planId);
 }

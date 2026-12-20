@@ -16,6 +16,7 @@ import { Stack } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
+import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import { apiQuery, apiRequest } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import {
@@ -229,6 +230,7 @@ function CreatePlan() {
 function PlanData({ planId }: { planId: string }) {
   const month = currentMonth();
   const inPlan = { path: { plan_id: planId } };
+  const currency = usePlanCurrency();
   const budget = useQuery(
     apiQuery("/plans/{plan_id}/budget", {
       params: { ...inPlan, query: { month } },
@@ -245,7 +247,9 @@ function PlanData({ planId }: { planId: string }) {
       <ListRow
         title={`Ready to Assign · ${month}`}
         subtitle={status(budget)}
-        trailing={budget.data && <Amount kobo={budget.data.tbb} />}
+        trailing={
+          budget.data && <Amount amount={budget.data.tbb} currency={currency} />
+        }
       />
       <ListRow
         title="Accounts"

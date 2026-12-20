@@ -54,6 +54,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.deps import has_access
 from app.core.security import decode_access_token
 from app.models.user import User
 from app.ws_manager import ws_channel
@@ -88,6 +89,9 @@ async def events_ws(
     user: User | None = db.get(User, user_id)
     if user is None:
         await websocket.close(code=4001)
+        return
+    if not has_access(db, user_id):
+        await websocket.close(code=4002)  # 4002 = subscription required (Q73)
         return
 
     await websocket.accept()

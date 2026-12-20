@@ -419,9 +419,9 @@ def handle_email_alert(
         return {"status": "skipped", "reason": "parsing_failed"}
 
     logger.info(
-        "handle_email_alert: parsed %s of %d kobo from=%s ref=%s",
+        "handle_email_alert: parsed %s of %d milliunits from=%s ref=%s",
         alert.transaction_type,
-        alert.amount_kobo,
+        alert.amount,
         sender,
         alert.transaction_ref,
     )
@@ -469,7 +469,7 @@ def handle_email_alert(
 
     # Insert Transaction.
     tx_date = alert.transaction_date or datetime.now(UTC)
-    signed_amount = -alert.amount_kobo if alert.transaction_type == "debit" else alert.amount_kobo
+    signed_amount = -alert.amount if alert.transaction_type == "debit" else alert.amount
     narration = alert.narration or f"{bank_info.display_name} {alert.transaction_type.capitalize()}"
 
     from app.services.categorization import clean_narration  # avoid circular at module level
@@ -483,7 +483,7 @@ def handle_email_alert(
         narration=narration,
         cleaned_narration=clean_narration(narration),
         type=alert.transaction_type,
-        balance_after=alert.balance_kobo,
+        balance_after=alert.balance,
         source=TransactionSource.bank_alert,
         external_ref=alert.transaction_ref,
     )
@@ -510,10 +510,10 @@ def handle_email_alert(
         send_transaction_received_push(
             user=user,
             db=db,
-            amount_kobo=alert.amount_kobo,
+            amount=alert.amount,
             transaction_type=alert.transaction_type,
             narration=narration,
-            balance_kobo=alert.balance_kobo,
+            balance=alert.balance,
         )
     except Exception:
         logger.exception("handle_email_alert: send_transaction_received_push failed")

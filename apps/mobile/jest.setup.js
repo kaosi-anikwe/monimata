@@ -56,6 +56,7 @@ Object.assign(globalThis, globalThis.__nodeFetchGlobals);
 // The API and the auth hub, as MSW serves them in tests (src/test/server.ts).
 process.env.EXPO_PUBLIC_API_URL = "http://api.test";
 process.env.EXPO_PUBLIC_CONSOLE_URL = "http://auth.test";
+process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY = "test_key";
 
 // The phone's keychain and MMKV files, kept outside the module registry so
 // they outlive jest.resetModules() as they outlive the app on a phone.
@@ -163,3 +164,21 @@ jest.mock("expo-splash-screen", () => ({
   hide: () => {},
   hideAsync: async () => {},
 }));
+// RevenueCat is a native module; tests drive a fake store (src/test/purchases.ts).
+jest.mock("react-native-purchases", () =>
+  require("./src/test/purchases").purchasesMock(),
+);
+
+// The native bottom sheet (SwiftUI / Compose) can't run under Jest: the
+// stand-in shows its React Native content while presented. The rest of
+// @expo/ui is used as it is.
+jest.mock("@expo/ui", () => {
+  const actual = jest.requireActual("@expo/ui");
+  const { createElement, Fragment } = require("react");
+  return {
+    ...actual,
+    BottomSheet: ({ isPresented, children }) =>
+      isPresented ? createElement(Fragment, null, children) : null,
+    RNHostView: ({ children }) => children,
+  };
+});

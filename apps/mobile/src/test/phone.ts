@@ -6,6 +6,8 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- a fresh module registry per launch */
 import type { onlineManager, QueryClient } from "@tanstack/react-query";
 
+import { resetStore } from "./purchases";
+
 type Phone = {
   keychain: Map<string, string>;
   files: Map<string, Map<string, unknown>>;
@@ -23,6 +25,7 @@ export function wipePhone(): void {
   end();
   phone.keychain.clear();
   phone.files.clear();
+  resetStore();
 }
 
 /** Ends the running app: its requests stop and it can't write any more. */
@@ -58,6 +61,8 @@ export type App = {
   onlineManager: typeof onlineManager;
   /** The app leaves the foreground: the query cache is written at once. */
   toBackground: () => void;
+  /** The app comes back to the foreground. */
+  toForeground: () => void;
 };
 
 /** Starts the app with fresh modules: nothing in memory, the disk as it was. */
@@ -81,12 +86,18 @@ export function launchApp(): App {
       require("@tanstack/react-query") as typeof import("@tanstack/react-query")
     ).onlineManager,
     toBackground() {
-      const addListener = jest.mocked(AppState.addEventListener);
-      for (const [type, listener] of addListener.mock.calls) {
-        if (type === "change") listener("background");
-      }
+      changeTo("background");
+    },
+    toForeground() {
+      changeTo("active");
     },
   };
+  function changeTo(status: "active" | "background") {
+    const addListener = jest.mocked(AppState.addEventListener);
+    for (const [type, listener] of addListener.mock.calls) {
+      if (type === "change") listener(status);
+    }
+  }
   running = app;
   launched.push(app);
   return app;

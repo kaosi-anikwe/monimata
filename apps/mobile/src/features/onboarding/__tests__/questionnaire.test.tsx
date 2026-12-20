@@ -1,13 +1,21 @@
 import type { PlanTemplate } from "@monimata/shared-types";
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse } from "msw";
 
-import { useSession } from "@/lib/auth/session";
+import {
+  completeSignUp,
+  requestSignUp,
+  signIn,
+  useSession,
+} from "@/lib/auth/session";
+import { queryClient } from "@/lib/query/queryClient";
 import {
   ada,
   createAuthHub,
@@ -16,10 +24,14 @@ import {
   type AuthHub,
 } from "@/test/authHub";
 import { wipePhone } from "@/test/phone";
-import { api, server, startMswServer } from "@/test/server";
+import { store } from "@/test/purchases";
+import { api, PLAN_ID, server, startMswServer } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
+import { continueSignedIn } from "../finish";
 import { BuildingPage } from "../pages/BuildPages";
+import { PaywallPage } from "../pages/PaywallPage";
+import { ReadyPage } from "../pages/ReadyPage";
 import { PreviewPage } from "../pages/PreviewPage";
 import { DebtsPage, FirstNamePage, FunPage } from "../pages/QuestionPages";
 import { SignInPage } from "../pages/SignInPage";
@@ -29,11 +41,24 @@ import {
   goTo,
   resetOnboarding,
   setAnswers,
+  setPlanCurrency,
   setTemplate,
   useOnboarding,
 } from "../store";
 
 startMswServer();
+
+// Google's account picker, answered with the account `mockGoogleAccount` names
+// (the fake hub reads `google:<email>` tokens).
+let mockGoogleAccount = "";
+jest.mock("@/lib/auth/providers", () => ({
+  ...jest.requireActual("@/lib/auth/providers"),
+  googleSignInRequest: async () => ({
+    id_token: `google:${mockGoogleAccount}`,
+    first_name: null,
+    last_name: null,
+  }),
+}));
 
 const frame: Frame = { width: 402, height: 874, top: 47, bottom: 34 };
 const NEW_PASSWORD = "Kobo2027!x"; // ggignore
@@ -64,12 +89,18 @@ beforeEach(() => {
     status: "signedOut",
     userId: null,
     planId: null,
+    accessUntil: null,
     endedBecause: null,
   });
+  queryClient.clear();
 });
 
 function show(page: React.ReactElement) {
-  return render(<ThemeProvider>{page}</ThemeProvider>);
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>{page}</ThemeProvider>
+    </QueryClientProvider>,
+  );
 }
 
 const state = () => useOnboarding.getState();
@@ -210,7 +241,7 @@ describe("Create account", () => {
     return page;
   }
 
-  it("creates the account from the emailed code, then the plan", async () => {
+  it("creates the account from the emailed code, then shows the paywall", async () => {
     const page = await signUp("chidi@example.com");
     await waitFor(() => expect(state().step).toBe("verifyEmail"));
     expect(hub.calls.signUpEmails).toEqual(["chidi@example.com"]);
@@ -219,23 +250,18 @@ describe("Create account", () => {
     await show(<VerifyEmailPage frame={frame} />);
     expect(screen.getByText(/chidi@example.com/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Code"), SIGN_UP_CODE);
-    await waitFor(() => expect(useSession.getState().planId).not.toBeNull());
-    expect(useSession.getState().status).toBe("signedIn");
-    expect(hub.createdPlans).toEqual([
-      {
-        userId: "user-chidi@example.com",
-        body: {
-          onboarding: {
-            heard_from: "friend_or_family",
-            goals: ["pay_off_debt"],
-            household: ["just_me"],
-            debts: ["car_loan"],
-            transport: ["bus"],
-            fun: ["owambe"],
-          },
-        },
-      },
-    ]);
+    // Q66: the button ticks, then the paywall says who's signed in.
+    await waitFor(() => expect(state().step).toBe("paywall"));
+    expect(state()).toMatchObject({
+      history: [],
+      signedInAs: "chidi@example.com",
+    });
+    expect(useSession.getState()).toMatchObject({
+      status: "signedIn",
+      planId: null,
+    });
+    // Nothing is created until the trial starts (Q73).
+    expect(hub.createdPlans).toEqual([]);
   });
 
   it("explains a wrong code", async () => {
@@ -246,6 +272,35 @@ describe("Create account", () => {
     await fireEvent.changeText(screen.getByLabelText("Code"), "000000");
     expect(await screen.findByText(/That code is wrong/)).toBeTruthy();
     expect(useSession.getState().status).toBe("signedOut");
+  });
+
+  it("says so when Google finds an existing account, then carries on (Q69)", async () => {
+    mockGoogleAccount = ada.email;
+    answered();
+    goTo("createAccount");
+    await show(<CreateAccountPage frame={frame} />);
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Continue with Google" }),
+    );
+    expect(
+      await screen.findByRole("header", { name: "Welcome back" }),
+    ).toBeTruthy();
+    // Nothing has moved on yet, and the answers are still there. Ada could
+    // open the app at once: onboarding holds the screen for the sheet.
+    expect(state()).toMatchObject({
+      step: "createAccount",
+      answers: { firstName: "Adaeze" },
+      holding: true,
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.queryByRole("header", { name: "Welcome back" })).toBeNull();
+    // Ada has a plan and a subscription: signed in, the app opens on it.
+    expect(state()).toMatchObject({ signedInAs: ada.email, holding: false });
+    expect(useSession.getState()).toMatchObject({
+      status: "signedIn",
+      planId: PLAN_ID,
+    });
   });
 
   it("points a known email to Sign in", async () => {
@@ -294,7 +349,132 @@ describe("signed in without a plan", () => {
 
     await show(<PreviewPage />);
     await fireEvent.press(screen.getByRole("button", { name: "Looks good" }));
-    await waitFor(() => expect(useSession.getState().planId).not.toBeNull());
+    await waitFor(() => expect(state().step).toBe("ready"));
     expect(hub.createdPlans).toHaveLength(1);
+    expect(state().newPlanId).not.toBeNull();
+    // The app opens from Ready's "Start planning".
+    expect(useSession.getState().planId).toBeNull();
+  });
+
+  it("finds a plan the phone doesn't know", async () => {
+    server.resetHandlers(...hub.handlers);
+    await signIn({ email: ada.email, password: PASSWORD });
+    useSession.setState({ planId: null });
+    continueSignedIn();
+    await waitFor(() => expect(useSession.getState().planId).toBe(PLAN_ID));
+  });
+});
+
+describe("the paywall", () => {
+  const CHIDI = "chidi@example.com";
+
+  /** A new account from the questionnaire, as Create account leaves it. */
+  async function newAccount() {
+    answered();
+    setTemplate(template);
+    await requestSignUp({
+      email: CHIDI,
+      password: NEW_PASSWORD,
+      first_name: "Chidi",
+    });
+    await completeSignUp({ email: CHIDI, code: SIGN_UP_CODE });
+    continueSignedIn();
+    expect(state().step).toBe("paywall");
+    // Buying tells the hub, as RevenueCat's webhook would.
+    store().onPurchase = () => hub.subscribe(`user-${CHIDI}`);
+  }
+
+  it("starts the trial, creates the plan, then Ready opens the app", async () => {
+    await newAccount();
+    const paywall = await show(<PaywallPage />);
+    expect(await screen.findByText("How your free trial works")).toBeTruthy();
+    expect(screen.getByText("Day 28")).toBeTruthy();
+    expect(screen.getByText(/₦45,000 per year/)).toBeTruthy();
+    // Q70: part way through onboarding, there's no way out.
+    expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
+
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Start 30-day free trial" }),
+    );
+    await waitFor(() => expect(state().step).toBe("ready"), { timeout: 3000 });
+    expect(store().purchases).toEqual(["monimata_yearly"]);
+    expect(hub.createdPlans).toHaveLength(1);
+    const planId = state().newPlanId!;
+    expect(useSession.getState().planId).toBeNull();
+    await paywall.unmount();
+
+    await show(<ReadyPage frame={frame} />);
+    expect(
+      screen.getByRole("header", {
+        name: "Your plan is ready. Welcome, Chidi!",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Nigerian Naira (₦ NGN)")).toBeTruthy();
+    await act(() => setPlanCurrency("GHS"));
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Start planning" }),
+    );
+    await waitFor(() => expect(useSession.getState().planId).toBe(planId));
+    expect(hub.planUpdates).toEqual([{ planId, body: { currency: "GHS" } }]);
+  });
+
+  it("stays quiet when the user backs out of the store", async () => {
+    await newAccount();
+    store().failNext = { userCancelled: true, code: "1" };
+    await show(<PaywallPage />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Start 30-day free trial" }),
+    );
+    await waitFor(() => expect(store().failNext).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(state().step).toBe("paywall");
+    expect(hub.createdPlans).toEqual([]);
+  });
+
+  it("says when a restore finds nothing", async () => {
+    await newAccount();
+    await show(<PaywallPage />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Restore purchase" }),
+    );
+    expect(
+      await screen.findByText(/no MoniMata subscription on this/, undefined, {
+        timeout: 6000,
+      }),
+    ).toBeTruthy();
+    expect(store().restores).toBe(1);
+    expect(state().step).toBe("paywall");
+  }, 10_000);
+
+  it("locks out a lapsed user, who can sign out or subscribe again", async () => {
+    // The store would give a trial again: MoniMata gives one per user.
+    hub.lapse(ada.id);
+    await signIn({ email: ada.email, password: PASSWORD });
+    continueSignedIn();
+    expect(state().step).toBe("paywall");
+    await show(<PaywallPage />);
+    expect(await screen.findByText("Your subscription has ended")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
+    expect(screen.queryByText(/free trial/)).toBeNull();
+
+    store().onPurchase = () => hub.subscribe(ada.id);
+    await fireEvent.press(screen.getByRole("button", { name: "Subscribe" }));
+    // Their plan is still theirs: the app opens on it.
+    await waitFor(() => expect(useSession.getState().planId).toBe(PLAN_ID), {
+      timeout: 3000,
+    });
+    expect(useSession.getState().accessUntil).toBeGreaterThan(Date.now());
+    expect(hub.createdPlans).toEqual([]);
+  });
+
+  it("lets a lapsed user sign out instead", async () => {
+    hub.lapse(ada.id);
+    await signIn({ email: ada.email, password: PASSWORD });
+    continueSignedIn();
+    await show(<PaywallPage />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Sign out" }),
+    );
+    await waitFor(() => expect(useSession.getState().status).toBe("signedOut"));
   });
 });

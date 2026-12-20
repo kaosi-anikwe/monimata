@@ -35,3 +35,20 @@ it("keeps each user's data in a store of its own", () => {
   expect(storage.userStorage("user-bayo").getString("plan")).toBe("bayo's");
   expect(storage.deviceStorage().getString("settings.theme")).toBe("dark");
 });
+
+it("refuses a deleted store instead of crashing", () => {
+  const { storage } = launchApp();
+  const old = storage.userStorage("user-ada");
+  old.set("plan", "ada's");
+
+  storage.deleteUserStorage("user-ada");
+
+  // MMKV itself segfaults here; ours throws, saying which store.
+  expect(() => old.set("plan", "again")).toThrow(
+    'The storage "user.user-ada" was used after it was deleted.',
+  );
+  expect(() => old.getString("plan")).toThrow(/used after it was deleted/);
+  // Opening it again gives a new, working store.
+  storage.userStorage("user-ada").set("plan", "new");
+  expect(storeFile("user.user-ada")?.get("plan")).toBe("new");
+});

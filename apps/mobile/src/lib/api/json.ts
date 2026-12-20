@@ -5,6 +5,7 @@ import { onlineManager } from "@tanstack/react-query";
 
 import { ApiError } from "./errors";
 import { createAuthFetch, type AuthFetch } from "./fetch";
+import { markSubscriptionRequired } from "./subscription";
 import { markUpgradeRequired } from "./upgrade";
 
 /** For requests that carry no stored token: headers, timeout and errors only. */
@@ -13,6 +14,7 @@ export const plainFetch: AuthFetch = createAuthFetch({
   refreshAccessToken: async () => null,
   isOnline: () => onlineManager.isOnline(),
   onUpgradeRequired: markUpgradeRequired,
+  onSubscriptionRequired: markSubscriptionRequired,
 });
 
 type JsonRequest = {

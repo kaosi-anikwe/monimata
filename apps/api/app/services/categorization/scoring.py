@@ -43,6 +43,8 @@ from typing import Any, NamedTuple
 
 from sqlalchemy.orm import Session
 
+from app.core.money import MILLIUNITS
+
 # ---------------------------------------------------------------------------
 # Configuration constants
 # ---------------------------------------------------------------------------
@@ -63,18 +65,21 @@ _RECURRING_FRAGMENTS: frozenset[str] = frozenset(
     {"rent", "insurance", "internet", "subscription", "streaming", "dues", "premium"}
 )
 
-# Amount bracket table: (category_fragment, min_kobo_inclusive, max_kobo_exclusive, modifier)
-# Amounts stored in kobo (NGN 1 = 100 kobo).  First matching row wins.
+# Amount bracket table: (category_fragment, min_inclusive, max_exclusive, modifier)
+# in milliunits of naira: the bands describe Nigerian spending (airtime under
+# ₦10,000 is usual, over ₦50,000 isn't). First matching row wins.
+_N = MILLIUNITS  # one naira
+_ANY = 10**18
 _AMOUNT_BRACKETS: list[tuple[str, int, int, int]] = [
-    ("airtime", 0, 1_000_000, +20),
-    ("airtime", 1_000_000, 5_000_000, 0),
-    ("airtime", 5_000_000, 2_147_483_647, -60),
-    ("food", 0, 500_000, +15),
-    ("food", 500_000, 5_000_000, 0),
-    ("food", 5_000_000, 2_147_483_647, -30),
-    ("transport", 0, 300_000, +15),
-    ("transport", 300_000, 5_000_000, 0),
-    ("transport", 5_000_000, 2_147_483_647, -20),
+    ("airtime", 0, 10_000 * _N, +20),
+    ("airtime", 10_000 * _N, 50_000 * _N, 0),
+    ("airtime", 50_000 * _N, _ANY, -60),
+    ("food", 0, 5_000 * _N, +15),
+    ("food", 5_000 * _N, 50_000 * _N, 0),
+    ("food", 50_000 * _N, _ANY, -30),
+    ("transport", 0, 3_000 * _N, +15),
+    ("transport", 3_000 * _N, 50_000 * _N, 0),
+    ("transport", 50_000 * _N, _ANY, -20),
 ]
 
 

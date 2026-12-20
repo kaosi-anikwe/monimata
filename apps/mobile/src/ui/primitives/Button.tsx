@@ -10,6 +10,8 @@ import Animated, {
   type CSSTransitionProperties,
 } from "react-native-reanimated";
 
+import { Check } from "@untitledui/icons/Check";
+
 import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { hitSlopFor, impactFeedback } from "../internal/feedback";
 import { cssEasing } from "../internal/motion";
@@ -40,6 +42,11 @@ export type ButtonProps = {
   /** A leading mark that isn't an icon (the Google and Apple logos); replaces `icon`. */
   leading?: ReactNode;
   loading?: boolean;
+  /**
+   * The action went through: a tick replaces the label (and the spinner)
+   * until the screen moves on. The button stops taking presses.
+   */
+  done?: boolean;
   disabled?: boolean;
   /** Defaults to `label`. */
   accessibilityLabel?: string;
@@ -73,6 +80,7 @@ export function Button({
   icon,
   leading,
   loading = false,
+  done = false,
   disabled = false,
   accessibilityLabel,
   accessibilityHint,
@@ -82,7 +90,8 @@ export function Button({
   const { colors } = useTheme();
   const spec = sizeSpec[size];
   const height = sizes.button[size];
-  const inactive = disabled || loading;
+  const inactive = disabled || loading || done;
+  const busy = loading && !done;
   const primary = variant === "primary";
   const labelColor = primary ? colors.action.onPrimary : colors.text.primary;
 
@@ -91,7 +100,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: inactive, busy: loading }}
+      accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}
       dimmed={disabled}
       hitSlop={hitSlopFor(height)}
@@ -128,11 +137,13 @@ export function Button({
         style={[
           styles.content,
           leading ? styles.markGap : null,
-          { opacity: loading ? 0 : 1 },
+          { opacity: busy || done ? 0 : 1 },
           fade,
         ]}
-        accessibilityElementsHidden={loading}
-        importantForAccessibility={loading ? "no-hide-descendants" : "auto"}
+        accessibilityElementsHidden={busy || done}
+        importantForAccessibility={
+          busy || done ? "no-hide-descendants" : "auto"
+        }
       >
         {leading ??
           (icon && <Icon icon={icon} size={spec.icon} color={labelColor} />)}
@@ -153,11 +164,27 @@ export function Button({
         style={[
           StyleSheet.absoluteFill,
           styles.spinner,
-          { opacity: loading ? 1 : 0 },
+          { opacity: busy ? 1 : 0 },
           fade,
         ]}
       >
-        <ActivityIndicator color={labelColor} animating={loading} />
+        <ActivityIndicator color={labelColor} animating={busy} />
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          StyleSheet.absoluteFill,
+          styles.spinner,
+          {
+            opacity: done ? 1 : 0,
+            transform: [{ scale: done ? 1 : 0.6 }],
+          },
+          pop,
+        ]}
+      >
+        <Icon icon={Check} size={spec.icon} color={labelColor} />
       </Animated.View>
     </FeedbackPressable>
   );
@@ -177,6 +204,13 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, textAlign: "center" },
   spinner: { alignItems: "center", justifyContent: "center" },
 });
+
+/** The tick pops in a little past full size, then settles. */
+const pop: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: ["opacity", "transform"],
+  transitionDuration: motion.duration.base,
+  transitionTimingFunction: cssEasing.overshoot,
+};
 
 /** Label and spinner crossfade. */
 const fade: CSSTransitionProperties<ViewStyle> = {

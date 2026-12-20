@@ -674,7 +674,7 @@ def split_transaction(
     if split_sum != total_abs:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"Split amounts sum to {split_sum} kobo but transaction is {total_abs} kobo",
+            detail=f"The splits add up to {split_sum} but the transaction is {total_abs}",
         )
 
     # Validate all categories belong to this user

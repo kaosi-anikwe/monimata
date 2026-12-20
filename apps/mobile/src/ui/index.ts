@@ -1,14 +1,7 @@
 // Public entry point of the design system. Features import from "@/ui" only.
 
 // Primitives
-export {
-  Amount,
-  formatNaira,
-  spokenNaira,
-  type AmountProps,
-  type AmountSign,
-  type FormatNairaOptions,
-} from "./primitives/Amount";
+export { Amount, type AmountProps } from "./primitives/Amount";
 export {
   Avatar,
   initials,
@@ -60,11 +53,11 @@ export {
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
-export {
-  SheetScaffold,
-  type SheetScaffoldProps,
-} from "./patterns/SheetScaffold";
+export { Sheet, type SheetProps } from "./patterns/Sheet";
 
 // Theme and tokens
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
+
+// Haptics for moments outside a control (a sign-in that went through).
+export { successFeedback } from "./internal/feedback";

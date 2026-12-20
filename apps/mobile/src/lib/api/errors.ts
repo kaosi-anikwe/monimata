@@ -19,6 +19,8 @@ export type ApiErrorKind =
   | "rateLimited"
   /** 426: this app version is below the API's minimum. */
   | "upgradeRequired"
+  /** 402: no active trial or subscription (Q73). */
+  | "subscriptionRequired"
   | "server"
   | "http";
 
@@ -51,10 +53,16 @@ export class ApiError extends Error {
   static fromResponse(status: number, body: unknown): ApiError {
     const detail = (body as { detail?: unknown } | null | undefined)?.detail;
     const fieldErrors = Array.isArray(detail) ? toFieldErrors(detail) : [];
-    return new ApiError(kindForStatus(status), {
+    const kind = kindForStatus(status);
+    return new ApiError(kind, {
       status,
+      // A 402's detail is a code ("subscription_required"), not a message.
       detail:
-        typeof detail === "string" ? detail : (fieldErrors[0]?.message ?? null),
+        kind === "subscriptionRequired"
+          ? null
+          : typeof detail === "string"
+            ? detail
+            : (fieldErrors[0]?.message ?? null),
       fieldErrors,
     });
   }
@@ -95,6 +103,7 @@ const defaultMessages: Record<ApiErrorKind, string> = {
   validation: "Check the details and try again.",
   rateLimited: "Too many attempts. Wait a minute and try again.",
   upgradeRequired: "Update MoniMata to keep using it.",
+  subscriptionRequired: "Your MoniMata subscription has ended.",
   server: "Something went wrong on our side. Try again in a moment.",
   http: "Something went wrong. Try again.",
 };
@@ -105,6 +114,7 @@ function kindForStatus(status: number): ApiErrorKind {
   if (status === 403) return "forbidden";
   if (status === 404) return "notFound";
   if (status === 409) return "conflict";
+  if (status === 402) return "subscriptionRequired";
   if (status === 426) return "upgradeRequired";
   if (status === 429) return "rateLimited";
   if (status >= 500) return "server";

@@ -112,6 +112,23 @@ const light = {
       haze: "rgba(202, 232, 180, 0.8)",
       shadow: "rgba(13, 38, 13, 0.13)",
     },
+    /** The paywall's trial timeline (Figma 74:19163). */
+    paywall: {
+      track: p.green100,
+      trackBorder: p.green200,
+      icon: p.green700,
+      /** The tail fading down under the track. */
+      tail: ["rgba(168, 224, 99, 0.9)", "rgba(255, 255, 255, 0)"],
+    },
+    /** "Your plan is ready" (Figma 74:19496): glow, rings and confetti. */
+    ready: {
+      glow: p.green200,
+      ring: p.green200,
+      confetti: [p.green500, p.green300, p.amber700, p.green700],
+      pillShadow: "rgba(13, 38, 13, 0.08)",
+      check: p.green300,
+      onCheck: p.green900,
+    },
   },
 } as const;
 
@@ -223,6 +240,20 @@ const dark: ColorTokens = {
       ringInner: ["rgba(168, 224, 99, 0.05)", "rgba(168, 224, 99, 0.14)"],
       haze: "rgba(168, 224, 99, 0.16)",
       shadow: "rgba(0, 0, 0, 0.4)",
+    },
+    paywall: {
+      track: "rgba(168, 224, 99, 0.1)",
+      trackBorder: "rgba(168, 224, 99, 0.24)",
+      icon: p.green300,
+      tail: ["rgba(168, 224, 99, 0.5)", "rgba(16, 16, 17, 0)"],
+    },
+    ready: {
+      glow: "rgba(168, 224, 99, 0.22)",
+      ring: "rgba(168, 224, 99, 0.3)",
+      confetti: [p.green500, p.green300, p.amber500, p.green400],
+      pillShadow: "rgba(0, 0, 0, 0.4)",
+      check: p.green300,
+      onCheck: p.green900,
     },
   },
 };

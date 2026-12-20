@@ -12,6 +12,8 @@ import { Button, layout, sizes, space, Text, useTheme } from "@/ui";
 
 import { Rise } from "../stage/enter";
 
+import { PROGRESS_HEADER_BOTTOM } from "./ProgressHeader";
+
 /** Figma: titles start 62 pt under the status bar. */
 export const QUESTION_TOP = 62;
 
@@ -27,6 +29,7 @@ export function QuestionPage({
   subtitle,
   action,
   secondary,
+  note,
   inlineAction = false,
   children,
 }: {
@@ -35,6 +38,8 @@ export function QuestionPage({
   action: QuestionAction;
   /** Under the action (the preview's "Edit options"). */
   secondary?: ReactNode;
+  /** Above the title: "Signed in as" just after a sign-in (Q66). */
+  note?: ReactNode;
   /**
    * The action right under the answers instead of at the bottom: for a
    * page that opens the keyboard, which would cover it.
@@ -63,16 +68,20 @@ export function QuestionPage({
         keyboardDismissMode="interactive"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
+        // Starts under the back button and progress bar, so what scrolls up
+        // (at large text sizes) goes out of sight instead of under them.
+        style={{ marginTop: insets.top + PROGRESS_HEADER_BOTTOM }}
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: insets.top + QUESTION_TOP,
+            paddingTop: QUESTION_TOP - PROGRESS_HEADER_BOTTOM,
             paddingBottom: inlineAction
               ? bottom
               : bottom + actionHeight + space[3],
           },
         ]}
       >
+        {note ? <View style={styles.note}>{note}</View> : null}
         <Rise index={0}>
           <Text variant="title3" accessibilityRole="header">
             {title}
@@ -126,6 +135,7 @@ export function BottomActions({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  note: { marginBottom: space[3] },
   content: { flexGrow: 1, paddingHorizontal: layout.screenPadding },
   subtitle: { marginTop: space[1] },
   answers: { marginTop: space[8], gap: space[3], marginBottom: space[6] },

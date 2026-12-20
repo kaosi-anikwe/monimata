@@ -14,7 +14,7 @@ Update this list as each step lands.
 2. [x] Figma audit: tag every component as native control, native navigation, or branded custom
 3. [x] Shell: tag `mobile-v1-archive`, delete legacy code, upgrade the Expo SDK in place, development build running on Android (iOS device build waits on Apple account recovery; the iOS simulator build compiles)
 4. [x] Tokens, theme, `Text` / `Icon` / `Switch`, lint boundaries and the `/dev/ui-gallery` screen
-   - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, SheetScaffold)
+   - [x] 4b. Foundation components from `docs/figma-audit.md`: primitives (Button, TextField, Chip, SegmentedPill, Amount, progress, Avatar, Card and others) and patterns (ListGroup / ListRow, ChipGroup, EmptyState, Sheet on `@expo/ui` BottomSheet)
 5. [x] Data layer: API client, auth store, encrypted cache, query keys, `/dev/data` screen
 6. [x] API foundations: Plan entity and membership (ADR 0005), activity double-count fix, sync removal
    - [x] 6a. Remove `/sync`; recurring transactions come from a daily job and the recurring-rule routes
@@ -24,7 +24,7 @@ Update this list as each step lands.
    - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
-   - [ ] 7d. Paywall and plan currency
+   - [x] 7d. Paywall and plan currency (on Android; the Samsung, iOS and real store products are still to check)
 
 ## Legacy code
 
@@ -65,7 +65,8 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 - **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
-- **Access:** screens ask a single access hook whether a feature is available. It allows everything until subscriptions are built.
+- **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id); access counts once the hub has confirmed them, never from the store's word alone.
+- **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`.
 - **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone.
 
 ## API changes

@@ -112,7 +112,7 @@ class TargetBehavior(StrEnum):
 class CategoryTargetUpsert(BaseModel):
     frequency: TargetFrequency
     behavior: TargetBehavior = TargetBehavior.set_aside
-    target_amount: int  # kobo, must be > 0
+    target_amount: int  # minor units, must be > 0
     day_of_week: int | None = None  # 0=Mon … 6=Sun; weekly only
     day_of_month: int | None = None  # 1-31; 0=last day; monthly only
     target_date: date | None = None  # yearly / custom due date

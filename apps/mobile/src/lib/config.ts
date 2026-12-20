@@ -39,6 +39,21 @@ export const googleClientIds = {
     "996924486177-4b1g4hbbu8vuh3qp5ffjokvvfq5dfa2o.apps.googleusercontent.com",
 };
 
+/**
+ * RevenueCat's public SDK key. Development builds use the Test Store key
+ * (purchases without either store); RevenueCat refuses it in release builds,
+ * which use each platform's own key. Undefined: purchases are unavailable.
+ */
+export const revenueCatApiKey: string | undefined =
+  (__DEV__ ? process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY : undefined) ??
+  (Platform.OS === "ios"
+    ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
+    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY) ??
+  undefined;
+
+/** The RevenueCat entitlement that unlocks MoniMata. */
+export const ENTITLEMENT = "monimata_subscription";
+
 /** The legal pages sign-up agrees to (the same as the v1 app's). */
 export const legalUrls = {
   terms: "https://monimata.ng/terms-of-service",
