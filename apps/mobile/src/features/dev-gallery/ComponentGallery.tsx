@@ -23,12 +23,15 @@ import {
   Card,
   Chip,
   ChipGroup,
+  Emoji,
   EmptyState,
+  FundingBar,
   Icon,
   IconButton,
   IconTile,
   ListGroup,
   ListRow,
+  Menu,
   OptionRow,
   ProgressBar,
   ProgressRing,
@@ -36,6 +39,7 @@ import {
   SegmentedPill,
   SelectField,
   Sheet,
+  sizes,
   space,
   Text,
   TextField,
@@ -92,6 +96,20 @@ export function ComponentGallery({
             icon={DotsVertical}
             accessibilityLabel="More, disabled"
             disabled
+          />
+          <Menu
+            accessibilityLabel="Menu"
+            sections={[
+              { items: [{ id: "edit", title: "Edit plan" }] },
+              {
+                items: [
+                  { id: "rings", title: "Rings", checked: true },
+                  { id: "bars", title: "Bars", checked: false },
+                ],
+              },
+              { items: [{ id: "delete", title: "Delete", destructive: true }] },
+            ]}
+            onSelect={() => {}}
           />
         </View>
       </Section>
@@ -270,26 +288,48 @@ function Progress() {
         accessibilityLabel="Groceries spent"
       />
       <TargetCard />
+      <FundingBar
+        spent={30}
+        available={15}
+        size="thin"
+        accessibilityLabel="Water, some spent"
+      />
+      <FundingBar
+        spent={0}
+        available={20}
+        needed={15}
+        tone="warning"
+        size="thin"
+        accessibilityLabel="Electricity, underfunded"
+      />
+      <FundingBar
+        spent={10}
+        available={0}
+        overspent={4}
+        tone="danger"
+        size="thin"
+        accessibilityLabel="Internet, overspent"
+      />
       <View style={styles.wrap}>
         <ProgressRing value={1} accessibilityLabel="Rent, funded">
-          <Text variant="body">🏠</Text>
+          <Emoji emoji="🏠" box={sizes.ring.size} />
         </ProgressRing>
         <ProgressRing
           value={at(0.07)}
           tone="warning"
           accessibilityLabel="Food, underfunded"
         >
-          <Text variant="body">🍲</Text>
+          <Emoji emoji="🍲" box={sizes.ring.size} />
         </ProgressRing>
         <ProgressRing
           value={at(0.42)}
           tone="danger"
           accessibilityLabel="Transport, overspent"
         >
-          <Text variant="body">🚗</Text>
+          <Emoji emoji="🚗" box={sizes.ring.size} />
         </ProgressRing>
         <ProgressRing value={0} accessibilityLabel="Gym, not assigned yet">
-          <Text variant="body">🏋️</Text>
+          <Emoji emoji="🏋️" box={sizes.ring.size} />
         </ProgressRing>
         <ProgressRing
           value={level}

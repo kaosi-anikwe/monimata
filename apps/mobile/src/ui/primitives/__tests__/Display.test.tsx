@@ -6,6 +6,8 @@ import { colorSchemes } from "../../tokens";
 import { Avatar, initials } from "../Avatar";
 import { Badge } from "../Badge";
 import { Card } from "../Card";
+import { Emoji } from "../Emoji";
+import { FundingBar } from "../FundingBar";
 import { IconTile } from "../IconTile";
 import { ProgressBar } from "../ProgressBar";
 import { ProgressRing } from "../ProgressRing";
@@ -39,6 +41,49 @@ test("progress ring wraps its centre content", async () => {
     screen.getByRole("progressbar", { name: "Rent, half funded" }),
   ).toHaveAccessibilityValue({ now: 50 });
   expect(screen.getByText("🏠")).toBeTruthy();
+});
+
+test("an emoji fills its box, keeps its size and stays out of the way of screen readers", async () => {
+  await render(<Emoji emoji="🏠" box={36} />);
+  const emoji = screen.getByText("🏠");
+  expect(emoji).toHaveStyle({
+    width: 36,
+    height: 36,
+    lineHeight: 36,
+    fontSize: 16,
+  });
+  expect(emoji.props.allowFontScaling).toBe(false);
+  expect(emoji.props.importantForAccessibility).toBe("no");
+});
+
+test("funding bar announces how much of the month is funded", async () => {
+  await render(
+    <>
+      <FundingBar
+        spent={30}
+        available={20}
+        needed={50}
+        accessibilityLabel="Electricity"
+      />
+      <FundingBar
+        spent={10}
+        available={0}
+        overspent={4}
+        tone="danger"
+        accessibilityLabel="Internet"
+      />
+      <FundingBar spent={0} available={0} accessibilityLabel="Unassigned" />
+    </>,
+  );
+  expect(
+    screen.getByRole("progressbar", { name: "Electricity" }),
+  ).toHaveAccessibilityValue({ now: 50 });
+  expect(
+    screen.getByRole("progressbar", { name: "Internet" }),
+  ).toHaveAccessibilityValue({ now: 71 });
+  expect(
+    screen.getByRole("progressbar", { name: "Unassigned" }),
+  ).toHaveAccessibilityValue({ now: 0 });
 });
 
 test("avatar falls back to initials", async () => {

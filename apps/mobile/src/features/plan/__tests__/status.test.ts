@@ -1,0 +1,94 @@
+import type { BudgetCategory } from "@monimata/shared-types";
+
+import { categoryLook } from "../status";
+
+function category(figures: Partial<BudgetCategory>): BudgetCategory {
+  const base = {
+    id: "c",
+    name: "Groceries",
+    emoji: "🛒",
+    sort_order: 0,
+    is_hidden: false,
+    carried_over: 0,
+    assigned: 0,
+    activity: 0,
+    required_this_month: null,
+    target_amount: null,
+    target_frequency: null,
+    target_behavior: null,
+    target_date: null,
+    ...figures,
+  };
+  const available =
+    figures.available ?? base.carried_over + base.assigned + base.activity;
+  // The API's parts for a category without a target.
+  const funded = Math.max(0, base.carried_over + base.assigned);
+  const spent = Math.min(Math.max(0, -base.activity), funded);
+  return {
+    ...base,
+    available,
+    progress: figures.progress ?? {
+      spent,
+      available: funded - spent,
+      needed: 0,
+      overspent: Math.max(0, -available),
+    },
+  };
+}
+
+test("overspent wins over everything else", () => {
+  const look = categoryLook(
+    category({
+      assigned: 10_000,
+      activity: -14_000,
+      required_this_month: 5_000,
+    }),
+  );
+  expect(look.state).toEqual({ kind: "overspent", amount: 4_000 });
+  expect(look.tone).toBe("danger");
+});
+
+test("a target that still needs money says how much", () => {
+  const look = categoryLook(
+    category({
+      assigned: 30_000,
+      required_this_month: 10_000,
+      progress: { spent: 0, available: 30_000, needed: 10_000, overspent: 0 },
+    }),
+  );
+  expect(look.state).toEqual({ kind: "underfunded", amount: 10_000 });
+  expect(look.ring).toBe(0.75);
+  expect(look.tone).toBe("warning");
+});
+
+test("a met target is funded", () => {
+  const look = categoryLook(
+    category({ assigned: 40_000, required_this_month: 0 }),
+  );
+  expect(look.state).toEqual({ kind: "funded" });
+  expect(look.ring).toBe(1);
+});
+
+test("without a target: unassigned, ready, then spent", () => {
+  expect(categoryLook(category({})).state).toEqual({ kind: "unassigned" });
+  expect(categoryLook(category({ assigned: 45_000 })).state).toEqual({
+    kind: "ready",
+  });
+  const spent = categoryLook(category({ assigned: 45_000, activity: -30_000 }));
+  expect(spent.state).toEqual({ kind: "spent", amount: 30_000 });
+  expect(spent.ring).toBeCloseTo(2 / 3);
+});
+
+test("fully spent without a target fills the ring", () => {
+  const look = categoryLook(category({ assigned: 45_000, activity: -45_000 }));
+  expect(look.ring).toBe(1);
+});
+
+test("the ring and the bar draw the API's parts", () => {
+  const progress = { spent: 5_000, available: 15_000, needed: 0, overspent: 0 };
+  const look = categoryLook(
+    category({ assigned: 20_000, activity: -5_000, progress }),
+  );
+  expect(look.progress).toBe(progress);
+  expect(look.ring).toBe(0.25);
+});

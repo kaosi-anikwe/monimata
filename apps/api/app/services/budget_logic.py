@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import logging
 from calendar import monthrange
+from dataclasses import dataclass
 from datetime import date
 from math import ceil
 from typing import TYPE_CHECKING
@@ -133,6 +134,49 @@ def required_this_month(
         return round_up(ceil(total_needed / max(1, months_left)), currency)
 
     return None
+
+
+@dataclass(frozen=True)
+class Progress:
+    """
+    A category's month split into the parts its progress bar and ring draw,
+    in minor units, none below zero:
+
+    - ``spent``: spending covered by the month's funding,
+    - ``available``: funding not yet spent,
+    - ``needed``: what the target still needs this month,
+    - ``overspent``: how far Available is below zero.
+
+    The funding is what the target's behaviour counts: assigned for
+    set_aside, carried over + assigned for refill, Available for balance (so
+    its spending has already come out). Without a target, or when this
+    month's need is undefined, it is carried over + assigned.
+    """
+
+    spent: int
+    available: int
+    needed: int
+    overspent: int
+
+
+def category_progress(target, bm: CategoryMonth, required: int | None) -> Progress:
+    spending = max(0, -bm.activity)
+    has_target = target is not None and required is not None
+    behavior = target.behavior if has_target else None
+    if behavior == "set_aside":
+        funded = bm.assigned
+    elif behavior == "balance":
+        funded = bm.available
+    else:  # refill, or no target
+        funded = bm.carried_over + bm.assigned
+    funded = max(0, funded)
+    spent = 0 if behavior == "balance" else min(spending, funded)
+    return Progress(
+        spent=spent,
+        available=funded - spent,
+        needed=max(0, required or 0) if has_target else 0,
+        overspent=max(0, -bm.available),
+    )
 
 
 # ── Default category seeding ──────────────────────────────────────────────────

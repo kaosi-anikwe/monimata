@@ -13,6 +13,14 @@ jest.mock("react-native-reanimated", () => {
     createAnimatedComponent: (c) => c,
   };
   const toValue = (v) => v;
+  // Layout animations: builders whose chained settings are ignored.
+  const layoutAnimation = () => {
+    const builder = new Proxy(
+      {},
+      { get: (_target, key) => (key === "build" ? () => ({}) : () => builder) },
+    );
+    return builder;
+  };
   const sharedValue = (initial) => {
     const sv = { value: initial };
     sv.get = () => sv.value;
@@ -47,6 +55,9 @@ jest.mock("react-native-reanimated", () => {
     Easing: { bezier: () => (t) => t, linear: (t) => t },
     cubicBezier: () => "ease-out",
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
+    FadeIn: layoutAnimation(),
+    FadeOut: layoutAnimation(),
+    LinearTransition: layoutAnimation(),
   };
 });
 
@@ -174,11 +185,51 @@ jest.mock("react-native-purchases", () =>
 // @expo/ui is used as it is.
 jest.mock("@expo/ui", () => {
   const actual = jest.requireActual("@expo/ui");
-  const { createElement, Fragment } = require("react");
+  const { createElement } = require("react");
+  const { View } = require("react-native");
   return {
     ...actual,
-    BottomSheet: ({ isPresented, children }) =>
-      isPresented ? createElement(Fragment, null, children) : null,
+    BottomSheet: ({ isPresented, children, testID }) =>
+      isPresented ? createElement(View, { testID }, children) : null,
     RNHostView: ({ children }) => children,
+  };
+});
+
+// The native menu can't open under Jest: the stand-in shows the trigger and
+// every action as a pressable row, so tests can pick one.
+jest.mock("@expo/ui/community/menu", () => {
+  const { createElement, Fragment } = require("react");
+  const { Pressable, Text, View } = require("react-native");
+  const leaves = (actions) =>
+    actions.flatMap((action) =>
+      action.subactions ? leaves(action.subactions) : [action],
+    );
+  return {
+    MenuView: ({ actions, onPressAction, children, testID }) =>
+      createElement(
+        View,
+        { testID },
+        children,
+        createElement(
+          Fragment,
+          null,
+          ...leaves(actions).map((action) =>
+            createElement(
+              Pressable,
+              {
+                key: action.id ?? action.title,
+                accessibilityRole: "menuitem",
+                accessibilityLabel: action.title,
+                accessibilityState: { checked: action.state === "on" },
+                onPress: () =>
+                  onPressAction?.({
+                    nativeEvent: { event: action.id ?? action.title },
+                  }),
+              },
+              createElement(Text, null, action.title),
+            ),
+          ),
+        ),
+      ),
   };
 });

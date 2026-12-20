@@ -1,0 +1,77 @@
+/**
+ * What a category row says about its month: the status line, and the ring
+ * or bar. Every figure comes from the API
+ * (ADR 0002); this only decides how to show them.
+ */
+import type { BudgetCategory } from "@monimata/shared-types";
+
+import type { ProgressTone } from "@/ui";
+
+export type CategoryState =
+  /** Available is below zero. */
+  | { kind: "overspent"; amount: number }
+  /** A target still needs money this month. */
+  | { kind: "underfunded"; amount: number }
+  /** A target has all it needs this month. */
+  | { kind: "funded" }
+  /** No target, nothing assigned, carried over or spent. */
+  | { kind: "unassigned" }
+  /** No target; money was given and some of it spent. */
+  | { kind: "spent"; amount: number }
+  /** No target; money is there and none of it spent. */
+  | { kind: "ready" };
+
+export type CategoryLook = {
+  state: CategoryState;
+  /** How full the ring is, 0 to 1. */
+  ring: number;
+  /** The ring's and the bar's colour. */
+  tone: ProgressTone;
+  /** What the bar draws, from the API. */
+  progress: BudgetCategory["progress"];
+};
+
+export function categoryLook(category: BudgetCategory): CategoryLook {
+  const { available, activity, progress } = category;
+  const spending = Math.max(0, -activity);
+  const funded = progress.spent + progress.available;
+  // Without a target, or one whose need this month can't be worked out.
+  const hasTarget = category.required_this_month != null;
+  const required = category.required_this_month ?? 0;
+
+  if (available < 0) {
+    return {
+      state: { kind: "overspent", amount: -available },
+      ring: 1,
+      tone: "danger",
+      progress,
+    };
+  }
+  if (hasTarget) {
+    if (required > 0) {
+      return {
+        state: { kind: "underfunded", amount: required },
+        ring: funded / (funded + progress.needed),
+        tone: "warning",
+        progress,
+      };
+    }
+    return { state: { kind: "funded" }, ring: 1, tone: "positive", progress };
+  }
+  if (funded === 0 && spending === 0) {
+    return {
+      state: { kind: "unassigned" },
+      ring: 0,
+      tone: "positive",
+      progress,
+    };
+  }
+  // Without a target, the ring shows how much of the month's money is spent.
+  return {
+    state:
+      spending > 0 ? { kind: "spent", amount: spending } : { kind: "ready" },
+    ring: funded > 0 ? progress.spent / funded : 1,
+    tone: "positive",
+    progress,
+  };
+}

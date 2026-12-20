@@ -4,6 +4,7 @@ import {
   spokenMoney,
   type FormatMoneyOptions,
 } from "@/lib/money/format";
+import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 import { Text, type TextProps, type TextTone } from "./Text";
 
@@ -18,7 +19,10 @@ export type AmountProps = Omit<TextProps, "children" | "tone"> &
      * leaves outflows primary; pass `danger` / `warning` for overspent states.
      */
     tone?: TextTone | "signed";
-    /** Replaces the digits with dots (Ready to Assign show/hide). */
+    /**
+     * Replaces the digits with dots. Defaults to the app-wide hide-amounts
+     * setting (`@/lib/preferences/amounts`, the eye on the Plan).
+     */
     hidden?: boolean;
   };
 
@@ -29,11 +33,13 @@ export function Amount({
   decimals,
   sign,
   tone = "primary",
-  hidden = false,
+  hidden: hiddenProp,
   variant = "bodyStrong",
   style,
   ...props
 }: AmountProps) {
+  const hiddenEverywhere = useAmountsHidden((state) => state.hidden);
+  const hidden = hiddenProp ?? hiddenEverywhere;
   const resolvedTone: TextTone =
     tone === "signed" ? (amount > 0 ? "positive" : "primary") : tone;
   return (

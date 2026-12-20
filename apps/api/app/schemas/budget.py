@@ -31,6 +31,17 @@ class AutoAssignStrategy(StrEnum):
     avg_spent = "avg_spent"
 
 
+class CategoryProgress(BaseModel):
+    """The parts a category's progress bar and ring draw, in minor units:
+    spending covered by this month's funding, funding not yet spent, what the
+    target still needs, and how far Available is below zero."""
+
+    spent: int
+    available: int
+    needed: int
+    overspent: int
+
+
 class BudgetCategoryResponse(BaseModel):
     id: UUID
     name: str
@@ -42,6 +53,7 @@ class BudgetCategoryResponse(BaseModel):
     activity: int  # minor units: negative for net spending
     available: int  # minor units: carried_over + assigned + activity
     required_this_month: int | None  # minor units — None when no target set
+    progress: CategoryProgress
     target_amount: int | None  # minor units — None when no target set
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
     target_behavior: str | None  # "set_aside" | "refill" | "balance" | None
@@ -53,6 +65,7 @@ class BudgetGroupResponse(BaseModel):
     name: str
     sort_order: int
     is_hidden: bool
+    available: int  # minor units: the Available of its categories that aren't hidden
     categories: list[BudgetCategoryResponse]
 
 

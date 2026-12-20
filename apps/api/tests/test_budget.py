@@ -54,6 +54,26 @@ class TestGetBudget:
         assert cats[0]["assigned"] == 50000
         assert cats[0]["activity"] == -20000
         assert cats[0]["available"] == 30000
+        assert cats[0]["progress"] == {
+            "spent": 20000,
+            "available": 30000,
+            "needed": 0,
+            "overspent": 0,
+        }
+        assert data["groups"][0]["available"] == 30000
+
+    def test_group_available_leaves_out_hidden_categories(self, client: TestClient, db: Session):
+        make_user(db)
+        gid = make_group(db, name="Wants")
+        shown = make_category(db, gid, name="Fun")
+        hidden = make_category(db, gid, name="Old hobby")
+        make_budget_month(db, TEST_PLAN_ID, shown, "2026-05", assigned=40000)
+        make_budget_month(db, TEST_PLAN_ID, hidden, "2026-05", assigned=15000)
+        client.patch(f"{PLAN_URL}/categories/{hidden}", json={"is_hidden": True})
+
+        group = client.get(f"{PLAN_URL}/budget?month=2026-05").json()["groups"][0]
+        assert [c["is_hidden"] for c in group["categories"]] == [False, True]
+        assert group["available"] == 40000
 
 
 class TestSetAssignment:

@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import math
 import uuid
+from dataclasses import asdict
 from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -45,6 +46,7 @@ from app.schemas.budget import (
     BudgetCategoryResponse,
     BudgetGroupResponse,
     BudgetResponse,
+    CategoryProgress,
     MoveMoneyRequest,
     TBBResponse,
     UnderfundedCategoryResponse,
@@ -55,7 +57,7 @@ from app.services.budget_engine import (
     assignment_row,
     parse_month,
 )
-from app.services.budget_logic import required_this_month
+from app.services.budget_logic import category_progress, required_this_month
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,6 +90,7 @@ def _category_response(
     today: date,
     currency: str,
 ) -> BudgetCategoryResponse:
+    required = required_this_month(target, cm, today, currency)
     return BudgetCategoryResponse(
         id=uuid.UUID(cat.id),
         name=cat.name,
@@ -98,7 +101,8 @@ def _category_response(
         assigned=cm.assigned,
         activity=cm.activity,
         available=cm.available,
-        required_this_month=required_this_month(target, cm, today, currency),
+        required_this_month=required,
+        progress=CategoryProgress(**asdict(category_progress(target, cm, required))),
         target_amount=target.target_amount if target else None,
         target_frequency=target.frequency if target else None,
         target_behavior=target.behavior if target else None,
@@ -147,25 +151,27 @@ def get_budget(
     for cat in cats:
         cats_by_group.setdefault(str(cat.group_id), []).append(cat)
 
-    group_responses = [
-        BudgetGroupResponse(
+    def group_response(group: CategoryGroup) -> BudgetGroupResponse:
+        categories = [
+            _category_response(
+                cat,
+                ledger.category(str(cat.id), m),
+                targets.get(str(cat.id)),
+                today,
+                plan.currency,
+            )
+            for cat in cats_by_group.get(str(group.id), [])
+        ]
+        return BudgetGroupResponse(
             id=uuid.UUID(group.id),
             name=group.name,
             sort_order=group.sort_order,
             is_hidden=group.is_hidden,
-            categories=[
-                _category_response(
-                    cat,
-                    ledger.category(str(cat.id), m),
-                    targets.get(str(cat.id)),
-                    today,
-                    plan.currency,
-                )
-                for cat in cats_by_group.get(str(group.id), [])
-            ],
+            available=sum(c.available for c in categories if not c.is_hidden),
+            categories=categories,
         )
-        for group in groups
-    ]
+
+    group_responses = [group_response(group) for group in groups]
 
     return BudgetResponse(month=month, tbb=ledger.ready_to_assign(m), groups=group_responses)
 

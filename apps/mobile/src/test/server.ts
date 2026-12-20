@@ -35,6 +35,7 @@ export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
         name: "Bills",
         sort_order: 0,
         is_hidden: false,
+        available: 0,
         categories: [
           {
             id: "category-rent",
@@ -47,6 +48,7 @@ export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
             activity: -500_000,
             available: 0,
             required_this_month: null,
+            progress: { spent: 500_000, available: 0, needed: 0, overspent: 0 },
             target_amount: null,
             target_frequency: null,
             target_behavior: null,

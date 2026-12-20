@@ -10,6 +10,7 @@ import { ChipGroup } from "../ChipGroup";
 import { EmptyState } from "../EmptyState";
 import { ListGroup } from "../ListGroup";
 import { ListRow } from "../ListRow";
+import { Menu } from "../Menu";
 import { Sheet } from "../Sheet";
 
 const options = [
@@ -142,4 +143,24 @@ test("a sheet shows its title, body and footer only while presented", async () =
     screen.getByRole("button", { name: "Cover ₦4,200.00" }),
   );
   expect(onDismiss).toHaveBeenCalled();
+});
+
+test("menu: a labelled trigger, and the picked item's id", async () => {
+  const onSelect = jest.fn();
+  await render(
+    <Menu
+      accessibilityLabel="Plan options"
+      sections={[
+        { items: [{ id: "bars", title: "Show as bars" }] },
+        { items: [{ id: "rings", title: "Rings", checked: true }] },
+      ]}
+      onSelect={onSelect}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Plan options" })).toBeTruthy();
+  expect(
+    screen.getByRole("menuitem", { name: "Rings" }).props.accessibilityState,
+  ).toMatchObject({ checked: true });
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Show as bars" }));
+  expect(onSelect).toHaveBeenCalledWith("bars");
 });
