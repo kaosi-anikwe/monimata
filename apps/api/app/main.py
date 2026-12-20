@@ -17,7 +17,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from rich.console import Console
@@ -25,6 +25,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
 from app.core.config import settings
+from app.core.deps import require_access
 from app.core.limiter import limiter
 from app.core.logging_config import configure_logging
 from app.core.min_version import MinAppVersionMiddleware
@@ -154,17 +155,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Per user, or open
-app.include_router(plans.router, prefix="/plans", tags=["plans"])
+# Open: the questionnaire's starter plan (before sign-up) and bank alerts,
+# which arrive from the bank whether or not the user is subscribed.
 app.include_router(plans.templates_router, prefix="/plan-templates", tags=["plans"])
+# Supported banks is open; the Gmail filter guards itself.
 app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
-app.include_router(nudges.router, prefix="/nudges", tags=["nudges"])
-app.include_router(content.router, prefix="/content", tags=["content"])
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
-app.include_router(ai.router, prefix="/ai/credentials", tags=["ai"])
-app.include_router(ai.usage_router, prefix="/ai", tags=["ai"])
 
-# Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan.
+# Per user: needs access. The plans router guards its own routes.
+ACCESS = [Depends(require_access)]
+app.include_router(plans.router, prefix="/plans", tags=["plans"])
+app.include_router(nudges.router, prefix="/nudges", tags=["nudges"], dependencies=ACCESS)
+app.include_router(content.router, prefix="/content", tags=["content"], dependencies=ACCESS)
+app.include_router(ai.router, prefix="/ai/credentials", tags=["ai"], dependencies=ACCESS)
+app.include_router(ai.usage_router, prefix="/ai", tags=["ai"], dependencies=ACCESS)
+
+# Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan,
+# which also checks the plan's owner has access.
 PLAN = "/plans/{plan_id}"
 app.include_router(accounts.router, prefix=f"{PLAN}/accounts", tags=["accounts"])
 app.include_router(transactions.router, prefix=f"{PLAN}/transactions", tags=["transactions"])

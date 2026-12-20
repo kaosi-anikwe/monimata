@@ -36,7 +36,7 @@ from it and from transactions, so no stored figure can drift (ADR 0002):
 
 Months are calendar months in Lagos time (``app/core/clock.py``).
 
-All amounts are integer kobo.
+All amounts are integer minor units.
 """
 
 from __future__ import annotations

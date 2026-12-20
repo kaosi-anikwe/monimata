@@ -67,11 +67,12 @@ class DSLNudgeContext(BaseModel):
     transaction_id: str = Field(description="Triggering transaction UUID")
     category_id: str | None = Field(None, description="Budget category UUID")
     category_name: str | None = Field(None, description="Human-readable category name")
-    amount_kobo: int = Field(description="Transaction amount in kobo (negative for debits)")
+    amount: int = Field(description="Transaction amount in milliunits (negative for debits)")
+    currency: str = Field("NGN", description="The plan's currency (ISO 4217)")
     match_count: int = Field(0, description="Historical txs matching the rule's count_where")
     spend_pct: float | None = Field(None, description="Budget usage ratio 0.0–1.0+")
-    budget_amount_kobo: int | None = Field(None, description="Total assigned for the month")
-    budget_remaining_kobo: int | None = Field(None, description="Budget remaining")
+    budget_amount: int | None = Field(None, description="Total assigned for the month")
+    budget_remaining: int | None = Field(None, description="Budget remaining")
 
 
 class OperationalNudgeContext(BaseModel):
@@ -82,8 +83,8 @@ class OperationalNudgeContext(BaseModel):
     bank_name: str | None = Field(None, description="Display name of the bank")
     # Optional fields present on specific trigger types
     transaction_id: str | None = Field(None, description="Related transaction UUID")
-    amount_kobo: int | None = Field(None, description="Amount in kobo")
-    amount_naira: str | None = Field(None, description="Formatted naira string")
+    amount: int | None = Field(None, description="Amount in milliunits (naira: from a bank)")
+    amount_display: str | None = Field(None, description="The amount, formatted")
     direction: str | None = Field(None, description="'credit' or 'debit'")
     imported: int | None = Field(None, description="Number of imported transactions")
     updated: int | None = Field(None, description="Number of updated transactions")

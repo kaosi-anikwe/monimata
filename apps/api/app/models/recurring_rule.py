@@ -58,7 +58,7 @@ class RecurringRule(Base):
     instance:
       {
         "account_id": "<uuid>",
-        "amount":     <kobo>,          # negative=debit, positive=credit
+        "amount":     <minor units>,          # negative=debit, positive=credit
         "narration":  "<string>",
         "type":       "debit"|"credit",
         "category_id": "<uuid>"|null,

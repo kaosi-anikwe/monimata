@@ -27,12 +27,12 @@ class AddManualAccountRequest(BaseModel):
     alias: str  # user-defined display name
     account_type: str = "SAVINGS"  # "SAVINGS" | "CURRENT"
     currency: str = "NGN"
-    # Optional opening balance in kobo; defaults to 0
+    # Optional opening balance in minor units; defaults to 0
     balance: int = 0
 
 
 class UpdateManualBalanceRequest(BaseModel):
-    balance: int = Field(ge=0, description="New balance in kobo")
+    balance: int = Field(ge=0, description="New balance in minor units")
     note: str | None = None
 
 
@@ -45,12 +45,12 @@ class UpdateExcludeFromNetWorthRequest(BaseModel):
 
 
 class ReconcileRequest(BaseModel):
-    true_actual_balance: int = Field(description="Verified real-world balance in kobo")
+    true_actual_balance: int = Field(description="Verified real-world balance in minor units")
 
 
 class ReconcileResponse(BaseModel):
-    delta: int  # kobo — positive = injected into TBB, negative = removed
-    new_balance: int  # kobo — verified balance after reconciliation
+    delta: int  # minor units — positive = injected into TBB, negative = removed
+    new_balance: int  # minor units — verified balance after reconciliation
     transaction_id: str | None = None  # None when delta == 0
 
 
@@ -69,7 +69,7 @@ class BankAccountResponse(BaseModel):
     account_number: str | None = None
     account_type: str
     currency: str
-    balance: int  # kobo
+    balance: int  # minor units
     balance_as_of: datetime | None = None
     last_synced_at: datetime | None = None
     is_active: bool

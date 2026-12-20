@@ -19,24 +19,49 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.core.currencies import DEFAULT_CURRENCY, is_supported
 from app.models.plan import PlanRole
 from app.services.plan_templates import Debt, Fun, Goal, HeardFrom, Household, Transport
 
 PLAN_NAME_MAX = 60
 
 
-class PlanNameRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=PLAN_NAME_MAX)
+def _currency(v: str) -> str:
+    v = v.strip().upper()
+    if not is_supported(v):
+        raise ValueError(f"{v} isn't a currency a plan can use")
+    return v
+
+
+class PlanUpdateRequest(BaseModel):
+    """Rename the plan, change its currency, or both. A new currency relabels
+    every amount; nothing is converted (Q74)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=PLAN_NAME_MAX)
+    currency: str | None = Field(default=None, description="ISO 4217 code, e.g. NGN")
 
     @field_validator("name")
     @classmethod
-    def strip(cls, v: str) -> str:
+    def strip(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
         v = v.strip()
         if not v:
             raise ValueError("name cannot be blank")
         return v
+
+    @field_validator("currency")
+    @classmethod
+    def known_currency(cls, v: str | None) -> str | None:
+        return _currency(v) if v is not None else None
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> PlanUpdateRequest:
+        if self.name is None and self.currency is None:
+            raise ValueError("give a name or a currency")
+        return self
 
 
 class PlanTemplateRequest(BaseModel):
@@ -76,11 +101,17 @@ class PlanCreateRequest(BaseModel):
     # From the questionnaire: the plan starts with the template these answers
     # build. Without it, the plan starts with the default categories.
     onboarding: OnboardingAnswersRequest | None = None
+    currency: str = Field(default=DEFAULT_CURRENCY, description="ISO 4217 code, e.g. NGN")
 
     @field_validator("name")
     @classmethod
     def strip(cls, v: str | None) -> str | None:
         return (v.strip() or None) if v is not None else None
+
+    @field_validator("currency")
+    @classmethod
+    def known_currency(cls, v: str) -> str:
+        return _currency(v)
 
 
 class PlanSummary(BaseModel):
@@ -88,6 +119,8 @@ class PlanSummary(BaseModel):
 
     id: UUID
     name: str
+    # ISO 4217; every amount in the plan is in this currency's minor units.
+    currency: str
     role: PlanRole  # the current user's role in it
     member_count: int
     created_at: datetime

@@ -37,7 +37,7 @@ The backend is a single **FastAPI** application. It owns:
 - A Celery worker pool for all async heavy work (parsing, categorising, nudge delivery)
 - A WebSocket endpoint for pushing real-time delta events to connected mobile clients
 
-All money is stored as **kobo** (`BIGINT`). ₦150.00 → `15000`. Floats never touch the ledger.
+All money is stored as integer **milliunits** (`BIGINT`), thousandths of the plan's currency (ADR 0006). ₦150.00 → `150000`. Floats never touch the ledger.
 
 ---
 
@@ -403,7 +403,7 @@ For **yearly / custom** sinking funds, the shortfall is spread evenly over the m
 
 ### Account reconciliation
 
-`POST /plans/{plan_id}/accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in kobo). The endpoint:
+`POST /plans/{plan_id}/accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in milliunits). The endpoint:
 
 1. Computes the tracked balance: `account.starting_balance + SUM(transaction.amount)`.
 2. Calculates `delta = true_actual_balance − tracked_balance`.
@@ -562,7 +562,7 @@ Two steps run on every commit:
 
 ### Money safety rules
 
-- **Never use `float` for money.** All amounts are `int` (kobo).
+- **Never use `float` for money.** All amounts are `int` milliunits (ADR 0006).
 - **Never store `available`.** Always derive it from `carried_over + assigned + activity`.
 - **Never sum all credits for TBB.** Only `category_id IS NULL` transactions feed TBB.
 - **Timestamps are stored in UTC; days and months are Lagos days and months.** A transaction at 00:30 on 1 June in Lagos belongs to June. Work out "today", "this month", a month's or day's bounds and the month a transaction falls in with `app/core/clock.py` (in SQL: `clock.local()` / `clock.sql_month()`), never with `date.today()` or UTC dates.

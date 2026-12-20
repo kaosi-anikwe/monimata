@@ -43,6 +43,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
+from app.core.money import format_money
+
 logger = logging.getLogger(__name__)
 
 # West Africa Time — UTC+1, no daylight saving.
@@ -66,8 +68,8 @@ TITLES: dict[str, str] = {
 
 MESSAGES: dict[str, list[str]] = {
     "transaction_received": [
-        "{type_verb} ₦{amount_naira} — {narration}. Balance: ₦{balance_naira}.",
-        "₦{amount_naira} {type_verb_past} your account. {narration}. Bal: ₦{balance_naira}.",
+        "{type_verb} {amount} — {narration}. Balance: {balance}.",
+        "{amount} {type_verb_past} your account. {narration}. Bal: {balance}.",
     ],
     "statement_received": [
         "Your {bank_name} statement don land. We dey process am now.",
@@ -83,14 +85,13 @@ MESSAGES: dict[str, list[str]] = {
         "{bank_name} receipt received — importing your transaction in the background.",
     ],
     "receipt_processed": [
-        "Transaction of ₦{amount_naira} {direction} recorded from your {bank_name} receipt.",
-        "Done! ₦{amount_naira} {direction} imported from your {bank_name} receipt.",
+        "Transaction of {amount} {direction} recorded from your {bank_name} receipt.",
+        "Done! {amount} {direction} imported from your {bank_name} receipt.",
     ],
     "receipt_duplicate": [
-        "That ₦{amount_naira} {bank_name} transaction is already in your records "
-        "— no need to re-upload.",
+        "That {amount} {bank_name} transaction is already in your records — no need to re-upload.",
         "This {bank_name} receipt looks like a duplicate."
-        "The ₦{amount_naira} transaction is already saved.",
+        "The {amount} transaction is already saved.",
     ],
     "statement_failed": [
         "Couldn't import your {bank_name} statement. "
@@ -142,10 +143,9 @@ PUSH_SCREEN: dict[str, str] = {
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
-def _kobo_to_naira_str(kobo: int) -> str:
-    """Format a kobo amount as a human-readable Naira string. e.g. 100000 → 1,000.00"""
-    naira = abs(kobo) / 100
-    return f"{naira:,.2f}"
+# Bank alerts and receipts come from Nigerian banks, so their amounts are naira
+# whatever the plan's currency.
+ALERT_CURRENCY = "NGN"
 
 
 def _is_quiet_hours(nudge_settings: dict) -> bool:
@@ -274,10 +274,10 @@ def create_nudge(
 def send_transaction_received_push(
     user: User,
     db: Session,
-    amount_kobo: int,
+    amount: int,
     transaction_type: str,
     narration: str,
-    balance_kobo: int | None,
+    balance: int | None,
 ) -> None:
     """
     Send an immediate push notification when a bank alert transaction arrives.
@@ -304,8 +304,8 @@ def send_transaction_received_push(
         )
         return
 
-    amount_str = _kobo_to_naira_str(abs(amount_kobo))
-    balance_str = _kobo_to_naira_str(balance_kobo) if balance_kobo is not None else "—"
+    amount_str = format_money(amount, ALERT_CURRENCY)
+    balance_str = format_money(balance, ALERT_CURRENCY) if balance is not None else "—"
     is_credit = transaction_type == "credit"
 
     tx_type = "Credit" if is_credit else "Debit"
@@ -316,9 +316,9 @@ def send_transaction_received_push(
     message = random.choice(MESSAGES["transaction_received"]).format(
         type_verb=type_verb,
         type_verb_past=type_verb_past,
-        amount_naira=amount_str,
+        amount=amount_str,
         narration=narration,
-        balance_naira=balance_str,
+        balance=balance_str,
     )
 
     expired = send_push_notification(
@@ -328,7 +328,7 @@ def send_transaction_received_push(
         data={
             "trigger_type": "transaction_received",
             "screen": "transactions",
-            "amount_kobo": abs(amount_kobo),
+            "amount": abs(amount),
         },
     )
     if expired:
@@ -337,7 +337,7 @@ def send_transaction_received_push(
     logger.debug(
         "send_transaction_received_push: sent to user=%s amount=%d type=%s",
         user.id,
-        abs(amount_kobo),
+        abs(amount),
         transaction_type,
     )
 
@@ -403,7 +403,7 @@ def send_receipt_processed_push(
     db: Session,
     user: User,
     bank_name: str,
-    amount_kobo: int,
+    amount: int,
     direction: str,
     transaction_id: str,
 ) -> None:
@@ -411,28 +411,28 @@ def send_receipt_processed_push(
 
     Parameters
     ----------
-    amount_kobo:
-        Absolute amount in kobo.
+    amount:
+        Absolute amount in milliunits.
     direction:
         ``"credit"`` or ``"debit"``.
     transaction_id:
         ID of the imported transaction.
     """
-    amount_naira = f"{abs(amount_kobo) / 100:,.2f}"
+    amount_display = format_money(amount, ALERT_CURRENCY)
     create_nudge(
         db,
         user,
         "receipt_processed",
         TITLES["receipt_processed"],
         random.choice(MESSAGES["receipt_processed"]).format(
-            bank_name=bank_name, amount_naira=amount_naira, direction=direction
+            bank_name=bank_name, amount=amount_display, direction=direction
         ),
         context={
             "nudge_type": "receipt_processed",
             "screen": PUSH_SCREEN["receipt_processed"],
             "bank_name": bank_name,
-            "amount_kobo": amount_kobo,
-            "amount_naira": amount_naira,
+            "amount": amount,
+            "amount_display": amount_display,
             "direction": direction,
             "transaction_id": transaction_id,
         },
@@ -445,25 +445,25 @@ def send_receipt_duplicate_push(
     db: Session,
     user: User,
     bank_name: str,
-    amount_kobo: int,
+    amount: int,
     transaction_id: str,
 ) -> None:
     """Fire-and-forget push: receipt was a duplicate of an existing transaction."""
-    amount_naira = f"{abs(amount_kobo) / 100:,.2f}"
+    amount_display = format_money(amount, ALERT_CURRENCY)
     create_nudge(
         db,
         user,
         "receipt_duplicate",
         TITLES["receipt_duplicate"],
         random.choice(MESSAGES["receipt_duplicate"]).format(
-            bank_name=bank_name, amount_naira=amount_naira
+            bank_name=bank_name, amount=amount_display
         ),
         context={
             "nudge_type": "receipt_duplicate",
             "screen": PUSH_SCREEN["receipt_duplicate"],
             "bank_name": bank_name,
-            "amount_kobo": amount_kobo,
-            "amount_naira": amount_naira,
+            "amount": amount,
+            "amount_display": amount_display,
             "transaction_id": transaction_id,
         },
         transaction_id=transaction_id,
@@ -546,6 +546,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     from app.core.clock import month_of
     from app.core.redis_client import load_rules_for_evt
     from app.models.category import Category
+    from app.models.plan import Plan
     from app.models.transaction import Transaction as TxModel
     from app.services.budget_engine import Ledger
     from app.services.dsl_engine import (
@@ -590,7 +591,9 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         bm = Ledger.load(db, tx.plan_id).category(tx.category_id, month_of(tx.date))
         target = cat.target  # lazy-loads via the Category → CategoryTarget relationship
 
-    context = hydrate_context(tx, cat, bm, history, target=target)
+    plan = db.get(Plan, tx.plan_id)
+    currency = plan.currency if plan is not None else ALERT_CURRENCY
+    context = hydrate_context(tx, cat, bm, history, target=target, currency=currency)
 
     # Categorised events bind the nudge to the category for dedup purposes.
     cid = tx.category_id if evt_type.endswith("_cat") else None
@@ -622,16 +625,17 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
             "transaction_id": tx.id,
             "category_id": cid,
             "category_name": context["cat"].name if context["cat"].name else None,
-            "amount_kobo": tx.amount,
+            "amount": tx.amount,
+            "currency": currency,
             "match_count": match_count,
         }
         # Budget context (when available)
         if context["cat"].spend_pct is not None:
             nudge_context["spend_pct"] = round(context["cat"].spend_pct, 4)
         if context["cat"].amt is not None:
-            nudge_context["budget_amount_kobo"] = int(context["cat"].amt)
+            nudge_context["budget_amount"] = int(context["cat"].amt)
         if context["cat"].rem is not None:
-            nudge_context["budget_remaining_kobo"] = int(context["cat"].rem)
+            nudge_context["budget_remaining"] = int(context["cat"].rem)
 
         create_nudge(
             db,

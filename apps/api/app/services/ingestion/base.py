@@ -37,6 +37,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Protocol
 
+from app.core.money import from_kobo
+
 
 @dataclass
 class ParsedTransaction:
@@ -53,6 +55,16 @@ class ParsedTransaction:
     # Timestamp extracted from the alert body (already converted to UTC).
     # Falls back to datetime.now(UTC) at insert time if absent.
     transaction_date: datetime | None = field(default=None)
+
+    # Parsers read Nigerian banks' naira amounts, so they fill in kobo; the
+    # rest of the API counts milliunits (app/core/money.py) and reads these.
+    @property
+    def amount(self) -> int:
+        return from_kobo(self.amount_kobo)
+
+    @property
+    def balance(self) -> int | None:
+        return from_kobo(self.balance_kobo) if self.balance_kobo is not None else None
 
 
 class EmailBankParser(Protocol):

@@ -36,7 +36,7 @@ class NarrationCluster:
     key: str  # representative narration (highest frequency in group)
     member_narrations: list[str] = field(default_factory=list)
     count: int = 0  # total transaction count across all members
-    total_amount: int = 0  # sum of ABS(amount) in kobo across all members
+    total_amount: int = 0  # sum of ABS(amount) in milliunits across all members
 
 
 def build_clusters(rows: list[tuple[str, int, int]]) -> list[NarrationCluster]:

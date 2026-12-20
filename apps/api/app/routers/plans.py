@@ -35,7 +35,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, get_current_user
+from app.core.deps import (
+    CurrentPlan,
+    CurrentUser,
+    get_current_plan,
+    require_access,
+    require_own_access,
+)
 from app.core.limiter import limiter
 from app.models.onboarding import OnboardingAnswers
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember
@@ -43,11 +49,11 @@ from app.models.user import User
 from app.schemas.plans import (
     PlanCreateRequest,
     PlanMemberResponse,
-    PlanNameRequest,
     PlanResponse,
     PlanSummary,
     PlanTemplateRequest,
     PlanTemplateResponse,
+    PlanUpdateRequest,
     TemplateCategoryResponse,
     TemplateGroupResponse,
 )
@@ -109,6 +115,7 @@ def _plan_response(db: Session, plan_id: str, user_id: str) -> PlanResponse:
     return PlanResponse(
         id=UUID(plan.id),
         name=plan.name,
+        currency=plan.currency,
         role=role,
         member_count=len(members),
         created_at=plan.created_at,
@@ -125,7 +132,7 @@ def _require_owner(plan: CurrentPlan) -> None:
 
 @router.get("", response_model=list[PlanSummary])
 def list_plans(
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_access),
     db: Session = Depends(get_db),
 ) -> list[PlanSummary]:
     """Every plan the user belongs to, oldest first."""
@@ -146,6 +153,7 @@ def list_plans(
         PlanSummary(
             id=UUID(plan.id),
             name=plan.name,
+            currency=plan.currency,
             role=role,
             member_count=n,
             created_at=plan.created_at,
@@ -157,18 +165,20 @@ def list_plans(
 @router.post("", response_model=PlanResponse, status_code=status.HTTP_201_CREATED)
 def create(
     body: PlanCreateRequest,
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_own_access),
     db: Session = Depends(get_db),
 ) -> PlanResponse:
-    """Create a plan owned by the user. With the questionnaire's answers it
-    starts with their template (and keeps the answers); without, with the
-    default categories."""
+    """Create a plan owned by the user, in `currency`. With the
+    questionnaire's answers it starts with their template (and keeps the
+    answers); without, with the default categories. Needs the user's own
+    subscription, which covers the plan."""
     answers = body.onboarding
     plan = create_plan(
         db,
         current_user.id,
         body.name or DEFAULT_PLAN_NAME,
         template=_template(answers) if answers else None,
+        currency=body.currency,
     )
     if answers:
         db.add(
@@ -192,16 +202,20 @@ def get_plan(
 
 
 @router.patch("/{plan_id}", response_model=PlanResponse)
-def rename_plan(
-    body: PlanNameRequest,
+def update_plan(
+    body: PlanUpdateRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> PlanResponse:
-    """Rename the plan. Owner only."""
+    """Rename the plan or change its currency. Owner only. A new currency
+    relabels every amount; nothing is converted (Q74)."""
     _require_owner(plan)
     row = db.get(Plan, plan.id)
     assert row is not None  # get_current_plan checked membership
-    row.name = body.name
+    if body.name is not None:
+        row.name = body.name
+    if body.currency is not None:
+        row.currency = body.currency
     db.commit()
     return _plan_response(db, plan.id, plan.user_id)
 

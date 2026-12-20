@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
+from app.core.money import round_up
 from app.models.category import Category, CategoryGroup
 from app.models.target import CategoryTarget
 from app.schemas.budget import (
@@ -81,7 +82,11 @@ def _targets_by_category(db: Session, category_ids: list[str]) -> dict[str, Cate
 
 
 def _category_response(
-    cat: Category, cm: CategoryMonth, target: CategoryTarget | None, today: date
+    cat: Category,
+    cm: CategoryMonth,
+    target: CategoryTarget | None,
+    today: date,
+    currency: str,
 ) -> BudgetCategoryResponse:
     return BudgetCategoryResponse(
         id=uuid.UUID(cat.id),
@@ -93,7 +98,7 @@ def _category_response(
         assigned=cm.assigned,
         activity=cm.activity,
         available=cm.available,
-        required_this_month=required_this_month(target, cm, today),
+        required_this_month=required_this_month(target, cm, today, currency),
         target_amount=target.target_amount if target else None,
         target_frequency=target.frequency if target else None,
         target_behavior=target.behavior if target else None,
@@ -150,7 +155,11 @@ def get_budget(
             is_hidden=group.is_hidden,
             categories=[
                 _category_response(
-                    cat, ledger.category(str(cat.id), m), targets.get(str(cat.id)), today
+                    cat,
+                    ledger.category(str(cat.id), m),
+                    targets.get(str(cat.id)),
+                    today,
+                    plan.currency,
                 )
                 for cat in cats_by_group.get(str(group.id), [])
             ],
@@ -182,7 +191,9 @@ def set_assignment(
 
     ledger = Ledger.load(db, plan_id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
-    return _category_response(cat, ledger.category(str(category_id), m), target, clock.today())
+    return _category_response(
+        cat, ledger.category(str(category_id), m), target, clock.today(), plan.currency
+    )
 
 
 # ── POST /budget/move ─────────────────────────────────────────────────────────
@@ -221,8 +232,8 @@ def move_money(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
-                f"Insufficient available funds: {from_available} kobo available, "
-                f"{body.amount} kobo requested"
+                f"Insufficient available funds: {from_available} minor units available, "
+                f"{body.amount} minor units requested"
             ),
         )
 
@@ -256,7 +267,7 @@ def get_tbb(
 
 
 def _underfunded(
-    db: Session, plan_id: str, m: date, ledger: Ledger, today: date
+    db: Session, plan_id: str, m: date, ledger: Ledger, today: date, currency: str
 ) -> list[tuple[Category, CategoryTarget, int, int, int]]:
     """Visible categories with a target whose Available is short of it.
 
@@ -272,7 +283,7 @@ def _underfunded(
         if target is None:
             continue
         cm = ledger.category(str(cat.id), m)
-        req = required_this_month(target, cm, today)
+        req = required_this_month(target, cm, today, currency)
         if req is None or req <= 0:
             continue
         shortfall = req - cm.available
@@ -299,7 +310,7 @@ def list_underfunded(
             shortfall=shortfall,
         )
         for cat, _, available, req, shortfall in _underfunded(
-            db, plan_id, parse_month(month), ledger, clock.today()
+            db, plan_id, parse_month(month), ledger, clock.today(), plan.currency
         )
     ]
 
@@ -340,7 +351,7 @@ def auto_assign(
     ledger = Ledger.load(db, plan_id)
 
     assignments_made = 0
-    total_assigned = 0  # kobo — net delta
+    total_assigned = 0  # minor units — net delta
     still_underfunded: list[uuid.UUID] = []
 
     if strategy == AutoAssignStrategy.underfunded:
@@ -354,7 +365,7 @@ def auto_assign(
                 still_underfunded=[],
             )
 
-        candidates = _underfunded(db, plan_id, m, ledger, today)
+        candidates = _underfunded(db, plan_id, m, ledger, today, plan.currency)
 
         # Priority: dated yearly/custom targets (closest deadline first), then
         # monthly set-aside, monthly refill / balance, weekly, everything else.
@@ -411,10 +422,10 @@ def auto_assign(
                 proposed = spent[0]
             elif strategy == AutoAssignStrategy.avg_assigned:
                 vals = [cm.assigned for cm in history if cm.assigned > 0]
-                proposed = math.ceil(sum(vals) / len(vals)) if vals else 0
+                proposed = round_up(math.ceil(sum(vals) / len(vals)), plan.currency) if vals else 0
             elif strategy == AutoAssignStrategy.avg_spent:
                 vals = [s for s in spent if s > 0]
-                proposed = math.ceil(sum(vals) / len(vals)) if vals else 0
+                proposed = round_up(math.ceil(sum(vals) / len(vals)), plan.currency) if vals else 0
             else:
                 continue  # unreachable
 

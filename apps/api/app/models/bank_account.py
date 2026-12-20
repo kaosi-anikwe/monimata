@@ -52,8 +52,8 @@ class BankAccount(Base):
     account_number: Mapped[str | None] = mapped_column(Text, nullable=True)
     account_type: Mapped[str] = mapped_column(String(20), nullable=False)  # "SAVINGS" | "CURRENT"
     currency: Mapped[str] = mapped_column(String(10), nullable=False, default="NGN")
-    balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # kobo
-    # Balance before our earliest imported transaction (kobo).
+    balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # minor units
+    # Balance before our earliest imported transaction (minor units).
     # displayed_balance = starting_balance + SUM(transactions.amount)
     starting_balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     # Timestamp of the last manual balance update

@@ -5,34 +5,6 @@
 
 
 export interface paths {
-  "/plans": {
-    /**
-     * List Plans
-     * @description Every plan the user belongs to, oldest first.
-     */
-    get: operations["list_plans_plans_get"];
-    /**
-     * Create
-     * @description Create a plan owned by the user. With the questionnaire's answers it
-     * starts with their template (and keeps the answers); without, with the
-     * default categories.
-     */
-    post: operations["create_plans_post"];
-  };
-  "/plans/{plan_id}": {
-    /** Get Plan */
-    get: operations["get_plan_plans__plan_id__get"];
-    /**
-     * Delete
-     * @description Delete the plan and everything in it, for every member. Owner only.
-     */
-    delete: operations["delete_plans__plan_id__delete"];
-    /**
-     * Rename Plan
-     * @description Rename the plan. Owner only.
-     */
-    patch: operations["rename_plan_plans__plan_id__patch"];
-  };
   "/plan-templates": {
     /**
      * Preview Template
@@ -67,6 +39,46 @@ export interface paths {
      * containment (quoted keywords).
      */
     get: operations["gmail_filter_accounts_gmail_filter_get"];
+  };
+  "/webhooks/bank-alerts": {
+    /**
+     * Bank Alert Webhook
+     * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
+     *
+     * Payload shape (set by the email-worker):
+     *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
+     */
+    post: operations["bank_alert_webhook_webhooks_bank_alerts_post"];
+  };
+  "/plans": {
+    /**
+     * List Plans
+     * @description Every plan the user belongs to, oldest first.
+     */
+    get: operations["list_plans_plans_get"];
+    /**
+     * Create
+     * @description Create a plan owned by the user, in `currency`. With the
+     * questionnaire's answers it starts with their template (and keeps the
+     * answers); without, with the default categories. Needs the user's own
+     * subscription, which covers the plan.
+     */
+    post: operations["create_plans_post"];
+  };
+  "/plans/{plan_id}": {
+    /** Get Plan */
+    get: operations["get_plan_plans__plan_id__get"];
+    /**
+     * Delete
+     * @description Delete the plan and everything in it, for every member. Owner only.
+     */
+    delete: operations["delete_plans__plan_id__delete"];
+    /**
+     * Update Plan
+     * @description Rename the plan or change its currency. Owner only. A new currency
+     * relabels every amount; nothing is converted (Q74).
+     */
+    patch: operations["update_plan_plans__plan_id__patch"];
   };
   "/nudges": {
     /**
@@ -136,16 +148,6 @@ export interface paths {
      * @description Return a single mobile-visible post by slug.
      */
     get: operations["getPost"];
-  };
-  "/webhooks/bank-alerts": {
-    /**
-     * Bank Alert Webhook
-     * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
-     *
-     * Payload shape (set by the email-worker):
-     *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
-     */
-    post: operations["bank_alert_webhook_webhooks_bank_alerts_post"];
   };
   "/ai/credentials": {
     /** List Credentials */
@@ -1208,10 +1210,16 @@ export interface components {
        */
       category_name?: string | null;
       /**
-       * Amount Kobo
-       * @description Transaction amount in kobo (negative for debits)
+       * Amount
+       * @description Transaction amount in milliunits (negative for debits)
        */
-      amount_kobo: number;
+      amount: number;
+      /**
+       * Currency
+       * @description The plan's currency (ISO 4217)
+       * @default NGN
+       */
+      currency?: string;
       /**
        * Match Count
        * @description Historical txs matching the rule's count_where
@@ -1224,15 +1232,15 @@ export interface components {
        */
       spend_pct?: number | null;
       /**
-       * Budget Amount Kobo
+       * Budget Amount
        * @description Total assigned for the month
        */
-      budget_amount_kobo?: number | null;
+      budget_amount?: number | null;
       /**
-       * Budget Remaining Kobo
+       * Budget Remaining
        * @description Budget remaining
        */
-      budget_remaining_kobo?: number | null;
+      budget_remaining?: number | null;
     };
     /**
      * Debt
@@ -1499,15 +1507,15 @@ export interface components {
        */
       transaction_id?: string | null;
       /**
-       * Amount Kobo
-       * @description Amount in kobo
+       * Amount
+       * @description Amount in milliunits (naira: from a bank)
        */
-      amount_kobo?: number | null;
+      amount?: number | null;
       /**
-       * Amount Naira
-       * @description Formatted naira string
+       * Amount Display
+       * @description The amount, formatted
        */
-      amount_naira?: string | null;
+      amount_display?: string | null;
       /**
        * Direction
        * @description 'credit' or 'debit'
@@ -1534,6 +1542,12 @@ export interface components {
       /** Name */
       name?: string | null;
       onboarding?: components["schemas"]["OnboardingAnswersRequest"] | null;
+      /**
+       * Currency
+       * @description ISO 4217 code, e.g. NGN
+       * @default NGN
+       */
+      currency?: string;
     };
     /** PlanMemberResponse */
     PlanMemberResponse: {
@@ -1551,11 +1565,6 @@ export interface components {
        */
       joined_at: string;
     };
-    /** PlanNameRequest */
-    PlanNameRequest: {
-      /** Name */
-      name: string;
-    };
     /** PlanResponse */
     PlanResponse: {
       /**
@@ -1565,6 +1574,8 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      /** Currency */
+      currency: string;
       role: components["schemas"]["PlanRole"];
       /** Member Count */
       member_count: number;
@@ -1593,6 +1604,8 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      /** Currency */
+      currency: string;
       role: components["schemas"]["PlanRole"];
       /** Member Count */
       member_count: number;
@@ -1625,6 +1638,20 @@ export interface components {
     PlanTemplateResponse: {
       /** Groups */
       groups: components["schemas"]["TemplateGroupResponse"][];
+    };
+    /**
+     * PlanUpdateRequest
+     * @description Rename the plan, change its currency, or both. A new currency relabels
+     * every amount; nothing is converted (Q74).
+     */
+    PlanUpdateRequest: {
+      /** Name */
+      name?: string | null;
+      /**
+       * Currency
+       * @description ISO 4217 code, e.g. NGN
+       */
+      currency?: string | null;
     };
     /**
      * PostDetail
@@ -1687,7 +1714,7 @@ export interface components {
     ReconcileRequest: {
       /**
        * True Actual Balance
-       * @description Verified real-world balance in kobo
+       * @description Verified real-world balance in minor units
        */
       true_actual_balance: number;
     };
@@ -2082,7 +2109,7 @@ export interface components {
     UpdateManualBalanceRequest: {
       /**
        * Balance
-       * @description New balance in kobo
+       * @description New balance in minor units
        */
       balance: number;
       /** Note */
@@ -2152,6 +2179,112 @@ export type external = Record<string, never>;
 export interface operations {
 
   /**
+   * Preview Template
+   * @description The starter plan these answers build, for the questionnaire to show
+   * before sign-up. Needs no account; ``POST /plans`` with the same answers
+   * creates exactly this.
+   */
+  preview_template_plan_templates_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanTemplateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PlanTemplateResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Supported Banks
+   * @description Return every bank that MoniMata can ingest data from.
+   *
+   * Open endpoint — no authentication required.  Used to drive the bank
+   * picker in the "add account" flow.
+   */
+  supported_banks_accounts_supported_banks_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SupportedBankResponse"][];
+        };
+      };
+    };
+  };
+  /**
+   * Gmail Filter
+   * @description Generate a Gmail filter XML file that auto-forwards bank alert emails.
+   *
+   * Accepts one or more ``bank_slugs`` query parameters (e.g.
+   * ``?bank_slugs=gtbank&bank_slugs=access``).  Returns an XML file that the
+   * user can import into Gmail Settings → Filters to automatically forward
+   * matching bank alert emails to their MoniMata forwarding address.
+   *
+   * One filter rule is created per (bank, subject keyword) pair so that
+   * Gmail's literal ``subject`` matching works correctly with phrase
+   * containment (quoted keywords).
+   */
+  gmail_filter_accounts_gmail_filter_get: {
+    parameters: {
+      query: {
+        bank_slugs: string[];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Bank Alert Webhook
+   * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
+   *
+   * Payload shape (set by the email-worker):
+   *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
+   */
+  bank_alert_webhook_webhooks_bank_alerts_post: {
+    parameters: {
+      header?: {
+        "x-monimata-secret"?: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * List Plans
    * @description Every plan the user belongs to, oldest first.
    */
@@ -2167,9 +2300,10 @@ export interface operations {
   };
   /**
    * Create
-   * @description Create a plan owned by the user. With the questionnaire's answers it
-   * starts with their template (and keeps the answers); without, with the
-   * default categories.
+   * @description Create a plan owned by the user, in `currency`. With the
+   * questionnaire's answers it starts with their template (and keeps the
+   * answers); without, with the default categories. Needs the user's own
+   * subscription, which covers the plan.
    */
   create_plans_post: {
     requestBody: {
@@ -2240,10 +2374,11 @@ export interface operations {
     };
   };
   /**
-   * Rename Plan
-   * @description Rename the plan. Owner only.
+   * Update Plan
+   * @description Rename the plan or change its currency. Owner only. A new currency
+   * relabels every amount; nothing is converted (Q74).
    */
-  rename_plan_plans__plan_id__patch: {
+  update_plan_plans__plan_id__patch: {
     parameters: {
       path: {
         /** @description The plan the request works in */
@@ -2252,7 +2387,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["PlanNameRequest"];
+        "application/json": components["schemas"]["PlanUpdateRequest"];
       };
     };
     responses: {
@@ -2261,82 +2396,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["PlanResponse"];
         };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Preview Template
-   * @description The starter plan these answers build, for the questionnaire to show
-   * before sign-up. Needs no account; ``POST /plans`` with the same answers
-   * creates exactly this.
-   */
-  preview_template_plan_templates_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["PlanTemplateRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["PlanTemplateResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Supported Banks
-   * @description Return every bank that MoniMata can ingest data from.
-   *
-   * Open endpoint — no authentication required.  Used to drive the bank
-   * picker in the "add account" flow.
-   */
-  supported_banks_accounts_supported_banks_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["SupportedBankResponse"][];
-        };
-      };
-    };
-  };
-  /**
-   * Gmail Filter
-   * @description Generate a Gmail filter XML file that auto-forwards bank alert emails.
-   *
-   * Accepts one or more ``bank_slugs`` query parameters (e.g.
-   * ``?bank_slugs=gtbank&bank_slugs=access``).  Returns an XML file that the
-   * user can import into Gmail Settings → Filters to automatically forward
-   * matching bank alert emails to their MoniMata forwarding address.
-   *
-   * One filter rule is created per (bank, subject keyword) pair so that
-   * Gmail's literal ``subject`` matching works correctly with phrase
-   * containment (quoted keywords).
-   */
-  gmail_filter_accounts_gmail_filter_get: {
-    parameters: {
-      query: {
-        bank_slugs: string[];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: never;
       };
       /** @description Validation Error */
       422: {
@@ -2602,36 +2661,6 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PostDetail"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Bank Alert Webhook
-   * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
-   *
-   * Payload shape (set by the email-worker):
-   *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
-   */
-  bank_alert_webhook_webhooks_bank_alerts_post: {
-    parameters: {
-      header?: {
-        "x-monimata-secret"?: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
         };
       };
       /** @description Validation Error */

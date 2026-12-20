@@ -27,7 +27,7 @@ RecurringFrequencyLiteral = Literal["daily", "weekly", "biweekly", "monthly", "y
 
 class RecurringTemplate(BaseModel):
     account_id: str
-    amount: int  # kobo; negative = debit, positive = credit
+    amount: int  # minor units; negative = debit, positive = credit
     narration: str
     type: Literal["debit", "credit"]
     category_id: str | None = None

@@ -40,7 +40,7 @@ class TopCategorySpend(BaseModel):
     category_id: UUID
     category_name: str
     group_name: str
-    total_spent: int  # kobo, positive
+    total_spent: int  # minor units, positive
     percentage: float  # 0–100
 
 
@@ -52,13 +52,13 @@ class MonthComparison(BaseModel):
 
 class MonthlySummaryResponse(BaseModel):
     month: str  # "YYYY-MM"
-    total_income: int  # kobo
-    total_expenses: int  # kobo, positive
-    net_savings: int  # kobo (income - expenses)
+    total_income: int  # minor units
+    total_expenses: int  # minor units, positive
+    net_savings: int  # minor units (income - expenses)
     savings_rate: float  # 0–100; 0 when no income
     credit_count: int
     debit_count: int
-    avg_daily_expense: int  # kobo
+    avg_daily_expense: int  # minor units
     top_categories: list[TopCategorySpend]
     comparison: MonthComparison
 
@@ -68,9 +68,9 @@ class MonthlySummaryResponse(BaseModel):
 
 class IncomeExpensePoint(BaseModel):
     month: str  # "YYYY-MM"
-    income: int  # kobo
-    expenses: int  # kobo, positive
-    net: int  # kobo
+    income: int  # minor units
+    expenses: int  # minor units, positive
+    net: int  # minor units
 
 
 class IncomeExpenseTrendResponse(BaseModel):
@@ -85,15 +85,15 @@ class CategorySpend(BaseModel):
     category_name: str
     group_id: UUID
     group_name: str
-    total_spent: int  # kobo, positive
+    total_spent: int  # minor units, positive
     percentage: float  # 0–100
     transaction_count: int
-    avg_transaction: int  # kobo
+    avg_transaction: int  # minor units
 
 
 class SpendingByCategoryResponse(BaseModel):
     month: str  # "YYYY-MM"
-    total_spent: int  # kobo
+    total_spent: int  # minor units
     categories: list[CategorySpend]
 
 
@@ -102,7 +102,7 @@ class SpendingByCategoryResponse(BaseModel):
 
 class CategoryTrendPoint(BaseModel):
     month: str  # "YYYY-MM"
-    spent: int  # kobo, positive
+    spent: int  # minor units, positive
     transaction_count: int
 
 
@@ -117,9 +117,9 @@ class CategoryTrendResponse(BaseModel):
 
 class MerchantSpend(BaseModel):
     narration: str  # cleaned narration
-    total_spent: int  # kobo, positive
+    total_spent: int  # minor units, positive
     transaction_count: int
-    avg_transaction: int  # kobo
+    avg_transaction: int  # minor units
     category_name: str | None
     last_date: datetime
 
@@ -136,17 +136,17 @@ class BudgetCategoryPerformance(BaseModel):
     category_id: UUID
     category_name: str
     group_name: str
-    assigned: int  # kobo
-    spent: int  # kobo, positive (abs of activity)
-    available: int  # kobo
+    assigned: int  # minor units
+    spent: int  # minor units, positive (abs of activity)
+    available: int  # minor units
     utilization_pct: float  # 0–100+; 0 when nothing assigned
 
 
 class BudgetPerformanceResponse(BaseModel):
     month: str  # "YYYY-MM"
-    total_assigned: int  # kobo
-    total_spent: int  # kobo
-    total_available: int  # kobo
+    total_assigned: int  # minor units
+    total_spent: int  # minor units
+    total_available: int  # minor units
     overall_utilization_pct: float
     categories: list[BudgetCategoryPerformance]
 
@@ -156,9 +156,9 @@ class BudgetPerformanceResponse(BaseModel):
 
 class CashFlowPoint(BaseModel):
     period: str  # "YYYY-MM-DD" for daily, "YYYY-Www" for weekly, "YYYY-MM" for monthly
-    inflow: int  # kobo
-    outflow: int  # kobo, positive
-    net: int  # kobo
+    inflow: int  # minor units
+    outflow: int  # minor units, positive
+    net: int  # minor units
 
 
 class CashFlowResponse(BaseModel):
@@ -176,11 +176,11 @@ class AccountBalance(BaseModel):
     alias: str | None
     account_type: str
     currency: str
-    balance: int  # kobo
+    balance: int  # minor units
 
 
 class AccountBalancesResponse(BaseModel):
-    total_balance: int  # kobo (sum across all active accounts)
+    total_balance: int  # minor units (sum across all active accounts)
     accounts: list[AccountBalance]
 
 
@@ -190,7 +190,7 @@ class AccountBalancesResponse(BaseModel):
 class RecurringCommitment(BaseModel):
     rule_id: str
     narration: str
-    amount: int  # kobo
+    amount: int  # minor units
     type: str  # "debit" | "credit"
     frequency: str
     next_due: date
@@ -199,8 +199,8 @@ class RecurringCommitment(BaseModel):
 
 
 class RecurringCommitmentsResponse(BaseModel):
-    total_monthly_outflow: int  # kobo — estimated monthly recurring debits
-    total_monthly_inflow: int  # kobo — estimated monthly recurring credits
+    total_monthly_outflow: int  # minor units — estimated monthly recurring debits
+    total_monthly_inflow: int  # minor units — estimated monthly recurring credits
     active_count: int
     commitments: list[RecurringCommitment]
 
@@ -210,7 +210,7 @@ class RecurringCommitmentsResponse(BaseModel):
 
 class AgeOfMoneyResponse(BaseModel):
     age_days: float  # estimated days old the money you spend is
-    total_balance: int  # kobo — current total across active accounts
-    avg_daily_expense: int  # kobo — average daily outflow over lookback
+    total_balance: int  # minor units — current total across active accounts
+    avg_daily_expense: int  # minor units — average daily outflow over lookback
     lookback_days: int  # how many days the average is computed over
     trend: float | None  # change vs previous period (positive = improving)

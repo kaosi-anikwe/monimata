@@ -56,7 +56,7 @@ class BudgetMonth(Base):
         UUID(as_uuid=False), ForeignKey("categories.id"), nullable=False
     )
     month: Mapped[date] = mapped_column(Date, nullable=False, index=True)
-    assigned: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # kobo
+    assigned: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # minor units
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

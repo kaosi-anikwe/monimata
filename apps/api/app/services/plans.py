@@ -21,6 +21,7 @@ from __future__ import annotations
 from sqlalchemy import Select, select
 from sqlalchemy.orm import Session
 
+from app.core.currencies import DEFAULT_CURRENCY
 from app.models.budget import BudgetMonth
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
 from app.models.transaction import Transaction
@@ -43,13 +44,14 @@ def create_plan(
     user_id: str,
     name: str = DEFAULT_PLAN_NAME,
     template: list[TemplateGroup] | None = None,
+    currency: str = DEFAULT_CURRENCY,
 ) -> Plan:
     """Create a plan owned by ``user_id``, starting with the template's
     categories, or the default ones without a template.
 
     Flushes but does not commit.
     """
-    plan = Plan(name=name, created_by=user_id)
+    plan = Plan(name=name, created_by=user_id, currency=currency)
     db.add(plan)
     db.flush()
     db.add(PlanMember(plan_id=plan.id, user_id=user_id, role=PlanRole.owner))

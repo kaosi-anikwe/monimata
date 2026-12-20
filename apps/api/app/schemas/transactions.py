@@ -35,7 +35,7 @@ class TransactionTypeFilter(StrEnum):
 class TransactionSplitResponse(BaseModel):
     id: UUID
     category_id: UUID | None
-    amount: int  # kobo
+    amount: int  # minor units
     memo: str | None
 
     model_config = ConfigDict(from_attributes=True)
@@ -45,7 +45,7 @@ class TransactionResponse(BaseModel):
     id: UUID
     account_id: UUID
     date: datetime
-    amount: int  # kobo — negative = debit, positive = credit
+    amount: int  # minor units — negative = debit, positive = credit
     narration: str
     type: str  # "debit" | "credit"
     balance_after: int | None
@@ -86,7 +86,7 @@ class TransactionPatchRequest(BaseModel):
     category_id: UUID | None = None
     memo: str | None = None
     type: Literal["debit", "credit"] | None = None
-    amount: int | None = None  # kobo, positive — sign derived from type
+    amount: int | None = None  # minor units, positive — sign derived from type
     narration: str | None = None
     date: datetime | None = None
     account_id: UUID | None = None
@@ -94,7 +94,7 @@ class TransactionPatchRequest(BaseModel):
 
 class TransactionSplitItem(BaseModel):
     category_id: UUID
-    amount: int  # kobo; must be > 0
+    amount: int  # minor units; must be > 0
     memo: str | None = None
 
     @field_validator("amount")
@@ -119,7 +119,7 @@ class TransactionSplitRequest(BaseModel):
 class ManualTransactionRequest(BaseModel):
     account_id: UUID
     date: datetime
-    amount: int  # kobo; negative = debit, positive = credit
+    amount: int  # minor units; negative = debit, positive = credit
     narration: str
     type: Literal["debit", "credit"]
     category_id: UUID | None = None
@@ -140,7 +140,7 @@ class ClusterItem(BaseModel):
     key: str  # representative cleaned_narration (most frequent member)
     member_narrations: list[str]  # all narrations merged into this cluster
     count: int  # total transaction count across all members
-    total_amount: int  # sum of ABS(amount) in kobo
+    total_amount: int  # sum of ABS(amount) in minor units
 
 
 class ClustersResponse(BaseModel):

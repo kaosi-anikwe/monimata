@@ -37,6 +37,9 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
+from app.core.currencies import DEFAULT_CURRENCY
+from app.core.money import format_money
+
 if TYPE_CHECKING:
     from app.models.category import Category
     from app.models.target import CategoryTarget
@@ -49,28 +52,34 @@ logger = logging.getLogger(__name__)
 WAT = timezone(timedelta(hours=1))
 
 
-class NairaAmount(int):
-    """Kobo value that renders as Naira in ``str.format`` templates.
+class Money(int):
+    """An amount in milliunits (app/core/money.py) that renders in its
+    currency in ``str.format`` templates.
 
     Behaves as a plain ``int`` for all arithmetic and comparison operators
-    (so DSL conditions like ``tx.amt gte 5000000`` work unchanged), but
-    ``str()`` / ``format()`` produce a human-readable Naira string::
+    (so DSL conditions like ``tx.amt gte 50000000`` compare milliunits), but
+    ``str()`` / ``format()`` produce a readable amount::
 
-        >>> f"{NairaAmount(5_000_000)}"
+        >>> f"{Money(50_000_000, 'NGN')}"
         '₦50,000.00'
-        >>> NairaAmount(-350_000)
-        -350000
-        >>> NairaAmount(-350_000) >= 0
+        >>> Money(-3_500_000, "NGN") >= 0
         False
     """
+
+    currency: str
+
+    def __new__(cls, value: int, currency: str = DEFAULT_CURRENCY) -> Money:
+        obj = super().__new__(cls, value)
+        obj.currency = currency
+        return obj
 
     def __format__(self, spec: str) -> str:
         if spec:
             return int.__format__(self, spec)
-        return f"\u20a6{abs(self) / 100:,.2f}"
+        return format_money(self, self.currency)
 
     def __str__(self) -> str:
-        return f"\u20a6{abs(self) / 100:,.2f}"
+        return format_money(self, self.currency)
 
 
 # =====================================================================
@@ -303,9 +312,11 @@ def hydrate_context(
     bm: CategoryMonth | None,
     history: list[Transaction],
     target: CategoryTarget | None = None,
+    currency: str = DEFAULT_CURRENCY,
 ) -> dict:
     """
-    Build the runtime context dict from ORM objects.
+    Build the runtime context dict from ORM objects. Amounts render in the
+    plan's ``currency``.
 
     Nested values are SimpleNamespace instances so that Python's
     ``str.format(**context)`` resolves ``{tx.time_display}``, ``{cat.name}``
@@ -324,7 +335,7 @@ def hydrate_context(
 
     tx_ns = SimpleNamespace(
         id=tx.id,
-        amt=NairaAmount(tx.amount),
+        amt=Money(tx.amount, currency),
         type=tx.type,  # "debit" | "credit"
         cid=tx.category_id,
         dt=tx.date.isoformat(),
@@ -343,9 +354,9 @@ def hydrate_context(
             id=cat.id,
             name=cat.name,
             type=cat_type,
-            amt=NairaAmount(assigned),
-            spent=NairaAmount(spent),
-            rem=NairaAmount(assigned - spent),
+            amt=Money(assigned, currency),
+            spent=Money(spent, currency),
+            rem=Money(assigned - spent, currency),
             spend_pct=spent / assigned,
             tx_pct=tx_abs / assigned,
             time_pct=time_pct,

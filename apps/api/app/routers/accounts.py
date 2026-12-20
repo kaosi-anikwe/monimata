@@ -45,7 +45,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, get_current_user
+from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, require_access
 from app.core.security import encrypt_pii
 from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
@@ -95,7 +95,7 @@ def supported_banks() -> list[SupportedBankResponse]:
 @user_router.get("/gmail-filter", response_class=Response)
 def gmail_filter(
     bank_slugs: list[str] = Query(..., alias="bank_slugs"),
-    current_user: CurrentUser = Depends(get_current_user),
+    current_user: CurrentUser = Depends(require_access),
 ) -> Response:
     """Generate a Gmail filter XML file that auto-forwards bank alert emails.
 
