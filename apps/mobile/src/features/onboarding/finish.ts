@@ -58,6 +58,9 @@ async function openExistingPlan(): Promise<void> {
 /** Q66: a sign-in went through. The next page says who's signed in. */
 export function afterSignIn(result: Pick<SignInResult, "email">): void {
   setSignedInAs(result.email);
+  // The confirmation is over: an account with a plan and access opens the
+  // app now.
+  useOnboarding.setState({ holding: false });
   continueSignedIn();
 }
 

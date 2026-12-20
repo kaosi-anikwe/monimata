@@ -285,16 +285,18 @@ describe("Create account", () => {
     expect(
       await screen.findByRole("header", { name: "Welcome back" }),
     ).toBeTruthy();
-    // Nothing has moved on yet, and the answers are still there.
+    // Nothing has moved on yet, and the answers are still there. Ada could
+    // open the app at once: onboarding holds the screen for the sheet.
     expect(state()).toMatchObject({
       step: "createAccount",
       answers: { firstName: "Adaeze" },
+      holding: true,
     });
 
     await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
     expect(screen.queryByRole("header", { name: "Welcome back" })).toBeNull();
     // Ada has a plan and a subscription: signed in, the app opens on it.
-    expect(state().signedInAs).toBe(ada.email);
+    expect(state()).toMatchObject({ signedInAs: ada.email, holding: false });
     expect(useSession.getState()).toMatchObject({
       status: "signedIn",
       planId: PLAN_ID,
@@ -445,14 +447,15 @@ describe("the paywall", () => {
   }, 10_000);
 
   it("locks out a lapsed user, who can sign out or subscribe again", async () => {
+    // The store would give a trial again: MoniMata gives one per user.
     hub.lapse(ada.id);
-    store().trial = false;
     await signIn({ email: ada.email, password: PASSWORD });
     continueSignedIn();
     expect(state().step).toBe("paywall");
     await show(<PaywallPage />);
     expect(await screen.findByText("Your subscription has ended")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Subscribe" })).toBeTruthy();
+    expect(screen.queryByText(/free trial/)).toBeNull();
 
     store().onPurchase = () => hub.subscribe(ada.id);
     await fireEvent.press(screen.getByRole("button", { name: "Subscribe" }));

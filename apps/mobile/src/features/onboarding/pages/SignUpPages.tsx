@@ -23,7 +23,7 @@ import { FormMessage } from "../components/FormMessage";
 import { PasswordRules } from "../components/PasswordRules";
 import { PromptLink } from "../components/PromptLink";
 import { ProviderButtons } from "../components/ProviderButtons";
-import { confirmSuccess } from "../confirm";
+import { confirmSuccess, holdingOnboarding } from "../confirm";
 import { afterSignIn } from "../finish";
 import { emailProblem, signUpCodeMessage, signUpMessage } from "../forms";
 import { ExistingAccountSheet } from "../sheets/ExistingAccountSheet";
@@ -199,7 +199,9 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
     setChecking(true);
     let result;
     try {
-      result = await completeSignUp({ email, code: value });
+      result = await holdingOnboarding(() =>
+        completeSignUp({ email, code: value }),
+      );
     } catch (error) {
       setMessage(signUpCodeMessage(error));
       setCode("");

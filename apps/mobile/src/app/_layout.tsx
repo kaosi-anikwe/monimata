@@ -39,10 +39,15 @@ function RootStack() {
   // signed-in user without either is still in onboarding: the paywall, or
   // the questionnaire that makes the plan.
   const hasAccess = useHasAccess();
+  // Onboarding holds the screen while a sign-in confirms (the tick, or the
+  // existing-account sheet), then lets the app open.
+  const holding = useOnboarding((state) => state.holding);
   const inApp =
     useSession(
       (state) => state.status === "signedIn" && state.planId !== null,
-    ) && hasAccess;
+    ) &&
+    hasAccess &&
+    !holding;
   const { data: me } = useCurrentUser();
   const pathname = usePathname();
   // A cold start into the app plays the launch curtain over it (Q56).

@@ -135,6 +135,12 @@ type OnboardingState = {
   planCurrency: string | null;
   /** Q66: the address just signed in with, for the next page to confirm. */
   signedInAs: string | null;
+  /**
+   * A sign-in is confirming (Q66's tick, Q69's sheet). The root layout
+   * keeps onboarding on screen until it's done, even for an account that
+   * could open the app at once.
+   */
+  holding: boolean;
 };
 
 const initial: OnboardingState = {
@@ -150,6 +156,7 @@ const initial: OnboardingState = {
   newPlanId: null,
   planCurrency: null,
   signedInAs: null,
+  holding: false,
 };
 
 export const useOnboarding = create<OnboardingState>()(() => initial);

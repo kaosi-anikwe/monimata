@@ -20,7 +20,7 @@ import {
 } from "@/lib/auth/session";
 import { Button, space, Text, useTheme } from "@/ui";
 
-import { confirmSuccess } from "../confirm";
+import { confirmSuccess, holdingOnboarding } from "../confirm";
 import { AppleMark, GoogleMark } from "./BrandMarks";
 
 type Provider = "google" | "apple";
@@ -52,10 +52,9 @@ export function ProviderButtons({
     onError(null);
     setBusy(provider);
     try {
-      const result =
-        provider === "google"
-          ? await withGoogle(firstName)
-          : await withApple(firstName);
+      const result = await holdingOnboarding(() =>
+        provider === "google" ? withGoogle(firstName) : withApple(firstName),
+      );
       if (!result) return;
       // Q66: a tick on the button and a success tap before moving on.
       setDone(provider);

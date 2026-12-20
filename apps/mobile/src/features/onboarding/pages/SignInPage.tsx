@@ -9,7 +9,7 @@ import { AuthPage } from "../components/AuthPage";
 import { FormMessage } from "../components/FormMessage";
 import { PromptLink } from "../components/PromptLink";
 import { ProviderButtons } from "../components/ProviderButtons";
-import { confirmSuccess } from "../confirm";
+import { confirmSuccess, holdingOnboarding } from "../confirm";
 import { afterSignIn } from "../finish";
 import { emailProblem, signInMessage } from "../forms";
 import { Rise } from "../stage/enter";
@@ -36,7 +36,9 @@ export function SignInPage({ frame }: { frame: Frame }) {
     setSubmitting(true);
     let result;
     try {
-      result = await signIn({ email: email.trim(), password });
+      result = await holdingOnboarding(() =>
+        signIn({ email: email.trim(), password }),
+      );
     } catch (error) {
       setMessage(signInMessage(error));
       setSubmitting(false);
