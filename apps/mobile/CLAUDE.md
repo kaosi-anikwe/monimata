@@ -21,6 +21,10 @@ Update this list as each step lands.
    - [x] 6b. Budget figures calculated on read: Activity from transactions, Available month by month, YNAB's Ready to Assign
    - [x] 6c. Plan entity and membership: routes under `/plans/{plan_id}`, the API creates plans, the auth hub stops seeding categories
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
+   - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
+   - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
+   - [ ] 7c. Questionnaire, plan template, building and preview, Create account with email verification
+   - [ ] 7d. Paywall and plan currency
 
 ## Legacy code
 

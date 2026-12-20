@@ -15,12 +15,14 @@ export const palette = {
   green800: "#1A3A1A", // darkGreenMid
   green700: "#2D6A2D", // brand
   green500: "#4CAF50", // brandBright
+  green400: "#79D77D", // auth header gradient start
   green300: "#A8E063", // lime
   green200: "#CAE8B4", // surfaceHigh
   green150: "#E0F2D0", // surfaceElevated
   green100: "#EEF9E4", // surface
   green50: "#F5F9F0", // background
   mint: "#CAFFC9", // text on the dark-green target card
+  limeGlow: "#D0FF95", // the glow behind the Welcome logo
 
   // Neutrals (screens use these, unbound to variables)
   white: "#FFFFFF",

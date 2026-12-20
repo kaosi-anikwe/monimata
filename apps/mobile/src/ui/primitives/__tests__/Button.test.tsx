@@ -1,6 +1,8 @@
 import { Plus } from "@untitledui/icons/Plus";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { Text } from "react-native";
+
 import { Button } from "../Button";
 import { IconButton } from "../IconButton";
 
@@ -9,6 +11,22 @@ test("calls onPress and exposes a button role with its label", async () => {
   await render(<Button label="Create account" onPress={onPress} />);
   await fireEvent.press(screen.getByRole("button", { name: "Create account" }));
   expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test("a provider button shows its leading mark, and grows rather than truncating", async () => {
+  await render(
+    <Button
+      label="Continue with Google"
+      size="provider"
+      leading={<Text testID="mark">G</Text>}
+      onPress={() => {}}
+    />,
+  );
+  const button = screen.getByRole("button", { name: "Continue with Google" });
+  expect(screen.getByTestId("mark")).toBeTruthy();
+  // A minimum height, so a label wrapped at large text sizes still fits.
+  expect(button).toHaveStyle({ minHeight: 44 });
+  expect(screen.getByText("Continue with Google").props.numberOfLines).toBe(2);
 });
 
 test("does not fire while disabled or loading, and reports busy", async () => {

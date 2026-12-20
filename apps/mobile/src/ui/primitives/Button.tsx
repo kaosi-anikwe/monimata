@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   ActivityIndicator,
   StyleSheet,
@@ -32,10 +33,12 @@ export type ButtonProps = {
   onPress?: (event: GestureResponderEvent) => void;
   /** `primary`: dark pill. `secondary`: outlined pill. */
   variant?: ButtonVariant;
-  /** `lg` 48 (screen actions), `md` 40, `sm` 36 (card actions), `xs` 32 (header actions). */
+  /** `lg` 48 (screen actions), `provider` 44 (sign in with Google / Apple), `md` 40, `sm` 36 (card actions), `xs` 32 (header actions). */
   size?: ButtonSize;
   /** Leading icon, e.g. Plus for "+ Add account". */
   icon?: UntitledIcon;
+  /** A leading mark that isn't an icon (the Google and Apple logos); replaces `icon`. */
+  leading?: ReactNode;
   loading?: boolean;
   disabled?: boolean;
   /** Defaults to `label`. */
@@ -51,13 +54,14 @@ const sizeSpec: Record<
   { text: TextStyleName; paddingHorizontal: number; icon: "xs" | "sm" | "md" }
 > = {
   lg: { text: "headline", paddingHorizontal: space[6], icon: "md" },
+  provider: { text: "headline", paddingHorizontal: space[6], icon: "md" },
   md: { text: "bodyStrong", paddingHorizontal: space[5], icon: "sm" },
   sm: { text: "bodyStrong", paddingHorizontal: space[4], icon: "sm" },
   xs: { text: "captionStrong", paddingHorizontal: space[3], icon: "xs" },
 };
 
 /**
- * Pill button. `lg` stretches to its container (full-width screen actions);
+ * Pill button. `lg` and `provider` stretch to their container (full-width actions);
  * smaller sizes hug their label. While loading, the label fades out under a
  * spinner but keeps its space, so the button doesn't change width.
  */
@@ -67,6 +71,7 @@ export function Button({
   variant = "primary",
   size = "lg",
   icon,
+  leading,
   loading = false,
   disabled = false,
   accessibilityLabel,
@@ -97,8 +102,14 @@ export function Button({
       testID={testID}
       style={[
         styles.base,
-        { height, paddingHorizontal: spec.paddingHorizontal },
-        size === "lg" ? styles.stretch : styles.hug,
+        // A minimum, not a height: at large text sizes the label wraps to a
+        // second line and the button grows to hold it, never truncating.
+        {
+          minHeight: height,
+          paddingHorizontal: spec.paddingHorizontal,
+          paddingVertical: space[1.5],
+        },
+        size === "lg" || size === "provider" ? styles.stretch : styles.hug,
         primary
           ? {
               backgroundColor: colors.action.primaryBottom,
@@ -114,15 +125,21 @@ export function Button({
       ]}
     >
       <Animated.View
-        style={[styles.content, { opacity: loading ? 0 : 1 }, fade]}
+        style={[
+          styles.content,
+          leading ? styles.markGap : null,
+          { opacity: loading ? 0 : 1 },
+          fade,
+        ]}
         accessibilityElementsHidden={loading}
         importantForAccessibility={loading ? "no-hide-descendants" : "auto"}
       >
-        {icon && <Icon icon={icon} size={spec.icon} color={labelColor} />}
+        {leading ??
+          (icon && <Icon icon={icon} size={spec.icon} color={labelColor} />)}
         <Text
           variant={spec.text}
-          style={{ color: labelColor }}
-          numberOfLines={1}
+          style={[styles.label, { color: labelColor }]}
+          numberOfLines={2}
         >
           {label}
         </Text>
@@ -156,6 +173,8 @@ const styles = StyleSheet.create({
   stretch: { alignSelf: "stretch" },
   hug: { alignSelf: "flex-start" },
   content: { flexDirection: "row", alignItems: "center", gap: space[1] },
+  markGap: { gap: space[2.5] },
+  label: { flexShrink: 1, textAlign: "center" },
   spinner: { alignItems: "center", justifyContent: "center" },
 });
 

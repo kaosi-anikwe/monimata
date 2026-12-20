@@ -6,11 +6,11 @@
 
 export type SignInRequest = { email: string; password: string };
 
+/** The hub generates the username (the Bank Alert forwarding address). */
 export type SignUpRequest = {
   email: string;
-  /** At least 8 characters. */
+  /** Must pass `passwordRules` (./passwords.ts), as the hub checks the same. */
   password: string;
-  username: string;
   first_name?: string | null;
   last_name?: string | null;
   phone?: string | null;
@@ -18,6 +18,27 @@ export type SignUpRequest = {
 
 /** Returned in the body because the app sends `X-App-Platform`. */
 export type TokenPair = { access_token: string; refresh_token: string };
+
+/** What every sign-in route returns: tokens, and whether it made the account. */
+export type SignInResponse = TokenPair & { new_user: boolean };
+
+/** An ID token from the Google Sign-In SDK. */
+export type GoogleSignInRequest = {
+  id_token: string;
+  first_name?: string | null;
+  last_name?: string | null;
+};
+
+/**
+ * An identity token from Sign in with Apple and the raw nonce whose SHA-256
+ * was given to Apple. Apple gives the name only on the first sign-in.
+ */
+export type AppleSignInRequest = {
+  identity_token: string;
+  nonce: string;
+  first_name?: string | null;
+  last_name?: string | null;
+};
 
 export type User = {
   id: string;
@@ -43,6 +64,6 @@ export type VerifyResetCodeRequest = { email: string; code: string };
 export type ResetTokenResponse = { reset_token: string };
 export type ResetPasswordRequest = {
   reset_token: string;
-  /** At least 8 characters. */
+  /** Must pass `passwordRules` (./passwords.ts). */
   new_password: string;
 };

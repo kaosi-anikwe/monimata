@@ -1,5 +1,5 @@
 /**
- * Placeholder landing route until the Plan tab is built (step 7).
+ * The signed-in home until the Plan tab is built (step 7).
  * In development builds it links to the design-system gallery and the
  * data-layer check.
  */
