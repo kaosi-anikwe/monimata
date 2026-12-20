@@ -1,0 +1,117 @@
+import type { BudgetGroup } from "@monimata/shared-types";
+import { ChevronDown } from "@untitledui/icons/ChevronDown";
+import { Fragment, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedStyle,
+  withTiming,
+} from "react-native-reanimated";
+
+import { spokenMoney } from "@/lib/money/format";
+import { useAmountsHidden } from "@/lib/preferences/amounts";
+import { Amount, Card, Divider, Icon, Text, motion, sizes, space } from "@/ui";
+
+import type { CategoryView } from "../store";
+import { CategoryRow } from "./CategoryRow";
+
+type Props = {
+  group: BudgetGroup;
+  currency: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  view: CategoryView;
+};
+
+/**
+ * A category group in the Plan (Q79): a header that collapses it, with the
+ * group's Available, over a card of its categories. Hidden categories wait
+ * for the filter views (7h).
+ */
+export function CategoryGroupSection({
+  group,
+  currency,
+  collapsed,
+  onToggle,
+  view,
+}: Props) {
+  const hidden = useAmountsHidden((state) => state.hidden);
+  // Only a group the user opens or closes fades; on first draw, and when the
+  // system redraws (a text-size change), the cards are simply there.
+  const [toggled, setToggled] = useState(false);
+  const categories = group.categories.filter((c) => !c.is_hidden);
+  const chevron = useAnimatedStyle(() => ({
+    transform: [
+      {
+        rotate: withTiming(collapsed ? "-90deg" : "0deg", {
+          duration: motion.duration.fast,
+        }),
+      },
+    ],
+  }));
+
+  return (
+    <View style={styles.section}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !collapsed }}
+        accessibilityLabel={`${group.name}, Available ${hidden ? "amount hidden" : spokenMoney(group.available, currency)}`}
+        accessibilityHint={
+          collapsed ? "Shows its categories" : "Hides its categories"
+        }
+        onPress={() => {
+          setToggled(true);
+          onToggle();
+        }}
+        style={({ pressed }) => [styles.header, pressed && styles.pressed]}
+        testID={`group-${group.id}`}
+      >
+        <Animated.View style={chevron}>
+          <Icon icon={ChevronDown} size="sm" tone="secondary" />
+        </Animated.View>
+        <Text variant="headline" style={styles.name} numberOfLines={1}>
+          {group.name}
+        </Text>
+        <Amount
+          amount={group.available}
+          currency={currency}
+          variant="caption"
+          tone="secondary"
+        />
+      </Pressable>
+      {!collapsed && categories.length > 0 && (
+        <Animated.View
+          entering={toggled ? FadeIn.duration(motion.duration.fast) : undefined}
+          exiting={FadeOut.duration(motion.duration.fast)}
+        >
+          <Card style={styles.card}>
+            {categories.map((category, index) => (
+              <Fragment key={category.id}>
+                {index > 0 && <Divider />}
+                <CategoryRow
+                  category={category}
+                  currency={currency}
+                  view={view}
+                />
+              </Fragment>
+            ))}
+          </Card>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: space[3] },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    minHeight: sizes.touchTarget,
+  },
+  pressed: { opacity: 0.6 },
+  name: { flex: 1 },
+  card: { gap: space[3], paddingVertical: space[3] },
+});

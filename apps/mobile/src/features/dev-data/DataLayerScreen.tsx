@@ -5,7 +5,6 @@
  * be checked on a phone.
  */
 import {
-  onlineManager,
   useMutation,
   useQuery,
   useQueryClient,
@@ -13,7 +12,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import { Stack } from "expo-router";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -26,6 +25,7 @@ import {
   useSession,
 } from "@/lib/auth/session";
 import { apiUrl, appVersion, authUrl } from "@/lib/config";
+import { useOnline } from "@/lib/query/online";
 import { deviceStorage, userStorage } from "@/lib/storage/storage";
 import {
   Amount,
@@ -59,13 +59,6 @@ export function DataLayerScreen() {
         <Cache />
       </ScrollView>
     </>
-  );
-}
-
-function useOnline(): boolean {
-  return useSyncExternalStore(
-    (onChange) => onlineManager.subscribe(onChange),
-    () => onlineManager.isOnline(),
   );
 }
 

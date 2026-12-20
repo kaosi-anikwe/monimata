@@ -25,6 +25,27 @@ Update this list as each step lands.
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
    - [x] 7d. Paywall and plan currency (on Android; the Samsung, iOS and real store products are still to check)
+   - [x] 7e. App shell and a read-only Plan: native tabs, header, Ready to Assign, month picker, category groups, rings or bars (Q85), hide amounts
+   - [ ] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications
+   - [ ] 7g. Moving money: Assign, move money, cover overspending, the history of moves
+   - [ ] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views
+   - [ ] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings
+
+## Waiting on later steps
+
+A control ships in the step that builds what it opens (Q80). Each step ticks off its own lines here, and isn't done while one is open.
+
+- [ ] Bell in the Plan header, with an unread dot (7f)
+- [ ] Nudges inside the screens they're about (Q20): category Nudges on category detail and in Spotlight's Needs attention (7i), transaction Nudges on transaction detail (Transactions)
+- [ ] "+ Assign" in the Plan header (7g)
+- [ ] Overspent banner on the Plan, opening Overspent categories (7g)
+- [ ] Edit and Filter in the Plan's ⋯ menu (7h), and Open plan (multiple plans); the menu itself and its rings or bars switch are in (Q86)
+- [ ] Categories / Spotlight pill on the Plan (7i)
+- [ ] Tapping a category row opens category detail (7i)
+- [ ] The Plan's empty state "Start working with real numbers" with Add account and Watch how it works (Accounts)
+- [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (Transactions, Q77)
+- [ ] Accounts and Reflect tabs show only their title (Accounts, Reflect)
+- [ ] Avatar in the Plan header opens Profile (Profile)
 
 ## Legacy code
 
@@ -66,7 +87,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id); access counts once the hub has confirmed them, never from the store's word alone.
-- **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`.
+- **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, the eye on the Plan, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`); a screen-reader label that speaks an amount says "amount hidden" instead while it's on.
 - **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone.
 
 ## API changes

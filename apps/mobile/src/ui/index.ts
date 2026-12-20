@@ -22,6 +22,8 @@ export { Icon, type IconProps, type UntitledIcon } from "./primitives/Icon";
 export { IconButton, type IconButtonProps } from "./primitives/IconButton";
 export { IconTile, type IconTileProps } from "./primitives/IconTile";
 export { OptionRow, type OptionRowProps } from "./primitives/OptionRow";
+export { Emoji, type EmojiProps } from "./primitives/Emoji";
+export { FundingBar, type FundingBarProps } from "./primitives/FundingBar";
 export { ProgressBar, type ProgressBarProps } from "./primitives/ProgressBar";
 export {
   ProgressRing,
@@ -53,11 +55,18 @@ export {
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
+export {
+  Menu,
+  type MenuItem,
+  type MenuProps,
+  type MenuSection,
+} from "./patterns/Menu";
 export { Sheet, type SheetProps } from "./patterns/Sheet";
 
 // Theme and tokens
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
 
-// Haptics for moments outside a control (a sign-in that went through).
-export { successFeedback } from "./internal/feedback";
+// Haptics for moments outside a control (a sign-in that went through, a
+// month picked in a grid of plain views).
+export { selectionFeedback, successFeedback } from "./internal/feedback";
