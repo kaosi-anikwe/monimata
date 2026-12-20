@@ -21,6 +21,35 @@ export const secureStoreOptions: SecureStore.SecureStoreOptions = {
 
 let storageKey: string | undefined;
 const openStores = new Map<string, MMKV>();
+/** The MMKV instance behind each guarded store. */
+const rawStores = new WeakMap<MMKV, MMKV>();
+/** Stores whose files are deleted: using one again would crash natively. */
+const deletedStores = new WeakSet<MMKV>();
+
+/**
+ * MMKV crashes the whole app (a native segfault, no JS stack) when a store
+ * is used after `deleteMMKV`. Each store we hand out throws a JS error in
+ * that case instead, which says which store and where from.
+ */
+function guarded(store: MMKV, id: string): MMKV {
+  return new Proxy(store, {
+    get(target, property) {
+      const value: unknown = Reflect.get(target, property);
+      if (typeof value !== "function") {
+        if (deletedStores.has(target)) throw usedAfterDelete(id);
+        return value;
+      }
+      return (...args: unknown[]) => {
+        if (deletedStores.has(target)) throw usedAfterDelete(id);
+        return (value as (...a: unknown[]) => unknown).apply(target, args);
+      };
+    },
+  });
+}
+
+function usedAfterDelete(id: string): Error {
+  return new Error(`The storage "${id}" was used after it was deleted.`);
+}
 
 /** AES-256 takes a 32-byte key: 24 random bytes are 32 base64 characters. */
 function newKey(): string {
@@ -43,12 +72,14 @@ function open(id: string): { store: MMKV; newKey: boolean } {
   const existing = openStores.get(id);
   if (existing) return { store: existing, newKey: false };
   const { key, created } = getStorageKey();
-  const store = createMMKV({
+  const raw = createMMKV({
     id,
     encryptionKey: key,
     encryptionType: "AES-256",
   });
+  const store = guarded(raw, id);
   openStores.set(id, store);
+  rawStores.set(store, raw);
   return { store, newKey: created };
 }
 
@@ -69,8 +100,10 @@ export function userStorage(userId: string): MMKV {
 /** Erases a user's store from the phone. */
 export function deleteUserStorage(userId: string): void {
   const id = userStoreId(userId);
-  open(id).store.clearAll();
+  const { store } = open(id);
+  store.clearAll();
   openStores.delete(id);
+  deletedStores.add(rawStores.get(store) ?? store);
   deleteMMKV(id);
 }
 
