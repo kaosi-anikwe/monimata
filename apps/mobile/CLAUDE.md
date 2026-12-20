@@ -24,7 +24,7 @@ Update this list as each step lands.
    - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
-   - [ ] 7d. Paywall and plan currency
+   - [x] 7d. Paywall and plan currency (on Android; the Samsung, iOS and real store products are still to check)
 
 ## Legacy code
 
