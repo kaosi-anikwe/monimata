@@ -54,6 +54,7 @@ class TestGetBudget:
         assert cats[0]["assigned"] == 50000
         assert cats[0]["activity"] == -20000
         assert cats[0]["available"] == 30000
+        assert cats[0]["target_progress"] is None
 
 
 class TestSetAssignment:

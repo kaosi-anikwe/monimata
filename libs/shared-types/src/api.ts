@@ -832,6 +832,8 @@ export interface components {
       available: number;
       /** Required This Month */
       required_this_month: number | null;
+      /** Target Progress */
+      target_progress: number | null;
       /** Target Amount */
       target_amount: number | null;
       /** Target Frequency */

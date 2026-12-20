@@ -42,6 +42,8 @@ class BudgetCategoryResponse(BaseModel):
     activity: int  # minor units: negative for net spending
     available: int  # minor units: carried_over + assigned + activity
     required_this_month: int | None  # minor units — None when no target set
+    # 0.0–1.0: this month's funding towards the target — None when no target set
+    target_progress: float | None
     target_amount: int | None  # minor units — None when no target set
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
     target_behavior: str | None  # "set_aside" | "refill" | "balance" | None

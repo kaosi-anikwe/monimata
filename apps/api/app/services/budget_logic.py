@@ -135,6 +135,29 @@ def required_this_month(
     return None
 
 
+def target_progress(target, bm: CategoryMonth | None, required: int | None) -> float | None:
+    """
+    How far this month's funding has got towards the target, 0.0 to 1.0, or
+    None without a target. It counts what the target's behaviour counts
+    (assigned for set_aside, carried over + assigned for refill, Available for
+    balance) against that plus what is still ``required``.
+    """
+    if target is None or required is None:
+        return None
+    if required <= 0:
+        return 1.0
+    if bm is None:
+        return 0.0
+    if target.behavior == "set_aside":
+        funded = bm.assigned
+    elif target.behavior == "refill":
+        funded = bm.carried_over + bm.assigned
+    else:
+        funded = bm.available
+    funded = max(0, funded)
+    return funded / (funded + required)
+
+
 # ── Default category seeding ──────────────────────────────────────────────────
 
 # Standard category groups and categories seeded into every new plan.
