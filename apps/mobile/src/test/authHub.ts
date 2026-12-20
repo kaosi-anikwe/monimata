@@ -2,21 +2,28 @@
  * A fake auth hub that behaves like the real one where the app depends on it:
  * one refresh token per user, rotated on every refresh, so a reused one is
  * rejected; a logout that revokes the access token; Google and Apple sign-in
- * that link to an account with the same email or create one; and password
+ * that link to an account with the same email or create one; sign-up that
+ * creates the account only once the emailed code comes back; and password
  * reset by emailed code.
+ *
+ * It also serves the API's `/plans` for the signed-in user, since whether a
+ * user has a plan decides where signing in lands.
  *
  * Provider tokens are `google:<email>` and `apple:<email>`; anything else is
  * rejected as the real hub rejects a token it can't verify.
  */
+import type { PlanSummary } from "@monimata/shared-types";
 import { delay, http, HttpResponse } from "msw";
 
-import type { TokenPair, User } from "@/lib/auth/types";
+import type { SignUpRequest, TokenPair, User } from "@/lib/auth/types";
 
-import { AUTH_URL } from "./server";
+import { api, AUTH_URL, PLAN_ID } from "./server";
 
 export const PASSWORD = "correct-horse";
 /** The code every reset email carries. */
 export const RESET_CODE = "424242";
+/** The code every sign-up email carries. */
+export const SIGN_UP_CODE = "135790";
 
 export const ada: User = {
   id: "user-ada",
@@ -26,6 +33,7 @@ export const ada: User = {
   last_name: "Obi",
   phone: null,
   role: "user",
+  email_verified: true,
   identity_verified: false,
   onboarded: true,
   streak: 3,
@@ -42,9 +50,30 @@ export const bayo: User = {
 
 export type AuthHub = ReturnType<typeof createAuthHub>;
 
+function planFor(id: string, name = "My plan"): PlanSummary {
+  return {
+    id,
+    name,
+    role: "owner",
+    member_count: 1,
+    created_at: "2026-11-02T09:00:00Z",
+  };
+}
+
 export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   const users = [...initialUsers];
   const passwords = new Map(users.map((user) => [user.id, PASSWORD]));
+  /** Each user's plans: Ada's is PLAN_ID; users made here start with none. */
+  const plans = new Map<string, PlanSummary[]>(
+    users.map((user) => [
+      user.id,
+      [planFor(user.id === ada.id ? PLAN_ID : `plan-${user.username}`)],
+    ]),
+  );
+  /** Sign-ups waiting for their code, by email. */
+  const pendingSignUps = new Map<string, SignUpRequest>();
+  /** What each POST /plans asked for. */
+  const createdPlans: { userId: string; body: unknown }[] = [];
   const sessions = new Map<string, TokenPair>();
   /** Reset codes emailed, by address; reset tokens issued for them. */
   const codes = new Map<string, string>();
@@ -55,6 +84,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     refresh: 0,
     logout: [] as string[],
     resetEmails: [] as string[],
+    signUpEmails: [] as string[],
   };
 
   function issue(userId: string): TokenPair {
@@ -99,28 +129,94 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
         { status: 401 },
       );
     }
-    let user = users.find((u) => u.email === email);
-    const newUser = !user;
-    if (!user) {
-      user = {
-        ...ada,
-        id: `user-${email}`,
-        email,
-        username: email.split("@")[0],
-        first_name: firstName ?? null,
-        last_name: null,
-        onboarded: false,
-        streak: 0,
-      };
-      users.push(user);
-    }
-    return HttpResponse.json({ ...issue(user.id), new_user: newUser });
+    const existing = users.find((u) => u.email === email);
+    const user = existing ?? newUser(email, firstName);
+    return HttpResponse.json({ ...issue(user.id), new_user: !existing });
   }
 
   const notAuthenticated = () =>
     HttpResponse.json({ detail: "Not authenticated" }, { status: 401 });
 
+  function newUser(email: string, firstName?: string | null): User {
+    const user: User = {
+      ...ada,
+      id: `user-${email}`,
+      email,
+      username: email.split("@")[0],
+      first_name: firstName ?? null,
+      last_name: null,
+      onboarded: false,
+      streak: 0,
+    };
+    users.push(user);
+    plans.set(user.id, []);
+    return user;
+  }
+
   const handlers = [
+    http.post(`${AUTH_URL}/auth/register`, async ({ request }) => {
+      const body = (await request.json()) as SignUpRequest;
+      if (users.some((u) => u.email === body.email)) {
+        return HttpResponse.json(
+          { detail: "Email already registered" },
+          { status: 409 },
+        );
+      }
+      calls.signUpEmails.push(body.email);
+      pendingSignUps.set(body.email, body);
+      return HttpResponse.json(
+        { email: body.email, expires_in: 600 },
+        { status: 202 },
+      );
+    }),
+
+    http.post(`${AUTH_URL}/auth/register/verify`, async ({ request }) => {
+      const { email, code } = (await request.json()) as {
+        email: string;
+        code: string;
+      };
+      const pending = pendingSignUps.get(email);
+      if (!pending || code !== SIGN_UP_CODE) {
+        return HttpResponse.json(
+          { detail: "Invalid or expired code" },
+          { status: 400 },
+        );
+      }
+      pendingSignUps.delete(email);
+      const user = newUser(email, pending.first_name);
+      passwords.set(user.id, pending.password);
+      return HttpResponse.json(
+        { ...issue(user.id), new_user: true },
+        { status: 201 },
+      );
+    }),
+
+    api.get("/plans", ({ request, response }) => {
+      const user = userFor(request);
+      if (!user) return response.untyped(notAuthenticated());
+      return response(200).json(plans.get(user.id) ?? []);
+    }),
+
+    api.post("/plans", async ({ request, response }) => {
+      const user = userFor(request);
+      if (!user) return response.untyped(notAuthenticated());
+      const body = await request.json();
+      createdPlans.push({ userId: user.id, body });
+      const plan = planFor(`plan-${user.username}-${(issued += 1)}`);
+      plans.set(user.id, [...(plans.get(user.id) ?? []), plan]);
+      return response(201).json({
+        ...plan,
+        members: [
+          {
+            user_id: user.id,
+            username: user.username,
+            role: "owner",
+            joined_at: plan.created_at,
+          },
+        ],
+      });
+    }),
+
     http.post(`${AUTH_URL}/auth/login`, async ({ request }) => {
       const body = (await request.json()) as {
         email: string;
@@ -239,6 +335,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     notAuthenticated,
     /** Starts a session for the user, as a sign-in would. */
     issueTokens: issue,
+    /** The plans each user has (the API's, served here). */
+    plans,
+    /** The body of every POST /plans. */
+    createdPlans,
     /** The current tokens of a user's session. */
     tokensOf: (userId: string) => sessions.get(userId),
     /** The access token stops working, as when it expires. */

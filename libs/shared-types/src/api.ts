@@ -13,7 +13,9 @@ export interface paths {
     get: operations["list_plans_plans_get"];
     /**
      * Create
-     * @description Create a plan owned by the user, seeded with the default categories.
+     * @description Create a plan owned by the user. With the questionnaire's answers it
+     * starts with their template (and keeps the answers); without, with the
+     * default categories.
      */
     post: operations["create_plans_post"];
   };
@@ -30,6 +32,15 @@ export interface paths {
      * @description Rename the plan. Owner only.
      */
     patch: operations["rename_plan_plans__plan_id__patch"];
+  };
+  "/plan-templates": {
+    /**
+     * Preview Template
+     * @description The starter plan these answers build, for the questionnaire to show
+     * before sign-up. Needs no account; ``POST /plans`` with the same answers
+     * creates exactly this.
+     */
+    post: operations["preview_template_plan_templates_post"];
   };
   "/accounts/supported-banks": {
     /**
@@ -803,6 +814,8 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      /** Emoji */
+      emoji: string | null;
       /** Sort Order */
       sort_order: number;
       /** Is Hidden */
@@ -897,6 +910,8 @@ export interface components {
       group_id: string;
       /** Name */
       name: string;
+      /** Emoji */
+      emoji?: string | null;
       /** Sort Order */
       sort_order?: number | null;
     };
@@ -968,6 +983,8 @@ export interface components {
       group_id: string;
       /** Name */
       name: string;
+      /** Emoji */
+      emoji: string | null;
       /** Sort Order */
       sort_order: number;
       /** Is Hidden */
@@ -1094,10 +1111,15 @@ export interface components {
       /** Points */
       points: components["schemas"]["CategoryTrendPoint"][];
     };
-    /** CategoryUpdate */
+    /**
+     * CategoryUpdate
+     * @description Fields left out are unchanged; ``emoji: null`` removes the emoji.
+     */
     CategoryUpdate: {
       /** Name */
       name?: string | null;
+      /** Emoji */
+      emoji?: string | null;
       /** Group Id */
       group_id?: string | null;
       /** Sort Order */
@@ -1213,6 +1235,21 @@ export interface components {
       budget_remaining_kobo?: number | null;
     };
     /**
+     * Debt
+     * @enum {string}
+     */
+    Debt: "car_loan" | "student_loan" | "credit_card" | "personal_loan" | "owed_to_family" | "none";
+    /**
+     * Fun
+     * @enum {string}
+     */
+    Fun: "eating_out" | "owambe" | "travel" | "gifts" | "streaming" | "gaming" | "hobbies" | "hair_and_beauty" | "fashion" | "gym";
+    /**
+     * Goal
+     * @enum {string}
+     */
+    Goal: "paycheck_to_paycheck" | "pay_off_debt" | "save_for_something_big" | "less_money_stress" | "guilt_free_spending";
+    /**
      * Granularity
      * @enum {string}
      */
@@ -1222,6 +1259,16 @@ export interface components {
       /** Detail */
       detail?: components["schemas"]["ValidationError"][];
     };
+    /**
+     * HeardFrom
+     * @enum {string}
+     */
+    HeardFrom: "friend_or_family" | "instagram" | "tiktok" | "x" | "youtube" | "podcast" | "other";
+    /**
+     * Household
+     * @enum {string}
+     */
+    Household: "just_me" | "partner" | "children" | "family_support" | "pets";
     /** IncomeExpensePoint */
     IncomeExpensePoint: {
       /** Month */
@@ -1413,6 +1460,23 @@ export interface components {
      */
     NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed";
     /**
+     * OnboardingAnswersRequest
+     * @description Everything the questionnaire asked, kept with the plan it built.
+     */
+    OnboardingAnswersRequest: {
+      /** Goals */
+      goals?: components["schemas"]["Goal"][];
+      /** Household */
+      household?: components["schemas"]["Household"][];
+      /** Debts */
+      debts?: components["schemas"]["Debt"][];
+      /** Transport */
+      transport?: components["schemas"]["Transport"][];
+      /** Fun */
+      fun?: components["schemas"]["Fun"][];
+      heard_from?: components["schemas"]["HeardFrom"] | null;
+    };
+    /**
      * OperationalNudgeContext
      * @description Base context for operational notifications.
      */
@@ -1469,6 +1533,7 @@ export interface components {
     PlanCreateRequest: {
       /** Name */
       name?: string | null;
+      onboarding?: components["schemas"]["OnboardingAnswersRequest"] | null;
     };
     /** PlanMemberResponse */
     PlanMemberResponse: {
@@ -1536,6 +1601,30 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+    };
+    /**
+     * PlanTemplateRequest
+     * @description The questionnaire's answers that shape the starter plan.
+     */
+    PlanTemplateRequest: {
+      /** Goals */
+      goals?: components["schemas"]["Goal"][];
+      /** Household */
+      household?: components["schemas"]["Household"][];
+      /** Debts */
+      debts?: components["schemas"]["Debt"][];
+      /** Transport */
+      transport?: components["schemas"]["Transport"][];
+      /** Fun */
+      fun?: components["schemas"]["Fun"][];
+    };
+    /**
+     * PlanTemplateResponse
+     * @description The category groups a plan made from these answers starts with.
+     */
+    PlanTemplateResponse: {
+      /** Groups */
+      groups: components["schemas"]["TemplateGroupResponse"][];
     };
     /**
      * PostDetail
@@ -1796,6 +1885,20 @@ export interface components {
      * @enum {string}
      */
     TargetFrequency: "weekly" | "monthly" | "yearly" | "custom";
+    /** TemplateCategoryResponse */
+    TemplateCategoryResponse: {
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji: string;
+    };
+    /** TemplateGroupResponse */
+    TemplateGroupResponse: {
+      /** Name */
+      name: string;
+      /** Categories */
+      categories: components["schemas"]["TemplateCategoryResponse"][];
+    };
     /** TopCategorySpend */
     TopCategorySpend: {
       /**
@@ -1944,6 +2047,11 @@ export interface components {
      * @enum {string}
      */
     TransactionTypeFilter: "debit" | "credit" | "all";
+    /**
+     * Transport
+     * @enum {string}
+     */
+    Transport: "own_car" | "ride_hailing" | "bus" | "keke_or_okada" | "train" | "walk";
     /** UnderfundedCategoryResponse */
     UnderfundedCategoryResponse: {
       /**
@@ -2059,7 +2167,9 @@ export interface operations {
   };
   /**
    * Create
-   * @description Create a plan owned by the user, seeded with the default categories.
+   * @description Create a plan owned by the user. With the questionnaire's answers it
+   * starts with their template (and keeps the answers); without, with the
+   * default categories.
    */
   create_plans_post: {
     requestBody: {
@@ -2150,6 +2260,33 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["PlanResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Preview Template
+   * @description The starter plan these answers build, for the questionnaire to show
+   * before sign-up. Needs no account; ``POST /plans`` with the same answers
+   * creates exactly this.
+   */
+  preview_template_plan_templates_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanTemplateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["PlanTemplateResponse"];
         };
       };
       /** @description Validation Error */

@@ -86,6 +86,7 @@ def _category_response(
     return BudgetCategoryResponse(
         id=uuid.UUID(cat.id),
         name=cat.name,
+        emoji=cat.emoji,
         sort_order=cat.sort_order,
         is_hidden=cat.is_hidden,
         carried_over=cm.carried_over,

@@ -22,6 +22,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, field_validator
 
 from app.models.plan import PlanRole
+from app.services.plan_templates import Debt, Fun, Goal, HeardFrom, Household, Transport
 
 PLAN_NAME_MAX = 60
 
@@ -38,8 +39,43 @@ class PlanNameRequest(BaseModel):
         return v
 
 
+class PlanTemplateRequest(BaseModel):
+    """The questionnaire's answers that shape the starter plan."""
+
+    goals: list[Goal] = Field(default_factory=list, max_length=len(Goal))
+    household: list[Household] = Field(default_factory=list, max_length=len(Household))
+    debts: list[Debt] = Field(default_factory=list, max_length=len(Debt))
+    transport: list[Transport] = Field(default_factory=list, max_length=len(Transport))
+    fun: list[Fun] = Field(default_factory=list, max_length=len(Fun))
+
+
+class OnboardingAnswersRequest(PlanTemplateRequest):
+    """Everything the questionnaire asked, kept with the plan it built."""
+
+    heard_from: HeardFrom | None = None
+
+
+class TemplateCategoryResponse(BaseModel):
+    name: str
+    emoji: str
+
+
+class TemplateGroupResponse(BaseModel):
+    name: str
+    categories: list[TemplateCategoryResponse]
+
+
+class PlanTemplateResponse(BaseModel):
+    """The category groups a plan made from these answers starts with."""
+
+    groups: list[TemplateGroupResponse]
+
+
 class PlanCreateRequest(BaseModel):
     name: str | None = Field(default=None, max_length=PLAN_NAME_MAX)
+    # From the questionnaire: the plan starts with the template these answers
+    # build. Without it, the plan starts with the default categories.
+    onboarding: OnboardingAnswersRequest | None = None
 
     @field_validator("name")
     @classmethod

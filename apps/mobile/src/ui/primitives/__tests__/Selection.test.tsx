@@ -4,6 +4,7 @@ import { colorSchemes } from "../../tokens";
 import { Chip } from "../Chip";
 import { OptionRow } from "../OptionRow";
 import { SegmentedPill } from "../SegmentedPill";
+import { Text } from "../Text";
 
 test("chip reports selection and its count", async () => {
   const onPress = jest.fn();
@@ -21,6 +22,39 @@ test("chip reports selection and its count", async () => {
   expect(chip).toHaveStyle({ backgroundColor: colorSchemes.light.accent.lime });
   await fireEvent.press(chip);
   expect(onPress).toHaveBeenCalled();
+});
+
+test("a tint chip is tinted and outlined in lime when selected", async () => {
+  await render(
+    <Chip
+      label="Owambe & events"
+      emoji="🎊"
+      selected
+      role="checkbox"
+      appearance="tint"
+      onPress={() => {}}
+    />,
+  );
+  const chip = screen.getByRole("checkbox", { name: "Owambe & events" });
+  expect(chip).toBeChecked();
+  expect(chip).toHaveStyle({
+    backgroundColor: colorSchemes.light.background.brandTint,
+    borderColor: colorSchemes.light.border.selected,
+  });
+});
+
+test("option row shows a mark in place of an emoji", async () => {
+  await render(
+    <OptionRow
+      label="Instagram"
+      role="radio"
+      leading={<Text testID="mark">IG</Text>}
+      selected={false}
+      onPress={() => {}}
+    />,
+  );
+  expect(screen.getByRole("radio", { name: "Instagram" })).not.toBeChecked();
+  expect(screen.getByTestId("mark")).toBeTruthy();
 });
 
 test("option row is a checkbox with a visible check when selected", async () => {

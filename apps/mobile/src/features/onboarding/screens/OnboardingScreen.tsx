@@ -1,11 +1,16 @@
 /**
- * Onboarding for a signed-out user: one screen, one stage, a page per step
+ * Onboarding: one screen, one stage, a page per step
  * (docs/onboarding-motion.md). The stage moves between poses while pages
  * swap over it: the old page fades out quickly as the new one's content
  * rises in, item by item.
  *
+ * It serves a signed-out user (Welcome, Sign in, the questionnaire, Create
+ * account) and a signed-in user without a plan (the questionnaire, which
+ * ends by creating the plan). Progress through the questionnaire is kept on
+ * the phone, so a cold start resumes it.
+ *
  * On a cold start the stage's first frame is a copy of the native splash;
- * once it's drawn the splash hides and the stage springs into Welcome.
+ * once it's drawn the splash hides and the stage springs into the step.
  */
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -18,10 +23,26 @@ import {
 import Animated, { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { signOut, useSession } from "@/lib/auth/session";
 import { hideSplash, splashIsShowing } from "@/lib/splash";
 import { useTheme } from "@/ui";
 
+import { ProgressHeader } from "../components/ProgressHeader";
+import { continueSignedIn } from "../finish";
+import { BuildingPage, LetsBuildPage } from "../pages/BuildPages";
 import { IntroPage } from "../pages/IntroPage";
+import { PreviewPage } from "../pages/PreviewPage";
+import {
+  DebtsPage,
+  FirstNamePage,
+  FunPage,
+  GoalsPage,
+  HeardFromPage,
+  HouseholdPage,
+  TransportPage,
+} from "../pages/QuestionPages";
+import { CreateAccountPage, VerifyEmailPage } from "../pages/SignUpPages";
+import { SocialProofPage } from "../pages/SocialProofPage";
 import {
   ForgotCodePage,
   ForgotEmailPage,
@@ -39,17 +60,33 @@ import {
 import { Stage } from "../stage/Stage";
 import {
   goBack,
+  goTo,
+  keepProgress,
   poseForStep,
+  progressForStep,
   resetOnboarding,
+  restoreProgress,
   useOnboarding,
   type Step,
 } from "../store";
+
+/**
+ * Puts back saved progress before the first frame, so a cold start lands
+ * on the right step. A signed-in user without a plan can only be in the
+ * questionnaire.
+ */
+function resume(): true {
+  restoreProgress();
+  if (useSession.getState().status === "signedIn") continueSignedIn();
+  return true;
+}
 
 export function OnboardingScreen() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { scheme } = useTheme();
   const reduced = useReducedMotion();
+  useState(resume);
   const step = useOnboarding((state) => state.step);
   const direction = useOnboarding((state) => state.direction);
 
@@ -76,8 +113,32 @@ export function OnboardingScreen() {
     return () => sub.remove();
   }, []);
 
-  // Signing in leaves this screen; the next visit starts at Welcome.
-  useEffect(() => () => resetOnboarding(), []);
+  // Answers and the step are saved as they change.
+  useEffect(keepProgress, []);
+
+  // Progress belongs to whoever is answering. It's forgotten once their
+  // plan exists (this screen closes for the app), or when a signed-in
+  // session ends here. Closing the app, or the screen unmounting for any
+  // other reason, keeps it to resume.
+  useEffect(() => {
+    const stop = useSession.subscribe((session, previous) => {
+      if (previous.status === "signedIn" && session.status !== "signedIn") {
+        resetOnboarding();
+      }
+    });
+    return () => {
+      stop();
+      if (useSession.getState().planId) resetOnboarding();
+    };
+  }, []);
+
+  // Back from the first question. Signed in, there's nothing before it but
+  // signing out.
+  const back = useCallback(() => {
+    if (goBack()) return;
+    // Signing out forgets the answers (above).
+    if (useSession.getState().status === "signedIn") void signOut();
+  }, []);
 
   const pose: PoseName = started ? poseForStep[step] : "splash";
 
@@ -94,6 +155,7 @@ export function OnboardingScreen() {
   );
 
   const lightBar = scheme === "dark" || pose === "auth" || pose === "splash";
+  const progress = started ? progressForStep[step] : undefined;
 
   return (
     <View style={styles.screen}>
@@ -110,6 +172,7 @@ export function OnboardingScreen() {
             </Animated.View>
           </PageMotionProvider>
         )}
+        <ProgressHeader progress={progress} onBack={back} />
       </Stage>
     </View>
   );
@@ -120,8 +183,7 @@ function Page({ step, frame }: { step: Step; frame: Frame }) {
     case "welcome":
       return <WelcomePage />;
     case "intro":
-      // The questionnaire (step 7c) is where the intro leads.
-      return <IntroPage frame={frame} />;
+      return <IntroPage frame={frame} onFinish={() => goTo("firstName")} />;
     case "signIn":
       return <SignInPage frame={frame} />;
     case "forgotEmail":
@@ -130,6 +192,32 @@ function Page({ step, frame }: { step: Step; frame: Frame }) {
       return <ForgotCodePage frame={frame} />;
     case "forgotPassword":
       return <ForgotPasswordPage frame={frame} />;
+    case "firstName":
+      return <FirstNamePage />;
+    case "heardFrom":
+      return <HeardFromPage />;
+    case "goals":
+      return <GoalsPage />;
+    case "socialProof":
+      return <SocialProofPage frame={frame} />;
+    case "letsBuild":
+      return <LetsBuildPage frame={frame} />;
+    case "household":
+      return <HouseholdPage />;
+    case "debts":
+      return <DebtsPage />;
+    case "transport":
+      return <TransportPage />;
+    case "fun":
+      return <FunPage />;
+    case "building":
+      return <BuildingPage frame={frame} />;
+    case "preview":
+      return <PreviewPage />;
+    case "createAccount":
+      return <CreateAccountPage frame={frame} />;
+    case "verifyEmail":
+      return <VerifyEmailPage frame={frame} />;
   }
 }
 

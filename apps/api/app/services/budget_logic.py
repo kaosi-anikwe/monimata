@@ -134,32 +134,86 @@ def required_this_month(target, bm: CategoryMonth | None, today: date) -> int | 
 
 # Standard category groups and categories seeded into every new plan.
 # Keep category names concise and recognizable for Nigerians.
-DEFAULT_CATEGORIES: list[tuple[str, list[str]]] = [
+# A plan made without the questionnaire starts with these: (emoji, name).
+DEFAULT_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
     (
         "Monthly Bills",
-        ["Rent / Housing", "Electricity", "Internet", "Water", "Insurance"],
+        [
+            ("🏠", "Rent / Housing"),
+            ("💡", "Electricity"),
+            ("📶", "Internet"),
+            ("💧", "Water"),
+            ("🛡️", "Insurance"),
+        ],
     ),
     (
         "Everyday Expenses",
-        ["Food & Groceries", "Transport", "Airtime & Data", "Fuel"],
+        [
+            ("🛒", "Food & Groceries"),
+            ("🚌", "Transport"),
+            ("📱", "Airtime & Data"),
+            ("⛽", "Fuel"),
+        ],
     ),
     (
         "Financial Goals",
-        ["Savings", "Emergency Fund", "Investments", "Loan Repayment"],
+        [
+            ("🐷", "Savings"),
+            ("🛟", "Emergency Fund"),
+            ("📈", "Investments"),
+            ("💳", "Loan Repayment"),
+        ],
     ),
     (
         "Personal",
-        ["Health & Pharmacy", "Clothing", "Entertainment", "Subscriptions", "Shopping"],
+        [
+            ("💊", "Health & Pharmacy"),
+            ("👕", "Clothing"),
+            ("🎬", "Entertainment"),
+            ("📺", "Subscriptions"),
+            ("🛍️", "Shopping"),
+        ],
     ),
     (
         "Family & Giving",
-        ["School Fees", "Family Support", "Giving / Offerings"],
+        [("🎒", "School Fees"), ("👪", "Family Support"), ("🙏", "Giving / Offerings")],
     ),
     (
         "Irregular Expenses",
-        ["Car Maintenance", "Home Repairs", "Travel", "Taxes"],
+        [
+            ("🔧", "Car Maintenance"),
+            ("🔨", "Home Repairs"),
+            ("✈️", "Travel"),
+            ("🧾", "Taxes"),
+        ],
     ),
 ]
+
+
+def seed_categories(
+    db: Session, plan_id: str, groups: list[tuple[str, list[tuple[str, str]]]]
+) -> None:
+    """Create category groups and their categories, (emoji, name), in a plan,
+    in the order given.
+
+    Flushes but does not commit; the caller owns the transaction.
+    """
+    for group_order, (group_name, categories) in enumerate(groups):
+        group = CategoryGroup(plan_id=plan_id, name=group_name, sort_order=group_order)
+        db.add(group)
+        db.flush()  # get group.id
+
+        for cat_order, (emoji, cat_name) in enumerate(categories):
+            db.add(
+                Category(
+                    plan_id=plan_id,
+                    group_id=str(group.id),
+                    name=cat_name,
+                    emoji=emoji,
+                    sort_order=cat_order,
+                )
+            )
+    db.flush()
 
 
 def seed_default_categories(db: Session, plan_id: str) -> None:
@@ -167,19 +221,5 @@ def seed_default_categories(db: Session, plan_id: str) -> None:
 
     Flushes but does not commit; the caller owns the transaction.
     """
-    for group_order, (group_name, cat_names) in enumerate(DEFAULT_CATEGORIES):
-        group = CategoryGroup(plan_id=plan_id, name=group_name, sort_order=group_order)
-        db.add(group)
-        db.flush()  # get group.id
-
-        for cat_order, cat_name in enumerate(cat_names):
-            db.add(
-                Category(
-                    plan_id=plan_id,
-                    group_id=str(group.id),
-                    name=cat_name,
-                    sort_order=cat_order,
-                )
-            )
-    db.flush()
+    seed_categories(db, plan_id, DEFAULT_CATEGORIES)
     logger.info("Seeded default categories for plan %s", plan_id)

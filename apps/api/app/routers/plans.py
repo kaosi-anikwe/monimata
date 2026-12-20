@@ -15,7 +15,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Plans router (ADR 0005): list, create, read, rename and delete plans.
+Plans router (ADR 0005): list, create, read, rename and delete plans, and the
+starter plan the onboarding questionnaire builds (``POST /plan-templates``,
+before the user has an account).
 
 Everything inside a plan lives under ``/plans/{plan_id}/…`` in the other
 routers, which resolve the plan with ``get_current_plan``. Sharing (invites,
@@ -27,13 +29,16 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from slowapi.util import get_remote_address
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, get_current_user
-from app.models.plan import Plan, PlanMember
+from app.core.limiter import limiter
+from app.models.onboarding import OnboardingAnswers
+from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember
 from app.models.user import User
 from app.schemas.plans import (
     PlanCreateRequest,
@@ -41,11 +46,46 @@ from app.schemas.plans import (
     PlanNameRequest,
     PlanResponse,
     PlanSummary,
+    PlanTemplateRequest,
+    PlanTemplateResponse,
+    TemplateCategoryResponse,
+    TemplateGroupResponse,
 )
+from app.services.plan_templates import TemplateGroup, build_template
 from app.services.plans import create_plan, delete_plan
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+templates_router = APIRouter()
+
+
+def _template(answers: PlanTemplateRequest) -> list[TemplateGroup]:
+    return build_template(
+        goals=answers.goals,
+        household=answers.household,
+        debts=answers.debts,
+        transport=answers.transport,
+        fun=answers.fun,
+    )
+
+
+@templates_router.post("", response_model=PlanTemplateResponse)
+@limiter.limit("30/minute", key_func=get_remote_address)
+def preview_template(request: Request, body: PlanTemplateRequest) -> PlanTemplateResponse:
+    """The starter plan these answers build, for the questionnaire to show
+    before sign-up. Needs no account; ``POST /plans`` with the same answers
+    creates exactly this."""
+    return PlanTemplateResponse(
+        groups=[
+            TemplateGroupResponse(
+                name=g.name,
+                categories=[
+                    TemplateCategoryResponse(name=c.name, emoji=c.emoji) for c in g.categories
+                ],
+            )
+            for g in _template(body)
+        ]
+    )
 
 
 def _plan_response(db: Session, plan_id: str, user_id: str) -> PlanResponse:
@@ -120,12 +160,24 @@ def create(
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> PlanResponse:
-    """Create a plan owned by the user, seeded with the default categories."""
-    plan = (
-        create_plan(db, current_user.id, body.name)
-        if body.name
-        else create_plan(db, current_user.id)
+    """Create a plan owned by the user. With the questionnaire's answers it
+    starts with their template (and keeps the answers); without, with the
+    default categories."""
+    answers = body.onboarding
+    plan = create_plan(
+        db,
+        current_user.id,
+        body.name or DEFAULT_PLAN_NAME,
+        template=_template(answers) if answers else None,
     )
+    if answers:
+        db.add(
+            OnboardingAnswers(
+                user_id=current_user.id,
+                plan_id=plan.id,
+                answers=answers.model_dump(mode="json"),
+            )
+        )
     db.commit()
     logger.info("Plan created: plan=%s user=%s", plan.id, current_user.id)
     return _plan_response(db, plan.id, current_user.id)

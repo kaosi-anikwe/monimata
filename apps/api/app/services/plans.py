@@ -24,7 +24,8 @@ from sqlalchemy.orm import Session
 from app.models.budget import BudgetMonth
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
 from app.models.transaction import Transaction
-from app.services.budget_logic import seed_default_categories
+from app.services.budget_logic import seed_categories, seed_default_categories
+from app.services.plan_templates import TemplateGroup
 
 
 def member_plan_ids(user_id: str) -> Select:
@@ -37,8 +38,14 @@ def member_plan_ids(user_id: str) -> Select:
     return select(PlanMember.plan_id).where(PlanMember.user_id == user_id)
 
 
-def create_plan(db: Session, user_id: str, name: str = DEFAULT_PLAN_NAME) -> Plan:
-    """Create a plan owned by ``user_id``, seeded with the default categories.
+def create_plan(
+    db: Session,
+    user_id: str,
+    name: str = DEFAULT_PLAN_NAME,
+    template: list[TemplateGroup] | None = None,
+) -> Plan:
+    """Create a plan owned by ``user_id``, starting with the template's
+    categories, or the default ones without a template.
 
     Flushes but does not commit.
     """
@@ -46,7 +53,14 @@ def create_plan(db: Session, user_id: str, name: str = DEFAULT_PLAN_NAME) -> Pla
     db.add(plan)
     db.flush()
     db.add(PlanMember(plan_id=plan.id, user_id=user_id, role=PlanRole.owner))
-    seed_default_categories(db, plan.id)
+    if template is None:
+        seed_default_categories(db, plan.id)
+    else:
+        seed_categories(
+            db,
+            plan.id,
+            [(g.name, [(c.emoji, c.name) for c in g.categories]) for g in template],
+        )
     return plan
 
 

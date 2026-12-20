@@ -20,7 +20,10 @@ from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+# Room for the longest emoji sequences (families, flags with modifiers).
+EMOJI_MAX = 16
 
 # ── Category Groups ───────────────────────────────────────────────────────────
 
@@ -52,11 +55,15 @@ class CategoryGroupResponse(BaseModel):
 class CategoryCreate(BaseModel):
     group_id: UUID
     name: str
+    emoji: str | None = Field(default=None, max_length=EMOJI_MAX)
     sort_order: int | None = None
 
 
 class CategoryUpdate(BaseModel):
+    """Fields left out are unchanged; ``emoji: null`` removes the emoji."""
+
     name: str | None = None
+    emoji: str | None = Field(default=None, max_length=EMOJI_MAX)
     group_id: UUID | None = None
     sort_order: int | None = None
     is_hidden: bool | None = None
@@ -66,6 +73,7 @@ class CategoryResponse(BaseModel):
     id: UUID
     group_id: UUID
     name: str
+    emoji: str | None
     sort_order: int
     is_hidden: bool
     created_at: datetime

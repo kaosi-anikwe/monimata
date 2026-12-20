@@ -9,7 +9,17 @@
  */
 import { coins, LOGO_BASE, SPLASH_LOGO } from "./art";
 
-export type PoseName = "splash" | "welcome" | "intro" | "auth";
+export type PoseName =
+  | "splash"
+  | "welcome"
+  | "intro"
+  | "auth"
+  /** The questionnaire: a plain page under the progress header. */
+  | "question"
+  /** "Let's build your plan": the logo back in the middle. */
+  | "build"
+  /** "Building your plan": the logo breathes over a lime wash. */
+  | "building";
 
 export type Frame = {
   width: number;
@@ -29,9 +39,10 @@ export type ElementPose = {
 
 export type StagePose = {
   /** Layers over the Welcome gradient; 1 shows the layer. */
-  backdrop: { auth: number; plain: number; splash: number };
+  backdrop: { auth: number; plain: number; building: number; splash: number };
   glow: number;
-  logo: ElementPose & { shadow: number };
+  /** `breathe`: the logo swells and settles on a loop (Building). */
+  logo: ElementPose & { shadow: number; breathe: boolean };
   coins: ElementPose[];
   /** Top of the auth sheet (Sign in, Forgot password). */
   sheet: number;
@@ -62,6 +73,10 @@ export function authSheetTop(frame: Frame): number {
 export function authLogoCenter(frame: Frame): number {
   return authSheetTop(frame) + 15 + AUTH_LOGO / 2;
 }
+
+/** Logo centres on Let's build (178 pt at 163) and Building (154 pt at 138). */
+const BUILD_LOGO = { size: 178, y: 252 };
+const BUILDING_LOGO = { size: 154, y: 215 };
 
 /** Top of the intro's bottom panel (Figma: 499). */
 export function introPanelTop(frame: Frame): number {
@@ -99,7 +114,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
   switch (name) {
     case "splash":
       return {
-        backdrop: { auth: 0, plain: 0, splash: 1 },
+        backdrop: { auth: 0, plain: 0, building: 0, splash: 1 },
         glow: 0,
         logo: {
           x: frame.width / 2,
@@ -108,6 +123,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
           rotate: 0,
           opacity: 1,
           shadow: 0,
+          breathe: false,
         },
         // Hidden behind the logo, ready to burst out.
         coins: coins.map(() => ({
@@ -123,7 +139,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
       };
     case "welcome":
       return {
-        backdrop: { auth: 0, plain: 0, splash: 0 },
+        backdrop: { auth: 0, plain: 0, building: 0, splash: 0 },
         glow: 1,
         logo: {
           x: frame.width / 2 + (LOGO_CENTER.x - DESIGN.width / 2) * k,
@@ -132,6 +148,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
           rotate: 0,
           opacity: 1,
           shadow: 1,
+          breathe: false,
         },
         coins: welcomeCoins(frame),
         sheet: hidden,
@@ -140,7 +157,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
       };
     case "intro":
       return {
-        backdrop: { auth: 0, plain: 1, splash: 0 },
+        backdrop: { auth: 0, plain: 1, building: 0, splash: 0 },
         glow: 0,
         logo: {
           x: frame.width / 2,
@@ -149,6 +166,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
           rotate: -8,
           opacity: 0,
           shadow: 0,
+          breathe: false,
         },
         coins: scatteredCoins(frame),
         sheet: hidden,
@@ -157,7 +175,7 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
       };
     case "auth":
       return {
-        backdrop: { auth: 1, plain: 0, splash: 0 },
+        backdrop: { auth: 1, plain: 0, building: 0, splash: 0 },
         glow: 0,
         logo: {
           x: frame.width / 2,
@@ -166,13 +184,65 @@ export function stagePose(name: PoseName, frame: Frame): StagePose {
           rotate: 0,
           opacity: 1,
           shadow: 0,
+          breathe: false,
         },
         coins: scatteredCoins(frame),
         sheet: authSheetTop(frame),
         panel: hidden,
         hover: false,
       };
+    case "question":
+      return {
+        backdrop: { auth: 0, plain: 1, building: 0, splash: 0 },
+        glow: 0,
+        logo: {
+          x: frame.width / 2,
+          y: -LOGO_BASE,
+          scale: 0.7,
+          rotate: 8,
+          opacity: 0,
+          shadow: 0,
+          breathe: false,
+        },
+        coins: scatteredCoins(frame),
+        sheet: hidden,
+        panel: hidden,
+        hover: false,
+      };
+    case "build":
+    case "building": {
+      const spot = name === "build" ? BUILD_LOGO : BUILDING_LOGO;
+      return {
+        backdrop: {
+          auth: 0,
+          plain: 1,
+          building: name === "building" ? 1 : 0,
+          splash: 0,
+        },
+        glow: 0,
+        logo: {
+          x: frame.width / 2,
+          y: spot.y * ky,
+          scale: (spot.size * k) / LOGO_BASE,
+          rotate: 0,
+          opacity: 1,
+          shadow: 1,
+          breathe: name === "building",
+        },
+        coins: scatteredCoins(frame),
+        sheet: hidden,
+        panel: hidden,
+        hover: false,
+      };
+    }
   }
+}
+
+/** Where the Let's build and Building content starts: under the logo. */
+export function buildContentTop(name: "build" | "building", frame: Frame) {
+  const { k, ky } = fit(frame);
+  const spot = name === "build" ? BUILD_LOGO : BUILDING_LOGO;
+  return spot.y * ky + (spot.size * k) / 2;
 }
 
 // ── Timing ────────────────────────────────────────────────────────────────────

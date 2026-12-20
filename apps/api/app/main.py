@@ -156,6 +156,7 @@ app.add_middleware(
 
 # Per user, or open
 app.include_router(plans.router, prefix="/plans", tags=["plans"])
+app.include_router(plans.templates_router, prefix="/plan-templates", tags=["plans"])
 app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"])
 app.include_router(content.router, prefix="/content", tags=["content"])

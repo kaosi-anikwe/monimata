@@ -17,6 +17,8 @@ type Common<T extends string> = {
   label?: string;
   /** Required when there is no visible label. */
   accessibilityLabel?: string;
+  /** How the chips look selected; see `Chip`. */
+  appearance?: "fill" | "tint";
   style?: StyleProp<ViewStyle>;
 };
 
@@ -28,7 +30,7 @@ export type ChipGroupProps<T extends string> = Common<T> &
 
 /** Wrapping group of chips with single or multiple selection. */
 export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
-  const { options, label, accessibilityLabel, style } = props;
+  const { options, label, accessibilityLabel, appearance, style } = props;
   const isSelected = (v: T) =>
     props.multiple ? props.value.includes(v) : props.value === v;
 
@@ -59,6 +61,7 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
             emoji={o.emoji}
             count={o.count}
             role={props.multiple ? "checkbox" : "radio"}
+            appearance={appearance}
             selected={isSelected(o.value)}
             onPress={() => toggle(o.value)}
           />

@@ -23,7 +23,7 @@ Update this list as each step lands.
 7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
    - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
-   - [ ] 7c. Questionnaire, plan template, building and preview, Create account with email verification
+   - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
    - [ ] 7d. Paywall and plan currency
 
 ## Legacy code
@@ -62,7 +62,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 - **Errors:** every failed request throws an `ApiError` (`@/lib/api/errors`). Branch on its `kind`; show `errorMessage(error)`.
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
-- **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `signUp`, `signOut`, `useCurrentUser`). The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
+- **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access:** screens ask a single access hook whether a feature is available. It allows everything until subscriptions are built.

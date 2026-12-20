@@ -123,12 +123,14 @@ export function Stage({ pose, frame, onFirstLayout, children }: StageProps) {
 
   const auth = useFollow(target.backdrop.auth, fade());
   const plain = useFollow(target.backdrop.plain, fade());
+  const building = useFollow(target.backdrop.building, fade());
   const splash = useFollow(target.backdrop.splash, fade());
   const glow = useFollow(target.glow, fade(timing.logoDelay));
 
   const backdrop = {
     auth: useAnimatedStyle(() => ({ opacity: auth.get() })),
     plain: useAnimatedStyle(() => ({ opacity: plain.get() })),
+    building: useAnimatedStyle(() => ({ opacity: building.get() })),
     splash: useAnimatedStyle(() => ({ opacity: splash.get() })),
     glow: useAnimatedStyle(() => ({ opacity: glow.get() })),
   };
@@ -168,6 +170,20 @@ export function Stage({ pose, frame, onFirstLayout, children }: StageProps) {
               StyleSheet.absoluteFill,
               { backgroundColor: colors.background.screen },
               backdrop.plain,
+            ]}
+          />
+          {/* Building your plan: lime fading down the top of the page. */}
+          <Animated.View
+            style={[
+              styles.absolute,
+              {
+                left: 0,
+                right: 0,
+                top: 0,
+                height: BUILDING_WASH * ky,
+                experimental_backgroundImage: `linear-gradient(180deg, ${o.buildingWash[0]} 0%, ${o.buildingWash[1]} 100%)`,
+              },
+              backdrop.building,
             ]}
           />
           {/* The native splash's green: the cold start begins as a copy of it,
@@ -269,6 +285,10 @@ export function Stage({ pose, frame, onFirstLayout, children }: StageProps) {
 }
 
 const SHADOW_SCALE = LOGO_BASE / SHADOW.forLogo;
+/** Height of the Building page's lime wash (Figma: 482). */
+const BUILDING_WASH = 482;
+/** The logo's breath on Building: up 4% and back, 1.6 s a cycle. */
+const BREATH = { scale: 1.04, halfPeriodMs: 800 };
 
 function Logo({
   pose,
@@ -303,23 +323,43 @@ function Logo({
     ],
   }));
   const shadowStyle = useAnimatedStyle(() => ({ opacity: shadow.get() }));
+  // Like the coins' hover: an inner view, so the loop never fights the pose.
+  const breathing = pose.breathe && !reduced;
 
   return (
     <Animated.View style={[styles.logo, style]}>
-      <Animated.Image
-        source={logoShadowImage}
+      <Animated.View
         style={[
-          styles.absolute,
-          {
-            left: -SHADOW.inset * SHADOW_SCALE,
-            top: -SHADOW.inset * SHADOW_SCALE,
-            width: SHADOW.size * SHADOW_SCALE,
-            height: SHADOW.size * SHADOW_SCALE,
-          },
-          shadowStyle,
+          StyleSheet.absoluteFill,
+          breathing
+            ? {
+                animationName: {
+                  from: { transform: [{ scale: 1 }] },
+                  to: { transform: [{ scale: BREATH.scale }] },
+                },
+                animationDuration: BREATH.halfPeriodMs,
+                animationIterationCount: "infinite",
+                animationDirection: "alternate",
+                animationTimingFunction: "ease-in-out",
+              }
+            : null,
         ]}
-      />
-      <LogoMark />
+      >
+        <Animated.Image
+          source={logoShadowImage}
+          style={[
+            styles.absolute,
+            {
+              left: -SHADOW.inset * SHADOW_SCALE,
+              top: -SHADOW.inset * SHADOW_SCALE,
+              width: SHADOW.size * SHADOW_SCALE,
+              height: SHADOW.size * SHADOW_SCALE,
+            },
+            shadowStyle,
+          ]}
+        />
+        <LogoMark />
+      </Animated.View>
     </Animated.View>
   );
 }

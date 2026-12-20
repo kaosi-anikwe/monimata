@@ -134,6 +134,20 @@ class TestCreateCategory:
         )
         assert resp.status_code == 404
 
+    def test_emoji_is_kept_changed_and_removed(self, client: TestClient, db: Session):
+        make_user(db)
+        gid = make_group(db)
+        created = client.post(
+            f"{PLAN_URL}/categories",
+            json={"group_id": gid, "name": "Groceries", "emoji": "🛒"},
+        ).json()
+        assert created["emoji"] == "🛒"
+        url = f"{PLAN_URL}/categories/{created['id']}"
+
+        assert client.patch(url, json={"name": "Food"}).json()["emoji"] == "🛒"
+        assert client.patch(url, json={"emoji": "🍲"}).json()["emoji"] == "🍲"
+        assert client.patch(url, json={"emoji": None}).json()["emoji"] is None
+
 
 class TestUpdateCategory:
     def test_rename_category(self, client: TestClient, db: Session):

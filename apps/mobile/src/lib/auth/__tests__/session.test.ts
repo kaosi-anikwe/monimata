@@ -7,6 +7,7 @@ import {
   createAuthHub,
   PASSWORD,
   RESET_CODE,
+  SIGN_UP_CODE,
   type AuthHub,
 } from "@/test/authHub";
 import { launchApp, phone, storeFile, wipePhone, type App } from "@/test/phone";
@@ -15,6 +16,7 @@ import {
   AUTH_URL,
   budgetFor,
   inPlan,
+  PLAN_ID,
   server,
   startMswServer,
 } from "@/test/server";
@@ -66,6 +68,7 @@ describe("signing in", () => {
     expect(sessionState()).toEqual({
       status: "signedIn",
       userId: ada.id,
+      planId: PLAN_ID,
       endedBecause: null,
     });
     expect(app.queryClient.getQueryData(ME)).toEqual(ada);
@@ -131,6 +134,8 @@ describe("signing in with Google or Apple", () => {
       email: "chidi@example.com",
       first_name: "Chidi",
     });
+    // No plan yet: onboarding goes on to make one.
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
   });
 
   it("keeps nothing when the hub rejects the token", async () => {
@@ -140,6 +145,67 @@ describe("signing in with Google or Apple", () => {
     ).rejects.toMatchObject({ kind: "unauthorized" });
     expect(sessionState().status).toBe("signedOut");
     expect(await app.tokens.getRefreshToken()).toBeNull();
+  });
+});
+
+describe("signing up", () => {
+  const details = {
+    email: "ngozi@example.com",
+    password: "Naira-2026!", // ggignore
+    first_name: "Ngozi",
+  };
+
+  it("creates the account only when the emailed code comes back", async () => {
+    await app.session.restoreSession();
+    await expect(app.session.requestSignUp(details)).resolves.toEqual({
+      email: details.email,
+      expires_in: 600,
+    });
+    expect(hub.calls.signUpEmails).toEqual([details.email]);
+    expect(sessionState().status).toBe("signedOut");
+
+    await expect(
+      app.session.completeSignUp({ email: details.email, code: "000000" }),
+    ).rejects.toMatchObject({ kind: "validation" });
+    const result = await app.session.completeSignUp({
+      email: details.email,
+      code: SIGN_UP_CODE,
+    });
+
+    expect(result).toEqual({ newUser: true });
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
+    expect(app.queryClient.getQueryData(ME)).toMatchObject({
+      first_name: "Ngozi",
+    });
+  });
+
+  it("refuses an email that already has an account", async () => {
+    await app.session.restoreSession();
+    await expect(
+      app.session.requestSignUp({ ...details, email: ada.email }),
+    ).rejects.toMatchObject({ kind: "conflict" });
+  });
+});
+
+describe("the current plan", () => {
+  it("is the plan onboarding made, and survives reopening", async () => {
+    await app.session.restoreSession();
+    await app.session.signInWithGoogle({ id_token: "google:femi@example.com" });
+    app.session.choosePlan("plan-new");
+    expect(sessionState().planId).toBe("plan-new");
+
+    reopen();
+    await app.session.restoreSession();
+    expect(sessionState().planId).toBe("plan-new");
+  });
+
+  it("is found again when the phone doesn't know it", async () => {
+    await signInAs(ada);
+    app.storage.userStorage(ada.id).remove("session.planId");
+
+    reopen();
+    await app.session.restoreSession();
+    await waitFor(() => expect(sessionState().planId).toBe(PLAN_ID));
   });
 });
 
@@ -263,6 +329,7 @@ describe("signing out", () => {
     expect(sessionState()).toEqual({
       status: "signedOut",
       userId: null,
+      planId: null,
       endedBecause: null,
     });
     expect(storeFile(`user.${ada.id}`)).toBeUndefined();

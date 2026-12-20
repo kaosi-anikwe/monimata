@@ -1,4 +1,4 @@
-/** Checks and messages shared by the sign-in and reset forms. */
+/** Checks and messages shared by the sign-in, sign-up and reset forms. */
 import { errorMessage, isApiError } from "@/lib/api/errors";
 
 /** Enough to catch a typo; the hub has the final say. */
@@ -21,6 +21,22 @@ export function signInMessage(error: unknown): string {
 
 /** Checking a reset code: the hub answers 400 for a wrong or expired code. */
 export function resetCodeMessage(error: unknown): string {
+  if (isApiError(error) && error.kind === "validation") {
+    return "That code is wrong or has expired. Check the email or send a new code.";
+  }
+  return errorMessage(error);
+}
+
+/** Create account: the hub answers 409 when the email has an account. */
+export function signUpMessage(error: unknown): string {
+  if (isApiError(error) && error.kind === "conflict") {
+    return "That email already has an account. Sign in instead.";
+  }
+  return errorMessage(error);
+}
+
+/** Checking a sign-up code: 400 for a wrong code, or one past its 10 minutes. */
+export function signUpCodeMessage(error: unknown): string {
   if (isApiError(error) && error.kind === "validation") {
     return "That code is wrong or has expired. Check the email or send a new code.";
   }

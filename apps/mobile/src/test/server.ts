@@ -39,6 +39,7 @@ export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
           {
             id: "category-rent",
             name: "Rent",
+            emoji: "🏠",
             sort_order: 0,
             is_hidden: false,
             carried_over: 0,

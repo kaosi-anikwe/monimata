@@ -1,6 +1,8 @@
 /**
- * Who is signed in, and the life of their data on the phone:
- * - sign-in starts the user's encrypted store and query cache from empty;
+ * Who is signed in, which plan they're in, and the life of their data on the
+ * phone:
+ * - sign-in starts the user's encrypted store and query cache from empty, and
+ *   finds their plan (none yet means onboarding isn't finished);
  * - opening the app restores a stored session from the cache at once, then
  *   checks it with the auth hub in the background;
  * - sign-out, or a session the hub has ended, erases the user's store, cache
@@ -9,6 +11,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { create } from "zustand";
 
+import { apiRequest } from "../api/client";
 import { appVersion } from "../config";
 import { persistCache } from "../query/persistence";
 import { queryClient } from "../query/queryClient";
@@ -25,6 +28,7 @@ import {
   logout,
   meQuery,
   register,
+  verifyRegistration,
 } from "./gateway";
 import { setRefreshRejectedHandler } from "./refresh";
 import {
@@ -38,17 +42,26 @@ import type {
   GoogleSignInRequest,
   SignInRequest,
   SignInResponse,
+  SignUpPending,
   SignUpRequest,
+  VerifySignUpRequest,
 } from "./types";
 
 /** Device store key: whose data is on the phone. */
 const CURRENT_USER_KEY = "session.userId";
+/** User store key: the plan the app shows. */
+const CURRENT_PLAN_KEY = "session.planId";
 
 export type SessionStatus = "restoring" | "signedOut" | "signedIn";
 
 export type SessionState = {
   status: SessionStatus;
   userId: string | null;
+  /**
+   * The plan the app shows. Null while signed in means the user has no plan
+   * yet: onboarding creates it.
+   */
+  planId: string | null;
   /** Set when the session ended without the user signing out. */
   endedBecause: "expired" | null;
 };
@@ -56,6 +69,7 @@ export type SessionState = {
 export const useSession = create<SessionState>()(() => ({
   status: "restoring",
   userId: null,
+  planId: null,
   endedBecause: null,
 }));
 
@@ -73,14 +87,40 @@ async function restore(): Promise<void> {
   const refreshToken = await getRefreshToken();
   if (!userId || !refreshToken) {
     await eraseLocalSession(userId);
-    useSession.setState({ status: "signedOut", userId: null });
+    useSession.setState({ status: "signedOut", userId: null, planId: null });
     return;
   }
   await openUserData(userId);
-  useSession.setState({ status: "signedIn", userId, endedBecause: null });
-  // Offline, this waits for a connection. A session the hub has ended signs
+  const planId = userStorage(userId).getString(CURRENT_PLAN_KEY) ?? null;
+  useSession.setState({
+    status: "signedIn",
+    userId,
+    planId,
+    endedBecause: null,
+  });
+  // Offline, these wait for a connection. A session the hub has ended signs
   // out through the refresh handler below.
   void queryClient.prefetchQuery(meQuery);
+  if (!planId) void findPlan().catch(() => {});
+}
+
+/**
+ * The user's first plan, or null when they have none. Sets it as the
+ * current plan when found.
+ */
+export async function findPlan(): Promise<string | null> {
+  const plans = await apiRequest("get", "/plans");
+  const planId = plans[0]?.id ?? null;
+  if (planId) choosePlan(planId);
+  return planId;
+}
+
+/** Shows `planId` from now on (onboarding made it, or the user switched). */
+export function choosePlan(planId: string): void {
+  const { status, userId } = useSession.getState();
+  if (status !== "signedIn" || !userId) return;
+  userStorage(userId).set(CURRENT_PLAN_KEY, planId);
+  useSession.setState({ planId });
 }
 
 /** How a sign-in went: `newUser` when it created the account (sign-up, or a first Google or Apple sign-in). */
@@ -92,8 +132,19 @@ export async function signIn(
   return startSession(await login(credentials));
 }
 
-export async function signUp(details: SignUpRequest): Promise<SignInResult> {
-  return startSession(await register(details));
+/**
+ * Sign-up, step one: the hub checks the details and emails a 6-digit code.
+ * No account exists until `completeSignUp` sends the code back.
+ */
+export function requestSignUp(details: SignUpRequest): Promise<SignUpPending> {
+  return register(details);
+}
+
+/** Sign-up, step two: the emailed code creates the account and signs in. */
+export async function completeSignUp(
+  request: VerifySignUpRequest,
+): Promise<SignInResult> {
+  return startSession(await verifyRegistration(request));
 }
 
 export async function signInWithGoogle(
@@ -111,12 +162,16 @@ export async function signInWithApple(
 async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   await saveTokens(tokens);
   let user;
+  let plans;
   try {
-    user = await getMe();
+    // Who they are, and whether they have a plan: without one, onboarding
+    // goes on to make it.
+    [user, plans] = await Promise.all([getMe(), apiRequest("get", "/plans")]);
   } catch (error) {
     await clearTokens();
     throw error;
   }
+  const planId = plans[0]?.id ?? null;
   const previous = deviceStorage().getString(CURRENT_USER_KEY);
   stopPersisting?.();
   stopPersisting = null;
@@ -127,10 +182,12 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   deleteUserStorage(user.id);
   deviceStorage().set(CURRENT_USER_KEY, user.id);
   await openUserData(user.id);
+  if (planId) userStorage(user.id).set(CURRENT_PLAN_KEY, planId);
   queryClient.setQueryData(meQuery.queryKey, user);
   useSession.setState({
     status: "signedIn",
     userId: user.id,
+    planId,
     endedBecause: null,
   });
   return { newUser: tokens.new_user };
@@ -146,6 +203,7 @@ export async function signOut(
   useSession.setState({
     status: "signedOut",
     userId: null,
+    planId: null,
     endedBecause: reason,
   });
   await eraseLocalSession(userId);

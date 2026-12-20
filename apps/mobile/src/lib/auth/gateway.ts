@@ -1,6 +1,7 @@
 /**
- * The auth hub's routes: sign-in (password, Google, Apple), sign-up, the
- * user's profile and password reset. Failures throw an `ApiError`.
+ * The auth hub's routes: sign-in (password, Google, Apple), sign-up (details,
+ * then the emailed code), the user's profile and password reset. Failures
+ * throw an `ApiError`.
  */
 import { queryOptions } from "@tanstack/react-query";
 
@@ -15,10 +16,12 @@ import type {
   ResetTokenResponse,
   SignInRequest,
   SignInResponse,
+  SignUpPending,
   SignUpRequest,
   UpdateProfileRequest,
   User,
   VerifyResetCodeRequest,
+  VerifySignUpRequest,
 } from "./types";
 
 function url(path: string): string {
@@ -33,10 +36,22 @@ export function login(body: SignInRequest): Promise<SignInResponse> {
   });
 }
 
-export function register(body: SignUpRequest): Promise<SignInResponse> {
+/** Checks the sign-up and emails a code; asking again sends a new one. */
+export function register(body: SignUpRequest): Promise<SignUpPending> {
   return requestJson(plainFetch, {
     method: "POST",
     url: url("/auth/register"),
+    body,
+  });
+}
+
+/** Creates the account from the emailed code. */
+export function verifyRegistration(
+  body: VerifySignUpRequest,
+): Promise<SignInResponse> {
+  return requestJson(plainFetch, {
+    method: "POST",
+    url: url("/auth/register/verify"),
     body,
   });
 }

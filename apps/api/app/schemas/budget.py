@@ -34,6 +34,7 @@ class AutoAssignStrategy(StrEnum):
 class BudgetCategoryResponse(BaseModel):
     id: UUID
     name: str
+    emoji: str | None
     sort_order: int
     is_hidden: bool
     carried_over: int  # kobo: last month's Available, if positive

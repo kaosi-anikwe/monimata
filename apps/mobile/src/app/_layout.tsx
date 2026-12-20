@@ -35,12 +35,17 @@ export default function RootLayout() {
 function RootStack() {
   const { scheme, colors } = useTheme();
   const status = useSession((state) => state.status);
+  // The app needs a plan; a signed-in user without one is still in
+  // onboarding, which makes it.
+  const inApp = useSession(
+    (state) => state.status === "signedIn" && state.planId !== null,
+  );
   const pathname = usePathname();
-  // A signed-in cold start plays the launch curtain over the app (Q56).
+  // A cold start into the app plays the launch curtain over it (Q56).
   // Decided once, when the session is known; null until then.
   const [curtain, setCurtain] = useState<boolean | null>(null);
   if (curtain === null && status !== "restoring") {
-    setCurtain(status === "signedIn" && splashIsShowing());
+    setCurtain(inApp && splashIsShowing());
   }
 
   // Native headers and screen backgrounds read the navigation theme.
@@ -62,7 +67,6 @@ function RootStack() {
   // Restoring reads the phone's own storage: the splash covers it.
   if (status === "restoring") return null;
 
-  const signedIn = status === "signedIn";
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
@@ -82,10 +86,10 @@ function RootStack() {
             contentStyle: { backgroundColor: colors.background.screen },
           }}
         >
-          <Stack.Protected guard={signedIn} redirectTo={{ name: "onboarding" }}>
+          <Stack.Protected guard={inApp} redirectTo={{ name: "onboarding" }}>
             <Stack.Screen name="(app)" />
           </Stack.Protected>
-          <Stack.Protected guard={!signedIn} redirectTo={{ name: "(app)" }}>
+          <Stack.Protected guard={!inApp} redirectTo={{ name: "(app)" }}>
             <Stack.Screen name="onboarding" />
           </Stack.Protected>
           <Stack.Screen

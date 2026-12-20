@@ -46,6 +46,8 @@ export const sizes = {
   row: 60,
   optionRow: 56,
   chip: 30,
+  /** Onboarding's choice chips (Figma "Fun Chip"). */
+  chipLarge: 36,
   badge: 22,
   segmented: 36,
   tabBar: 66,

@@ -29,6 +29,14 @@ export type { components, operations, paths } from './api';
 
 import type { components } from './api';
 
+// ── Plans ────────────────────────────────────────────────────────────────────
+export type PlanSummary = components['schemas']['PlanSummary'];
+export type Plan = components['schemas']['PlanResponse'];
+export type PlanTemplateAnswers = components['schemas']['PlanTemplateRequest'];
+export type OnboardingAnswers = components['schemas']['OnboardingAnswersRequest'];
+export type PlanTemplate = components['schemas']['PlanTemplateResponse'];
+export type PlanTemplateGroup = components['schemas']['TemplateGroupResponse'];
+
 // ── Accounts ─────────────────────────────────────────────────────────────────
 export type BankAccount = components['schemas']['BankAccountResponse'];
 export type SupportedBank = components['schemas']['SupportedBankResponse'];

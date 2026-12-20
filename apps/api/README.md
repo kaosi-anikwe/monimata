@@ -195,7 +195,8 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 
 | Routes                                                                                                                                 | Scope                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan with the default categories; renaming and deleting are for the owner |
+| `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (it keeps them), otherwise with the default categories. Renaming and deleting are for the owner|
+| `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/recurring-rules`, `/uploads` | One plan's data                                                                                              |
 | `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/content`, `/ai`, `/ai/credentials`, `/webhooks`                    | The user, across plans                                                                                       |
 
