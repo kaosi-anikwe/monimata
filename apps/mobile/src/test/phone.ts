@@ -50,6 +50,7 @@ export function storeFile(id: string): Map<string, unknown> | undefined {
 /** One run of the app: its data-layer modules, loaded fresh. */
 export type App = {
   session: typeof import("@/lib/auth/session");
+  gateway: typeof import("@/lib/auth/gateway");
   client: typeof import("@/lib/api/client");
   storage: typeof import("@/lib/storage/storage");
   tokens: typeof import("@/lib/auth/tokens");
@@ -67,6 +68,8 @@ export function launchApp(): App {
   const app: App = {
     session:
       require("@/lib/auth/session") as typeof import("@/lib/auth/session"),
+    gateway:
+      require("@/lib/auth/gateway") as typeof import("@/lib/auth/gateway"),
     client: require("@/lib/api/client") as typeof import("@/lib/api/client"),
     storage:
       require("@/lib/storage/storage") as typeof import("@/lib/storage/storage"),

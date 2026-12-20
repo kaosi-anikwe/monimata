@@ -66,6 +66,34 @@ const light = {
     targetCard: [p.green800, p.green700],
     progress: [p.green300, p.green500],
   },
+  /** The onboarding stage: splash, Welcome and the auth header. */
+  onboarding: {
+    splash: p.green500, // matches the native splash (app.json)
+    // Figma runs lime from -15%; this is the colour at 0%.
+    welcome: ["#B3E477", p.white],
+    authHeader: [p.green400, p.green300],
+    onHeader: p.white, // the back chevron on the auth header
+    // Radial glows: centre colour, then the same colour fully transparent.
+    glow: [p.limeGlow, "rgba(208, 255, 149, 0)"],
+    glowCore: ["rgba(255, 255, 255, 0.55)", "rgba(255, 255, 255, 0)"],
+    panelEdge: p.green300,
+    pagerActive: p.green900,
+    pagerIdle: p.green200,
+    /** The intro illustrations' cards, rings and glows. */
+    art: {
+      card: p.white,
+      cardBorder: p.green150,
+      tile: p.green100,
+      warningTile: p.amber50,
+      warningIcon: p.amber700,
+      title: p.green900,
+      subtitle: p.grey600,
+      ringOuter: ["rgba(238, 249, 228, 0.2)", p.green100],
+      ringInner: ["rgba(202, 232, 180, 0.3)", "rgba(202, 232, 180, 0.66)"],
+      haze: "rgba(202, 232, 180, 0.8)",
+      shadow: "rgba(13, 38, 13, 0.13)",
+    },
+  },
 } as const;
 
 type Widen<T> = {
@@ -136,6 +164,30 @@ const dark: ColorTokens = {
     headerWash: ["rgba(26, 26, 28, 0.8)", "rgba(16, 16, 17, 0.8)"],
     targetCard: [p.green800, p.green700],
     progress: [p.green300, p.green500],
+  },
+  onboarding: {
+    splash: p.green900, // matches the native dark splash (app.json)
+    welcome: [p.green800, p.night950],
+    authHeader: [p.green800, p.green700],
+    onHeader: p.white,
+    glow: ["rgba(168, 224, 99, 0.22)", "rgba(168, 224, 99, 0)"],
+    glowCore: ["rgba(202, 232, 180, 0.12)", "rgba(202, 232, 180, 0)"],
+    panelEdge: "rgba(168, 224, 99, 0.5)",
+    pagerActive: p.green300,
+    pagerIdle: p.night800,
+    art: {
+      card: p.night900,
+      cardBorder: p.night800,
+      tile: p.night850,
+      warningTile: "rgba(242, 179, 92, 0.16)",
+      warningIcon: p.nightWarning,
+      title: p.night100,
+      subtitle: p.night300,
+      ringOuter: ["rgba(168, 224, 99, 0.02)", "rgba(168, 224, 99, 0.08)"],
+      ringInner: ["rgba(168, 224, 99, 0.05)", "rgba(168, 224, 99, 0.14)"],
+      haze: "rgba(168, 224, 99, 0.16)",
+      shadow: "rgba(0, 0, 0, 0.4)",
+    },
   },
 };
 

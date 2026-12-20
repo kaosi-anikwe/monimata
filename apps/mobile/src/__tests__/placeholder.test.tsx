@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 
-import Placeholder from "@/app/index";
+import Placeholder from "@/app/(app)/index";
 
 test("placeholder shows the app name and links to the gallery in development", async () => {
   await render(<Placeholder />);

@@ -1,7 +1,8 @@
 // Reanimated 4.7's bundled mock still runs its native initialiser under Jest
 // and throws, so tests use this minimal stand-in. Animations resolve to their
 // end value immediately; CSS transition styles are inert. Extend it when
-// src/ui uses more of the API.
+// src/ui or the onboarding stage uses more of the API. Layout animations
+// (`entering`, `exiting`) are props the plain views ignore.
 jest.mock("react-native-reanimated", () => {
   const { View, Text, ScrollView, Image } = require("react-native");
   const Animated = {
@@ -32,6 +33,17 @@ jest.mock("react-native-reanimated", () => {
     withSpring: toValue,
     withTiming: toValue,
     withDelay: (_delay, value) => value,
+    withSequence: (...values) => values[values.length - 1],
+    useAnimatedScrollHandler: () => () => {},
+    interpolate: (value, input, output) => {
+      const i = Math.max(
+        0,
+        Math.min(1, (value - input[0]) / (input[1] - input[0])),
+      );
+      return output[0] + i * (output[1] - output[0]);
+    },
+    interpolateColor: (_value, _input, output) => output[0],
+    Extrapolation: { CLAMP: "clamp", EXTEND: "extend", IDENTITY: "identity" },
     Easing: { bezier: () => (t) => t, linear: (t) => t },
     cubicBezier: () => "ease-out",
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
@@ -113,4 +125,37 @@ jest.mock("expo-network", () => ({
     isInternetReachable: true,
   }),
   addNetworkStateListener: () => ({ remove() {} }),
+}));
+
+// The onboarding stage and pages (src/features/onboarding).
+// The package's own mock; its `exports` map hides the path, so load the file.
+require(
+  require("node:path").resolve(
+    __dirname,
+    "../../node_modules/@react-native-google-signin/google-signin/jest/build/jest/setup.js",
+  ),
+);
+jest.mock(
+  "react-native-safe-area-context",
+  () => require("react-native-safe-area-context/jest/mock").default,
+);
+jest.mock("react-native-worklets", () =>
+  require("react-native-worklets/lib/module/mock"),
+);
+jest.mock("expo-apple-authentication", () => ({
+  isAvailableAsync: async () => false,
+  signInAsync: async () => {
+    throw new Error("Not available in tests");
+  },
+  AppleAuthenticationScope: { FULL_NAME: 0, EMAIL: 1 },
+}));
+jest.mock("expo-web-browser", () => ({
+  openAuthSessionAsync: async () => ({ type: "cancel" }),
+  maybeCompleteAuthSession: () => ({ type: "failed" }),
+}));
+jest.mock("expo-splash-screen", () => ({
+  setOptions: () => {},
+  preventAutoHideAsync: async () => true,
+  hide: () => {},
+  hideAsync: async () => {},
 }));

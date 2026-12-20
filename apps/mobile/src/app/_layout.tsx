@@ -3,26 +3,46 @@ import {
   DefaultTheme,
   ThemeProvider as NavigationThemeProvider,
   Stack,
+  usePathname,
   type Theme as NavigationTheme,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { LaunchCurtain } from "@/features/onboarding";
 import { DataProvider } from "@/lib/DataProvider";
+import { useSession } from "@/lib/auth/session";
+import { hideSplash, holdSplash, splashIsShowing } from "@/lib/splash";
 import { ThemeProvider, useTheme } from "@/ui";
+
+// The native splash stays until the first screen has drawn (lib/splash).
+holdSplash();
 
 export default function RootLayout() {
   return (
-    <DataProvider>
-      <ThemeProvider>
-        <RootStack />
-      </ThemeProvider>
-    </DataProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <DataProvider>
+        <ThemeProvider>
+          <RootStack />
+        </ThemeProvider>
+      </DataProvider>
+    </GestureHandlerRootView>
   );
 }
 
 function RootStack() {
   const { scheme, colors } = useTheme();
+  const status = useSession((state) => state.status);
+  const pathname = usePathname();
+  // A signed-in cold start plays the launch curtain over the app (Q56).
+  // Decided once, when the session is known; null until then.
+  const [curtain, setCurtain] = useState<boolean | null>(null);
+  if (curtain === null && status !== "restoring") {
+    setCurtain(status === "signedIn" && splashIsShowing());
+  }
+
   // Native headers and screen backgrounds read the navigation theme.
   const navigationTheme = useMemo<NavigationTheme>(() => {
     const base = scheme === "dark" ? DarkTheme : DefaultTheme;
@@ -39,15 +59,47 @@ function RootStack() {
     };
   }, [scheme, colors]);
 
+  // Restoring reads the phone's own storage: the splash covers it.
+  if (status === "restoring") return null;
+
+  const signedIn = status === "signedIn";
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background.screen },
+      <View
+        style={styles.root}
+        onLayout={() => {
+          // Onboarding and the curtain hide the splash themselves, in step
+          // with their first animation; any other first screen (a dev route
+          // opened by link) just needs it gone.
+          if (!curtain && pathname !== "/onboarding") hideSplash();
         }}
-      />
+      >
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            animation: "fade",
+            contentStyle: { backgroundColor: colors.background.screen },
+          }}
+        >
+          <Stack.Protected guard={signedIn} redirectTo={{ name: "onboarding" }}>
+            <Stack.Screen name="(app)" />
+          </Stack.Protected>
+          <Stack.Protected guard={!signedIn} redirectTo={{ name: "(app)" }}>
+            <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Screen
+            name="dev/ui-gallery"
+            options={{ animation: "default" }}
+          />
+          <Stack.Screen name="dev/data" options={{ animation: "default" }} />
+        </Stack>
+        {curtain && <LaunchCurtain onDone={() => setCurtain(false)} />}
+      </View>
     </NavigationThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

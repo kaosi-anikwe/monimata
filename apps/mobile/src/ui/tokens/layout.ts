@@ -38,7 +38,8 @@ export const radius = {
 } as const;
 
 export const sizes = {
-  button: { lg: 48, md: 40, sm: 36, xs: 32 },
+  /** `provider`: the "Continue with Google / Apple" pills. */
+  button: { lg: 48, provider: 44, md: 40, sm: 36, xs: 32 },
   iconButton: 36,
   field: 60,
   searchField: 44,

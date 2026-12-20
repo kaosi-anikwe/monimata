@@ -18,6 +18,18 @@ export const fonts = {
  * Amount styles use tabular figures so columns of numbers line up.
  */
 export const textStyles = {
+  /** Onboarding headlines ("Every kobo, accounted for."). */
+  hero: {
+    fontFamily: fonts.semibold,
+    fontSize: 36,
+    lineHeight: 40,
+    letterSpacing: -0.7,
+    // The design's 40 pt line leaves no room under the baseline, so Android
+    // clips the last line's descenders ("grow"). The padding gives them room
+    // and the margin takes it back, so layout keeps the design's line box.
+    paddingBottom: 8,
+    marginBottom: -8,
+  },
   /** Hero balance (Ready to Assign). */
   display: {
     fontFamily: fonts.semibold,
@@ -57,6 +69,8 @@ export const textStyles = {
   title4: { fontFamily: fonts.semibold, fontSize: 18, lineHeight: 24 },
   /** Screen and sheet titles, section headings, primary button labels. */
   headline: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 22 },
+  /** Sentences under onboarding headlines. */
+  lead: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 22 },
   /** Option labels, emphasised values. */
   bodyLarge: { fontFamily: fonts.medium, fontSize: 16, lineHeight: 22 },
   /** Settings and profile row labels, subtitles. */

@@ -6,6 +6,7 @@ import {
   bayo,
   createAuthHub,
   PASSWORD,
+  RESET_CODE,
   type AuthHub,
 } from "@/test/authHub";
 import { launchApp, phone, storeFile, wipePhone, type App } from "@/test/phone";
@@ -80,7 +81,7 @@ describe("signing in", () => {
       app.session.signIn({ email: ada.email, password: "wrong" }),
     ).rejects.toMatchObject({
       kind: "unauthorized",
-      message: "Incorrect email or password",
+      message: "Invalid credentials",
     });
     expect(sessionState().status).toBe("signedOut");
     expect(await app.tokens.getRefreshToken()).toBeNull();
@@ -105,6 +106,62 @@ describe("signing in", () => {
     ).toBeUndefined();
     expect(app.queryClient.getQueryData(ME)).toEqual(bayo);
     expect(sessionState().userId).toBe(bayo.id);
+  });
+});
+
+describe("signing in with Google or Apple", () => {
+  it("signs in to the account with the same email", async () => {
+    await app.session.restoreSession();
+    const result = await app.session.signInWithGoogle({
+      id_token: `google:${ada.email}`,
+    });
+    expect(result).toEqual({ newUser: false });
+    expect(sessionState().userId).toBe(ada.id);
+  });
+
+  it("says when the sign-in created the account", async () => {
+    await app.session.restoreSession();
+    const result = await app.session.signInWithApple({
+      identity_token: "apple:chidi@example.com",
+      nonce: "a-long-enough-random-nonce",
+      first_name: "Chidi",
+    });
+    expect(result).toEqual({ newUser: true });
+    expect(app.queryClient.getQueryData(ME)).toMatchObject({
+      email: "chidi@example.com",
+      first_name: "Chidi",
+    });
+  });
+
+  it("keeps nothing when the hub rejects the token", async () => {
+    await app.session.restoreSession();
+    await expect(
+      app.session.signInWithGoogle({ id_token: "forged" }),
+    ).rejects.toMatchObject({ kind: "unauthorized" });
+    expect(sessionState().status).toBe("signedOut");
+    expect(await app.tokens.getRefreshToken()).toBeNull();
+  });
+});
+
+describe("resetting a password", () => {
+  it("trades the emailed code for a new password that signs in", async () => {
+    const { gateway } = app;
+    await app.session.restoreSession();
+    await gateway.forgotPassword({ email: ada.email });
+    await expect(
+      gateway.verifyResetCode({ email: ada.email, code: "000000" }),
+    ).rejects.toMatchObject({ kind: "validation" });
+    const { reset_token } = await gateway.verifyResetCode({
+      email: ada.email,
+      code: RESET_CODE,
+    });
+    await gateway.resetPassword({ reset_token, new_password: "N3w-pass!" }); // ggignore
+
+    await expect(
+      app.session.signIn({ email: ada.email, password: PASSWORD }),
+    ).rejects.toMatchObject({ kind: "unauthorized" });
+    await app.session.signIn({ email: ada.email, password: "N3w-pass!" }); // ggignore
+    expect(sessionState().userId).toBe(ada.id);
   });
 });
 

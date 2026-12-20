@@ -17,7 +17,15 @@ import {
   deviceStorage,
   userStorage,
 } from "../storage/storage";
-import { getMe, login, logout, meQuery, register } from "./gateway";
+import {
+  appleSignIn,
+  getMe,
+  googleSignIn,
+  login,
+  logout,
+  meQuery,
+  register,
+} from "./gateway";
 import { setRefreshRejectedHandler } from "./refresh";
 import {
   clearTokens,
@@ -25,7 +33,13 @@ import {
   getRefreshToken,
   saveTokens,
 } from "./tokens";
-import type { SignInRequest, SignUpRequest, TokenPair } from "./types";
+import type {
+  AppleSignInRequest,
+  GoogleSignInRequest,
+  SignInRequest,
+  SignInResponse,
+  SignUpRequest,
+} from "./types";
 
 /** Device store key: whose data is on the phone. */
 const CURRENT_USER_KEY = "session.userId";
@@ -69,15 +83,32 @@ async function restore(): Promise<void> {
   void queryClient.prefetchQuery(meQuery);
 }
 
-export async function signIn(credentials: SignInRequest): Promise<void> {
-  await startSession(await login(credentials));
+/** How a sign-in went: `newUser` when it created the account (sign-up, or a first Google or Apple sign-in). */
+export type SignInResult = { newUser: boolean };
+
+export async function signIn(
+  credentials: SignInRequest,
+): Promise<SignInResult> {
+  return startSession(await login(credentials));
 }
 
-export async function signUp(details: SignUpRequest): Promise<void> {
-  await startSession(await register(details));
+export async function signUp(details: SignUpRequest): Promise<SignInResult> {
+  return startSession(await register(details));
 }
 
-async function startSession(tokens: TokenPair): Promise<void> {
+export async function signInWithGoogle(
+  request: GoogleSignInRequest,
+): Promise<SignInResult> {
+  return startSession(await googleSignIn(request));
+}
+
+export async function signInWithApple(
+  request: AppleSignInRequest,
+): Promise<SignInResult> {
+  return startSession(await appleSignIn(request));
+}
+
+async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   await saveTokens(tokens);
   let user;
   try {
@@ -102,6 +133,7 @@ async function startSession(tokens: TokenPair): Promise<void> {
     userId: user.id,
     endedBecause: null,
   });
+  return { newUser: tokens.new_user };
 }
 
 /** Ends the session and erases the user's data from the phone. */

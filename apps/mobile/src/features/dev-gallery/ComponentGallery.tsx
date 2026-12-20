@@ -5,6 +5,7 @@
 import { Bank } from "@untitledui/icons/Bank";
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Calendar } from "@untitledui/icons/Calendar";
+import { Mail01 } from "@untitledui/icons/Mail01";
 import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { PiggyBank01 } from "@untitledui/icons/PiggyBank01";
 import { PlayCircle } from "@untitledui/icons/PlayCircle";
@@ -23,6 +24,7 @@ import {
   Chip,
   ChipGroup,
   EmptyState,
+  Icon,
   IconButton,
   IconTile,
   ListGroup,
@@ -51,6 +53,7 @@ export function ComponentGallery({
         <Button label="Continue" onPress={() => {}} />
         <Button label="Create account" loading />
         <Button label="Continue" disabled />
+        <ProviderDemoButton />
         <View style={styles.wrap}>
           <LoadingDemoButton />
           <Button
@@ -233,6 +236,19 @@ export function ComponentGallery({
 }
 
 /** Loads for 1.5s on press: the label fades under a spinner, width unchanged. */
+/** The `provider` size with a `leading` mark, as "Continue with Google" uses. */
+function ProviderDemoButton() {
+  const { colors } = useTheme();
+  return (
+    <Button
+      label="Continue with email"
+      size="provider"
+      leading={<Icon icon={Mail01} size="md" color={colors.action.onPrimary} />}
+      onPress={() => {}}
+    />
+  );
+}
+
 function LoadingDemoButton() {
   const [loading, setLoading] = useState(false);
   return (
