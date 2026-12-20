@@ -1,0 +1,47 @@
+/**
+ * Q66: "Signed in as ada@example.com" on the page a sign-in lands on (the
+ * paywall, or the questionnaire), so the user knows which account they're
+ * in. It goes once they move on.
+ */
+import { CheckCircle } from "@untitledui/icons/CheckCircle";
+import { StyleSheet, View } from "react-native";
+
+import { Icon, space, Text, useTheme } from "@/ui";
+
+import { Rise } from "../stage/enter";
+import { useOnboarding } from "../store";
+
+export function SignedInAs({
+  index,
+  centred = false,
+}: {
+  /** Its place in the page's stagger. */
+  index: number;
+  centred?: boolean;
+}) {
+  const { colors } = useTheme();
+  const email = useOnboarding((state) => state.signedInAs);
+  if (!email) return null;
+  return (
+    <Rise index={index}>
+      <View
+        accessibilityRole="text"
+        style={[styles.row, centred && styles.centred]}
+      >
+        <Icon icon={CheckCircle} size="sm" color={colors.text.positive} />
+        <Text variant="caption" tone="secondary" style={styles.text}>
+          Signed in as{" "}
+          <Text variant="captionStrong" tone="primary">
+            {email}
+          </Text>
+        </Text>
+      </View>
+    </Rise>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  centred: { justifyContent: "center" },
+  text: { flexShrink: 1 },
+});

@@ -13,6 +13,13 @@ const REFRESH_KEY = "mm_refresh_token";
 /** `undefined` until first read from the keychain; `null` when there is none. */
 let accessToken: string | null | undefined;
 
+let listener: (token: string | null) => void = () => {};
+
+/** Told of every new access token (or none), so the session can read its claims. */
+export function onAccessToken(next: (token: string | null) => void): void {
+  listener = next;
+}
+
 export async function getAccessToken(): Promise<string | null> {
   if (accessToken === undefined) {
     accessToken = await SecureStore.getItemAsync(
@@ -29,6 +36,7 @@ export function getRefreshToken(): Promise<string | null> {
 
 export async function saveTokens(tokens: TokenPair): Promise<void> {
   accessToken = tokens.access_token;
+  listener(accessToken);
   await Promise.all([
     SecureStore.setItemAsync(
       ACCESS_KEY,
@@ -43,8 +51,16 @@ export async function saveTokens(tokens: TokenPair): Promise<void> {
   ]);
 }
 
+/** A new access token alone, as the hub's subscription check returns. */
+export async function saveAccessToken(token: string): Promise<void> {
+  accessToken = token;
+  listener(accessToken);
+  await SecureStore.setItemAsync(ACCESS_KEY, token, secureStoreOptions);
+}
+
 export async function clearTokens(): Promise<void> {
   accessToken = null;
+  listener(null);
   await Promise.all([
     SecureStore.deleteItemAsync(ACCESS_KEY, secureStoreOptions),
     SecureStore.deleteItemAsync(REFRESH_KEY, secureStoreOptions),

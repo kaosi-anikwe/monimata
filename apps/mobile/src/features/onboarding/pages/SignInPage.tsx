@@ -9,7 +9,8 @@ import { AuthPage } from "../components/AuthPage";
 import { FormMessage } from "../components/FormMessage";
 import { PromptLink } from "../components/PromptLink";
 import { ProviderButtons } from "../components/ProviderButtons";
-import { continueSignedIn } from "../finish";
+import { confirmSuccess } from "../confirm";
+import { afterSignIn } from "../finish";
 import { emailProblem, signInMessage } from "../forms";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
@@ -23,6 +24,7 @@ export function SignInPage({ frame }: { frame: Frame }) {
   const [passwordError, setPasswordError] = useState<string | undefined>();
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [done, setDone] = useState(false);
 
   async function submit() {
     const emailIssue = emailProblem(email);
@@ -32,15 +34,18 @@ export function SignInPage({ frame }: { frame: Frame }) {
     setMessage(null);
     if (emailIssue || passwordIssue) return;
     setSubmitting(true);
+    let result;
     try {
-      await signIn({ email: email.trim(), password });
-      // With a plan the root layout opens the app; without one, the
-      // questionnaire makes it.
-      continueSignedIn();
+      result = await signIn({ email: email.trim(), password });
     } catch (error) {
       setMessage(signInMessage(error));
       setSubmitting(false);
+      return;
     }
+    setDone(true);
+    await confirmSuccess();
+    // The app, the paywall, or the questionnaire (finish.ts).
+    afterSignIn(result);
   }
 
   return (
@@ -114,6 +119,7 @@ export function SignInPage({ frame }: { frame: Frame }) {
         <Button
           label="Sign in"
           loading={submitting}
+          done={done}
           onPress={() => void submit()}
         />
         <FormMessage message={message} />
@@ -122,7 +128,7 @@ export function SignInPage({ frame }: { frame: Frame }) {
         <ProviderButtons
           disabled={submitting}
           onError={setMessage}
-          onSignedIn={continueSignedIn}
+          onSignedIn={afterSignIn}
         />
       </Rise>
     </AuthPage>

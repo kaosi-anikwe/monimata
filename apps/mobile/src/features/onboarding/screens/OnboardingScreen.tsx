@@ -5,9 +5,10 @@
  * rises in, item by item.
  *
  * It serves a signed-out user (Welcome, Sign in, the questionnaire, Create
- * account) and a signed-in user without a plan (the questionnaire, which
- * ends by creating the plan). Progress through the questionnaire is kept on
- * the phone, so a cold start resumes it.
+ * account) and a signed-in user who can't use the app yet: without a trial
+ * or subscription (the paywall), or without a plan (the questionnaire,
+ * which ends by creating it, then "Your plan is ready"). Progress is kept
+ * on the phone, so a cold start resumes it.
  *
  * On a cold start the stage's first frame is a copy of the native splash;
  * once it's drawn the splash hides and the stage springs into the step.
@@ -31,6 +32,7 @@ import { ProgressHeader } from "../components/ProgressHeader";
 import { continueSignedIn } from "../finish";
 import { BuildingPage, LetsBuildPage } from "../pages/BuildPages";
 import { IntroPage } from "../pages/IntroPage";
+import { PaywallPage } from "../pages/PaywallPage";
 import { PreviewPage } from "../pages/PreviewPage";
 import {
   DebtsPage,
@@ -42,6 +44,7 @@ import {
   TransportPage,
 } from "../pages/QuestionPages";
 import { CreateAccountPage, VerifyEmailPage } from "../pages/SignUpPages";
+import { ReadyPage } from "../pages/ReadyPage";
 import { SocialProofPage } from "../pages/SocialProofPage";
 import {
   ForgotCodePage,
@@ -72,8 +75,8 @@ import {
 
 /**
  * Puts back saved progress before the first frame, so a cold start lands
- * on the right step. A signed-in user without a plan can only be in the
- * questionnaire.
+ * on the right step. A signed-in user goes where their access and plan say
+ * (finish.ts).
  */
 function resume(): true {
   restoreProgress();
@@ -218,6 +221,10 @@ function Page({ step, frame }: { step: Step; frame: Frame }) {
       return <CreateAccountPage frame={frame} />;
     case "verifyEmail":
       return <VerifyEmailPage frame={frame} />;
+    case "paywall":
+      return <PaywallPage />;
+    case "ready":
+      return <ReadyPage frame={frame} />;
   }
 }
 

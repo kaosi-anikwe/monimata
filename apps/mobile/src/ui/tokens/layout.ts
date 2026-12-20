@@ -82,5 +82,7 @@ export const motion = {
   easing: {
     out: [0.23, 1, 0.32, 1],
     inOut: [0.77, 0, 0.175, 1],
+    /** Overshoots a little, then settles: a confirmation popping in. */
+    overshoot: [0.34, 1.56, 0.64, 1],
   },
 } as const;

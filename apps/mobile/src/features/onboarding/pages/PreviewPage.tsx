@@ -1,8 +1,8 @@
 /**
  * "Here's your plan" (Figma 45:7730): the starter plan's groups and
  * categories, built from the answers. Signed out, "Looks good" goes on to
- * Create account; signed in (a Google or Apple account without a plan, or a
- * new account whose plan didn't save), it creates the plan.
+ * Create account; signed in (with a trial or subscription, but no plan yet),
+ * it creates the plan and goes on to "Your plan is ready".
  */
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -14,12 +14,14 @@ import { sizes, space, radius, Text, useTheme } from "@/ui";
 import { createPlan } from "../api/plan";
 import { FormMessage } from "../components/FormMessage";
 import { QuestionPage } from "../components/QuestionPage";
+import { SignedInAs } from "../components/SignedInAs";
 import { Rise } from "../stage/enter";
 import {
   editAnswers,
   goTo,
   replaceWith,
   setSaveError,
+  showReady,
   useOnboarding,
 } from "../store";
 
@@ -38,8 +40,7 @@ export function PreviewPage() {
     setSaving(true);
     setSaveError(null);
     try {
-      // Once the plan exists, the root layout opens the app.
-      await createPlan(useOnboarding.getState().answers);
+      showReady(await createPlan(useOnboarding.getState().answers));
     } catch (error) {
       setSaveError(errorMessage(error));
       setSaving(false);
@@ -56,6 +57,7 @@ export function PreviewPage() {
   return (
     <QuestionPage
       title="Here’s your plan"
+      note={<SignedInAs index={0} />}
       subtitle="You can change any of this later."
       action={{
         label: "Looks good",

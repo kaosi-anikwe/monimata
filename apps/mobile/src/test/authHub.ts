@@ -9,13 +9,24 @@
  * It also serves the API's `/plans` for the signed-in user, since whether a
  * user has a plan decides where signing in lands.
  *
+ * Subscriptions (Q73): access tokens are JWT-shaped (unsigned) and carry the
+ * `acc` claim, as the real hub's do. Ada and Bayo are subscribed; users made
+ * here start without access, as a new account does, until `subscribe`. The
+ * API's routes answer 402 without access, and `/subscription/refresh` issues
+ * a token with the current claim, as after a purchase.
+ *
  * Provider tokens are `google:<email>` and `apple:<email>`; anything else is
  * rejected as the real hub rejects a token it can't verify.
  */
 import type { PlanSummary } from "@monimata/shared-types";
 import { delay, http, HttpResponse } from "msw";
 
-import type { SignUpRequest, TokenPair, User } from "@/lib/auth/types";
+import type {
+  SignUpRequest,
+  Subscription,
+  TokenPair,
+  User,
+} from "@/lib/auth/types";
 
 import { api, AUTH_URL, PLAN_ID } from "./server";
 
@@ -50,10 +61,23 @@ export const bayo: User = {
 
 export type AuthHub = ReturnType<typeof createAuthHub>;
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** An unsigned JWT with the given claims: enough for the app, which only reads them. */
+export function fakeJwt(claims: Record<string, unknown>): string {
+  const encode = (value: unknown) =>
+    btoa(JSON.stringify(value))
+      .replace(/=+$/, "")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
+  return `${encode({ alg: "none" })}.${encode(claims)}.sig`;
+}
+
 function planFor(id: string, name = "My plan"): PlanSummary {
   return {
     id,
     name,
+    currency: "NGN",
     role: "owner",
     member_count: 1,
     created_at: "2026-11-02T09:00:00Z",
@@ -70,10 +94,16 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       [planFor(user.id === ada.id ? PLAN_ID : `plan-${user.username}`)],
     ]),
   );
+  /** When each user's access ends (ms since the epoch); missing: none. */
+  const access = new Map<string, number>(
+    users.map((user) => [user.id, Date.now() + 30 * DAY_MS]),
+  );
   /** Sign-ups waiting for their code, by email. */
   const pendingSignUps = new Map<string, SignUpRequest>();
   /** What each POST /plans asked for. */
   const createdPlans: { userId: string; body: unknown }[] = [];
+  /** What each PATCH /plans/{plan_id} asked for. */
+  const planUpdates: { planId: string; body: unknown }[] = [];
   const sessions = new Map<string, TokenPair>();
   /** Reset codes emailed, by address; reset tokens issued for them. */
   const codes = new Map<string, string>();
@@ -85,17 +115,47 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     logout: [] as string[],
     resetEmails: [] as string[],
     signUpEmails: [] as string[],
+    subscriptionRefresh: 0,
   };
 
-  function issue(userId: string): TokenPair {
+  function hasAccess(userId: string): boolean {
+    return (access.get(userId) ?? 0) > Date.now();
+  }
+
+  function accessToken(userId: string): string {
     issued += 1;
+    const until = access.get(userId);
+    return fakeJwt({
+      sub: userId,
+      n: issued,
+      acc: until && until > Date.now() ? Math.floor(until / 1000) : 0,
+    });
+  }
+
+  function issue(userId: string): TokenPair {
     const pair = {
-      access_token: `access-${userId}-${issued}`,
+      access_token: accessToken(userId),
       refresh_token: `refresh-${userId}-${issued}`,
     };
     sessions.set(userId, pair);
     return pair;
   }
+
+  function subscriptionOf(userId: string): Subscription {
+    const until = access.get(userId);
+    const active = hasAccess(userId);
+    return {
+      active,
+      access_until: until ? new Date(until).toISOString() : null,
+      product_id: until ? "monimata_yearly" : null,
+      period_type: until ? "trial" : null,
+      store: until ? "test_store" : null,
+      will_renew: active,
+    };
+  }
+
+  const subscriptionRequired = () =>
+    HttpResponse.json({ detail: "subscription_required" }, { status: 402 });
 
   function bearer(request: Request): string | null {
     return (
@@ -150,6 +210,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     };
     users.push(user);
     plans.set(user.id, []);
+    access.delete(user.id);
     return user;
   }
 
@@ -194,17 +255,44 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     api.get("/plans", ({ request, response }) => {
       const user = userFor(request);
       if (!user) return response.untyped(notAuthenticated());
+      if (!hasAccess(user.id)) return response.untyped(subscriptionRequired());
       return response(200).json(plans.get(user.id) ?? []);
     }),
 
     api.post("/plans", async ({ request, response }) => {
       const user = userFor(request);
       if (!user) return response.untyped(notAuthenticated());
+      if (!hasAccess(user.id)) return response.untyped(subscriptionRequired());
       const body = await request.json();
       createdPlans.push({ userId: user.id, body });
       const plan = planFor(`plan-${user.username}-${(issued += 1)}`);
       plans.set(user.id, [...(plans.get(user.id) ?? []), plan]);
       return response(201).json({
+        ...plan,
+        members: [
+          {
+            user_id: user.id,
+            username: user.username,
+            role: "owner",
+            joined_at: plan.created_at,
+          },
+        ],
+      });
+    }),
+
+    api.patch("/plans/{plan_id}", async ({ request, params, response }) => {
+      const user = userFor(request);
+      if (!user) return response.untyped(notAuthenticated());
+      if (!hasAccess(user.id)) return response.untyped(subscriptionRequired());
+      const plan = plans.get(user.id)?.find((p) => p.id === params.plan_id);
+      if (!plan)
+        return response.untyped(
+          HttpResponse.json({ detail: "Plan not found" }, { status: 404 }),
+        );
+      const body = await request.json();
+      planUpdates.push({ planId: plan.id, body });
+      Object.assign(plan, body);
+      return response(200).json({
         ...plan,
         members: [
           {
@@ -312,6 +400,25 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       );
     }),
 
+    http.post(`${AUTH_URL}/subscription/refresh`, ({ request }) => {
+      calls.subscriptionRefresh += 1;
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const pair = sessions.get(user.id);
+      if (pair) pair.access_token = accessToken(user.id);
+      return HttpResponse.json({
+        ...subscriptionOf(user.id),
+        access_token: pair?.access_token,
+      });
+    }),
+
+    http.get(`${AUTH_URL}/subscription`, ({ request }) => {
+      const user = userFor(request);
+      return user
+        ? HttpResponse.json(subscriptionOf(user.id))
+        : notAuthenticated();
+    }),
+
     http.get(`${AUTH_URL}/auth/me`, ({ request }) => {
       calls.me += 1;
       const user = userFor(request);
@@ -339,6 +446,8 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     plans,
     /** The body of every POST /plans. */
     createdPlans,
+    /** The body of every PATCH /plans/{plan_id}. */
+    planUpdates,
     /** The current tokens of a user's session. */
     tokensOf: (userId: string) => sessions.get(userId),
     /** The access token stops working, as when it expires. */
@@ -346,6 +455,19 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       const pair = sessions.get(userId);
       if (pair) pair.access_token = `expired-${userId}`;
     },
+    /**
+     * The user starts a trial or subscription (as a store purchase would,
+     * once RevenueCat tells the hub). Their current token keeps its old
+     * claim until a refresh.
+     */
+    subscribe(userId: string, days = 30) {
+      access.set(userId, Date.now() + days * DAY_MS);
+    },
+    /** The user's access has ended. */
+    lapse(userId: string) {
+      access.set(userId, Date.now() - 1000);
+    },
+    hasAccess,
     /** Ends the session on the hub: the refresh token is rejected as well. */
     endSession(userId: string) {
       sessions.delete(userId);

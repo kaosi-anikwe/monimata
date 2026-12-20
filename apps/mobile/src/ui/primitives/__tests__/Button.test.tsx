@@ -83,3 +83,14 @@ test("icon button needs and exposes an accessibility label", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Notifications" }));
   expect(onPress).toHaveBeenCalled();
 });
+
+test("shows a tick once done, and takes no more presses", async () => {
+  const onPress = jest.fn();
+  await render(<Button label="Sign in" done onPress={onPress} />);
+  const button = screen.getByRole("button", { name: "Sign in" });
+  await fireEvent.press(button);
+  expect(onPress).not.toHaveBeenCalled();
+  // Not busy: it went through.
+  expect(button).not.toBeBusy();
+  expect(screen.queryByText("Sign in")).toBeNull();
+});

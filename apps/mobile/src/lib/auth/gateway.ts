@@ -18,6 +18,8 @@ import type {
   SignInResponse,
   SignUpPending,
   SignUpRequest,
+  Subscription,
+  SubscriptionRefresh,
   UpdateProfileRequest,
   User,
   VerifyResetCodeRequest,
@@ -118,6 +120,28 @@ export function resetPassword(body: ResetPasswordRequest): Promise<void> {
     method: "POST",
     url: url("/auth/reset-password"),
     body,
+  });
+}
+
+/**
+ * The user's subscription as the hub last heard it: whether they've had a
+ * trial or subscription before, and when it ended.
+ */
+export const subscriptionQuery = {
+  queryKey: ["auth", "subscription"] as const,
+  queryFn: (): Promise<Subscription> =>
+    requestJson(authFetch, { method: "GET", url: url("/subscription") }),
+  meta: { persist: false },
+};
+
+/**
+ * Asks the hub to read the user's subscription from RevenueCat now (after a
+ * purchase or restore, rather than waiting for RevenueCat's webhook).
+ */
+export function refreshSubscription(): Promise<SubscriptionRefresh> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/subscription/refresh"),
   });
 }
 

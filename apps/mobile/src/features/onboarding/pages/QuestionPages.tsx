@@ -8,6 +8,7 @@ import { StyleSheet, View } from "react-native";
 import { ChipGroup, OptionRow, space, Text, TextField, useTheme } from "@/ui";
 
 import { QuestionPage } from "../components/QuestionPage";
+import { SignedInAs } from "../components/SignedInAs";
 import {
   InstagramMark,
   TikTokMark,
@@ -37,6 +38,7 @@ export function FirstNamePage() {
   return (
     <QuestionPage
       title="What should we call you?"
+      note={<SignedInAs index={0} />}
       subtitle="Just your first name is fine."
       inlineAction
       action={{ label: "Continue", onPress: next, disabled: !name.trim() }}

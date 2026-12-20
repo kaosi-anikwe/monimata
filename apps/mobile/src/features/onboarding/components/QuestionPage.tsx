@@ -27,6 +27,7 @@ export function QuestionPage({
   subtitle,
   action,
   secondary,
+  note,
   inlineAction = false,
   children,
 }: {
@@ -35,6 +36,8 @@ export function QuestionPage({
   action: QuestionAction;
   /** Under the action (the preview's "Edit options"). */
   secondary?: ReactNode;
+  /** Above the title: "Signed in as" just after a sign-in (Q66). */
+  note?: ReactNode;
   /**
    * The action right under the answers instead of at the bottom: for a
    * page that opens the keyboard, which would cover it.
@@ -73,6 +76,7 @@ export function QuestionPage({
           },
         ]}
       >
+        {note ? <View style={styles.note}>{note}</View> : null}
         <Rise index={0}>
           <Text variant="title3" accessibilityRole="header">
             {title}
@@ -126,6 +130,7 @@ export function BottomActions({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  note: { marginBottom: space[3] },
   content: { flexGrow: 1, paddingHorizontal: layout.screenPadding },
   subtitle: { marginTop: space[1] },
   answers: { marginTop: space[8], gap: space[3], marginBottom: space[6] },

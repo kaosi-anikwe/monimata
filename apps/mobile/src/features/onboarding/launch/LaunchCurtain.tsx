@@ -3,9 +3,18 @@
  * gradient as the logo bounces, then the whole curtain fades to show the
  * app. About 800 ms, no coins. It lies over the app, which renders beneath
  * it from the first frame.
+ *
+ * With a `greeting` it's the hand-off from onboarding instead (Q68: a
+ * returning user signing in): the Welcome gradient fades in over the last
+ * page, the logo bounces with "Welcome back, Ada" under it, and the curtain
+ * lifts a little later, so the line can be read.
  */
 import { useCallback, useState } from "react";
-import { StyleSheet, useWindowDimensions } from "react-native";
+import {
+  AccessibilityInfo,
+  StyleSheet,
+  useWindowDimensions,
+} from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -19,26 +28,41 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import { hideSplash } from "@/lib/splash";
-import { useTheme } from "@/ui";
+import { space, Text, useTheme } from "@/ui";
 
 import { LOGO_BASE, LogoMark, SPLASH_LOGO } from "../stage/art";
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
 
-export function LaunchCurtain({ onDone }: { onDone: () => void }) {
+export function LaunchCurtain({
+  onDone,
+  greeting,
+}: {
+  onDone: () => void;
+  greeting?: string;
+}) {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
-  const green = useSharedValue(1);
+  const handoff = greeting !== undefined;
+  const green = useSharedValue(handoff ? 0 : 1);
   const scale = useSharedValue(1);
-  const curtain = useSharedValue(1);
+  const curtain = useSharedValue(handoff ? 0 : 1);
+  const words = useSharedValue(0);
   const [started, setStarted] = useState(false);
 
   const start = useCallback(() => {
     if (started) return;
     setStarted(true);
-    hideSplash();
-    green.set(withTiming(0, { duration: 450, easing: EASE_OUT }));
+    if (handoff) {
+      AccessibilityInfo.announceForAccessibility(greeting);
+      words.set(
+        withDelay(160, withTiming(1, { duration: 320, easing: EASE_OUT })),
+      );
+    } else {
+      hideSplash();
+      green.set(withTiming(0, { duration: 450, easing: EASE_OUT }));
+    }
     if (!reduced) {
       scale.set(
         withDelay(
@@ -50,15 +74,34 @@ export function LaunchCurtain({ onDone }: { onDone: () => void }) {
         ),
       );
     }
-    curtain.set(
-      withDelay(
-        reduced ? 300 : 560,
-        withTiming(0, { duration: 240, easing: EASE_OUT }, (finished) => {
-          if (finished) scheduleOnRN(onDone);
-        }),
-      ),
+    const lift = withTiming(
+      0,
+      { duration: 240, easing: EASE_OUT },
+      (finished) => {
+        if (finished) scheduleOnRN(onDone);
+      },
     );
-  }, [started, reduced, green, scale, curtain, onDone]);
+    if (handoff) {
+      curtain.set(
+        withSequence(
+          withTiming(1, { duration: 180, easing: EASE_OUT }),
+          withDelay(reduced ? 700 : 900, lift),
+        ),
+      );
+    } else {
+      curtain.set(withDelay(reduced ? 300 : 560, lift));
+    }
+  }, [
+    started,
+    handoff,
+    greeting,
+    reduced,
+    green,
+    scale,
+    curtain,
+    words,
+    onDone,
+  ]);
 
   // Fading, the curtain swells a little (to 1.04), as if lifting off the app.
   const curtainStyle = useAnimatedStyle(() => ({
@@ -68,6 +111,10 @@ export function LaunchCurtain({ onDone }: { onDone: () => void }) {
   const greenStyle = useAnimatedStyle(() => ({ opacity: green.get() }));
   const logoStyle = useAnimatedStyle(() => ({
     transform: [{ scale: (scale.get() * SPLASH_LOGO) / LOGO_BASE }],
+  }));
+  const wordsStyle = useAnimatedStyle(() => ({
+    opacity: words.get(),
+    transform: [{ translateY: reduced ? 0 : (1 - words.get()) * 8 }],
   }));
 
   const o = colors.onboarding;
@@ -101,10 +148,34 @@ export function LaunchCurtain({ onDone }: { onDone: () => void }) {
       >
         <LogoMark />
       </Animated.View>
+      {handoff && (
+        <Animated.View
+          style={[
+            styles.greeting,
+            {
+              top:
+                height / 2 +
+                (LOGO_BASE * SPLASH_LOGO) / LOGO_BASE / 2 +
+                space[6],
+            },
+            wordsStyle,
+          ]}
+        >
+          <Text variant="title3" style={{ color: colors.text.primary }}>
+            {greeting}
+          </Text>
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   logo: { position: "absolute", width: LOGO_BASE, height: LOGO_BASE },
+  greeting: {
+    position: "absolute",
+    left: space[6],
+    right: space[6],
+    alignItems: "center",
+  },
 });

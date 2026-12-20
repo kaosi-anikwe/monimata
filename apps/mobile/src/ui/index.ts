@@ -1,14 +1,7 @@
 // Public entry point of the design system. Features import from "@/ui" only.
 
 // Primitives
-export {
-  Amount,
-  formatNaira,
-  spokenNaira,
-  type AmountProps,
-  type AmountSign,
-  type FormatNairaOptions,
-} from "./primitives/Amount";
+export { Amount, type AmountProps } from "./primitives/Amount";
 export {
   Avatar,
   initials,
@@ -68,3 +61,6 @@ export {
 // Theme and tokens
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
+
+// Haptics for moments outside a control (a sign-in that went through).
+export { successFeedback } from "./internal/feedback";

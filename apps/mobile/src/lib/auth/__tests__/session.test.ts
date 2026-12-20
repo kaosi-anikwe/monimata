@@ -10,6 +10,7 @@ import {
   SIGN_UP_CODE,
   type AuthHub,
 } from "@/test/authHub";
+import { store } from "@/test/purchases";
 import { launchApp, phone, storeFile, wipePhone, type App } from "@/test/phone";
 import {
   api,
@@ -69,6 +70,7 @@ describe("signing in", () => {
       status: "signedIn",
       userId: ada.id,
       planId: PLAN_ID,
+      accessUntil: expect.any(Number),
       endedBecause: null,
     });
     expect(app.queryClient.getQueryData(ME)).toEqual(ada);
@@ -118,7 +120,7 @@ describe("signing in with Google or Apple", () => {
     const result = await app.session.signInWithGoogle({
       id_token: `google:${ada.email}`,
     });
-    expect(result).toEqual({ newUser: false });
+    expect(result).toEqual({ newUser: false, email: ada.email });
     expect(sessionState().userId).toBe(ada.id);
   });
 
@@ -129,7 +131,7 @@ describe("signing in with Google or Apple", () => {
       nonce: "a-long-enough-random-nonce",
       first_name: "Chidi",
     });
-    expect(result).toEqual({ newUser: true });
+    expect(result).toEqual({ newUser: true, email: "chidi@example.com" });
     expect(app.queryClient.getQueryData(ME)).toMatchObject({
       email: "chidi@example.com",
       first_name: "Chidi",
@@ -172,7 +174,7 @@ describe("signing up", () => {
       code: SIGN_UP_CODE,
     });
 
-    expect(result).toEqual({ newUser: true });
+    expect(result).toEqual({ newUser: true, email: "ngozi@example.com" });
     expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
     expect(app.queryClient.getQueryData(ME)).toMatchObject({
       first_name: "Ngozi",
@@ -199,13 +201,16 @@ describe("the current plan", () => {
     expect(sessionState().planId).toBe("plan-new");
   });
 
-  it("is found again when the phone doesn't know it", async () => {
+  it("is left for onboarding to find when the phone doesn't know it", async () => {
     await signInAs(ada);
     app.storage.userStorage(ada.id).remove("session.planId");
 
     reopen();
     await app.session.restoreSession();
-    await waitFor(() => expect(sessionState().planId).toBe(PLAN_ID));
+    // Onboarding looks for it (features/onboarding/finish.ts), unless the
+    // user is on "Your plan is ready", which opens it itself.
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
+    expect(await app.session.findPlan()).toBe(PLAN_ID);
   });
 });
 
@@ -317,6 +322,65 @@ describe("opening the app", () => {
   });
 });
 
+describe("access (Q73)", () => {
+  const signUpAs = async (email: string) => {
+    await app.session.restoreSession();
+    await app.session.requestSignUp({ email, password: PASSWORD });
+    await app.session.completeSignUp({ email, code: SIGN_UP_CODE });
+  };
+
+  it("comes from the access token, and RevenueCat learns who signed in", async () => {
+    await signInAs(ada);
+    expect(app.session.hasAccess()).toBe(true);
+    expect(sessionState().accessUntil).toBeGreaterThan(Date.now());
+    await waitFor(() => expect(store().userId).toBe(ada.id));
+  });
+
+  it("is missing for a new account, which doesn't ask the API for plans", async () => {
+    const asked: string[] = [];
+    server.events.on("request:start", ({ request }) => {
+      asked.push(new URL(request.url).pathname);
+    });
+    await signUpAs("ngozi@example.com");
+    expect(app.session.hasAccess()).toBe(false);
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
+    expect(asked).not.toContain("/plans");
+    server.events.removeAllListeners();
+  });
+
+  it("starts once the hub hears of the purchase", async () => {
+    await signUpAs("ngozi@example.com");
+    const userId = sessionState().userId!;
+    hub.subscribe(userId);
+
+    expect(await app.session.recheckAccess()).toBe(true);
+    expect(app.session.hasAccess()).toBe(true);
+
+    reopen();
+    await app.session.restoreSession();
+    expect(app.session.hasAccess()).toBe(true);
+  });
+
+  it("is checked again when the API refuses a request with 402", async () => {
+    await signInAs(ada);
+    hub.lapse(ada.id);
+    await expect(
+      app.queryClient.fetchQuery(app.client.apiQuery("/plans")),
+    ).rejects.toMatchObject({ kind: "subscriptionRequired" });
+
+    await waitFor(() => expect(app.session.hasAccess()).toBe(false));
+    expect(hub.calls.subscriptionRefresh).toBe(1);
+    expect(sessionState().status).toBe("signedIn");
+  });
+
+  it("ends RevenueCat's customer at sign-out", async () => {
+    await signInAs(ada);
+    await waitFor(() => expect(store().userId).toBe(ada.id));
+    await app.session.signOut();
+    await waitFor(() => expect(store().userId).toBeNull());
+  });
+});
+
 describe("signing out", () => {
   it("erases the user's data and keeps the device's", async () => {
     await signInAs(ada);
@@ -330,6 +394,7 @@ describe("signing out", () => {
       status: "signedOut",
       userId: null,
       planId: null,
+      accessUntil: null,
       endedBecause: null,
     });
     expect(storeFile(`user.${ada.id}`)).toBeUndefined();

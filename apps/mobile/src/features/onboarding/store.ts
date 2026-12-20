@@ -5,10 +5,15 @@
  * The questionnaire's progress (step, answers, the template they built) is
  * kept on the device, so closing the app part way resumes where the user
  * left. It is erased once the plan is created or the user signs out.
+ *
+ * A new account goes Create account → paywall → "Your plan is ready" → app
+ * (Q67, Q73): the plan is created only once the trial has started, and the
+ * Ready page (which picks the plan's currency) can be resumed too.
  */
 import type { PlanTemplate } from "@monimata/shared-types";
 import { create } from "zustand";
 
+import type { Billing } from "@/lib/purchases/purchases";
 import { deviceStorage } from "@/lib/storage/storage";
 
 import { noAnswers, type Answers } from "./questionnaire";
@@ -35,7 +40,10 @@ export type Step =
   | "preview"
   // Saving the plan to a new account.
   | "createAccount"
-  | "verifyEmail";
+  | "verifyEmail"
+  // Signed in.
+  | "paywall"
+  | "ready";
 
 /** The stage pose each step shows. */
 export const poseForStep: Record<Step, PoseName> = {
@@ -58,6 +66,8 @@ export const poseForStep: Record<Step, PoseName> = {
   preview: "question",
   createAccount: "auth",
   verifyEmail: "auth",
+  paywall: "question",
+  ready: "question",
 };
 
 /**
@@ -93,7 +103,7 @@ const QUESTIONNAIRE: readonly Step[] = [
 ];
 
 /** Steps worth coming back to after the app was closed. */
-const RESUMABLE: readonly Step[] = [...QUESTIONNAIRE, "createAccount"];
+const RESUMABLE: readonly Step[] = [...QUESTIONNAIRE, "createAccount", "ready"];
 
 export function isQuestionnaireStep(step: Step): boolean {
   return QUESTIONNAIRE.includes(step);
@@ -117,6 +127,14 @@ type OnboardingState = {
   signUp: { email: string; password: string };
   /** Why saving the plan failed, shown on the preview. */
   saveError: string | null;
+  /** Which plan the paywall sells ("View all plans" changes it). */
+  billing: Billing;
+  /** The plan just created, shown on Ready until "Start planning". */
+  newPlanId: string | null;
+  /** The currency picked on Ready; null keeps the plan's own. */
+  planCurrency: string | null;
+  /** Q66: the address just signed in with, for the next page to confirm. */
+  signedInAs: string | null;
 };
 
 const initial: OnboardingState = {
@@ -128,6 +146,10 @@ const initial: OnboardingState = {
   template: null,
   signUp: { email: "", password: "" },
   saveError: null,
+  billing: "yearly",
+  newPlanId: null,
+  planCurrency: null,
+  signedInAs: null,
 };
 
 export const useOnboarding = create<OnboardingState>()(() => initial);
@@ -139,6 +161,7 @@ export function goTo(step: Step): void {
     step,
     history: [...history, current],
     direction: 1,
+    signedInAs: null,
   });
 }
 
@@ -151,6 +174,7 @@ export function goBack(): boolean {
     step: previous,
     history: history.slice(0, -1),
     direction: -1,
+    signedInAs: null,
   });
   return true;
 }
@@ -238,6 +262,40 @@ export function startSignedIn(firstName: string | null): void {
   });
 }
 
+/**
+ * Signed in without access: the paywall, with nothing to go back to (Q70).
+ * A user who is part way through onboarding keeps their answers for after.
+ */
+export function showPaywall(): void {
+  const { step } = useOnboarding.getState();
+  if (step === "paywall") return;
+  useOnboarding.setState({ step: "paywall", history: [], direction: 1 });
+}
+
+/** The plan exists: "Your plan is ready", to pick its currency. */
+export function showReady(planId: string): void {
+  useOnboarding.setState({
+    step: "ready",
+    history: [],
+    direction: 1,
+    newPlanId: planId,
+    saveError: null,
+  });
+}
+
+export function setBilling(billing: Billing): void {
+  useOnboarding.setState({ billing });
+}
+
+export function setPlanCurrency(planCurrency: string): void {
+  useOnboarding.setState({ planCurrency });
+}
+
+/** Q66: the next page confirms who's signed in. */
+export function setSignedInAs(signedInAs: string | null): void {
+  useOnboarding.setState({ signedInAs });
+}
+
 /** Start over at Welcome, forgetting any progress (signed out, or done). */
 export function resetOnboarding(): void {
   useOnboarding.setState(initial);
@@ -251,7 +309,11 @@ const PROGRESS_KEY = "onboarding.progress";
 type SavedProgress = Pick<
   OnboardingState,
   "step" | "history" | "answers" | "template"
-> & { email: string };
+> & {
+  email: string;
+  newPlanId?: string | null;
+  planCurrency?: string | null;
+};
 
 /** Saves progress on every change to it. Returns the unsubscribe. */
 export function keepProgress(): () => void {
@@ -260,7 +322,9 @@ export function keepProgress(): () => void {
       state.step !== previous.step ||
       state.answers !== previous.answers ||
       state.template !== previous.template ||
-      state.signUp.email !== previous.signUp.email;
+      state.signUp.email !== previous.signUp.email ||
+      state.newPlanId !== previous.newPlanId ||
+      state.planCurrency !== previous.planCurrency;
     if (!changed) return;
     // Before the questionnaire (Welcome, Sign in) only answers are worth
     // keeping, and only if there are any.
@@ -274,6 +338,8 @@ export function keepProgress(): () => void {
       answers: state.answers,
       template: state.template,
       email: state.signUp.email,
+      newPlanId: state.newPlanId,
+      planCurrency: state.planCurrency,
     };
     deviceStorage().set(PROGRESS_KEY, JSON.stringify(saved));
   });
@@ -294,7 +360,10 @@ export function restoreProgress(): void {
     deviceStorage().remove(PROGRESS_KEY);
     return;
   }
-  const resumable = RESUMABLE.includes(saved.step);
+  // Ready needs the plan it shows.
+  const resumable =
+    RESUMABLE.includes(saved.step) &&
+    (saved.step !== "ready" || Boolean(saved.newPlanId));
   useOnboarding.setState({
     step: resumable ? saved.step : "welcome",
     history: resumable ? saved.history : [],
@@ -302,5 +371,7 @@ export function restoreProgress(): void {
     answers: { ...noAnswers, ...saved.answers },
     template: saved.template,
     signUp: { email: saved.email ?? "", password: "" },
+    newPlanId: saved.newPlanId ?? null,
+    planCurrency: saved.planCurrency ?? null,
   });
 }

@@ -7,11 +7,19 @@
  *   checks it with the auth hub in the background;
  * - sign-out, or a session the hub has ended, erases the user's store, cache
  *   and tokens. Device settings stay.
+ *
+ * Access (Q73): the hub's access token says until when the user's trial or
+ * subscription runs (`acc`). Without access the app shows only the paywall;
+ * the API refuses everything else anyway. A 402 from anywhere asks the hub
+ * again, since the token's word can be up to 15 minutes old.
  */
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 
 import { apiRequest } from "../api/client";
+import { setSubscriptionRequiredHandler } from "../api/subscription";
+import { forget, identify } from "../purchases/purchases";
 import { appVersion } from "../config";
 import { persistCache } from "../query/persistence";
 import { queryClient } from "../query/queryClient";
@@ -27,14 +35,18 @@ import {
   login,
   logout,
   meQuery,
+  refreshSubscription,
   register,
   verifyRegistration,
 } from "./gateway";
+import { accessUntilOf } from "./claims";
 import { setRefreshRejectedHandler } from "./refresh";
 import {
   clearTokens,
   getAccessToken,
   getRefreshToken,
+  onAccessToken,
+  saveAccessToken,
   saveTokens,
 } from "./tokens";
 import type {
@@ -62,6 +74,11 @@ export type SessionState = {
    * yet: onboarding creates it.
    */
   planId: string | null;
+  /**
+   * When the user's trial or subscription ends (ms since the epoch), from the
+   * access token; null without one.
+   */
+  accessUntil: number | null;
   /** Set when the session ended without the user signing out. */
   endedBecause: "expired" | null;
 };
@@ -70,8 +87,34 @@ export const useSession = create<SessionState>()(() => ({
   status: "restoring",
   userId: null,
   planId: null,
+  accessUntil: null,
   endedBecause: null,
 }));
+
+onAccessToken((token) => {
+  useSession.setState({ accessUntil: accessUntilOf(token) });
+});
+
+/** Whether the user's trial or subscription is running now. */
+export function hasAccess(
+  state: SessionState = useSession.getState(),
+): boolean {
+  return state.accessUntil !== null && state.accessUntil > Date.now();
+}
+
+/** `hasAccess`, re-checked the moment access runs out. */
+export function useHasAccess(): boolean {
+  const accessUntil = useSession((state) => state.accessUntil);
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (accessUntil === null || accessUntil <= now) return;
+    // setTimeout can't wait longer than about 24 days; check again then.
+    const wait = Math.min(accessUntil - now + 50, 2 ** 31 - 1);
+    const timer = setTimeout(() => setNow(Date.now()), wait);
+    return () => clearTimeout(timer);
+  }, [accessUntil, now]);
+  return accessUntil !== null && accessUntil > now;
+}
 
 let restoring: Promise<void> | null = null;
 let stopPersisting: (() => void) | null = null;
@@ -96,12 +139,14 @@ async function restore(): Promise<void> {
     status: "signedIn",
     userId,
     planId,
+    accessUntil: accessUntilOf(await getAccessToken()),
     endedBecause: null,
   });
+  void identify(userId);
   // Offline, these wait for a connection. A session the hub has ended signs
   // out through the refresh handler below.
+  // Without a plan, onboarding looks for one (features/onboarding/finish).
   void queryClient.prefetchQuery(meQuery);
-  if (!planId) void findPlan().catch(() => {});
 }
 
 /**
@@ -123,8 +168,11 @@ export function choosePlan(planId: string): void {
   useSession.setState({ planId });
 }
 
-/** How a sign-in went: `newUser` when it created the account (sign-up, or a first Google or Apple sign-in). */
-export type SignInResult = { newUser: boolean };
+/**
+ * How a sign-in went: `newUser` when it created the account (sign-up, or a
+ * first Google or Apple sign-in), and the address it signed in as.
+ */
+export type SignInResult = { newUser: boolean; email: string };
 
 export async function signIn(
   credentials: SignInRequest,
@@ -165,8 +213,12 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   let plans;
   try {
     // Who they are, and whether they have a plan: without one, onboarding
-    // goes on to make it.
-    [user, plans] = await Promise.all([getMe(), apiRequest("get", "/plans")]);
+    // goes on to make it. Without access the API won't say (Q73); that waits
+    // until the paywall.
+    [user, plans] = await Promise.all([
+      getMe(),
+      hasAccess() ? apiRequest("get", "/plans") : Promise.resolve([]),
+    ]);
   } catch (error) {
     await clearTokens();
     throw error;
@@ -190,8 +242,41 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
     planId,
     endedBecause: null,
   });
-  return { newUser: tokens.new_user };
+  void identify(user.id);
+  return { newUser: tokens.new_user, email: user.email };
 }
+
+let rechecking: Promise<boolean> | null = null;
+let lastRecheck = 0;
+
+/**
+ * Asks the hub whether the user has access now (after a purchase, or when
+ * the API said they don't), and takes the matching access token. Returns
+ * whether they have access. Throws an `ApiError` when the hub can't say.
+ */
+export function recheckAccess(): Promise<boolean> {
+  rechecking ??= (async () => {
+    try {
+      const result = await refreshSubscription();
+      if (useSession.getState().status === "signedIn") {
+        await saveAccessToken(result.access_token);
+      }
+      return hasAccess();
+    } finally {
+      lastRecheck = Date.now();
+      rechecking = null;
+    }
+  })();
+  return rechecking;
+}
+
+setSubscriptionRequiredHandler(() => {
+  // A burst of refused requests asks once; a plan whose owner lapsed (the
+  // user's own access is fine) doesn't ask again on every request.
+  if (rechecking || Date.now() - lastRecheck < 30_000) return;
+  if (useSession.getState().status !== "signedIn") return;
+  void recheckAccess().catch(() => {});
+});
 
 /** Ends the session and erases the user's data from the phone. */
 export async function signOut(
@@ -207,6 +292,7 @@ export async function signOut(
     endedBecause: reason,
   });
   await eraseLocalSession(userId);
+  void forget();
   // Best effort: the phone has already forgotten the session.
   if (accessToken && reason !== "expired") logout(accessToken).catch(() => {});
 }

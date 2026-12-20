@@ -104,3 +104,16 @@ class TestNudgeText:
         )
         ctx = hydrate_context(tx, None, None, [], currency="USD")  # type: ignore[arg-type]
         assert str(ctx["tx"].amt) == "$35,000.00"
+
+
+def test_the_app_offers_the_same_currencies():
+    """The app's picker (apps/mobile/src/lib/money/currencies.ts) and this
+    list must agree, decimals included."""
+    import re
+    from pathlib import Path
+
+    source = Path(__file__).parents[2] / "mobile/src/lib/money/currencies.ts"
+    if not source.exists():
+        pytest.skip("the mobile app isn't checked out beside the API")
+    rows = re.findall(r'\["([A-Z]{3})", "[^"]+", ([023])', source.read_text())
+    assert {code: int(d) for code, d in rows} == DECIMALS

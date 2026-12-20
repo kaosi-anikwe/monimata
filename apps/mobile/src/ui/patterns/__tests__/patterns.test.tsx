@@ -61,7 +61,7 @@ test("list group separates rows and pressable rows read as one button", async ()
       <ListRow
         title="GTBank Current"
         subtitle="3 uncleared"
-        trailing={<Amount kobo={84230000} />}
+        trailing={<Amount amount={842300000} currency="NGN" />}
         accessory="chevron"
         onPress={onPress}
       />

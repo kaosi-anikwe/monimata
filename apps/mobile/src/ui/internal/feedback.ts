@@ -13,6 +13,14 @@ export function selectionFeedback() {
   void Haptics.selectionAsync().catch(() => {});
 }
 
+/** Success notification: something the user waited on went through. */
+export function successFeedback() {
+  if (Platform.OS === "web") return;
+  void Haptics.notificationAsync(
+    Haptics.NotificationFeedbackType.Success,
+  ).catch(() => {});
+}
+
 /** Extends a control shorter than `height` to a 44pt touch target. */
 export function hitSlopFor(height: number, touchTarget = 44) {
   const v = Math.max(0, Math.ceil((touchTarget - height) / 2));

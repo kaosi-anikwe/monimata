@@ -75,3 +75,19 @@ export type ResetPasswordRequest = {
   /** Must pass `passwordRules` (./passwords.ts). */
   new_password: string;
 };
+
+/** The user's subscription as the hub last heard it from RevenueCat (Q73). */
+export type Subscription = {
+  active: boolean;
+  /** When access ends (ISO); null without access. */
+  access_until: string | null;
+  product_id: string | null;
+  /** "trial", "intro" or "normal". */
+  period_type: string | null;
+  store: string | null;
+  /** False once cancelled: access still runs to access_until. */
+  will_renew: boolean;
+};
+
+/** After a re-check: an access token whose `acc` claim matches it. */
+export type SubscriptionRefresh = Subscription & { access_token: string };
