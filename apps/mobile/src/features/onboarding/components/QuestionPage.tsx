@@ -83,13 +83,13 @@ export function QuestionPage({
       >
         {note ? <View style={styles.note}>{note}</View> : null}
         <Rise index={0}>
-          <Text variant="title3" accessibilityRole="header">
+          <Text variant="titleLargeEmphasized" accessibilityRole="header">
             {title}
           </Text>
         </Rise>
         {subtitle ? (
           <Rise index={1}>
-            <Text variant="body" tone="secondary" style={styles.subtitle}>
+            <Text variant="bodyMedium" tone="secondary" style={styles.subtitle}>
               {subtitle}
             </Text>
           </Rise>

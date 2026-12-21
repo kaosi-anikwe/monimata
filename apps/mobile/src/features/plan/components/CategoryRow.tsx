@@ -75,7 +75,7 @@ export function CategoryRow({ category, currency, view }: Props) {
         )}
         <View style={styles.text}>
           <Text
-            variant="caption"
+            variant="bodyMedium"
             tone="secondary"
             numberOfLines={stacked ? 2 : 1}
           >
@@ -112,11 +112,11 @@ function StatusLine({
   switch (state.kind) {
     case "overspent":
       return (
-        <Text variant="lead" tone="danger" numberOfLines={2}>
+        <Text variant="bodyLarge" tone="danger" numberOfLines={2}>
           <Amount
             amount={state.amount}
             currency={currency}
-            variant="lead"
+            variant="bodyLarge"
             tone="danger"
             decimals={hasFraction(state.amount)}
           />{" "}
@@ -125,11 +125,11 @@ function StatusLine({
       );
     case "underfunded":
       return (
-        <Text variant="lead" numberOfLines={2}>
+        <Text variant="bodyLarge" numberOfLines={2}>
           <Amount
             amount={state.amount}
             currency={currency}
-            variant="lead"
+            variant="bodyLarge"
             decimals={hasFraction(state.amount)}
           />{" "}
           more needed
@@ -137,22 +137,22 @@ function StatusLine({
       );
     case "spent":
       return (
-        <Text variant="lead" numberOfLines={2}>
+        <Text variant="bodyLarge" numberOfLines={2}>
           <Amount
             amount={state.amount}
             currency={currency}
-            variant="lead"
+            variant="bodyLarge"
             decimals={hasFraction(state.amount)}
           />{" "}
           spent
         </Text>
       );
     case "funded":
-      return <Text variant="lead">Funded</Text>;
+      return <Text variant="bodyLarge">Funded</Text>;
     case "ready":
-      return <Text variant="lead">Nothing spent yet</Text>;
+      return <Text variant="bodyLarge">Nothing spent yet</Text>;
     case "unassigned":
-      return <Text variant="lead">Not assigned yet</Text>;
+      return <Text variant="bodyLarge">Not assigned yet</Text>;
   }
 }
 
@@ -196,7 +196,7 @@ function AvailablePill({
       <Amount
         amount={amount}
         currency={currency}
-        variant="caption"
+        variant="labelLarge"
         tone={amount < 0 ? "danger" : "primary"}
       />
     </View>

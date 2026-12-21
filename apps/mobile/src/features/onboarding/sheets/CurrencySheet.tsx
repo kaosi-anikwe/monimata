@@ -120,8 +120,8 @@ function CurrencyRow({
     >
       <FlagCircle currency={c} />
       <View style={styles.rowText}>
-        <Text variant="bodyStrong">{c.name}</Text>
-        <Text variant="caption" tone="secondary">
+        <Text variant="bodyLarge">{c.name}</Text>
+        <Text variant="bodyMedium" tone="secondary">
           {detail}
         </Text>
       </View>

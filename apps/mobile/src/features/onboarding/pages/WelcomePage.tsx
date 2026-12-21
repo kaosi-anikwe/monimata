@@ -18,12 +18,12 @@ export function WelcomePage() {
       ]}
     >
       <Rise index={0}>
-        <Text variant="hero" accessibilityRole="header">
+        <Text variant="displaySmallEmphasized" accessibilityRole="header">
           Every kobo,{"\n"}accounted for.
         </Text>
       </Rise>
       <Rise index={1}>
-        <Text variant="lead" tone="secondary" style={styles.subtitle}>
+        <Text variant="bodyLarge" tone="secondary" style={styles.subtitle}>
           Give every naira a job before you spend it.
         </Text>
       </Rise>

@@ -80,15 +80,12 @@ export function Chip({
       ]}
     >
       <View style={[styles.content, tint && styles.tintContent]}>
-        {emoji ? <Text variant="body">{emoji}</Text> : null}
-        <Text
-          variant={tint ? "bodyStrong" : selected ? "captionStrong" : "caption"}
-          tone={tone}
-        >
+        {emoji ? <Text variant="bodyMedium">{emoji}</Text> : null}
+        <Text variant="labelLarge" tone={tone}>
           {label}
         </Text>
         {count !== undefined ? (
-          <Text variant="captionStrong" tone={tone}>
+          <Text variant="labelLarge" tone={tone}>
             {count}
           </Text>
         ) : null}

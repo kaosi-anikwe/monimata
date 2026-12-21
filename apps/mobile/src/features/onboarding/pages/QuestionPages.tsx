@@ -218,7 +218,7 @@ export function FunPage() {
       {funGroups.map((group, i) => (
         <Rise key={group.label} index={2 + i} style={styles.group}>
           <View style={styles.heading}>
-            <Text variant="body" tone="secondary">
+            <Text variant="bodyMedium" tone="secondary">
               {group.label}
             </Text>
             <View

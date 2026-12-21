@@ -45,7 +45,7 @@ export function ChoiceMenu<T extends string>({
       }}
       trigger={
         <View style={styles.trigger}>
-          <Text variant="body" tone="secondary" numberOfLines={1}>
+          <Text variant="bodyMedium" tone="secondary" numberOfLines={1}>
             {chosen?.label}
           </Text>
           <Icon icon={ChevronSelectorVertical} size="sm" tone="secondary" />

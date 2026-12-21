@@ -120,7 +120,7 @@ export function NudgesScreen() {
   const renderItem = ({ item }: { item: ListItem }) =>
     item.type === "day" ? (
       <Text
-        variant="captionStrong"
+        variant="titleSmall"
         tone="secondary"
         accessibilityRole="header"
         style={styles.day}
@@ -148,8 +148,8 @@ export function NudgesScreen() {
           headerStyle: { backgroundColor: colors.background.screen },
           headerTintColor: colors.text.primary,
           headerTitleStyle: {
-            fontFamily: textStyles.headline.fontFamily,
-            fontSize: textStyles.headline.fontSize,
+            fontFamily: textStyles.titleLarge.fontFamily,
+            fontSize: textStyles.titleLarge.fontSize,
           },
           headerBackButtonDisplayMode: "minimal",
           headerRight: () => (
@@ -174,7 +174,7 @@ export function NudgesScreen() {
           {!online ? (
             <View style={styles.offline} accessible>
               <Icon icon={WifiOff} size="xs" tone="secondary" />
-              <Text variant="caption" tone="secondary">
+              <Text variant="bodyMedium" tone="secondary">
                 Offline. These are the last you saw.
               </Text>
             </View>
@@ -196,7 +196,7 @@ export function NudgesScreen() {
                 testID="mark-all-read"
                 style={({ pressed }) => pressed && styles.pressed}
               >
-                <Text variant="captionStrong" tone="brand">
+                <Text variant="labelLarge" tone="brand">
                   Mark all as read
                 </Text>
               </Pressable>

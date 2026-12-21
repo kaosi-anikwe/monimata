@@ -48,7 +48,7 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
 
   return (
     <View style={[styles.group, style]}>
-      {label ? <Text variant="bodyStrong">{label}</Text> : null}
+      {label ? <Text variant="titleSmall">{label}</Text> : null}
       <View
         accessibilityRole={props.multiple ? undefined : "radiogroup"}
         accessibilityLabel={accessibilityLabel ?? label}

@@ -351,7 +351,7 @@ function SlideView({
       >
         <Rise index={1}>
           <Text
-            variant="hero"
+            variant="displaySmallEmphasized"
             style={[styles.center, styles.title]}
             accessibilityRole="header"
           >
@@ -360,7 +360,7 @@ function SlideView({
         </Rise>
         <Rise index={2}>
           <Text
-            variant="bodyLarge"
+            variant="bodyLargeEmphasized"
             tone="secondary"
             style={[styles.center, styles.body]}
           >

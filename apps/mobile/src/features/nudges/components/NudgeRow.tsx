@@ -47,7 +47,7 @@ export function NudgeRow({ nudge, onPress }: Props) {
           <View style={styles.text}>
             <View style={styles.top}>
               <Text
-                variant={unread ? "headline" : "lead"}
+                variant={unread ? "bodyLargeEmphasized" : "bodyLarge"}
                 numberOfLines={2}
                 style={styles.title}
               >
@@ -55,13 +55,13 @@ export function NudgeRow({ nudge, onPress }: Props) {
               </Text>
               <View style={styles.meta}>
                 <UnreadDot unread={unread} />
-                <Text variant="caption" tone="secondary">
+                <Text variant="bodySmall" tone="secondary">
                   {time}
                 </Text>
               </View>
             </View>
             {message ? (
-              <Text variant="body" tone="secondary" numberOfLines={4}>
+              <Text variant="bodyMedium" tone="secondary" numberOfLines={4}>
                 {message}
               </Text>
             ) : null}

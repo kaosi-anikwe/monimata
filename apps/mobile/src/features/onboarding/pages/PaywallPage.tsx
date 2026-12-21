@@ -198,7 +198,7 @@ export function PaywallPage() {
         <View style={styles.top}>
           <Rise index={0}>
             <Text
-              variant="largeTitle1"
+              variant="headlineMediumEmphasized"
               accessibilityRole="header"
               style={styles.title}
             >
@@ -237,7 +237,7 @@ export function PaywallPage() {
             />
           </Rise>
           <Rise index={5} style={styles.legal}>
-            <Text variant="caption" tone="secondary" style={styles.centred}>
+            <Text variant="bodyMedium" tone="secondary" style={styles.centred}>
               {trialDays
                 ? `Cancel your subscription up to 24 hours before the trial ends. You are only charged after ${trialDays} days.`
                 : `Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your ${STORE_NAME} settings.`}
@@ -272,7 +272,7 @@ export function PaywallPage() {
             },
           ]}
         >
-          <Text variant="captionStrong">Sign out</Text>
+          <Text variant="labelLarge">Sign out</Text>
         </Pressable>
       )}
     </View>
@@ -392,10 +392,10 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
             </View>
             <View style={styles.stepText}>
               <Enter at={at(i) + 60} from={{ x: 16 }}>
-                <Text variant="title4" style={styles.stepTitle}>
+                <Text variant="titleMedium" style={styles.stepTitle}>
                   {step.title}
                 </Text>
-                <Text variant="body" tone="secondary">
+                <Text variant="bodyMedium" tone="secondary">
                   {step.body}
                 </Text>
               </Enter>
@@ -430,7 +430,7 @@ function Price({
   if (failed || !option) {
     return (
       <View style={styles.price}>
-        <Text variant="body" tone="secondary" style={styles.centred}>
+        <Text variant="bodyMedium" tone="secondary" style={styles.centred}>
           {purchasesAvailable()
             ? "Couldn't load the plans."
             : "Subscriptions aren't available in this version of MoniMata."}
@@ -445,12 +445,12 @@ function Price({
   return (
     <View style={styles.price}>
       {trialDays ? (
-        <Text variant="lead" tone="secondary" style={styles.centred}>
+        <Text variant="bodyLarge" tone="secondary" style={styles.centred}>
           {`${trialDays}-day free trial, then`}
         </Text>
       ) : null}
-      <Text variant="lead" tone="secondary" style={styles.centred}>
-        <Text variant="headline" tone="primary">
+      <Text variant="bodyLarge" tone="secondary" style={styles.centred}>
+        <Text variant="titleMedium" tone="primary">
           {`${option.price} per ${yearly ? "year" : "month"}`}
         </Text>
         {yearly && option.perMonth ? ` (${option.perMonth} / month)` : ""}
@@ -481,7 +481,7 @@ function LinkButton({
     >
       {({ pressed }) => (
         <Text
-          variant={strong ? "bodyStrong" : "body"}
+          variant={strong ? "labelLarge" : "bodyMedium"}
           tone={strong ? "primary" : "secondary"}
           style={{ opacity: disabled ? 0.4 : pressed ? 0.6 : 1 }}
         >

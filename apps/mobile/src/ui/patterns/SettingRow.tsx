@@ -33,9 +33,9 @@ export function SettingRow({
   return (
     <View testID={testID} style={[styles.row, style]}>
       <View style={[styles.text, inactive && styles.inactive]}>
-        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="bodyLarge">{title}</Text>
         {description ? (
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodyMedium" tone="secondary">
             {description}
           </Text>
         ) : null}

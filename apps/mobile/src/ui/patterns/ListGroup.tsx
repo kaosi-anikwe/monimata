@@ -27,7 +27,7 @@ export function ListGroup({
     <View style={[styles.section, style]}>
       {title ? (
         <View style={styles.header}>
-          <Text variant="headline" accessibilityRole="header">
+          <Text variant="titleMedium" accessibilityRole="header">
             {title}
           </Text>
           {titleAccessory}

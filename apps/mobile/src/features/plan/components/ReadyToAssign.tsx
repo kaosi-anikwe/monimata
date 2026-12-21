@@ -37,21 +37,21 @@ export function ReadyToAssign({ amount, currency, month, onPickMonth }: Props) {
         style={({ pressed }) => [styles.label, pressed && styles.pressed]}
         testID="pick-month"
       >
-        <Text variant="caption" tone="secondary">
+        <Text variant="bodyMedium" tone="secondary">
           Ready to Assign · {shortMonthLabel(month)}
         </Text>
         <Icon icon={ChevronDown} size="xs" tone="secondary" />
       </Pressable>
       <View style={styles.figure}>
         {amount === null ? (
-          <Text variant="display" tone="secondary">
+          <Text variant="headlineLargeEmphasized" tone="secondary">
             –
           </Text>
         ) : (
           <Amount
             amount={amount}
             currency={currency}
-            variant="display"
+            variant="headlineLargeEmphasized"
             tone={amount < 0 ? "danger" : "primary"}
             // Whole amounts drop ".00", as in the design; any fraction shows.
             decimals={amount % MILLIUNITS !== 0}

@@ -104,7 +104,7 @@ export function PlanScreen() {
           {!online && (
             <View style={styles.offline} accessible>
               <Icon icon={WifiOff} size="xs" tone="secondary" />
-              <Text variant="caption" tone="secondary">
+              <Text variant="bodyMedium" tone="secondary">
                 Offline. These are your last saved figures.
               </Text>
             </View>

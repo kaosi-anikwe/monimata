@@ -76,5 +76,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2],
   },
-  input: { ...textStyles.body, flex: 1, paddingVertical: space[2], margin: 0 },
+  input: {
+    ...textStyles.bodyLarge,
+    flex: 1,
+    paddingVertical: space[2],
+    margin: 0,
+  },
 });

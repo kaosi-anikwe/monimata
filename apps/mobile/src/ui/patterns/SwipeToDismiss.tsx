@@ -147,7 +147,7 @@ export function SwipeToDismiss({
         <Animated.View style={icon}>
           <Icon icon={Trash01} size="md" color={colors.text.onDanger} />
         </Animated.View>
-        <Text variant="captionStrong" style={{ color: colors.text.onDanger }}>
+        <Text variant="labelLarge" style={{ color: colors.text.onDanger }}>
           {label}
         </Text>
       </Animated.View>

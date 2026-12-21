@@ -34,10 +34,10 @@ export function SignedInAs({
         {/* Two texts in a wrapping row: at large text sizes the address
             moves to its own line instead of breaking in the middle. */}
         <View style={[styles.text, centred && styles.centred]}>
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodyMedium" tone="secondary">
             Signed in as
           </Text>
-          <Text variant="captionStrong" tone="primary">
+          <Text variant="labelLarge" tone="primary">
             {email}
           </Text>
         </View>

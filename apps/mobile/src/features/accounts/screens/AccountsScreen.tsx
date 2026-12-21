@@ -13,7 +13,7 @@ export function AccountsScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
-      <Text variant="largeTitle1" accessibilityRole="header">
+      <Text variant="headlineMediumEmphasized" accessibilityRole="header">
         Accounts
       </Text>
       <EmptyState

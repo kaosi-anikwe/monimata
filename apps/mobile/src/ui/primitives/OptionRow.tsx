@@ -74,8 +74,8 @@ export function OptionRow({
         style,
       ]}
     >
-      {leading ?? (emoji ? <Text variant="title4">{emoji}</Text> : null)}
-      <Text variant="bodyLarge" style={styles.label}>
+      {leading ?? (emoji ? <Text variant="titleLarge">{emoji}</Text> : null)}
+      <Text variant="bodyLargeEmphasized" style={styles.label}>
         {label}
       </Text>
       <Animated.View

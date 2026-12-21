@@ -29,11 +29,11 @@ export function PlanHeader({ view, onChangeView }: Props) {
       <View style={styles.person}>
         <Avatar name={name || "You"} />
         <View accessible style={styles.text}>
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodySmall" tone="secondary">
             {greeting()}
           </Text>
           {name ? (
-            <Text variant="headline" numberOfLines={1}>
+            <Text variant="titleMedium" numberOfLines={1}>
               {name}
             </Text>
           ) : null}

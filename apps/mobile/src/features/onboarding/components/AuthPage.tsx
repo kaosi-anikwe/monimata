@@ -94,7 +94,7 @@ export function AuthPage({
       >
         <Rise index={0}>
           <Text
-            variant="title1"
+            variant="headlineSmallEmphasized"
             style={styles.center}
             accessibilityRole="header"
           >

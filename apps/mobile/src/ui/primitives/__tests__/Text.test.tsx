@@ -8,29 +8,33 @@ import { Text } from "../Text";
 const styleOf = (text: string) =>
   StyleSheet.flatten(screen.getByText(text).props.style);
 
-test("defaults to the body style in the primary tone", async () => {
+test("defaults to bodyMedium in the primary tone", async () => {
   await render(<Text>Hello</Text>);
   expect(styleOf("Hello")).toMatchObject({
-    ...textStyles.body,
+    ...textStyles.bodyMedium,
     color: colorSchemes.light.text.primary,
   });
 });
 
 test("applies the variant and tone", async () => {
   await render(
-    <Text variant="headline" tone="danger">
+    <Text variant="titleMedium" tone="danger">
       Overspent
     </Text>,
   );
   expect(styleOf("Overspent")).toMatchObject({
-    ...textStyles.headline,
+    ...textStyles.titleMedium,
     color: colorSchemes.light.text.danger,
   });
 });
 
-test("money styles use tabular figures", async () => {
-  await render(<Text variant="display">₦12,000</Text>);
-  expect(styleOf("₦12,000").fontVariant).toEqual(["tabular-nums"]);
+test("each style has an emphasized twin, heavier at the same size", async () => {
+  expect(textStyles.bodyLargeEmphasized).toMatchObject({
+    fontSize: textStyles.bodyLarge.fontSize,
+    lineHeight: textStyles.bodyLarge.lineHeight,
+    fontFamily: "Manrope-Medium",
+  });
+  expect(textStyles.titleMediumEmphasized.fontFamily).toBe("Manrope-SemiBold");
 });
 
 test("uses the dark tokens inside a dark provider", async () => {

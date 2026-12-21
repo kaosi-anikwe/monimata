@@ -61,7 +61,7 @@ export function Sheet({
       <RNHostView matchContents={tall ? false : { vertical: true }}>
         <View style={[styles.content, tall && styles.fill]}>
           <View style={styles.header}>
-            <Text variant="title3" accessibilityRole="header">
+            <Text variant="titleLarge" accessibilityRole="header">
               {title}
             </Text>
             {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}

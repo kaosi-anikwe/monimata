@@ -13,7 +13,7 @@ export function ReflectScreen() {
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
     >
-      <Text variant="largeTitle1" accessibilityRole="header">
+      <Text variant="headlineMediumEmphasized" accessibilityRole="header">
         Reflect
       </Text>
       <EmptyState

@@ -66,7 +66,7 @@ function FieldChrome({
       >
         <View style={styles.column}>
           <Text
-            variant="caption"
+            variant="bodySmall"
             tone="secondary"
             importantForAccessibility="no"
             accessibilityElementsHidden
@@ -83,7 +83,11 @@ function FieldChrome({
           errorFade,
         ]}
       >
-        <Text variant="caption" tone="danger" accessibilityLiveRegion="polite">
+        <Text
+          variant="bodySmall"
+          tone="danger"
+          accessibilityLiveRegion="polite"
+        >
           {error}
         </Text>
       </Animated.View>
@@ -209,7 +213,7 @@ export function SelectField({
         style={style}
       >
         <Text
-          variant="body"
+          variant="bodyLarge"
           tone={empty ? "secondary" : "primary"}
           numberOfLines={1}
         >
@@ -234,7 +238,7 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   column: { flex: 1, gap: space[1] },
-  input: { ...textStyles.body, padding: 0, margin: 0 },
+  input: { ...textStyles.bodyLarge, padding: 0, margin: 0 },
 });
 
 const borderTransition: CSSTransitionProperties<ViewStyle> = {

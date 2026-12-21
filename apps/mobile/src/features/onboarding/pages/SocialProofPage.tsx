@@ -176,7 +176,11 @@ export function SocialProofPage({ frame }: { frame: Frame }) {
       </View>
 
       <Rise index={2} style={[styles.titleRow, { top: 620 * ky }]}>
-        <Text variant="display" style={styles.title} accessibilityRole="header">
+        <Text
+          variant="headlineLargeEmphasized"
+          style={styles.title}
+          accessibilityRole="header"
+        >
           You’re not alone
         </Text>
       </Rise>

@@ -34,7 +34,7 @@ export function Amount({
   sign,
   tone = "primary",
   hidden: hiddenProp,
-  variant = "bodyStrong",
+  variant = "bodyLarge",
   style,
   ...props
 }: AmountProps) {

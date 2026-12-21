@@ -131,10 +131,15 @@ export function ComponentGallery({
         <Amount
           amount={12000000}
           currency="NGN"
-          variant="display"
+          variant="headlineLargeEmphasized"
           decimals={false}
         />
-        <Amount amount={12000000} currency="NGN" variant="display" hidden />
+        <Amount
+          amount={12000000}
+          currency="NGN"
+          variant="headlineLargeEmphasized"
+          hidden
+        />
         <Amount amount={-18450000} currency="NGN" />
         <Amount amount={35000000} currency="NGN" sign="always" tone="signed" />
         <Amount amount={-4200000} currency="NGN" tone="danger" />
@@ -151,7 +156,7 @@ export function ComponentGallery({
         <ListGroup
           title="Cash"
           titleAccessory={
-            <Text variant="captionStrong" tone="secondary">
+            <Text variant="labelLarge" tone="secondary">
               View detail
             </Text>
           }
@@ -218,7 +223,7 @@ export function ComponentGallery({
 
       <Section title="Empty state">
         <EmptyState
-          illustration={<Text variant="display">📭</Text>}
+          illustration={<Text variant="headlineLarge">📭</Text>}
           title="Start working with real numbers"
           body="Add spending accounts to fund Ready to Assign"
           action={{ label: "Add account", icon: Plus, onPress: () => {} }}
@@ -433,7 +438,7 @@ function Progress() {
           tone="brand"
           accessibilityLabel="Loan paid"
         >
-          <Amount amount={1215500000} currency="NGN" variant="micro" />
+          <Amount amount={1215500000} currency="NGN" variant="labelSmall" />
         </ProgressRing>
       </View>
       <Button
@@ -638,7 +643,7 @@ function TargetCard() {
         experimental_backgroundImage: `linear-gradient(112deg, ${from}, ${to})`,
       }}
     >
-      <Text variant="bodyStrong" tone="onBrandCardStrong">
+      <Text variant="labelLarge" tone="onBrandCardStrong">
         Rent Target
       </Text>
       <ProgressBar
@@ -647,7 +652,7 @@ function TargetCard() {
         glow
         accessibilityLabel="Rent target, fully funded"
       />
-      <Text variant="title2" tone="onBrandCardStrong">
+      <Text variant="titleLargeEmphasized" tone="onBrandCardStrong">
         100%
       </Text>
     </Card>

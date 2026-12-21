@@ -24,7 +24,7 @@ export function IconTile({ icon, style }: IconTileProps) {
       ]}
     >
       {typeof icon === "string" ? (
-        <Text variant="headline" maxFontSizeMultiplier={1.2}>
+        <Text variant="titleMedium" maxFontSizeMultiplier={1.2}>
           {icon}
         </Text>
       ) : (

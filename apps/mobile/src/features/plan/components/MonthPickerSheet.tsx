@@ -77,7 +77,7 @@ export function MonthPickerSheet({
               disabled={year <= firstYear}
               onPress={() => setYear(year - 1)}
             />
-            <Text variant="headline" accessibilityRole="header">
+            <Text variant="titleLarge" accessibilityRole="header">
               {year}
             </Text>
             <IconButton
@@ -125,7 +125,9 @@ export function MonthPickerSheet({
                       ]}
                     >
                       <Text
-                        variant={isSelected ? "bodyStrong" : "body"}
+                        variant={
+                          isSelected ? "bodyLargeEmphasized" : "bodyLarge"
+                        }
                         tone={
                           !isOpen
                             ? "secondary"
@@ -157,7 +159,7 @@ export function MonthPickerSheet({
           </View>
         </View>
         {atLastYear && (
-          <Text variant="caption" tone="secondary" style={styles.hint}>
+          <Text variant="bodyMedium" tone="secondary" style={styles.hint}>
             Months after {longMonthLabel(last)} open when you plan ahead.
           </Text>
         )}
