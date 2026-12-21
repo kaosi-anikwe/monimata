@@ -38,6 +38,7 @@ export {
 } from "./primitives/SegmentedPill";
 export { Switch, type SwitchProps } from "./primitives/Switch";
 export { Text, type TextProps, type TextTone } from "./primitives/Text";
+export { TimeField, type TimeFieldProps } from "./primitives/TimeField";
 export {
   SelectField,
   TextField,
@@ -54,6 +55,7 @@ export {
 } from "./patterns/ChipGroup";
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
+export { ChoiceMenu, type ChoiceMenuProps } from "./patterns/ChoiceMenu";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
 export {
   Menu,
@@ -61,7 +63,12 @@ export {
   type MenuProps,
   type MenuSection,
 } from "./patterns/Menu";
+export { SettingRow, type SettingRowProps } from "./patterns/SettingRow";
 export { Sheet, type SheetProps } from "./patterns/Sheet";
+export {
+  SwipeToDismiss,
+  type SwipeToDismissProps,
+} from "./patterns/SwipeToDismiss";
 
 // Theme and tokens
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";

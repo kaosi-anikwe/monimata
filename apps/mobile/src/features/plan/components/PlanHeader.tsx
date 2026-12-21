@@ -1,5 +1,6 @@
 import { StyleSheet, View } from "react-native";
 
+import { NudgesBell } from "@/features/nudges";
 import { useCurrentUser } from "@/lib/auth/session";
 import { Avatar, Menu, Text, space } from "@/ui";
 
@@ -12,9 +13,10 @@ type Props = {
 };
 
 /**
- * The Plan's header (Figma 42:6303): avatar, greeting and name, and the ⋯
- * menu, which for now switches categories between rings and bars (Q86). Assign, the bell,
- * and Edit and Filter in the menu join it in the steps that build them (Q80).
+ * The Plan's header (Figma 42:6303): avatar, greeting and name, the bell
+ * (the Nudges page), and the ⋯ menu, which for now switches categories
+ * between rings and bars (Q86). Assign, and Edit and Filter in the menu,
+ * join it in the steps that build them (Q80).
  */
 export function PlanHeader({ view, onChangeView }: Props) {
   const { data: me } = useCurrentUser();
@@ -37,22 +39,25 @@ export function PlanHeader({ view, onChangeView }: Props) {
           ) : null}
         </View>
       </View>
-      <Menu
-        accessibilityLabel="Plan options"
-        sections={[
-          {
-            items: [
-              view === "rings"
-                ? { id: "bars", title: "Show category progress as bars" }
-                : { id: "rings", title: "Show category progress as rings" },
-            ],
-          },
-        ]}
-        onSelect={(id) => {
-          if (id === "rings" || id === "bars") onChangeView(id);
-        }}
-        testID="plan-menu"
-      />
+      <View style={styles.actions}>
+        <NudgesBell />
+        <Menu
+          accessibilityLabel="Plan options"
+          sections={[
+            {
+              items: [
+                view === "rings"
+                  ? { id: "bars", title: "Show category progress as bars" }
+                  : { id: "rings", title: "Show category progress as rings" },
+              ],
+            },
+          ]}
+          onSelect={(id) => {
+            if (id === "rings" || id === "bars") onChangeView(id);
+          }}
+          testID="plan-menu"
+        />
+      </View>
     </View>
   );
 }
@@ -71,4 +76,5 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   text: { flex: 1, gap: space[0.5] },
+  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

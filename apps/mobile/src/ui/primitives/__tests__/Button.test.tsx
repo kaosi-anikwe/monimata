@@ -1,7 +1,7 @@
 import { Plus } from "@untitledui/icons/Plus";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import { Text } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import { Button } from "../Button";
 import { IconButton } from "../IconButton";
@@ -93,4 +93,24 @@ test("shows a tick once done, and takes no more presses", async () => {
   // Not busy: it went through.
   expect(button).not.toBeBusy();
   expect(screen.queryByText("Sign in")).toBeNull();
+});
+
+test("an icon button's dot shows only while set", async () => {
+  const { rerender } = await render(
+    <IconButton icon={Plus} accessibilityLabel="Nudges" testID="bell" />,
+  );
+  const opacity = () =>
+    StyleSheet.flatten(screen.getByTestId("bell-dot").props.style).opacity;
+  expect(opacity()).toBe(0);
+  await rerender(
+    <IconButton
+      icon={Plus}
+      accessibilityLabel="Nudges, 2 unread"
+      dot
+      ringKey={1}
+      testID="bell"
+    />,
+  );
+  expect(opacity()).toBe(1);
+  expect(screen.getByRole("button", { name: "Nudges, 2 unread" })).toBeTruthy();
 });

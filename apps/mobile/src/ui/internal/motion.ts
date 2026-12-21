@@ -6,6 +6,7 @@ import { motion } from "../tokens";
 export const easing = {
   out: Easing.bezier(...motion.easing.out),
   inOut: Easing.bezier(...motion.easing.inOut),
+  overshoot: Easing.bezier(...motion.easing.overshoot),
 };
 
 /** The same curves for CSS transitions (`transitionTimingFunction`). */

@@ -47,6 +47,7 @@ const ITEM_TEXT = {
  */
 export function Menu({
   icon = DotsVertical,
+  trigger,
   accessibilityLabel,
   sections,
   onSelect,
@@ -69,6 +70,11 @@ export function Menu({
       selectedTextColor: colors.text.brand,
       selectedLeadingIconColor: colors.text.brand,
       selectedContainerColor: colors.background.brandTint,
+      // Material tints unchosen and disabled items with its own palette;
+      // ours sit on the menu's card surface.
+      containerColor: colors.background.card,
+      disabledContainerColor: colors.background.card,
+      disabledLeadingIconColor: colors.text.secondary,
     };
   };
 
@@ -84,10 +90,20 @@ export function Menu({
               }}
               android_disableSound
             >
-              <MenuTrigger
-                icon={icon}
-                accessibilityLabel={accessibilityLabel}
-              />
+              {trigger ? (
+                <View
+                  accessible
+                  accessibilityRole="button"
+                  accessibilityLabel={accessibilityLabel}
+                >
+                  {trigger}
+                </View>
+              ) : (
+                <MenuTrigger
+                  icon={icon}
+                  accessibilityLabel={accessibilityLabel}
+                />
+              )}
             </Pressable>
           </RNHostView>
           <DropdownMenuPopup

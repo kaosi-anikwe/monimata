@@ -268,7 +268,7 @@ def _budget_time_ratio(
     target: CategoryTarget | None,
 ) -> float | None:
     """
-    Fraction of the current budget *period* that has elapsed (WAT calendar day).
+    Fraction of the current budget *period* that has elapsed (on the user's clock, `zone`).
 
     Dispatch by target.frequency:
       weekly  — Mon=1/7 … Sun=7/7  (no DB fields needed)
@@ -423,7 +423,7 @@ def filter_rules_by_gid_rate_limit(
 ) -> list[dict]:
     """
     Remove rules whose gid has already reached *fatigue_limit* fires
-    today (WAT calendar day) for this user.
+    today (on the user's clock, `zone`) for this user.
 
     Uses a single Redis MGET across all unique gids — one round trip regardless
     of how many rules are in the bucket.

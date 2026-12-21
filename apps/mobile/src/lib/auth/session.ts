@@ -304,6 +304,20 @@ AppState.addEventListener("change", (status) => {
   if (status === "active" && !hasAccess()) askAgain();
 });
 
+type SignOutTask = (accessToken: string) => Promise<unknown>;
+const signOutTasks = new Set<SignOutTask>();
+
+/**
+ * Runs `task` at each sign-out, with the session's access token, for work the
+ * server must hear about before the phone forgets the user (removing the
+ * phone's push token). Best effort: sign-out doesn't wait for it. Returns a
+ * function that stops it.
+ */
+export function onSignOut(task: SignOutTask): () => void {
+  signOutTasks.add(task);
+  return () => signOutTasks.delete(task);
+}
+
 /** Ends the session and erases the user's data from the phone. */
 export async function signOut(
   reason: SessionState["endedBecause"] = null,
@@ -319,8 +333,12 @@ export async function signOut(
   });
   await eraseLocalSession(userId);
   void forget();
-  // Best effort: the phone has already forgotten the session.
-  if (accessToken && reason !== "expired") logout(accessToken).catch(() => {});
+  // Best effort: the phone has already forgotten the session. An expired
+  // session's token no longer works anywhere.
+  if (accessToken && reason !== "expired") {
+    for (const task of signOutTasks) task(accessToken).catch(() => {});
+    logout(accessToken).catch(() => {});
+  }
 }
 
 async function openUserData(userId: string): Promise<void> {

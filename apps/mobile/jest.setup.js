@@ -10,6 +10,7 @@ jest.mock("react-native-reanimated", () => {
     Text,
     ScrollView,
     Image,
+    FlatList: require("react-native").FlatList,
     createAnimatedComponent: (c) => c,
   };
   const toValue = (v) => v;
@@ -34,6 +35,9 @@ jest.mock("react-native-reanimated", () => {
     default: Animated,
     ...Animated,
     useSharedValue: sharedValue,
+    // Gesture Handler's hooks ask which config values are shared values.
+    isSharedValue: (v) =>
+      v !== null && typeof v === "object" && typeof v.get === "function",
     useAnimatedStyle: (factory) => factory(),
     useAnimatedProps: (factory) => factory(),
     useDerivedValue: (factory) => sharedValue(factory()),
@@ -178,6 +182,11 @@ jest.mock("expo-splash-screen", () => ({
 // RevenueCat is a native module; tests drive a fake store (src/test/purchases.ts).
 jest.mock("react-native-purchases", () =>
   require("./src/test/purchases").purchasesMock(),
+);
+
+// Push notifications: a fake phone (src/test/notifications.ts).
+jest.mock("expo-notifications", () =>
+  require("./src/test/notifications").notificationsMock(),
 );
 
 // The native bottom sheet (SwiftUI / Compose) can't run under Jest: the

@@ -1,0 +1,206 @@
+/**
+ * Push notifications (Q92–Q94): the phone's permission, its Expo push token
+ * on the API (`PUT /devices`, with the phone's time zone, which quiet hours
+ * and daily limits follow), and how a push that arrives while the app is
+ * open is shown.
+ *
+ * What a push opens, and the Nudges list it refreshes, belong to
+ * `features/nudges`; this module only reads what a push carries.
+ */
+import Constants from "expo-constants";
+import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
+import { useQuery } from "@tanstack/react-query";
+import { Platform } from "react-native";
+
+import { apiRequest } from "../api/client";
+import { setAppHeaders } from "../api/fetch";
+import { onSignOut, useSession } from "../auth/session";
+import { apiUrl } from "../config";
+import { deviceStorage } from "../storage/storage";
+
+/** Device store key: the token this phone last gave the API. */
+const TOKEN_KEY = "push.token";
+const DEFAULT_ZONE = "Africa/Lagos";
+
+/**
+ * Android channels, one per push switch in Notifications settings, so the
+ * phone's own settings can silence one without the other. The API names the
+ * channel in each push.
+ */
+const CHANNELS = [
+  {
+    id: "nudges",
+    name: "Nudges",
+    description: "When your spending, budget or targets need you.",
+  },
+  {
+    id: "updates",
+    name: "Updates",
+    description: "Bank alerts, statements, receipts and categorising.",
+  },
+] as const;
+
+/** What the API puts in a push's `data` (docs/NUDGE_DSL.md, "Push shape"). */
+export type PushData = {
+  nudge_id?: string;
+  user_id?: string;
+  plan_id?: string | null;
+  kind?: "nudge" | "update";
+  trigger_type?: string;
+  /** Where the push points: a NudgeScreen. */
+  screen?: string;
+  category_id?: string | null;
+};
+
+export function pushData(notification: Notifications.Notification): PushData {
+  return (notification.request.content.data ?? {}) as PushData;
+}
+
+/** A push for whoever is signed in now, not an earlier user of the phone. */
+export function isForSignedInUser(data: PushData): boolean {
+  const { status, userId } = useSession.getState();
+  return status === "signedIn" && !!userId && data.user_id === userId;
+}
+
+let setUp = false;
+
+/** Call once at start-up. */
+export function setUpNotifications(): void {
+  if (setUp) return;
+  setUp = true;
+  // In the foreground, a push for the signed-in user shows as a banner; one
+  // meant for someone who used the phone before is dropped.
+  Notifications.setNotificationHandler({
+    handleNotification: async (notification) => {
+      const show = isForSignedInUser(pushData(notification));
+      return {
+        shouldShowBanner: show,
+        shouldShowList: show,
+        shouldPlaySound: show,
+        shouldSetBadge: false,
+      };
+    },
+  });
+  // Android 13 only shows the permission prompt once a channel exists.
+  if (Platform.OS === "android") {
+    for (const channel of CHANNELS) {
+      void Notifications.setNotificationChannelAsync(channel.id, {
+        name: channel.name,
+        description: channel.description,
+        importance: AndroidImportance.HIGH,
+        lightColor: "#2D6A2D",
+      }).catch(() => {});
+    }
+  }
+  onSignOut(forgetDevice);
+}
+
+export type PushPermission = {
+  status: "granted" | "denied" | "undetermined";
+  /** False once the phone won't show its prompt again: only its settings can allow it. */
+  canAskAgain: boolean;
+};
+
+export async function pushPermission(): Promise<PushPermission> {
+  const { status, canAskAgain } = await Notifications.getPermissionsAsync();
+  return { status, canAskAgain };
+}
+
+/**
+ * The permission, read again whenever the app comes back to the foreground
+ * (it may have changed in the phone's settings). Not kept on the phone.
+ */
+export function usePushPermission() {
+  const query = useQuery({
+    queryKey: ["device", "push-permission"],
+    queryFn: pushPermission,
+    meta: { persist: false },
+  });
+  return {
+    permission: query.data ?? null,
+    refresh: async () => {
+      await query.refetch();
+    },
+  };
+}
+
+/**
+ * Shows the phone's permission prompt, and registers the phone when it's
+ * allowed. True when pushes are allowed.
+ */
+export async function askForPush(): Promise<boolean> {
+  const { status } = await Notifications.requestPermissionsAsync();
+  if (status !== "granted") return false;
+  await registerDevice().catch(() => {});
+  return true;
+}
+
+/** The phone's IANA time zone, which the API runs quiet hours by. */
+export function phoneTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || DEFAULT_ZONE;
+  } catch {
+    return DEFAULT_ZONE;
+  }
+}
+
+/**
+ * Gives the API this phone's push token and time zone, when pushes are
+ * allowed. Run at sign-in and each app start: a token can change, and the
+ * API keeps the time zone of the phone used last.
+ */
+export async function registerDevice(): Promise<void> {
+  if (Platform.OS !== "ios" && Platform.OS !== "android") return;
+  const { status } = await Notifications.getPermissionsAsync();
+  if (status !== "granted") return;
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId as
+    string | undefined;
+  const { data: token } = await Notifications.getExpoPushTokenAsync({
+    projectId,
+  });
+  await apiRequest("put", "/devices", {
+    body: { token, platform: Platform.OS, time_zone: phoneTimeZone() },
+  });
+  deviceStorage().set(TOKEN_KEY, token);
+}
+
+/** At sign-out: the API stops sending this user's pushes to this phone. */
+async function forgetDevice(accessToken: string): Promise<void> {
+  const token = deviceStorage().getString(TOKEN_KEY);
+  if (!token || !apiUrl) return;
+  deviceStorage().remove(TOKEN_KEY);
+  const headers = new Headers({ Authorization: `Bearer ${accessToken}` });
+  setAppHeaders(headers);
+  await fetch(`${apiUrl}/devices/${encodeURIComponent(token)}`, {
+    method: "DELETE",
+    headers,
+  });
+}
+
+/** Calls `listener` with each push that arrives while the app is open. */
+export function onPushReceived(listener: (data: PushData) => void): () => void {
+  const subscription = Notifications.addNotificationReceivedListener(
+    (notification) => listener(pushData(notification)),
+  );
+  return () => subscription.remove();
+}
+
+/**
+ * Calls `listener` when the user taps a push: one that started the app
+ * (handled once), and each one after.
+ */
+export function onPushOpened(listener: (data: PushData) => void): () => void {
+  const last = Notifications.getLastNotificationResponse();
+  if (last) {
+    Notifications.clearLastNotificationResponse();
+    listener(pushData(last.notification));
+  }
+  const subscription = Notifications.addNotificationResponseReceivedListener(
+    (response) => {
+      Notifications.clearLastNotificationResponse();
+      listener(pushData(response.notification));
+    },
+  );
+  return () => subscription.remove();
+}
