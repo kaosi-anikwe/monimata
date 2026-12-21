@@ -138,6 +138,42 @@ class TestPush:
         db.refresh(nudge)
         assert nudge.delivered_at is not None
 
+    def test_daily_limit_lists_the_nudge_without_a_push(self, db: Session, _mock_redis):
+        user = _user(db, fatigue_limit=3)
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        _mock_redis.incr.return_value = 4  # the fourth nudge push today
+        with patch(SEND) as send:
+            nudge = create_nudge(db, user, "nudge", "T", "B", {})
+        send.assert_not_called()
+        assert nudge.delivered_at is not None
+        [key] = {c.args[0] for c in _mock_redis.incr.call_args_list}
+        assert key.startswith(f"rl:nudge_push:{TEST_USER_ID}:")
+
+    def test_updates_dont_count_toward_the_daily_limit(self, db: Session, _mock_redis):
+        user = _user(db, fatigue_limit=1)
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        _mock_redis.incr.return_value = 9
+        with patch(SEND, return_value=[]) as send:
+            create_nudge(db, user, "statement_received", "T", "B", {})
+        send.assert_called_once()
+        _mock_redis.incr.assert_not_called()
+
+    def test_daily_limit_holds_after_quiet_hours(self, db: Session, _mock_redis):
+        user = _user(db, quiet_hours_start="00:00", quiet_hours_end="23:59", fatigue_limit=1)
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        with patch(SEND):
+            create_nudge(db, user, "nudge", "First", "B", {})
+            create_nudge(db, user, "nudge", "Second", "B", {})
+        user.nudge_settings = {**user.nudge_settings, **AWAKE}
+        db.commit()
+        _mock_redis.incr.side_effect = [1, 2]
+        with patch(SEND, return_value=[]) as send:
+            deliver_queued(db)
+        assert [c.args[1] for c in send.call_args_list] == ["First"]
+
 
 class TestUpdates:
     def test_bank_alert_is_an_update_in_the_users_voice(self, db: Session):
@@ -287,3 +323,22 @@ class TestEvaluate:
         with patch(LOAD_RULES, return_value=[self.RULE]):
             evaluate_transaction_nudges(db, tx)
         assert self._nudges(db) == []
+
+    def test_one_nudge_per_transaction_the_most_urgent(self, db: Session, _mock_redis):
+        _user(db, language="formal")
+        tx = self._debit(db)
+        calm = {
+            **self.RULE,
+            "id": "00000000-0000-0000-0000-000000000002",
+            "slug": "calm",
+            "gid": "streaks",
+            "priority": 20,
+            "action": {"tmpls": {"formal": ["Calm."]}, "screen": "budget"},
+        }
+        urgent = {**self.RULE, "priority": 80}
+        with patch(LOAD_RULES, return_value=[calm, urgent]):
+            evaluate_transaction_nudges(db, tx)
+        [nudge] = self._nudges(db)
+        assert nudge.message == "₦60,000.00 went out."
+        suppressed = {c.args[0] for c in _mock_redis.pipeline.return_value.incr.call_args_list}
+        assert any(k.startswith("nudge:suppressed:" + calm["id"]) for k in suppressed)

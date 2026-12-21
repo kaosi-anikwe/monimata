@@ -20,8 +20,11 @@ Nudge engine: evaluates DSL rules and creates Nudge rows, then pushes them.
 Two kinds of row live in ``nudges`` (Q81, Q91):
 
 - **Nudges** (``trigger_type == "nudge"``): personal messages from the DSL rules
-  about the user's own spending, limited per rule group by the user's daily
-  ``fatigue_limit``. The "Nudges" switch (``enabled``) turns them off.
+  about the user's own spending. One transaction raises at most one, from the
+  matching rule with the highest ``priority`` (Q98). The user's daily
+  ``fatigue_limit`` caps both how many of one rule group's nudges are saved a
+  day and how many nudges are pushed a day in all; one over the push cap is
+  still listed, without a push. The "Nudges" switch (``enabled``) turns them off.
 - **Updates** (every other ``trigger_type``): operational messages about bank
   alerts, statements, receipts and AI categorisation. Never limited and always
   listed; the "Updates" switch (``updates_push``) only stops their push.
@@ -37,7 +40,7 @@ from __future__ import annotations
 import logging
 import random
 from datetime import UTC, datetime, time, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session
@@ -140,11 +143,37 @@ def wants_push(user: User, trigger_type: str) -> bool:
     return bool(ns.get("enabled", True))
 
 
+def _take_push_slot(user: User) -> bool:
+    """Count one of today's nudge pushes, on the user's clock; False once the
+    daily limit is used up (Q98). Updates don't count.
+
+    A Redis failure lets the push through rather than lose it.
+    """
+    from app.core.redis_client import get_redis
+
+    now = datetime.now(user_zone(user))
+    key = f"rl:nudge_push:{user.id}:{now:%Y-%m-%d}"
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    limit = int((user.nudge_settings or {}).get("fatigue_limit", 3))
+    try:
+        r = get_redis()
+        used = int(cast(int, r.incr(key)))
+        r.expire(key, max(1, int((midnight - now).total_seconds())))
+    except Exception:
+        logger.warning("Daily push count failed for user=%s", user.id, exc_info=True)
+        return True
+    return used <= limit
+
+
 def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
-    """Push a row to the user's phones, in the Android channel for its kind."""
+    """Push a row to the user's phones, in the Android channel for its kind,
+    unless the user turned that kind off or has had today's nudge pushes."""
     from app.services.push_service import push_to_user
 
     if not wants_push(user, nudge.trigger_type):
+        return
+    if not is_update(nudge.trigger_type) and not _take_push_slot(user):
+        logger.info("Daily push limit reached: nudge=%s user=%s listed only", nudge.id, user.id)
         return
     push_to_user(
         db,
@@ -488,7 +517,8 @@ def runs_in(rule: dict, currency: str) -> bool:
 
 def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     """
-    Evaluate all active DSL rules for the event type implied by `tx`.
+    Evaluate the active DSL rules for the event type implied by `tx` and save
+    one nudge, from the matching rule with the highest priority (Q98).
     """
     from app.core.clock import month_of
     from app.core.redis_client import load_rules_for_evt
@@ -547,9 +577,10 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
 
     # Categorised events bind the nudge to the category for dedup purposes.
     cid = tx.category_id if evt_type.endswith("_cat") else None
-    matched = run_dsl_rules(rules, context)
+    # Most urgent first; rules of equal priority keep their order.
+    matched = sorted(run_dsl_rules(rules, context), key=lambda m: -m[0].get("priority", 50))
 
-    for rule, match_count in matched:
+    for i, (rule, match_count) in enumerate(matched):
         slug = rule["slug"]
 
         # Restore the correct match_count snapshot before rendering the template.
@@ -608,6 +639,18 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
                 user.id,
                 exc_info=True,
             )
+        # One nudge per transaction (Q98): the other matches count as suppressed.
+        _suppress([r["id"] for r, _ in matched[i + 1 :]], user)
+        return
+
+
+def _suppress(rule_ids: list[str], user: User) -> None:
+    from app.services.dsl_engine import record_suppressed_hits
+
+    try:
+        record_suppressed_hits(rule_ids, user_id=user.id)
+    except Exception:
+        logger.warning("Failed to record suppressed rules for user=%s", user.id, exc_info=True)
 
 
 def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:

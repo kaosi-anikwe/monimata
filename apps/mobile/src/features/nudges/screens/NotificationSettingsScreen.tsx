@@ -140,7 +140,7 @@ export function NotificationSettingsScreen() {
             <ListGroup title="Nudges">
               <SettingRow
                 title="Daily limit"
-                description="How often the same kind of nudge can come in a day. Updates don't count."
+                description="How many nudges can reach your phone in a day. The rest wait on the Nudges page. Updates don't count."
                 inactive={!s.enabled}
                 control={
                   <ChoiceMenu

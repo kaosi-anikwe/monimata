@@ -449,7 +449,7 @@ def filter_rules_by_gid_rate_limit(
             fatigue_limit,
         )
         # Track suppressed rule hits for daily rollup metrics.
-        _record_suppressed_hits(
+        record_suppressed_hits(
             [r["id"] for r in rules if r["gid"] in skip_gids and "id" in r],
             today,
             user_id=user_id,
@@ -511,7 +511,7 @@ def record_rule_hit(rule_id: str, user_id: str | None = None, today: str | None 
     pipe.execute()
 
 
-def _record_suppressed_hits(
+def record_suppressed_hits(
     rule_ids: list[str], today: str | None = None, user_id: str | None = None
 ) -> None:
     """Increment suppressed counters for rules blocked by GID rate limit.

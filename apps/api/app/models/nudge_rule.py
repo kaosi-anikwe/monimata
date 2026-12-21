@@ -48,6 +48,9 @@ class NudgeRule(Base):
     # The currency its money thresholds are in (ADR 0006). A rule that compares
     # amounts runs only for plans in this currency (Q89).
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
+    # 0-100. When one transaction matches several rules, only the highest
+    # priority becomes a nudge (Q98).
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
     # Output definition: {"tmpls": {"formal": [...], "pidgin": [...]}, "screen": ...}
     # (title lives in its own column). Pidgin is optional (Q90).
     action: Mapped[dict] = mapped_column(JSONB, nullable=False)

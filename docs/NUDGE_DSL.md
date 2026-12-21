@@ -32,11 +32,12 @@ No AI or external APIs are involved — the entire pipeline runs locally.
         ▼
 [DSL Evaluation Engine]                ←── evaluate_rule() recursion
         │
-        ▼ (matched rules)
-[Render random template]               ←── str.format(**context)
+        ▼ (matched rules, highest priority first)
+[Render random template]               ←── str.format(**context), first match only
         │
         ▼
-[create_nudge()]                       ←── Persist row + send push (or queue for quiet hours)
+[create_nudge()]                       ←── Persist row + send push (or queue for quiet hours);
+                                           no push past the daily push limit
 ```
 
 ### Key components
@@ -72,17 +73,18 @@ Every rule is a single JSON object stored in the `nudge_rules` table:
 
 ### Top-level fields
 
-| Field       | Type       | Description                                                                                                                     |
-| ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `slug`      | `string`   | Unique identifier. Lowercase alphanumeric + underscores, 1–64 chars. Also used as `nudge_type` in the push payload.             |
-| `title`     | `string`   | Push notification title. Supports `{placeholder}` syntax (see Templates). Empty string falls back to a humanised slug.          |
-| `gid`       | `string`   | Group ID for rate-limit bucketing. Rules in the same group share a daily fire limit (controlled by the user's `fatigue_limit`). |
-| `active`    | `bool`     | Toggle. Inactive rules are ignored by the engine and excluded from the Redis cache.                                             |
-| `evts`      | `string[]` | Event types that trigger evaluation. One or more of: `debit_cat`, `debit_uncat`, `credit_cat`, `credit_uncat`.                  |
-| `days_back` | `int`      | How many days of historical transactions to load for `count_where` conditions. `0` = current transaction only. Max `90`.        |
-| `currency`  | `string`   | The ISO 4217 currency of the rule's money thresholds (default `NGN`). See Currencies.                                           |
-| `conds`     | `object`   | Root conditions block (see Conditions).                                                                                         |
-| `action`    | `object`   | Output definition (see Action).                                                                                                 |
+| Field       | Type       | Description                                                                                                                                    |
+| ----------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `slug`      | `string`   | Unique identifier. Lowercase alphanumeric + underscores, 1–64 chars. Also used as `nudge_type` in the push payload.                            |
+| `title`     | `string`   | Push notification title. Supports `{placeholder}` syntax (see Templates). Empty string falls back to a humanised slug.                         |
+| `gid`       | `string`   | Group ID for rate-limit bucketing. Rules in the same group share a daily fire limit (controlled by the user's `fatigue_limit`).                |
+| `active`    | `bool`     | Toggle. Inactive rules are ignored by the engine and excluded from the Redis cache.                                                            |
+| `evts`      | `string[]` | Event types that trigger evaluation. One or more of: `debit_cat`, `debit_uncat`, `credit_cat`, `credit_uncat`.                                 |
+| `days_back` | `int`      | How many days of historical transactions to load for `count_where` conditions. `0` = current transaction only. Max `90`.                       |
+| `currency`  | `string`   | The ISO 4217 currency of the rule's money thresholds (default `NGN`). See Currencies.                                                          |
+| `priority`  | `int`      | 0–100 (default 50). One transaction raises one nudge at most, from the matching rule with the highest priority. See One nudge per transaction. |
+| `conds`     | `object`   | Root conditions block (see Conditions).                                                                                                        |
+| `action`    | `object`   | Output definition (see Action).                                                                                                                |
 
 ---
 
@@ -128,14 +130,14 @@ Facts are dot-notated paths into the runtime context built by `hydrate_context()
 
 ### Transaction (`tx.*`)
 
-| Fact              | Type                         | Description                                                               |
-| ----------------- | ---------------------------- | ------------------------------------------------------------------------- |
+| Fact              | Type                   | Description                                                                                             |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------------------------------------- |
 | `tx.amt`          | `Money` (int subclass) | Amount in milliunits (ADR 0006). Negative for debits. Renders in the plan's currency, e.g. `₦X,XXX.XX`. |
-| `tx.type`         | `string`                     | `"debit"` or `"credit"`                                                   |
-| `tx.cid`          | `string \| None`             | Category ID (UUID)                                                        |
-| `tx.dt`           | `string`                     | ISO 8601 datetime string (used by temporal operators)                     |
-| `tx.time_display` | `string`                     | Human-readable WAT time, e.g. `"3:45 PM"`                                 |
-| `tx.id`           | `string`                     | Transaction UUID                                                          |
+| `tx.type`         | `string`               | `"debit"` or `"credit"`                                                                                 |
+| `tx.cid`          | `string \| None`       | Category ID (UUID)                                                                                      |
+| `tx.dt`           | `string`               | ISO 8601 datetime string (used by temporal operators)                                                   |
+| `tx.time_display` | `string`               | Human-readable WAT time, e.g. `"3:45 PM"`                                                               |
+| `tx.id`           | `string`               | Transaction UUID                                                                                        |
 
 ### Category (`cat.*`)
 
@@ -221,16 +223,18 @@ All `None` when the transaction is uncategorised or has no active budget.
       "You've used {cat.spend_pct:.0%} of your {cat.name} budget. Only {cat.rem} left.",
       "Heads up — {cat.name} is at {cat.spend_pct:.0%}. {cat.rem} remaining this month."
     ],
-    "pidgin": ["You don use {cat.spend_pct:.0%} of your {cat.name} money. Na only {cat.rem} remain."]
+    "pidgin": [
+      "You don use {cat.spend_pct:.0%} of your {cat.name} money. Na only {cat.rem} remain."
+    ]
   },
   "screen": "budget"
 }
 ```
 
-| Field    | Type       | Default      | Description                                                                                     |
-| -------- | ---------- | ------------ | ----------------------------------------------------------------------------------------------- |
-| `tmpls`  | `object`   | _(required)_ | Python format strings in each voice. `formal` is required; `pidgin` is optional and falls back to `formal`. The user picks the voice in their nudge settings; a random template in it is chosen at delivery. |
-| `screen` | `string`   | `"nudges"`   | Navigation target on press. One of: `transactions`, `transaction`, `budget`, `target`, `nudges` |
+| Field    | Type     | Default      | Description                                                                                                                                                                                                  |
+| -------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tmpls`  | `object` | _(required)_ | Python format strings in each voice. `formal` is required; `pidgin` is optional and falls back to `formal`. The user picks the voice in their nudge settings; a random template in it is chosen at delivery. |
+| `screen` | `string` | `"nudges"`   | Navigation target on press. One of: `transactions`, `transaction`, `budget`, `target`, `nudges`                                                                                                              |
 
 ### Template syntax
 
@@ -268,6 +272,14 @@ Each user has a `fatigue_limit` (default 3, configurable 1–10) stored in `user
 - Checked in a single `MGET` round trip across all unique GIDs before evaluation begins
 
 When a group hits its limit, all remaining rules in that group are **suppressed** — skipped entirely. Suppressed hits are tracked in separate Redis counters for admin metrics.
+
+## One nudge per transaction
+
+One transaction raises at most one nudge (Q98): of the rules that match, the one with the highest `priority` is kept, and rules of equal priority keep their cache order. The other matches count as suppressed in the metrics and don't use up their groups' daily limits. The seed rules take their priority from their group: `spend_alerts` 80, `budget_health` 70, `income` 50, `lifestyle_pacing` 40, `streaks` 20.
+
+## Daily push limit
+
+The same `fatigue_limit` also caps how many nudges are pushed in a day in all, on the user's clock (Redis key `rl:nudge_push:{user_id}:{YYYY-MM-DD}`, counted in `push_nudge`). A nudge past it is saved and listed on the Nudges page without a push. Nudges kept for after quiet hours count when they are pushed. Updates never count. The app calls the setting "Daily limit".
 
 ### Suggested GID groupings
 
@@ -669,8 +681,8 @@ When `categorize_transactions` finishes processing a transaction:
 
 6. **Batch evaluation** — `run_dsl_rules(rules, context)` iterates each rule, resets `hist.match_count` per-rule, and calls `evaluate_rule()` recursively on the conditions tree.
 
-7. **Template rendering** — For each matched rule, a random template in the user's voice from `action.tmpls` is chosen and rendered with `str.format(**context)`.
+7. **Template rendering** — The matches are ranked by `priority`, and for the first one that renders, a random template in the user's voice from `action.tmpls` is chosen and rendered with `str.format(**context)`.
 
-8. **Nudge creation** — `create_nudge()` persists the Nudge row with the enriched context, then either sends a push immediately or queues it for quiet-hour delivery.
+8. **Nudge creation** — `create_nudge()` persists the Nudge row with the enriched context, then either sends a push immediately (unless the daily push limit is used up) or queues it for quiet-hour delivery.
 
-9. **Rate-limit bookkeeping** — The GID counter is incremented and a rule-hit metric is recorded in Redis.
+9. **Rate-limit bookkeeping** — The GID counter is incremented and a rule-hit metric is recorded in Redis; the other matches are recorded as suppressed.
