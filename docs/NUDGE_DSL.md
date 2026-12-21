@@ -64,6 +64,7 @@ Every rule is a single JSON object stored in the `nudge_rules` table:
   "active": true,
   "evts": ["debit_cat"],
   "days_back": 7,
+  "currency": "NGN",
   "conds": { ... },
   "action": { ... }
 }
@@ -79,6 +80,7 @@ Every rule is a single JSON object stored in the `nudge_rules` table:
 | `active`    | `bool`     | Toggle. Inactive rules are ignored by the engine and excluded from the Redis cache.                                             |
 | `evts`      | `string[]` | Event types that trigger evaluation. One or more of: `debit_cat`, `debit_uncat`, `credit_cat`, `credit_uncat`.                  |
 | `days_back` | `int`      | How many days of historical transactions to load for `count_where` conditions. `0` = current transaction only. Max `90`.        |
+| `currency`  | `string`   | The ISO 4217 currency of the rule's money thresholds (default `NGN`). See Currencies.                                           |
 | `conds`     | `object`   | Root conditions block (see Conditions).                                                                                         |
 | `action`    | `object`   | Output definition (see Action).                                                                                                 |
 
@@ -214,17 +216,20 @@ All `None` when the transaction is uncategorised or has no active budget.
 
 ```json
 {
-  "tmpls": [
-    "You've used {cat.spend_pct:.0%} of your {cat.name} budget. Only {cat.rem} left.",
-    "Heads up — {cat.name} is at {cat.spend_pct:.0%}. {cat.rem} remaining this month."
-  ],
+  "tmpls": {
+    "formal": [
+      "You've used {cat.spend_pct:.0%} of your {cat.name} budget. Only {cat.rem} left.",
+      "Heads up — {cat.name} is at {cat.spend_pct:.0%}. {cat.rem} remaining this month."
+    ],
+    "pidgin": ["You don use {cat.spend_pct:.0%} of your {cat.name} money. Na only {cat.rem} remain."]
+  },
   "screen": "budget"
 }
 ```
 
 | Field    | Type       | Default      | Description                                                                                     |
 | -------- | ---------- | ------------ | ----------------------------------------------------------------------------------------------- |
-| `tmpls`  | `string[]` | _(required)_ | One or more Python format strings. A random template is chosen at delivery.                     |
+| `tmpls`  | `object`   | _(required)_ | Python format strings in each voice. `formal` is required; `pidgin` is optional and falls back to `formal`. The user picks the voice in their nudge settings; a random template in it is chosen at delivery. |
 | `screen` | `string`   | `"nudges"`   | Navigation target on press. One of: `transactions`, `transaction`, `budget`, `target`, `nudges` |
 
 ### Template syntax
@@ -244,14 +249,22 @@ All `cat.*` amount fields (`amt`, `spent`, `rem`) are `Money` instances — they
 
 ---
 
+## Currencies
+
+Money facts (`tx.amt`, `cat.amt`, `cat.spent`, `cat.rem`, and a `count_where` filter on `tx.amt`) are milliunits of the plan's currency (ADR 0006), so a threshold means something only in one currency. A rule that compares any of them runs only for plans in the rule's `currency`; a rule that compares none (percentages, times, counts) runs for every plan. To nudge plans in another currency about amounts, write a copy of the rule in that currency.
+
+## The user's clock
+
+Quiet hours, the daily group limits, and the time conditions (`day_in`, `hour_range`, `dom_range`…, which read `tx.dt`) all follow the time zone of the user's most recently seen phone (`push_devices.time_zone`), Lagos when they have none. `{tx.time_display}` is on the same clock. Budget months stay on Lagos time (`app/core/clock.py`).
+
 ## GID Rate Limiting
 
-Each user has a `fatigue_limit` (default 3, configurable 1–10) stored in `user.nudge_settings`. Rules sharing the same `gid` are rate-limited as a group per WAT calendar day.
+Each user has a `fatigue_limit` (default 3, configurable 1–10) stored in `user.nudge_settings`. Rules sharing the same `gid` are rate-limited as a group per calendar day on the user's clock.
 
 **Redis keys**: `rl:nudge_gid:{user_id}:{gid}:{YYYY-MM-DD}`
 
 - Incremented each time a rule in the group fires
-- TTL: seconds-to-midnight WAT (self-expiring)
+- TTL: seconds to the user's midnight (self-expiring)
 - Checked in a single `MGET` round trip across all unique GIDs before evaluation begins
 
 When a group hits its limit, all remaining rules in that group are **suppressed** — skipped entirely. Suppressed hits are tracked in separate Redis counters for admin metrics.
@@ -270,7 +283,7 @@ When a group hits its limit, all remaining rules in that group are **suppressed*
 
 ## Quiet Hours
 
-Users configure quiet hours in `nudge_settings` (e.g. `"quiet_hours_start": "23:00"`, `"quiet_hours_end": "07:00"`, WAT). During quiet hours:
+Users configure quiet hours in `nudge_settings` (e.g. `"quiet_hours_start": "23:00"`, `"quiet_hours_end": "07:00"`, on the user's clock). Quiet hours hold back only the push: the nudge is listed in the app at once. During quiet hours:
 
 1. `create_nudge()` sets `delivered_at = NULL` (queued)
 2. The `deliver_queued_nudges` Celery beat task runs every 10 minutes
@@ -314,7 +327,7 @@ All counters have a 48-hour TTL. The `roll_up_nudge_stats` beat task (00:15 WAT 
 
 ## Admin API
 
-All endpoints require the `admin` role. Base path: `/admin/nudge-rules`
+Rules are written in the auth hub's admin console (`monimata-admin`), which owns these endpoints and rebuilds the rule cache on every write; this API owns the `nudge_rules` table and the engine. All endpoints require the `admin` role. Base path: `/admin/nudge-rules`
 
 | Method   | Path                | Description                                         |
 | -------- | ------------------- | --------------------------------------------------- |
@@ -331,14 +344,23 @@ All endpoints require the `admin` role. Base path: `/admin/nudge-rules`
 
 ---
 
+## Nudges and updates
+
+The `nudges` table holds two kinds of row. **Nudges** (`trigger_type = "nudge"`) come from these rules. **Updates** (every other `trigger_type`: bank alerts, statements, receipts, AI categorisation) are MoniMata's operational messages, written in `app/services/update_copy.py` in both voices. Updates are never rate-limited. In `nudge_settings`, `enabled` turns Nudges off, and `updates_push` stops only the push for updates (they are still listed). The app lists the two kinds on separate tabs of the Nudges page.
+
+Every row has the `plan_id` of the plan it is about, or none for updates about the account itself.
+
 ## Push Data Shape
 
-When a DSL nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
+Pushes go to every phone in the user's `push_devices` (the app registers its phone with `PUT /devices` at sign-in and removes it with `DELETE /devices/{token}` at sign-out). Android shows them in the `nudges` or `updates` channel. When a nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
 
 ```json
 {
   "trigger_type": "nudge",
+  "kind": "nudge",
   "nudge_id": "abc-123",
+  "user_id": "user-1",
+  "plan_id": "plan-1",
   "nudge_type": "high_spend_pct",
   "screen": "budget",
   "slug": "high_spend_pct",
@@ -356,7 +378,7 @@ When a DSL nudge fires, the push notification `data` payload contains the **full
 }
 ```
 
-The client can render a rich nudge card immediately from the push data — no follow-up `GET` required. The same context is also available via `GET /nudges` for the in-app list.
+The client can render a rich nudge card immediately from the push data — no follow-up `GET` required. The same context is also available via `GET /nudges?kind=nudge|update` for the in-app list. The app ignores a push whose `user_id` isn't the signed-in user's.
 
 ---
 
@@ -370,6 +392,8 @@ All rule input is validated by Pydantic at the API boundary (`NudgeRuleCreate` /
 - Unknown template placeholders (must be in `VALID_TEMPLATE_KEYS`)
 - Invalid `count_where` config structure
 - Invalid screen targets
+- Templates without a formal voice, or with unknown placeholders in either voice
+- Unknown currencies
 - Malformed slug/gid identifiers
 
 A structurally invalid rule cannot reach the database.
@@ -398,10 +422,12 @@ Fire when a categorised debit pushes budget usage past 80%:
     ]
   },
   "action": {
-    "tmpls": [
-      "You've used {cat.spend_pct:.0%} of your {cat.name} budget. Only {cat.rem} left this month.",
-      "Heads up — {cat.name} is at {cat.spend_pct:.0%}. {cat.rem} remaining. Plan wisely!"
-    ],
+    "tmpls": {
+      "formal": [
+        "You've used {cat.spend_pct:.0%} of your {cat.name} budget. Only {cat.rem} left this month.",
+        "Heads up — {cat.name} is at {cat.spend_pct:.0%}. {cat.rem} remaining. Plan wisely!"
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -424,10 +450,12 @@ Fire when spending exceeds the assigned budget:
     "rules": [{ "fact": "cat.spend_pct", "op": "gte", "val": 1.0 }]
   },
   "action": {
-    "tmpls": [
-      "Your {cat.name} budget is fully used up. You've spent {cat.spent} out of {cat.amt}.",
-      "{cat.name} budget exceeded! {cat.spent} spent against {cat.amt} assigned."
-    ],
+    "tmpls": {
+      "formal": [
+        "Your {cat.name} budget is fully used up. You've spent {cat.spent} out of {cat.amt}.",
+        "{cat.name} budget exceeded! {cat.spent} spent against {cat.amt} assigned."
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -450,10 +478,12 @@ Fire on any debit over ₦50,000:
     "rules": [{ "fact": "tx.amt", "op": "lte", "val": -50000000 }]
   },
   "action": {
-    "tmpls": [
-      "That's a big one — {tx.amt} just went out. Make sure it's planned for.",
-      "{tx.amt} debit recorded. That's a significant expense — check your budget."
-    ],
+    "tmpls": {
+      "formal": [
+        "That's a big one — {tx.amt} just went out. Make sure it's planned for.",
+        "{tx.amt} debit recorded. That's a significant expense — check your budget."
+      ]
+    },
     "screen": "transactions"
   }
 }
@@ -490,10 +520,12 @@ Fire on weekend nights (Fri–Sun, 10 PM–4 AM) when the user has already made 
     ]
   },
   "action": {
-    "tmpls": [
-      "It's {tx.time_display} on a weekend and your {cat.name} budget is {cat.spend_pct:.0%} gone. {hist.match_count} transactions this week. Only {cat.rem} left.",
-      "Chairman, {hist.match_count} swipes in {cat.name} this week and it's {tx.time_display}! {cat.rem} remaining. Sleep on it?"
-    ],
+    "tmpls": {
+      "formal": [
+        "It's {tx.time_display} on a weekend and your {cat.name} budget is {cat.spend_pct:.0%} gone. {hist.match_count} transactions this week. Only {cat.rem} left.",
+        "Chairman, {hist.match_count} swipes in {cat.name} this week and it's {tx.time_display}! {cat.rem} remaining. Sleep on it?"
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -516,10 +548,12 @@ Fire on a large credit (over ₦100,000) to a categorised account:
     "rules": [{ "fact": "tx.amt", "op": "gte", "val": 100000000 }]
   },
   "action": {
-    "tmpls": [
-      "{tx.amt} just landed! Time to assign it to your budget categories.",
-      "Income alert: {tx.amt} received. Head to your budget to allocate it."
-    ],
+    "tmpls": {
+      "formal": [
+        "{tx.amt} just landed! Time to assign it to your budget categories.",
+        "Income alert: {tx.amt} received. Head to your budget to allocate it."
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -545,10 +579,12 @@ Fire on the last 3 days of the month when the time period is almost over:
     ]
   },
   "action": {
-    "tmpls": [
-      "Month's almost over. You have {cat.rem} left in {cat.name}. How are you finishing?",
-      "Only a few days left this month. {cat.name}: {cat.rem} remaining out of {cat.amt}."
-    ],
+    "tmpls": {
+      "formal": [
+        "Month's almost over. You have {cat.rem} left in {cat.name}. How are you finishing?",
+        "Only a few days left this month. {cat.name}: {cat.rem} remaining out of {cat.amt}."
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -571,10 +607,12 @@ Fire when a single transaction uses more than 30% of the category's budget:
     "rules": [{ "fact": "cat.tx_pct", "op": "gte", "val": 0.3 }]
   },
   "action": {
-    "tmpls": [
-      "That {tx.amt} transaction is {cat.tx_pct:.0%} of your entire {cat.name} budget in one go.",
-      "One transaction, {cat.tx_pct:.0%} of your {cat.name} budget. {cat.rem} left after this."
-    ],
+    "tmpls": {
+      "formal": [
+        "That {tx.amt} transaction is {cat.tx_pct:.0%} of your entire {cat.name} budget in one go.",
+        "One transaction, {cat.tx_pct:.0%} of your {cat.name} budget. {cat.rem} left after this."
+      ]
+    },
     "screen": "budget"
   }
 }
@@ -602,9 +640,10 @@ curl -X POST https://api.monimata.com/admin/nudge-rules \
       ]
     },
     "action": {
-      "tmpls": [
-        "Your {cat.name} budget is at {cat.spend_pct:.0%}. Only {cat.rem} left."
-      ],
+      "tmpls": {
+        "formal": ["Your {cat.name} budget is at {cat.spend_pct:.0%}. Only {cat.rem} left."],
+        "pidgin": ["Your {cat.name} don reach {cat.spend_pct:.0%}. Na only {cat.rem} remain."]
+      },
       "screen": "budget"
     }
   }'
@@ -620,7 +659,7 @@ When `categorize_transactions` finishes processing a transaction:
 
 1. **Event typing** — `_get_event_type(tx)` maps the transaction to one of four event buckets based on type (debit/credit) and whether it has a category.
 
-2. **Rule loading** — `load_rules_for_evt(evt_type)` reads the pre-cached rule array from Redis. On a cache miss, it falls back to a DB query and rebuilds the cache.
+2. **Rule loading** — `load_rules_for_evt(evt_type)` reads the pre-cached rule array from Redis. On a cache miss, it falls back to a DB query and rebuilds the cache. Rules whose money thresholds are in another currency than the plan's are dropped.
 
 3. **GID rate-limit filtering** — `filter_rules_by_gid_rate_limit(rules, user_id, fatigue_limit)` does a single `MGET` across all unique GIDs to check fire counts. Rules in groups that have hit the limit are dropped. Suppressed hits are recorded in Redis for metrics.
 
@@ -630,7 +669,7 @@ When `categorize_transactions` finishes processing a transaction:
 
 6. **Batch evaluation** — `run_dsl_rules(rules, context)` iterates each rule, resets `hist.match_count` per-rule, and calls `evaluate_rule()` recursively on the conditions tree.
 
-7. **Template rendering** — For each matched rule, a random template from `action.tmpls` is chosen and rendered with `str.format(**context)`.
+7. **Template rendering** — For each matched rule, a random template in the user's voice from `action.tmpls` is chosen and rendered with `str.format(**context)`.
 
 8. **Nudge creation** — `create_nudge()` persists the Nudge row with the enriched context, then either sends a push immediately or queues it for quiet-hour delivery.
 

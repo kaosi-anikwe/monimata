@@ -146,6 +146,7 @@ def _create_tables():
     import app.models.nudge_rule  # noqa: F401
     import app.models.nudge_stat  # noqa: F401
     import app.models.plan  # noqa: F401
+    import app.models.push_device  # noqa: F401
     import app.models.recurring_rule  # noqa: F401
     import app.models.subscription  # noqa: F401
     import app.models.target  # noqa: F401

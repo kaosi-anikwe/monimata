@@ -23,6 +23,7 @@ from app.models.nudge_rule import NudgeRule
 from app.models.nudge_stat import NudgeStat
 from app.models.onboarding import OnboardingAnswers
 from app.models.plan import Plan, PlanMember, PlanRole
+from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
 from app.models.subscription import Subscription
 from app.models.target import CategoryTarget
@@ -53,5 +54,6 @@ __all__ = [
     "Nudge",
     "NudgeRule",
     "NudgeStat",
+    "PushDevice",
     "Article",
 ]

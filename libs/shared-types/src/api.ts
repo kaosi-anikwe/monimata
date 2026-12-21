@@ -50,6 +50,22 @@ export interface paths {
      */
     post: operations["bank_alert_webhook_webhooks_bank_alerts_post"];
   };
+  "/devices": {
+    /**
+     * Register this phone
+     * @description Push the user's nudges and updates to this phone (Q92). A token that
+     * belonged to someone else (who signed out offline) moves to this user.
+     * The phone's time zone sets the user's clock for quiet hours (Q94).
+     */
+    put: operations["register_device_devices_put"];
+  };
+  "/devices/{token}": {
+    /**
+     * Forget this phone
+     * @description Stop pushing to this phone; the app calls it when the user signs out.
+     */
+    delete: operations["unregister_device_devices__token__delete"];
+  };
   "/plans": {
     /**
      * List Plans
@@ -82,13 +98,20 @@ export interface paths {
   };
   "/nudges": {
     /**
-     * List nudges
-     * @description Returns the user's nudges sorted by creation time (newest first).
-     * Undismissed nudges always sort before dismissed ones.
-     *
-     * unread_count: delivered nudges not yet opened and not dismissed.
+     * List nudges or updates
+     * @description The user's nudges or updates, newest first. Dismissed ones are left out
+     * (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
+     * hold back only the push.
      */
     get: operations["list_nudges_nudges_get"];
+  };
+  "/nudges/unread": {
+    /** Unread nudges and updates */
+    get: operations["unread_nudges_unread_get"];
+  };
+  "/nudges/mark-all-read": {
+    /** Mark nudges as opened */
+    post: operations["mark_all_read_nudges_mark_all_read_post"];
   };
   "/nudges/settings": {
     /** Get nudge settings */
@@ -99,9 +122,7 @@ export interface paths {
   "/nudges/insights": {
     /**
      * Per-user nudge insights for weekly review
-     * @description Return the user's nudge trigger summary over the last *days* days.
-     *
-     * Useful for the AI-powered weekly review and the in-app insights card.
+     * @description The user's nudge trigger summary over the last *days* days.
      */
     get: operations["get_user_insights_nudges_insights_get"];
   };
@@ -118,22 +139,6 @@ export interface paths {
   "/nudges/{nudge_id}/dismiss": {
     /** Dismiss a nudge */
     post: operations["dismiss_nudge_nudges__nudge_id__dismiss_post"];
-  };
-  "/nudges/mark-all-read": {
-    /** Mark all nudges as opened */
-    post: operations["mark_all_read_nudges_mark_all_read_post"];
-  };
-  "/nudges/register-device": {
-    /**
-     * Register push notification token
-     * @description Store the device's push token so the backend can deliver push notifications.
-     *
-     * Accepts:
-     *   - Expo push tokens: "ExponentPushToken[xxxxxx]"  (development + Expo Go)
-     *
-     * Idempotent — re-registering the same token is safe.
-     */
-    post: operations["register_device_nudges_register_device_post"];
   };
   "/content/posts": {
     /**
@@ -1409,14 +1414,22 @@ export interface components {
       /** Month */
       month: string;
     };
+    /**
+     * NudgeKind
+     * @description Nudges come from rules about the user's spending; updates are
+     * MoniMata's operational messages (Q81, Q91).
+     * @enum {string}
+     */
+    NudgeKind: "nudge" | "update";
     /** NudgeListResponse */
     NudgeListResponse: {
       /** Nudges */
       nudges: components["schemas"]["NudgeResponse"][];
-      /** Total */
-      total: number;
-      /** Unread Count */
-      unread_count: number;
+      /**
+       * Next Cursor
+       * @description Pass as `cursor` for the next page; null on the last page
+       */
+      next_cursor?: string | null;
     };
     /** NudgeResponse */
     NudgeResponse: {
@@ -1429,6 +1442,11 @@ export interface components {
       message: string;
       /** Context */
       context?: components["schemas"]["DSLNudgeContext"] | components["schemas"]["OperationalNudgeContext"] | null;
+      /**
+       * Plan Id
+       * @description The plan it is about (Q88)
+       */
+      plan_id?: string | null;
       /** Category Id */
       category_id?: string | null;
       /** Is Opened */
@@ -1442,44 +1460,58 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      kind: components["schemas"]["NudgeKind"];
     };
     /**
      * NudgeScreen
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen: "transactions" | "transaction" | "budget" | "target" | "nudges" | "accounts";
+    NudgeScreen: "transactions" | "transaction" | "budget" | "target" | "nudges" | "accounts" | "settings";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
       enabled: boolean;
+      /** Updates Push */
+      updates_push: boolean;
       /** Quiet Hours Start */
       quiet_hours_start: string;
       /** Quiet Hours End */
       quiet_hours_end: string;
       /** Fatigue Limit */
       fatigue_limit: number;
-      /** Language */
-      language: string;
+      /**
+       * Language
+       * @enum {string}
+       */
+      language: "pidgin" | "formal";
     };
     /** NudgeSettingsUpdate */
     NudgeSettingsUpdate: {
-      /** Enabled */
+      /**
+       * Enabled
+       * @description Nudges on or off
+       */
       enabled?: boolean | null;
       /**
+       * Updates Push
+       * @description Push updates (they are always listed)
+       */
+      updates_push?: boolean | null;
+      /**
        * Quiet Hours Start
-       * @description HH:MM format, e.g. '23:00'
+       * @description HH:MM on the user's clock, e.g. '23:00'
        */
       quiet_hours_start?: string | null;
       /**
        * Quiet Hours End
-       * @description HH:MM format, e.g. '07:00'
+       * @description HH:MM on the user's clock, e.g. '07:00'
        */
       quiet_hours_end?: string | null;
       /** Fatigue Limit */
       fatigue_limit?: number | null;
       /** Language */
-      language?: string | null;
+      language?: ("pidgin" | "formal") | null;
     };
     /**
      * NudgeTriggerType
@@ -1530,6 +1562,11 @@ export interface components {
        * @description Amount in milliunits (naira: from a bank)
        */
       amount?: number | null;
+      /**
+       * Currency
+       * @description The amount's currency (ISO 4217)
+       */
+      currency?: string | null;
       /**
        * Amount Display
        * @description The amount, formatted
@@ -1887,6 +1924,17 @@ export interface components {
        * @description Expo push token ('ExponentPushToken[...]')
        */
       token: string;
+      /**
+       * Platform
+       * @enum {string}
+       */
+      platform: "ios" | "android";
+      /**
+       * Time Zone
+       * @description The phone's IANA time zone
+       * @default Africa/Lagos
+       */
+      time_zone?: string;
     };
     /** ReviewQueueItem */
     ReviewQueueItem: {
@@ -2114,6 +2162,17 @@ export interface components {
       /** Shortfall */
       shortfall: number;
     };
+    /**
+     * UnreadCounts
+     * @description Nudges and updates not yet opened or dismissed: the bell's dot and the
+     * counts on the Nudges page's tabs.
+     */
+    UnreadCounts: {
+      /** Nudges */
+      nudges: number;
+      /** Updates */
+      updates: number;
+    };
     /** UpdateAliasRequest */
     UpdateAliasRequest: {
       /** Alias */
@@ -2304,6 +2363,54 @@ export interface operations {
     };
   };
   /**
+   * Register this phone
+   * @description Push the user's nudges and updates to this phone (Q92). A token that
+   * belonged to someone else (who signed out offline) moves to this user.
+   * The phone's time zone sets the user's clock for quiet hours (Q94).
+   */
+  register_device_devices_put: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RegisterDeviceRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Forget this phone
+   * @description Stop pushing to this phone; the app calls it when the user signs out.
+   */
+  unregister_device_devices__token__delete: {
+    parameters: {
+      path: {
+        token: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * List Plans
    * @description Every plan the user belongs to, oldest first.
    */
@@ -2425,18 +2532,18 @@ export interface operations {
     };
   };
   /**
-   * List nudges
-   * @description Returns the user's nudges sorted by creation time (newest first).
-   * Undismissed nudges always sort before dismissed ones.
-   *
-   * unread_count: delivered nudges not yet opened and not dismissed.
+   * List nudges or updates
+   * @description The user's nudges or updates, newest first. Dismissed ones are left out
+   * (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
+   * hold back only the push.
    */
   list_nudges_nudges_get: {
     parameters: {
       query?: {
-        page?: number;
+        kind?: components["schemas"]["NudgeKind"];
+        /** @description next_cursor from the previous page */
+        cursor?: string | null;
         limit?: number;
-        include_dismissed?: boolean;
       };
     };
     responses: {
@@ -2445,6 +2552,38 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["NudgeListResponse"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Unread nudges and updates */
+  unread_nudges_unread_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["UnreadCounts"];
+        };
+      };
+    };
+  };
+  /** Mark nudges as opened */
+  mark_all_read_nudges_mark_all_read_post: {
+    parameters: {
+      query?: {
+        /** @description Only this kind; both when left out */
+        kind?: components["schemas"]["NudgeKind"] | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
       };
       /** @description Validation Error */
       422: {
@@ -2489,9 +2628,7 @@ export interface operations {
   };
   /**
    * Per-user nudge insights for weekly review
-   * @description Return the user's nudge trigger summary over the last *days* days.
-   *
-   * Useful for the AI-powered weekly review and the in-app insights card.
+   * @description The user's nudge trigger summary over the last *days* days.
    */
   get_user_insights_nudges_insights_get: {
     parameters: {
@@ -2591,43 +2728,6 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["NudgeResponse"];
         };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** Mark all nudges as opened */
-  mark_all_read_nudges_mark_all_read_post: {
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
-      };
-    };
-  };
-  /**
-   * Register push notification token
-   * @description Store the device's push token so the backend can deliver push notifications.
-   *
-   * Accepts:
-   *   - Expo push tokens: "ExponentPushToken[xxxxxx]"  (development + Expo Go)
-   *
-   * Idempotent — re-registering the same token is safe.
-   */
-  register_device_nudges_register_device_post: {
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["RegisterDeviceRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      204: {
-        content: never;
       };
       /** @description Validation Error */
       422: {

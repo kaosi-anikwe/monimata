@@ -20,8 +20,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 
 class NudgeTriggerType(StrEnum):
@@ -49,6 +51,15 @@ class NudgeScreen(StrEnum):
     target = "target"
     nudges = "nudges"
     accounts = "accounts"
+    settings = "settings"
+
+
+class NudgeKind(StrEnum):
+    """Nudges come from rules about the user's spending; updates are
+    MoniMata's operational messages (Q81, Q91)."""
+
+    nudge = "nudge"
+    update = "update"
 
 
 # ── Context models ────────────────────────────────────────────────────────────
@@ -84,6 +95,7 @@ class OperationalNudgeContext(BaseModel):
     # Optional fields present on specific trigger types
     transaction_id: str | None = Field(None, description="Related transaction UUID")
     amount: int | None = Field(None, description="Amount in milliunits (naira: from a bank)")
+    currency: str | None = Field(None, description="The amount's currency (ISO 4217)")
     amount_display: str | None = Field(None, description="The amount, formatted")
     direction: str | None = Field(None, description="'credit' or 'debit'")
     imported: int | None = Field(None, description="Number of imported transactions")
@@ -119,6 +131,7 @@ class NudgeResponse(BaseModel):
     title: str | None
     message: str
     context: DSLNudgeContext | OperationalNudgeContext | None = None
+    plan_id: str | None = Field(None, description="The plan it is about (Q88)")
     category_id: str | None = None
     is_opened: bool
     is_dismissed: bool
@@ -127,40 +140,68 @@ class NudgeResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def kind(self) -> NudgeKind:
+        return NudgeKind.nudge if self.trigger_type == "nudge" else NudgeKind.update
+
 
 class NudgeListResponse(BaseModel):
     nudges: list[NudgeResponse]
-    total: int
-    unread_count: int  # delivered + not opened + not dismissed
+    next_cursor: str | None = Field(
+        None, description="Pass as `cursor` for the next page; null on the last page"
+    )
+
+
+class UnreadCounts(BaseModel):
+    """Nudges and updates not yet opened or dismissed: the bell's dot and the
+    counts on the Nudges page's tabs."""
+
+    nudges: int
+    updates: int
 
 
 class NudgeSettingsUpdate(BaseModel):
-    enabled: bool | None = None
+    enabled: bool | None = Field(None, description="Nudges on or off")
+    updates_push: bool | None = Field(None, description="Push updates (they are always listed)")
     quiet_hours_start: str | None = Field(
         None,
         pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
-        description="HH:MM format, e.g. '23:00'",
+        description="HH:MM on the user's clock, e.g. '23:00'",
     )
     quiet_hours_end: str | None = Field(
         None,
         pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
-        description="HH:MM format, e.g. '07:00'",
+        description="HH:MM on the user's clock, e.g. '07:00'",
     )
     fatigue_limit: int | None = Field(None, ge=1, le=10)
-    language: str | None = Field(None, pattern=r"^(pidgin|formal)$")
+    language: Literal["pidgin", "formal"] | None = None
 
 
 class NudgeSettingsResponse(BaseModel):
     enabled: bool
+    updates_push: bool
     quiet_hours_start: str
     quiet_hours_end: str
     fatigue_limit: int
-    language: str
+    language: Literal["pidgin", "formal"]
 
 
 class RegisterDeviceRequest(BaseModel):
     token: str = Field(
         ...,
         min_length=1,
+        max_length=512,
         description="Expo push token ('ExponentPushToken[...]')",
     )
+    platform: Literal["ios", "android"]
+    time_zone: str = Field("Africa/Lagos", max_length=64, description="The phone's IANA time zone")
+
+    @field_validator("time_zone")
+    @classmethod
+    def _known_zone(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError) as exc:
+            raise ValueError(f"Unknown time zone {v!r}") from exc
+        return v

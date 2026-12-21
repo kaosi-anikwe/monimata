@@ -1,0 +1,289 @@
+"""Tests for the nudge engine: who gets a push, in what voice, on whose clock,
+and which rules run for a plan's currency."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from unittest.mock import patch
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.orm import Session
+
+from app.services.nudge_engine import (
+    _is_quiet_hours,
+    compares_money,
+    create_nudge,
+    deliver_queued,
+    evaluate_transaction_nudges,
+    runs_in,
+    send_receipt_failed_push,
+    send_transaction_received_push,
+    user_zone,
+)
+from app.services.update_copy import pick_template
+from tests.conftest import TEST_PLAN_ID, TEST_USER_ID, make_account, make_transaction, make_user
+
+SEND = "app.services.push_service.send_push_notification"
+LOAD_RULES = "app.core.redis_client.load_rules_for_evt"
+AWAKE = {"quiet_hours_start": "00:00", "quiet_hours_end": "00:00"}
+
+
+def _user(db: Session, **settings):
+    from app.models.user import User
+
+    make_user(db)
+    user = db.get(User, TEST_USER_ID)
+    user.nudge_settings = {**(user.nudge_settings or {}), **AWAKE, **settings}
+    db.commit()
+    return user
+
+
+def _phone(db: Session, token: str, zone: str = "Africa/Lagos", seen: int = 0):
+    from app.models.push_device import PushDevice
+
+    db.add(
+        PushDevice(
+            token=token,
+            user_id=TEST_USER_ID,
+            platform="android",
+            time_zone=zone,
+            last_seen_at=datetime(2026, 12, 1, seen, tzinfo=UTC),
+        )
+    )
+    db.commit()
+
+
+class TestQuietHours:
+    def test_across_midnight(self):
+        ns = {"quiet_hours_start": "23:00", "quiet_hours_end": "07:00"}
+        lagos = ZoneInfo("Africa/Lagos")
+        assert _is_quiet_hours(ns, lagos, datetime(2026, 12, 1, 23, 30, tzinfo=lagos))
+        assert _is_quiet_hours(ns, lagos, datetime(2026, 12, 1, 6, 59, tzinfo=lagos))
+        assert not _is_quiet_hours(ns, lagos, datetime(2026, 12, 1, 7, 0, tzinfo=lagos))
+
+    def test_on_the_users_clock(self):
+        # 22:30 UTC is 23:30 in Lagos (quiet) but 17:30 in New York (not).
+        ns = {"quiet_hours_start": "23:00", "quiet_hours_end": "07:00"}
+        at = datetime(2026, 12, 1, 22, 30, tzinfo=UTC)
+        assert _is_quiet_hours(ns, ZoneInfo("Africa/Lagos"), at)
+        assert not _is_quiet_hours(ns, ZoneInfo("America/New_York"), at)
+
+    def test_same_start_and_end_means_none(self):
+        assert not _is_quiet_hours(AWAKE, ZoneInfo("Africa/Lagos"))
+
+
+class TestUserZone:
+    def test_the_most_recently_seen_phone(self, db: Session):
+        user = _user(db)
+        _phone(db, "ExponentPushToken[old]", "Europe/London", seen=1)
+        _phone(db, "ExponentPushToken[new]", "America/New_York", seen=2)
+        db.refresh(user)
+        assert user_zone(user) == ZoneInfo("America/New_York")
+
+    def test_lagos_without_a_phone(self, db: Session):
+        assert user_zone(_user(db)) == ZoneInfo("Africa/Lagos")
+
+
+class TestPush:
+    def test_every_phone_and_forget_the_gone(self, db: Session):
+        from app.models.push_device import PushDevice
+
+        user = _user(db)
+        _phone(db, "ExponentPushToken[a]")
+        _phone(db, "ExponentPushToken[b]")
+        db.refresh(user)
+
+        with patch(SEND, return_value=["ExponentPushToken[b]"]) as send:
+            nudge = create_nudge(db, user, "nudge", "Title", "Body", {"screen": "budget"})
+
+        tokens, title, body, data, channel = send.call_args.args
+        assert sorted(tokens) == ["ExponentPushToken[a]", "ExponentPushToken[b]"]
+        assert (title, body, channel) == ("Title", "Body", "nudges")
+        assert data["nudge_id"] == nudge.id
+        assert data["user_id"] == TEST_USER_ID
+        assert data["kind"] == "nudge"
+        assert [d.token for d in db.query(PushDevice).all()] == ["ExponentPushToken[a]"]
+
+    def test_updates_in_their_own_channel(self, db: Session):
+        user = _user(db)
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        with patch(SEND, return_value=[]) as send:
+            create_nudge(db, user, "statement_received", "T", "B", {})
+        assert send.call_args.args[4] == "updates"
+
+    def test_updates_switch_stops_only_the_push(self, db: Session):
+        user = _user(db, updates_push=False)
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        with patch(SEND) as send:
+            update = create_nudge(db, user, "statement_received", "T", "B", {})
+        send.assert_not_called()
+        assert update.id is not None and update.delivered_at is not None
+
+    def test_quiet_hours_keep_it_for_later(self, db: Session):
+        user = _user(db, quiet_hours_start="00:00", quiet_hours_end="23:59")
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        with patch(SEND) as send:
+            nudge = create_nudge(db, user, "nudge", "T", "B", {})
+        send.assert_not_called()
+        assert nudge.delivered_at is None
+
+        user.nudge_settings = {**user.nudge_settings, **AWAKE}
+        db.commit()
+        with patch(SEND, return_value=[]) as send:
+            assert deliver_queued(db) == {TEST_USER_ID}
+        send.assert_called_once()
+        db.refresh(nudge)
+        assert nudge.delivered_at is not None
+
+
+class TestUpdates:
+    def test_bank_alert_is_an_update_in_the_users_voice(self, db: Session):
+        user = _user(db, language="formal")
+        update = send_transaction_received_push(
+            db,
+            user,
+            plan_id=TEST_PLAN_ID,
+            transaction_id="tx-1",
+            amount=-25_000_000,
+            transaction_type="debit",
+            narration="POS SHOPRITE",
+            balance=100_000_000,
+        )
+        assert update.trigger_type == "transaction_received"
+        assert update.plan_id == TEST_PLAN_ID
+        assert update.title == "Debit alert"
+        assert update.message == (
+            "₦25,000.00 was debited from your account: POS SHOPRITE. Balance: ₦100,000.00."
+        )
+        assert update.context["screen"] == "transaction"
+        assert update.context["transaction_id"] == "tx-1"
+
+    def test_pidgin(self, db: Session):
+        user = _user(db, language="pidgin")
+        update = send_transaction_received_push(
+            db,
+            user,
+            plan_id=TEST_PLAN_ID,
+            transaction_id="tx-1",
+            amount=5_000_000,
+            transaction_type="credit",
+            narration="Salary",
+            balance=None,
+        )
+        assert update.title == "Credit alert"
+        assert update.message.startswith("₦5,000.00 don enter your account")
+
+    def test_receipt_failed_without_a_bank_says_unrecognised(self, db: Session):
+        user = _user(db, language="formal")
+        update = send_receipt_failed_push(db, user, reason="no_account")
+        assert update.message.startswith("We couldn't recognise this receipt.")
+        assert update.context["reason"] == "no_account"
+
+
+class TestTemplates:
+    def test_voice_with_formal_fallback(self):
+        tmpls = {"formal": ["F"], "pidgin": ["P"]}
+        assert pick_template(tmpls, "pidgin") == ["P"]
+        assert pick_template(tmpls, "formal") == ["F"]
+        assert pick_template({"formal": ["F"], "pidgin": []}, "pidgin") == ["F"]
+
+    def test_a_list_is_formal(self):
+        assert pick_template(["old"], "pidgin") == ["old"]
+
+
+class TestCurrency:
+    MONEY = {"op": "AND", "rules": [{"fact": "tx.amt", "op": "lte", "val": -50_000_000}]}
+    RATIO = {"op": "AND", "rules": [{"fact": "cat.spend_pct", "op": "gte", "val": 0.8}]}
+
+    def test_compares_money(self):
+        assert compares_money(self.MONEY)
+        assert not compares_money(self.RATIO)
+        nested = {"op": "OR", "rules": [self.RATIO, {"op": "AND", "rules": self.MONEY["rules"]}]}
+        assert compares_money(nested)
+        count_amounts = {
+            "op": "AND",
+            "rules": [
+                {
+                    "fact": "hist.txs",
+                    "op": "count_where",
+                    "val": {
+                        "filter": {"fact": "tx.amt", "op": "lte", "val": -1000},
+                        "cond": {"op": "gte", "val": 3},
+                    },
+                }
+            ],
+        }
+        assert compares_money(count_amounts)
+
+    def test_runs_in(self):
+        naira_money = {"currency": "NGN", "conds": self.MONEY}
+        naira_ratio = {"currency": "NGN", "conds": self.RATIO}
+        assert runs_in(naira_money, "NGN")
+        assert not runs_in(naira_money, "USD")
+        assert runs_in(naira_ratio, "USD")
+        # Rules cached before Q89 have no currency: they were written in naira.
+        assert not runs_in({"conds": self.MONEY}, "USD")
+
+
+class TestEvaluate:
+    RULE = {
+        "id": "00000000-0000-0000-0000-000000000001",
+        "slug": "big_spend",
+        "title": "Big spend",
+        "gid": "spend_alerts",
+        "active": True,
+        "evts": ["debit_uncat"],
+        "days_back": 0,
+        "currency": "NGN",
+        "conds": {"op": "AND", "rules": [{"fact": "tx.amt", "op": "lte", "val": -50_000_000}]},
+        "action": {
+            "tmpls": {"formal": ["{tx.amt} went out."], "pidgin": ["{tx.amt} don comot."]},
+            "screen": "transactions",
+        },
+    }
+
+    def _debit(self, db: Session):
+        from app.models.nudge_rule import NudgeRule
+        from app.models.transaction import Transaction
+
+        rule = {k: v for k, v in self.RULE.items() if k != "id"}
+        db.add(NudgeRule(id=self.RULE["id"], **rule))
+
+        account = make_account(db)
+        tx_id = make_transaction(db, TEST_PLAN_ID, account, amount=-60_000_000)
+        return db.get(Transaction, tx_id)
+
+    def _nudges(self, db: Session):
+        from app.models.nudge import Nudge
+
+        return db.query(Nudge).filter(Nudge.trigger_type == "nudge").all()
+
+    def test_fires_in_the_users_voice_for_the_plan(self, db: Session):
+        _user(db, language="pidgin")
+        tx = self._debit(db)
+        with patch(LOAD_RULES, return_value=[self.RULE]):
+            evaluate_transaction_nudges(db, tx)
+        [nudge] = self._nudges(db)
+        assert nudge.message == "₦60,000.00 don comot."
+        assert nudge.plan_id == TEST_PLAN_ID
+
+    def test_skips_a_naira_threshold_in_another_currency(self, db: Session):
+        from app.models.plan import Plan
+
+        _user(db)
+        db.get(Plan, TEST_PLAN_ID).currency = "USD"
+        db.commit()
+        tx = self._debit(db)
+        with patch(LOAD_RULES, return_value=[self.RULE]):
+            evaluate_transaction_nudges(db, tx)
+        assert self._nudges(db) == []
+
+    def test_nudges_switched_off(self, db: Session):
+        _user(db, enabled=False)
+        tx = self._debit(db)
+        with patch(LOAD_RULES, return_value=[self.RULE]):
+            evaluate_transaction_nudges(db, tx)
+        assert self._nudges(db) == []

@@ -102,6 +102,7 @@ def _rule_to_cache_dict(rule: object) -> dict:
         "days_back": getattr(rule, "days_back"),
         "conds": getattr(rule, "conds"),
         "action": getattr(rule, "action"),
+        "currency": getattr(rule, "currency", "NGN"),
     }
 
 

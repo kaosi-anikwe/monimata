@@ -161,6 +161,9 @@ app.include_router(plans.templates_router, prefix="/plan-templates", tags=["plan
 # Supported banks is open; the Gmail filter guards itself.
 app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
+# A phone registers for push at sign-in and leaves at sign-out, with or
+# without access (Q92).
+app.include_router(nudges.devices_router, prefix="/devices", tags=["nudges"])
 
 # Per user: needs access. The plans router guards its own routes.
 ACCESS = [Depends(require_access)]

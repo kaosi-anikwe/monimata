@@ -19,7 +19,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -45,7 +45,11 @@ class NudgeRule(Base):
     days_back: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # Root DSL conditions block: {"op": "AND"|"OR", "rules": [...]}
     conds: Mapped[dict] = mapped_column(JSONB, nullable=False)
-    # Output definition: {"tmpls": ["template string 1", ...]}  (title lives in its own column)
+    # The currency its money thresholds are in (ADR 0006). A rule that compares
+    # amounts runs only for plans in this currency (Q89).
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
+    # Output definition: {"tmpls": {"formal": [...], "pidgin": [...]}, "screen": ...}
+    # (title lives in its own column). Pidgin is optional (Q90).
     action: Mapped[dict] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

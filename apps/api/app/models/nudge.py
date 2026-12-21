@@ -20,7 +20,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 class Nudge(Base):
     __tablename__ = "nudges"
+    __table_args__ = (Index("ix_nudges_user_created", "user_id", "created_at"),)
 
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
@@ -40,9 +41,9 @@ class Nudge(Base):
     user_id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
-    trigger_type: Mapped[str] = mapped_column(
-        Text, nullable=False
-    )  # e.g. "threshold_80", "threshold_100", "large_single_tx", "pay_received", "bill_payment"
+    # "nudge" for a Nudge from a rule; anything else is an update (bank alert,
+    # statement, receipt, AI categorisation). See app/services/nudge_engine.py.
+    trigger_type: Mapped[str] = mapped_column(Text, nullable=False)
     title: Mapped[str | None] = mapped_column(
         Text, nullable=True
     )  # short heading shown in the notification and list card
@@ -50,6 +51,10 @@ class Nudge(Base):
     context: Mapped[dict | None] = mapped_column(
         JSONB, nullable=True, default=dict
     )  # structured payload for the detail view — schema varies by trigger_type
+    # The plan it is about (Q88). None for updates about the account itself.
+    plan_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("plans.id", ondelete="CASCADE"), nullable=True
+    )
     category_id: Mapped[str | None] = mapped_column(
         UUID(as_uuid=False), ForeignKey("categories.id", ondelete="SET NULL"), nullable=True
     )

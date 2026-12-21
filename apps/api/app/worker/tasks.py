@@ -22,7 +22,7 @@ from the request path or needs a scheduled trigger.
 
   categorize_transactions          — enqueued by bank-alert webhook after upsert
   generate_recurring_transactions  — beat: daily, 00:05 WAT
-  deliver_queued_nudges            — beat: 7:05 AM WAT
+  deliver_queued_nudges            — beat: every 10 minutes
 """
 
 from __future__ import annotations
@@ -115,67 +115,16 @@ def generate_recurring_transactions() -> None:
 
 @celery_app.task(name="app.worker.tasks.deliver_queued_nudges")
 def deliver_queued_nudges() -> None:
-    """Deliver all nudges that were queued during quiet hours."""
-    from app.models.nudge import Nudge
-    from app.models.user import User
-    from app.services.nudge_engine import PUSH_SCREEN, _is_quiet_hours
-    from app.services.push_service import send_push_notification
+    """Push the nudges and updates kept during each user's quiet hours, once
+    those hours are over on the user's clock."""
+    from app.services.nudge_engine import deliver_queued
     from app.ws_manager import notify_user
 
     db = SessionLocal()
     try:
-        now = datetime.now(UTC)
-        queued = (
-            db.query(Nudge)
-            .filter(
-                Nudge.delivered_at == None,  # noqa: E711
-                Nudge.created_at < now,
-            )
-            .all()
-        )
-
-        notified_users: set[str] = set()
-        delivered_count = 0
-        for nudge in queued:
-            user: User | None = db.get(User, nudge.user_id)
-            if user is None:
-                continue
-
-            # Respect per-user quiet hours — skip if the user's window hasn't ended yet.
-            if _is_quiet_hours(user.nudge_settings or {}):
-                continue
-
-            nudge.delivered_at = now
-            delivered_count += 1
-
-            if user.expo_push_token:
-                ctx = nudge.context or {}
-                # Include full context so the client has everything on arrival.
-                push_data: dict = {**ctx}
-                push_data["trigger_type"] = nudge.trigger_type
-                push_data["nudge_id"] = nudge.id
-                push_data["nudge_type"] = ctx.get("nudge_type") or nudge.trigger_type
-                push_data["screen"] = ctx.get("screen") or PUSH_SCREEN.get(
-                    nudge.trigger_type, "nudges"
-                )
-                if nudge.category_id:
-                    push_data["category_id"] = nudge.category_id
-                if ctx.get("transaction_id"):
-                    push_data["transaction_id"] = ctx["transaction_id"]
-                expired = send_push_notification(
-                    token=user.expo_push_token,
-                    title=nudge.title or "MoniMata",
-                    body=nudge.message,
-                    data=push_data,
-                )
-                if expired:
-                    user.expo_push_token = None
-            notified_users.add(str(nudge.user_id))
-
-        db.commit()
-        logger.info("deliver_queued_nudges: delivered %d nudges", delivered_count)
-
-        for uid in notified_users:
+        users = deliver_queued(db)
+        logger.info("deliver_queued_nudges: delivered to %d users", len(users))
+        for uid in users:
             notify_user(uid, ["nudges"])
     finally:
         db.close()
@@ -214,6 +163,7 @@ def run_llm_categorization(
     from app.services.llm import LlmHttpError, call_llm
     from app.services.nudge_engine import create_nudge
     from app.services.plans import member_plan_ids
+    from app.services.update_copy import TITLES, say, voice_of
 
     db = SessionLocal()
     try:
@@ -280,14 +230,11 @@ def run_llm_categorization(
                             db=db,
                             user=user_obj,
                             trigger_type="ai_credential_invalid",
-                            title="AI tracking paused",
-                            message=(
-                                "Your AI API key is invalid or has run out of credit. "
-                                "Tap to restore."
-                            ),
+                            title=TITLES["ai_credential_invalid"],
+                            message=say("ai_credential_invalid", voice_of(user_obj.nudge_settings)),
                             context={
                                 "nudge_type": "ai_credential_invalid",
-                                "screen": "nudges",
+                                "screen": "settings",
                             },
                         )
                         db.commit()
@@ -299,15 +246,17 @@ def run_llm_categorization(
                             db=db,
                             user=user_obj,
                             trigger_type="llm_categorization_failed",
-                            title="AI categorisation failed",
-                            message=(
-                                f"The AI provider rejected the request (HTTP {exc.status_code}). "
-                                "Please check your API key."
+                            title=TITLES["llm_categorization_failed"],
+                            message=say(
+                                "llm_categorization_failed",
+                                voice_of(user_obj.nudge_settings),
+                                status=exc.status_code,
                             ),
                             context={
                                 "nudge_type": "llm_categorization_failed",
-                                "screen": "nudges",
+                                "screen": "settings",
                             },
+                            plan_id=plan_id,
                         )
                         db.commit()
                 logger.warning(
@@ -367,18 +316,23 @@ def run_llm_categorization(
             user_obj = db.get(User, user_id)
             if user_obj:
                 failed_count = len(txs) - success_count
-                body = (
-                    f"Categorised {success_count} of {len(txs)} transactions "
-                    f"using {credential.provider.title()}."
+                voice = voice_of(user_obj.nudge_settings)
+                body = say(
+                    "llm_categorization_complete",
+                    voice,
+                    success=success_count,
+                    total=len(txs),
+                    provider=credential.provider.title(),
                 )
                 if failed_count:
-                    body += f" {failed_count} could not be matched and remain in your review queue."
+                    body += say("llm_categorization_unmatched", voice, failed=failed_count)
                 create_nudge(
                     db=db,
                     user=user_obj,
                     trigger_type="llm_categorization_complete",
-                    title="AI categorisation complete",
+                    title=TITLES["llm_categorization_complete"],
                     message=body,
+                    plan_id=plan_id,
                     context={
                         "nudge_type": "llm_categorization_complete",
                         "screen": "transactions",
@@ -413,15 +367,15 @@ def run_llm_categorization(
                             db=nudge_db,
                             user=user_obj,
                             trigger_type="llm_categorization_failed",
-                            title="AI categorisation failed",
-                            message=(
-                                "Automated categorisation failed after multiple retries. "
-                                "Transactions remain in your review queue."
+                            title=TITLES["llm_categorization_failed"],
+                            message=say(
+                                "llm_categorization_gave_up", voice_of(user_obj.nudge_settings)
                             ),
                             context={
                                 "nudge_type": "llm_categorization_failed",
-                                "screen": "nudges",
+                                "screen": "transactions",
                             },
+                            plan_id=plan_id,
                         )
                         nudge_db.commit()
             except Exception:
@@ -530,7 +484,9 @@ def process_bank_statement(
                 exc,
             )
             try:
-                send_statement_failed_push(db, user=user, bank_name=bank_display)
+                send_statement_failed_push(
+                    db, user=user, bank_name=bank_display, plan_id=str(account.plan_id)
+                )
             except Exception:
                 logger.exception("process_bank_statement: send_statement_failed_push failed")
             return
@@ -542,7 +498,12 @@ def process_bank_statement(
                 account_id,
             )
             send_statement_processed_push(
-                db, user=user, bank_name=bank_display, imported=0, updated=0
+                db,
+                user=user,
+                bank_name=bank_display,
+                imported=0,
+                updated=0,
+                plan_id=str(account.plan_id),
             )
             return
 
@@ -850,6 +811,7 @@ def process_bank_statement(
             bank_name=bank_display,
             imported=len(inserted_ids),
             updated=len(updated_ids),
+            plan_id=str(account.plan_id),
         )
 
     except Exception:
@@ -933,7 +895,7 @@ def process_receipt(
         except Exception as exc:
             logger.warning("process_receipt: identify_receipt failed user=%s: %s", user_id, exc)
             try:
-                send_receipt_failed_push(db, user=user, reason="unrecognised")
+                send_receipt_failed_push(db, user=user, reason="unrecognised", plan_id=plan_id)
             except Exception:
                 logger.exception("process_receipt: send_receipt_failed_push failed")
             return
@@ -941,7 +903,7 @@ def process_receipt(
         if identification is None:
             logger.info("process_receipt: no parser recognised the receipt user=%s", user_id)
             try:
-                send_receipt_failed_push(db, user=user, reason="unrecognised")
+                send_receipt_failed_push(db, user=user, reason="unrecognised", plan_id=plan_id)
             except Exception:
                 logger.exception("process_receipt: send_receipt_failed_push failed")
             return
@@ -1009,7 +971,11 @@ def process_receipt(
             )
             try:
                 send_receipt_failed_push(
-                    db, user=user, reason=failure_reason, bank_name=bank_display
+                    db,
+                    user=user,
+                    reason=failure_reason,
+                    bank_name=bank_display,
+                    plan_id=plan_id,
                 )
             except Exception:
                 logger.exception("process_receipt: send_receipt_failed_push failed")
@@ -1038,6 +1004,7 @@ def process_receipt(
                         bank_name=bank_display,
                         amount=abs(parsed.amount),
                         transaction_id=str(existing.id),
+                        plan_id=plan_id,
                     )
                 except Exception:
                     logger.exception("process_receipt: send_receipt_duplicate_push failed")
@@ -1100,6 +1067,7 @@ def process_receipt(
             amount=abs(signed_amount),
             direction=parsed.transaction_type,
             transaction_id=tx_id,
+            plan_id=plan_id,
         )
 
     except Exception:
