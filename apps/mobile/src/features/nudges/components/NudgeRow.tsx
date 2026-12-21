@@ -36,35 +36,38 @@ export function NudgeRow({ nudge, onPress }: Props) {
         .join(", ")}
       onPress={onPress}
       testID={`nudge-${nudge.id}`}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: colors.background.screen },
-        pressed && styles.pressed,
-      ]}
+      // The background stays opaque while pressed, and only the content dims:
+      // a swipe starts as a press, and a see-through row would flash the
+      // swipe's red through it.
+      style={[styles.row, { backgroundColor: colors.background.screen }]}
     >
-      <IconTile icon={nudgeIcon(nudge)} />
-      <View style={styles.text}>
-        <View style={styles.top}>
-          <Text
-            variant={unread ? "headline" : "lead"}
-            numberOfLines={2}
-            style={styles.title}
-          >
-            {title}
-          </Text>
-          <View style={styles.meta}>
-            <UnreadDot unread={unread} />
-            <Text variant="caption" tone="secondary">
-              {time}
-            </Text>
+      {({ pressed }) => (
+        <View style={[styles.content, pressed && styles.pressed]}>
+          <IconTile icon={nudgeIcon(nudge)} />
+          <View style={styles.text}>
+            <View style={styles.top}>
+              <Text
+                variant={unread ? "headline" : "lead"}
+                numberOfLines={2}
+                style={styles.title}
+              >
+                {title}
+              </Text>
+              <View style={styles.meta}>
+                <UnreadDot unread={unread} />
+                <Text variant="caption" tone="secondary">
+                  {time}
+                </Text>
+              </View>
+            </View>
+            {message ? (
+              <Text variant="body" tone="secondary" numberOfLines={4}>
+                {message}
+              </Text>
+            ) : null}
           </View>
         </View>
-        {message ? (
-          <Text variant="body" tone="secondary" numberOfLines={4}>
-            {message}
-          </Text>
-        ) : null}
-      </View>
+      )}
     </Pressable>
   );
 }
@@ -96,12 +99,10 @@ function UnreadDot({ unread }: { unread: boolean }) {
 
 const styles = StyleSheet.create({
   row: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: space[3],
     paddingVertical: space[3],
     paddingHorizontal: layout.screenPadding,
   },
+  content: { flexDirection: "row", alignItems: "flex-start", gap: space[3] },
   text: { flex: 1, gap: space[1] },
   top: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
   title: { flex: 1 },
