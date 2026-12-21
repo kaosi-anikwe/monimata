@@ -16,7 +16,7 @@ import { easing } from "../internal/motion";
 import { Icon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
-import { motion, radius, space } from "../tokens";
+import { layout, motion, space } from "../tokens";
 
 export type SwipeToDismissProps = {
   children: ReactNode;
@@ -43,6 +43,10 @@ const SETTLE = { damping: 22, stiffness: 260, mass: 0.8 };
  *
  * The list collapses the gap the row leaves (a layout transition on the
  * list), so this only slides it off.
+ *
+ * It's made for edge-to-edge rows: the action fills the full width, so put
+ * it in a list without side padding and let the row pad its own content by
+ * `layout.screenPadding`.
  */
 export function SwipeToDismiss({
   children,
@@ -158,8 +162,6 @@ const styles = StyleSheet.create({
   behind: {
     alignItems: "center",
     gap: space[2],
-    paddingHorizontal: space[5],
-    borderRadius: radius.md,
-    borderCurve: "continuous",
+    paddingHorizontal: layout.screenPadding,
   },
 });

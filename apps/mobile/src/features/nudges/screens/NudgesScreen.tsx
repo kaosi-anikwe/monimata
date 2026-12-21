@@ -284,11 +284,14 @@ const styles = StyleSheet.create({
   },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   pressed: { opacity: 0.6 },
-  list: {
+  // Rows run edge to edge, so a swipe's red fills the width; each row pads
+  // its own content.
+  list: { paddingBottom: space[12] },
+  day: {
+    paddingTop: space[4],
+    paddingBottom: space[1],
     paddingHorizontal: layout.screenPadding,
-    paddingBottom: space[12],
   },
-  day: { paddingTop: space[4], paddingBottom: space[1] },
-  empty: { marginTop: space[12] },
+  empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
   more: { marginVertical: space[6] },
 });

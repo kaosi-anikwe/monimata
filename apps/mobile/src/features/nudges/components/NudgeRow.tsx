@@ -7,7 +7,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { IconTile, Text, motion, radius, space, useTheme } from "@/ui";
+import { IconTile, Text, layout, motion, space, useTheme } from "@/ui";
 
 import { timeLabel } from "../day";
 import { nudgeIcon } from "../icons";
@@ -46,7 +46,7 @@ export function NudgeRow({ nudge, onPress }: Props) {
       <View style={styles.text}>
         <View style={styles.top}>
           <Text
-            variant={unread ? "bodyStrong" : "body"}
+            variant={unread ? "headline" : "lead"}
             numberOfLines={2}
             style={styles.title}
           >
@@ -60,7 +60,7 @@ export function NudgeRow({ nudge, onPress }: Props) {
           </View>
         </View>
         {message ? (
-          <Text variant="caption" tone="secondary" numberOfLines={4}>
+          <Text variant="body" tone="secondary" numberOfLines={4}>
             {message}
           </Text>
         ) : null}
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
     gap: space[3],
     paddingVertical: space[3],
-    borderRadius: radius.md,
+    paddingHorizontal: layout.screenPadding,
   },
   text: { flex: 1, gap: space[1] },
   top: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
@@ -110,7 +110,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[1],
-    paddingTop: 2,
+    // Centres the time on the title's first line (22 high, the time 16).
+    paddingTop: 3,
   },
   dot: { height: DOT, borderRadius: DOT / 2 },
 });
