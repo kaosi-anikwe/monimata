@@ -15,19 +15,22 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Nudges router.
+Nudges router: the user's Nudges and updates (Q81, Q91), their settings, and
+the phones that receive them.
 
 Endpoints:
-  GET    /nudges                   — paginated list, unread first
-  GET    /nudges/{id}              — single nudge with full context
+  GET    /nudges                   — one kind, newest first, by cursor
+  GET    /nudges/unread            — unread nudges and updates
+  POST   /nudges/mark-all-read     — mark one kind, or all, as opened
+  GET    /nudges/settings          — nudge settings
+  PATCH  /nudges/settings          — change them
+  GET    /nudges/insights          — the user's nudge summary
+  GET    /nudges/{id}              — one nudge
   POST   /nudges/{id}/open         — mark opened
-  POST   /nudges/{id}/dismiss      — mark dismissed
-  DELETE /nudges/{id}              — delete a nudge
-  POST   /nudges/mark-all-read     — mark all as opened
-  GET    /nudges/settings          — get nudge_settings
-  PATCH  /nudges/settings          — update nudge_settings
-  POST   /nudges/register-device   — store Expo push token
-  POST   /nudges/test-trigger      — create synthetic nudge for QA
+  POST   /nudges/{id}/dismiss      — dismiss (leaves the list)
+  DELETE /nudges/{id}              — delete
+  PUT    /devices                  — register this phone for push
+  DELETE /devices/{token}          — forget this phone (signing out)
 """
 
 from __future__ import annotations
@@ -36,143 +39,158 @@ import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_current_user
 from app.models.nudge import Nudge
+from app.models.push_device import PushDevice
 from app.models.user import User
 from app.schemas.nudge_metrics import UserNudgeInsightRule, UserNudgeInsights
 from app.schemas.nudges import (
+    NudgeKind,
     NudgeListResponse,
     NudgeResponse,
     NudgeSettingsResponse,
     NudgeSettingsUpdate,
     RegisterDeviceRequest,
+    UnreadCounts,
 )
 
 router = APIRouter()
+devices_router = APIRouter()
 logger = logging.getLogger(__name__)
+
+
+def _of_kind(kind: NudgeKind):  # noqa: ANN202 — a SQLAlchemy clause
+    return (
+        Nudge.trigger_type == "nudge" if kind is NudgeKind.nudge else Nudge.trigger_type != "nudge"
+    )
+
+
+def _cursor(nudge: Nudge) -> str:
+    return f"{nudge.created_at.isoformat()}_{nudge.id}"
+
+
+def _after_cursor(cursor: str):  # noqa: ANN202 — a SQLAlchemy clause
+    try:
+        stamp, nudge_id = cursor.rsplit("_", 1)
+        created_at = datetime.fromisoformat(stamp)
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Invalid cursor") from exc
+    return or_(
+        Nudge.created_at < created_at,
+        and_(Nudge.created_at == created_at, Nudge.id < nudge_id),
+    )
 
 
 # ── List ─────────────────────────────────────────────────────────────────────
 
 
-@router.get(
-    "",
-    response_model=NudgeListResponse,
-    summary="List nudges",
-)
+@router.get("", response_model=NudgeListResponse, summary="List nudges or updates")
 def list_nudges(
-    page: int = Query(1, ge=1),
-    limit: int = Query(20, ge=1, le=100),
-    include_dismissed: bool = Query(True),
+    kind: NudgeKind = Query(NudgeKind.nudge),
+    cursor: str | None = Query(None, description="next_cursor from the previous page"),
+    limit: int = Query(30, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeListResponse:
-    """
-    Returns the user's nudges sorted by creation time (newest first).
-    Undismissed nudges always sort before dismissed ones.
-
-    unread_count: delivered nudges not yet opened and not dismissed.
-    """
-    q = db.query(Nudge).filter(Nudge.user_id == current_user.id)
-
-    if not include_dismissed:
-        q = q.filter(Nudge.is_dismissed == False)  # noqa: E712
-
-    total = q.count()
-
-    unread_count = (
-        db.query(Nudge)
-        .filter(
-            Nudge.user_id == current_user.id,
-            Nudge.delivered_at != None,  # noqa: E711
-            Nudge.is_opened == False,  # noqa: E712
-            Nudge.is_dismissed == False,  # noqa: E712
-        )
-        .count()
+    """The user's nudges or updates, newest first. Dismissed ones are left out
+    (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
+    hold back only the push."""
+    q = db.query(Nudge).filter(
+        Nudge.user_id == current_user.id,
+        Nudge.is_dismissed.is_(False),
+        _of_kind(kind),
     )
-
-    nudges = (
-        q.order_by(
-            Nudge.is_dismissed.asc(),  # undismissed first
-            Nudge.created_at.desc(),  # newest within each group
-        )
-        .offset((page - 1) * limit)
-        .limit(limit)
-        .all()
-    )
-
+    if cursor:
+        q = q.filter(_after_cursor(cursor))
+    rows = q.order_by(Nudge.created_at.desc(), Nudge.id.desc()).limit(limit + 1).all()
+    page = rows[:limit]
     return NudgeListResponse(
-        nudges=[NudgeResponse.model_validate(n) for n in nudges],
-        total=total,
-        unread_count=unread_count,
+        nudges=[NudgeResponse.model_validate(n) for n in page],
+        next_cursor=_cursor(page[-1]) if len(rows) > limit else None,
     )
+
+
+@router.get("/unread", response_model=UnreadCounts, summary="Unread nudges and updates")
+def unread(
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> UnreadCounts:
+    base = db.query(Nudge).filter(
+        Nudge.user_id == current_user.id,
+        Nudge.is_opened.is_(False),
+        Nudge.is_dismissed.is_(False),
+    )
+    return UnreadCounts(
+        nudges=base.filter(_of_kind(NudgeKind.nudge)).count(),
+        updates=base.filter(_of_kind(NudgeKind.update)).count(),
+    )
+
+
+@router.post(
+    "/mark-all-read",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Mark nudges as opened",
+)
+def mark_all_read(
+    kind: NudgeKind | None = Query(None, description="Only this kind; both when left out"),
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> None:
+    q = db.query(Nudge).filter(Nudge.user_id == current_user.id, Nudge.is_opened.is_(False))
+    if kind is not None:
+        q = q.filter(_of_kind(kind))
+    # A row still waiting for quiet hours to end keeps waiting: reading it in
+    # the app doesn't push it. Opening one on its own does (see open_nudge).
+    q.update({"is_opened": True}, synchronize_session=False)
+    db.commit()
 
 
 # ── Settings ─────────────────────────────────────────────────────────────────
-# Must be registered before /{nudge_id} so FastAPI doesn't treat "settings" as
-# a path parameter.
+# Registered before /{nudge_id} so "settings" isn't taken for an id.
 
 
-@router.get(
-    "/settings",
-    response_model=NudgeSettingsResponse,
-    summary="Get nudge settings",
-)
+def _settings(ns: dict) -> NudgeSettingsResponse:
+    language = ns.get("language", "pidgin")
+    return NudgeSettingsResponse(
+        enabled=ns.get("enabled", True),
+        updates_push=ns.get("updates_push", True),
+        quiet_hours_start=ns.get("quiet_hours_start", "23:00"),
+        quiet_hours_end=ns.get("quiet_hours_end", "07:00"),
+        fatigue_limit=int(ns.get("fatigue_limit", 3)),
+        language=language if language in ("pidgin", "formal") else "pidgin",
+    )
+
+
+def _user(db: Session, user_id: str) -> User:
+    user = db.get(User, user_id)
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    return user
+
+
+@router.get("/settings", response_model=NudgeSettingsResponse, summary="Get nudge settings")
 def get_settings(
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeSettingsResponse:
-    user = db.get(User, current_user.id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    ns = user.nudge_settings or {}
-    return NudgeSettingsResponse(
-        enabled=ns.get("enabled", True),
-        quiet_hours_start=ns.get("quiet_hours_start", "23:00"),
-        quiet_hours_end=ns.get("quiet_hours_end", "07:00"),
-        fatigue_limit=int(ns.get("fatigue_limit", 3)),
-        language=ns.get("language", "pidgin"),
-    )
+    return _settings(_user(db, current_user.id).nudge_settings or {})
 
 
-@router.patch(
-    "/settings",
-    response_model=NudgeSettingsResponse,
-    summary="Update nudge settings",
-)
+@router.patch("/settings", response_model=NudgeSettingsResponse, summary="Update nudge settings")
 def update_settings(
     body: NudgeSettingsUpdate,
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeSettingsResponse:
-    user = db.get(User, current_user.id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    ns: dict = dict(user.nudge_settings or {})
-    if body.enabled is not None:
-        ns["enabled"] = body.enabled
-    if body.quiet_hours_start is not None:
-        ns["quiet_hours_start"] = body.quiet_hours_start
-    if body.quiet_hours_end is not None:
-        ns["quiet_hours_end"] = body.quiet_hours_end
-    if body.fatigue_limit is not None:
-        ns["fatigue_limit"] = body.fatigue_limit
-    if body.language is not None:
-        ns["language"] = body.language
-
+    user = _user(db, current_user.id)
+    ns: dict = {**(user.nudge_settings or {}), **body.model_dump(exclude_none=True)}
     user.nudge_settings = ns
-    db.add(user)
     db.commit()
-    return NudgeSettingsResponse(
-        enabled=ns.get("enabled", True),
-        quiet_hours_start=ns.get("quiet_hours_start", "23:00"),
-        quiet_hours_end=ns.get("quiet_hours_end", "07:00"),
-        fatigue_limit=int(ns.get("fatigue_limit", 3)),
-        language=ns.get("language", "pidgin"),
-    )
+    return _settings(ns)
 
 
 # ── Insights ─────────────────────────────────────────────────────────────────
@@ -188,10 +206,7 @@ def get_user_insights(
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> UserNudgeInsights:
-    """Return the user's nudge trigger summary over the last *days* days.
-
-    Useful for the AI-powered weekly review and the in-app insights card.
-    """
+    """The user's nudge trigger summary over the last *days* days."""
     from app.services.nudge_metrics import get_user_nudge_summary
 
     data = get_user_nudge_summary(db, current_user.id, days=days)
@@ -206,31 +221,19 @@ def get_user_insights(
     )
 
 
-# ── Get single ───────────────────────────────────────────────────────────────
+# ── One nudge ────────────────────────────────────────────────────────────────
 
 
-@router.get(
-    "/{nudge_id}",
-    response_model=NudgeResponse,
-    summary="Get a single nudge",
-)
+@router.get("/{nudge_id}", response_model=NudgeResponse, summary="Get a single nudge")
 def get_nudge(
     nudge_id: str,
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeResponse:
-    nudge = _get_owned_nudge(db, nudge_id, current_user.id)
-    return NudgeResponse.model_validate(nudge)
+    return NudgeResponse.model_validate(_get_owned_nudge(db, nudge_id, current_user.id))
 
 
-# ── Open ───────────────────────────────────────────────────────────────────────
-
-
-@router.post(
-    "/{nudge_id}/open",
-    response_model=NudgeResponse,
-    summary="Mark nudge as opened",
-)
+@router.post("/{nudge_id}/open", response_model=NudgeResponse, summary="Mark nudge as opened")
 def open_nudge(
     nudge_id: str,
     db: Session = Depends(get_db),
@@ -238,6 +241,7 @@ def open_nudge(
 ) -> NudgeResponse:
     nudge = _get_owned_nudge(db, nudge_id, current_user.id)
     nudge.is_opened = True
+    # Seen in the app, so there's nothing left to push after quiet hours.
     if nudge.delivered_at is None:
         nudge.delivered_at = datetime.now(UTC)
     db.commit()
@@ -245,14 +249,7 @@ def open_nudge(
     return NudgeResponse.model_validate(nudge)
 
 
-# ── Dismiss ──────────────────────────────────────────────────────────────────
-
-
-@router.post(
-    "/{nudge_id}/dismiss",
-    response_model=NudgeResponse,
-    summary="Dismiss a nudge",
-)
+@router.post("/{nudge_id}/dismiss", response_model=NudgeResponse, summary="Dismiss a nudge")
 def dismiss_nudge(
     nudge_id: str,
     db: Session = Depends(get_db),
@@ -268,82 +265,14 @@ def dismiss_nudge(
     return NudgeResponse.model_validate(nudge)
 
 
-# ── Delete ───────────────────────────────────────────────────────────────────
-
-
-@router.delete(
-    "/{nudge_id}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete a nudge",
-)
+@router.delete("/{nudge_id}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete a nudge")
 def delete_nudge(
     nudge_id: str,
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> None:
-    nudge = _get_owned_nudge(db, nudge_id, current_user.id)
-    db.delete(nudge)
+    db.delete(_get_owned_nudge(db, nudge_id, current_user.id))
     db.commit()
-
-
-# ── Mark all read ────────────────────────────────────────────────────────────
-
-
-@router.post(
-    "/mark-all-read",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Mark all nudges as opened",
-)
-def mark_all_read(
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(get_current_user),
-) -> None:
-    now = datetime.now(UTC)
-    db.query(Nudge).filter(
-        Nudge.user_id == current_user.id,
-        Nudge.is_opened == False,  # noqa: E712
-    ).update(
-        {"is_opened": True, "delivered_at": now},
-        synchronize_session=False,
-    )
-    db.commit()
-
-
-# ── Device registration ──────────────────────────────────────────────────────
-
-
-@router.post(
-    "/register-device",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Register push notification token",
-)
-def register_device(
-    body: RegisterDeviceRequest,
-    db: Session = Depends(get_db),
-    current_user: CurrentUser = Depends(get_current_user),
-) -> None:
-    """
-    Store the device's push token so the backend can deliver push notifications.
-
-    Accepts:
-      - Expo push tokens: "ExponentPushToken[xxxxxx]"  (development + Expo Go)
-
-    Idempotent — re-registering the same token is safe.
-    """
-    user = db.get(User, current_user.id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    user.expo_push_token = body.token
-    db.add(user)
-    db.commit()
-    logger.info(
-        "Device registered for user=%s token_prefix=%s",
-        current_user.id,
-        body.token[:30],
-    )
-
-
-# ── Internal helper ──────────────────────────────────────────────────────────
 
 
 def _get_owned_nudge(db: Session, nudge_id: str, user_id: str) -> Nudge:
@@ -352,8 +281,47 @@ def _get_owned_nudge(db: Session, nudge_id: str, user_id: str) -> Nudge:
         db.query(Nudge).filter(Nudge.id == nudge_id, Nudge.user_id == user_id).first()
     )
     if nudge is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Nudge not found.",
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Nudge not found.")
     return nudge
+
+
+# ── Devices ──────────────────────────────────────────────────────────────────
+# Open without a subscription: a phone registers at sign-in, and must be able
+# to leave at sign-out, whatever the user's access.
+
+
+@devices_router.put("", status_code=status.HTTP_204_NO_CONTENT, summary="Register this phone")
+def register_device(
+    body: RegisterDeviceRequest,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> None:
+    """Push the user's nudges and updates to this phone (Q92). A token that
+    belonged to someone else (who signed out offline) moves to this user.
+    The phone's time zone sets the user's clock for quiet hours (Q94)."""
+    device = db.get(PushDevice, body.token)
+    if device is None:
+        device = PushDevice(token=body.token)
+        db.add(device)
+    elif device.user_id != current_user.id:
+        logger.info("push device moved to user=%s", current_user.id)
+    device.user_id = current_user.id
+    device.platform = body.platform
+    device.time_zone = body.time_zone
+    device.last_seen_at = datetime.now(UTC)
+    db.commit()
+
+
+@devices_router.delete(
+    "/{token}", status_code=status.HTTP_204_NO_CONTENT, summary="Forget this phone"
+)
+def unregister_device(
+    token: str,
+    db: Session = Depends(get_db),
+    current_user: CurrentUser = Depends(get_current_user),
+) -> None:
+    """Stop pushing to this phone; the app calls it when the user signs out."""
+    db.query(PushDevice).filter(
+        PushDevice.token == token, PushDevice.user_id == current_user.id
+    ).delete(synchronize_session=False)
+    db.commit()

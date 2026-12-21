@@ -29,6 +29,7 @@ const light = {
     positive: p.green700,
     warning: p.amber700,
     danger: p.red600,
+    onDanger: p.white, // on danger fills (a swiped-away row's backing)
   },
   border: {
     default: p.grey200,
@@ -163,6 +164,7 @@ const dark: ColorTokens = {
     positive: p.nightPositive,
     warning: p.nightWarning,
     danger: p.nightDanger,
+    onDanger: p.night950,
   },
   border: {
     default: p.night800,

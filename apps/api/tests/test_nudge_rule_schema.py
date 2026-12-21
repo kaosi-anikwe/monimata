@@ -324,27 +324,38 @@ class TestActionBlock:
     def test_valid_templates(self):
         ActionBlock.model_validate(
             {
-                "tmpls": [
-                    "You spent {cat.amt} on {cat.name}.",
-                    "Your {cat.name} budget is {cat.spend_pct:.0%} used.",
-                    "{hist.match_count} transactions at {tx.time_display}.",
-                ]
+                "tmpls": {
+                    "formal": [
+                        "You spent {cat.amt} on {cat.name}.",
+                        "Your {cat.name} budget is {cat.spend_pct:.0%} used.",
+                    ],
+                    "pidgin": ["{hist.match_count} times by {tx.time_display}, chairman."],
+                }
             }
         )
 
-    def test_no_placeholders_valid(self):
-        ActionBlock.model_validate({"tmpls": ["Simple message with no placeholders."]})
+    def test_pidgin_optional(self):
+        action = ActionBlock.model_validate({"tmpls": {"formal": ["No placeholders."]}})
+        assert action.tmpls.pidgin == []
 
-    def test_empty_tmpls_rejected(self):
+    def test_formal_required(self):
         with pytest.raises(ValidationError):
-            ActionBlock.model_validate({"tmpls": []})
+            ActionBlock.model_validate({"tmpls": {"pidgin": ["Only pidgin."]}})
+
+    def test_empty_formal_rejected(self):
+        with pytest.raises(ValidationError):
+            ActionBlock.model_validate({"tmpls": {"formal": []}})
+
+    def test_plain_list_rejected(self):
+        with pytest.raises(ValidationError):
+            ActionBlock.model_validate({"tmpls": ["Before Q90, templates were a list."]})
 
     def test_unknown_placeholder_rejected(self):
         with pytest.raises(ValidationError, match="unknown placeholder"):
-            ActionBlock.model_validate({"tmpls": ["{user.email} did something."]})
+            ActionBlock.model_validate({"tmpls": {"formal": ["{user.email} did something."]}})
 
-    def test_partially_invalid_rejected(self):
-        with pytest.raises(ValidationError):
+    def test_unknown_placeholder_in_pidgin_rejected(self):
+        with pytest.raises(ValidationError, match=r"tmpls\.pidgin\[0\]"):
             ActionBlock.model_validate(
-                {"tmpls": ["Valid: {cat.name}.", "Invalid: {server.secret}."]}
+                {"tmpls": {"formal": ["Fine."], "pidgin": ["{server.secret} dey."]}}
             )

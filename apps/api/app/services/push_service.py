@@ -15,18 +15,24 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Push Notification Service
-
-All notifications are sent through Expo's managed push API
+Push notifications, through Expo's push API
 (https://exp.host/--/api/v2/push/send).
 
+A user's phones are their ``push_devices`` (Q92). Android shows each push in
+the channel the app registered for its kind: ``nudges`` or ``updates``.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import TYPE_CHECKING
 
 import httpx
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
@@ -34,72 +40,81 @@ EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
 
 def send_push_notification(
-    token: str | None,
+    tokens: list[str],
     title: str,
     body: str,
     data: dict | None = None,
-    channel_id: str = "default",
-) -> bool:
+    channel_id: str = "nudges",
+) -> list[str]:
+    """Send one notification to each token.
+
+    Returns the tokens Expo reports as ``DeviceNotRegistered`` (the app was
+    uninstalled, or the token was replaced), which the caller should forget.
+    Never raises: other failures are logged and swallowed.
     """
-    Send a push notification via the Expo push API.
+    if not tokens:
+        return []
 
-    Returns True if Expo reports DeviceNotRegistered — the caller should
-    clear the token from the database so we stop sending to dead endpoints.
-    Never raises; all other failures are logged and swallowed.
+    messages = [
+        {
+            "to": token,
+            "sound": "default",
+            "title": title,
+            "body": body,
+            "data": data or {},
+            "priority": "high",
+            "channelId": channel_id,
+        }
+        for token in tokens
+    ]
 
-    Args:
-        token:      Expo push token ("ExponentPushToken[...]").  No-op if None.
-        title:      Notification title.
-        body:       Notification body text.
-        data:       Optional key-value payload forwarded to the app.
-        channel_id: Android notification channel ID.  The channel must be
-                    registered in the app with AndroidImportance.HIGH or MAX
-                    for heads-up (banner) display.  Defaults to ``"default"``.
-    """
-    if not token:
-        return False
-
-    payload: dict = {
-        "to": token,
-        "sound": "default",
-        "title": title,
-        "body": body,
-        "data": data or {},
-        "priority": "high",
-        "channelId": channel_id,
-    }
-
+    gone: list[str] = []
     try:
         with httpx.Client(timeout=10.0) as client:
             resp = client.post(
                 EXPO_PUSH_URL,
-                json=payload,
+                json=messages,
                 headers={
                     "Accept": "application/json",
                     "Accept-Encoding": "gzip, deflate",
                 },
             )
             resp.raise_for_status()
-            result = resp.json()
-            ticket = result.get("data", {})
-            if isinstance(ticket, list):
-                ticket = ticket[0] if ticket else {}
-            if ticket.get("status") == "error":
+            tickets = resp.json().get("data", [])
+            if isinstance(tickets, dict):
+                tickets = [tickets]
+            # Expo answers with one ticket per message, in order.
+            for token, ticket in zip(tokens, tickets, strict=False):
+                if ticket.get("status") != "error":
+                    continue
                 err = (ticket.get("details") or {}).get("error", "")
                 if err == "DeviceNotRegistered":
-                    logger.warning(
-                        "push_service: DeviceNotRegistered — token=%s...",
-                        token[:30],
-                    )
-                    return True
-                logger.warning(
-                    "push_service: Expo delivery error — %s",
-                    ticket.get("message"),
-                )
+                    logger.warning("push_service: DeviceNotRegistered token=%s...", token[:30])
+                    gone.append(token)
+                else:
+                    logger.warning("push_service: Expo delivery error: %s", ticket.get("message"))
     except Exception:
         logger.warning(
-            "push_service: failed to deliver notification (token=%s...)",
-            token[:30],
-            exc_info=True,
+            "push_service: failed to deliver %d notification(s)", len(tokens), exc_info=True
         )
-    return False
+    return gone
+
+
+def push_to_user(
+    db: Session,
+    user: User,
+    title: str,
+    body: str,
+    data: dict | None = None,
+    channel_id: str = "nudges",
+) -> None:
+    """Send a notification to every phone ``user`` is signed in on, and
+    forget the phones Expo no longer knows."""
+    from app.models.push_device import PushDevice
+
+    tokens = [device.token for device in user.push_devices]
+    gone = send_push_notification(tokens, title, body, data, channel_id)
+    if gone:
+        db.query(PushDevice).filter(PushDevice.token.in_(gone)).delete(synchronize_session=False)
+        db.expire(user, ["push_devices"])
+        db.flush()

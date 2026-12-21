@@ -35,6 +35,12 @@ import {
 import { PlanScreen } from "../screens/PlanScreen";
 import { usePlanView } from "../store";
 
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
 startMswServer();
 
 // The test runs on today's date: months are worked out from it.
@@ -172,6 +178,9 @@ beforeEach(async () => {
         created_at: `${PLAN_START}-03T09:00:00Z`,
         members: [],
       }),
+    ),
+    api.get("/nudges/unread", ({ response }) =>
+      response(200).json({ nudges: 0, updates: 0 }),
     ),
     api.get("/plans/{plan_id}/budget", ({ query, response }) => {
       const month = query.get("month") ?? "";

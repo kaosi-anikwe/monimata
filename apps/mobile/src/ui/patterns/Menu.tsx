@@ -1,5 +1,6 @@
 import { MenuView, type MenuAction } from "@expo/ui/community/menu";
 import { DotsHorizontal } from "@untitledui/icons/DotsHorizontal";
+import { View } from "react-native";
 
 import type { MenuProps } from "./Menu.types";
 import { MenuTrigger } from "./MenuTrigger";
@@ -16,6 +17,7 @@ export type { MenuItem, MenuProps, MenuSection } from "./Menu.types";
  */
 export function Menu({
   icon = DotsHorizontal,
+  trigger,
   accessibilityLabel,
   sections,
   onSelect,
@@ -40,7 +42,17 @@ export function Menu({
       onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
       testID={testID}
     >
-      <MenuTrigger icon={icon} accessibilityLabel={accessibilityLabel} />
+      {trigger ? (
+        <View
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+        >
+          {trigger}
+        </View>
+      ) : (
+        <MenuTrigger icon={icon} accessibilityLabel={accessibilityLabel} />
+      )}
     </MenuView>
   );
 }

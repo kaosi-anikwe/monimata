@@ -333,12 +333,22 @@ VALID_SCREENS: frozenset[str] = frozenset(
 )
 
 
+class Templates(BaseModel):
+    """A rule's message templates in each voice (Q90). Formal is required;
+    users who chose Pidgin get the formal ones when a rule has none."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    formal: list[str] = Field(min_length=1)
+    pidgin: list[str] = Field(default_factory=list)
+
+
 class ActionBlock(BaseModel):
     """Output definition — templates + optional navigation screen."""
 
     model_config = ConfigDict(extra="forbid")
 
-    tmpls: list[str] = Field(min_length=1)
+    tmpls: Templates
     screen: str = Field(
         default="nudges",
         description=(
@@ -356,14 +366,15 @@ class ActionBlock(BaseModel):
 
     @model_validator(mode="after")
     def _validate_placeholders(self) -> ActionBlock:
-        for i, tmpl in enumerate(self.tmpls):
-            keys = set(_PLACEHOLDER_RE.findall(tmpl))
-            unknown = keys - VALID_TEMPLATE_KEYS
-            if unknown:
-                raise ValueError(
-                    f"tmpls[{i}] contains unknown placeholder(s): {sorted(unknown)}. "
-                    f"Valid keys: {sorted(VALID_TEMPLATE_KEYS)}"
-                )
+        for voice in ("formal", "pidgin"):
+            for i, tmpl in enumerate(getattr(self.tmpls, voice)):
+                keys = set(_PLACEHOLDER_RE.findall(tmpl))
+                unknown = keys - VALID_TEMPLATE_KEYS
+                if unknown:
+                    raise ValueError(
+                        f"tmpls.{voice}[{i}] contains unknown placeholder(s): {sorted(unknown)}. "
+                        f"Valid keys: {sorted(VALID_TEMPLATE_KEYS)}"
+                    )
         return self
 
 

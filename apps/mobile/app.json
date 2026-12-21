@@ -79,7 +79,14 @@
           "iosUrlScheme": "com.googleusercontent.apps.996924486177-4b1g4hbbu8vuh3qp5ffjokvvfq5dfa2o"
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icons/notification-icon.png",
+          "color": "#2D6A2D"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -28,12 +28,14 @@ from app.core.database import Base
 
 if TYPE_CHECKING:
     from app.models.nudge import Nudge
+    from app.models.push_device import PushDevice
 
 DEFAULT_NUDGE_SETTINGS = {
     "quiet_hours_start": "23:00",
     "quiet_hours_end": "07:00",
     "fatigue_limit": 3,
     "enabled": True,
+    "updates_push": True,
     "language": "pidgin",
 }
 
@@ -54,9 +56,13 @@ class User(Base):
         JSONB, nullable=False, default=DEFAULT_NUDGE_SETTINGS
     )
     onboarded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    expo_push_token: Mapped[str | None] = mapped_column(Text, nullable=True)
     streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_streak_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
     # relationships
     nudges: Mapped[list[Nudge]] = relationship(back_populates="user", cascade="all, delete-orphan")
+    push_devices: Mapped[list[PushDevice]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+        order_by="PushDevice.last_seen_at.desc()",
+    )

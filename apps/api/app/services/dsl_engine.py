@@ -33,7 +33,7 @@ from __future__ import annotations
 import calendar
 import logging
 import operator
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
@@ -268,7 +268,7 @@ def _budget_time_ratio(
     target: CategoryTarget | None,
 ) -> float | None:
     """
-    Fraction of the current budget *period* that has elapsed (WAT calendar day).
+    Fraction of the current budget *period* that has elapsed (on the user's clock, `zone`).
 
     Dispatch by target.frequency:
       weekly  — Mon=1/7 … Sun=7/7  (no DB fields needed)
@@ -313,6 +313,7 @@ def hydrate_context(
     history: list[Transaction],
     target: CategoryTarget | None = None,
     currency: str = DEFAULT_CURRENCY,
+    zone: tzinfo = WAT,
 ) -> dict:
     """
     Build the runtime context dict from ORM objects. Amounts render in the
@@ -329,16 +330,17 @@ def hydrate_context(
     Each item is stored as a plain dict keyed by DSL fact leaf names so that
     count_where filter resolution works without further transformation.
     """
-    # Localise to WAT for time_display — strip leading zero for a clean "3:45 PM"
-    dt_wat = tx.date.astimezone(WAT)
-    time_display = dt_wat.strftime("%I:%M %p").lstrip("0") or "12:00 AM"
+    # Times are on the user's clock (Q94): the time conditions (hour_range,
+    # day_in…) read tx.dt, and templates show time_display, e.g. "3:45 PM".
+    local_dt = _aware(tx.date).astimezone(zone)
+    time_display = local_dt.strftime("%I:%M %p").lstrip("0") or "12:00 AM"
 
     tx_ns = SimpleNamespace(
         id=tx.id,
         amt=Money(tx.amount, currency),
         type=tx.type,  # "debit" | "credit"
         cid=tx.category_id,
-        dt=tx.date.isoformat(),
+        dt=local_dt.isoformat(),
         time_display=time_display,
     )
 
@@ -392,7 +394,7 @@ def hydrate_context(
                 "cid": t.category_id,
                 "amt": t.amount,
                 "type": t.type,
-                "dt": t.date.isoformat(),
+                "dt": _aware(t.date).astimezone(zone).isoformat(),
             }
             for t in history
         ],
@@ -407,16 +409,21 @@ def hydrate_context(
 # =====================================================================
 
 
-def _today_wat_str() -> str:
-    return datetime.now(WAT).strftime("%Y-%m-%d")
+def _aware(moment: datetime) -> datetime:
+    """A stored moment as an aware datetime; a naive one is UTC."""
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def _today_str(zone: tzinfo = WAT) -> str:
+    return datetime.now(zone).strftime("%Y-%m-%d")
 
 
 def filter_rules_by_gid_rate_limit(
-    rules: list[dict], user_id: str, fatigue_limit: int = 3
+    rules: list[dict], user_id: str, fatigue_limit: int = 3, zone: tzinfo = WAT
 ) -> list[dict]:
     """
     Remove rules whose gid has already reached *fatigue_limit* fires
-    today (WAT calendar day) for this user.
+    today (on the user's clock, `zone`) for this user.
 
     Uses a single Redis MGET across all unique gids — one round trip regardless
     of how many rules are in the bucket.
@@ -426,7 +433,7 @@ def filter_rules_by_gid_rate_limit(
 
     from app.core.redis_client import get_redis
 
-    today = _today_wat_str()
+    today = _today_str(zone)
     gids = list(dict.fromkeys(r["gid"] for r in rules))  # ordered, deduped
     keys = [f"rl:nudge_gid:{user_id}:{gid}:{today}" for gid in gids]
 
@@ -442,7 +449,7 @@ def filter_rules_by_gid_rate_limit(
             fatigue_limit,
         )
         # Track suppressed rule hits for daily rollup metrics.
-        _record_suppressed_hits(
+        record_suppressed_hits(
             [r["id"] for r in rules if r["gid"] in skip_gids and "id" in r],
             today,
             user_id=user_id,
@@ -451,21 +458,22 @@ def filter_rules_by_gid_rate_limit(
     return [r for r in rules if r["gid"] not in skip_gids]
 
 
-def set_gid_rate_limit(user_id: str, gid: str) -> None:
+def set_gid_rate_limit(user_id: str, gid: str, zone: tzinfo = WAT) -> None:
     """
-    Increment the fire-count for this user+gid for the current WAT calendar day.
+    Increment the fire-count for this user+gid for the current calendar day
+    on the user's clock (Q94).
 
-    TTL is seconds-to-midnight WAT so the key self-expires without a
+    TTL is seconds to the user's midnight so the key self-expires without a
     cleanup job.  Minimum TTL is 1 second to avoid a zero-TTL error.
     """
     from app.core.redis_client import get_redis
 
-    now_wat = datetime.now(WAT)
-    today = now_wat.strftime("%Y-%m-%d")
+    now_local = datetime.now(zone)
+    today = now_local.strftime("%Y-%m-%d")
     key = f"rl:nudge_gid:{user_id}:{gid}:{today}"
 
-    midnight = (now_wat + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    ttl_seconds = max(1, int((midnight - now_wat).total_seconds()))
+    midnight = (now_local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ttl_seconds = max(1, int((midnight - now_local).total_seconds()))
 
     r = get_redis()
     r.incr(key)
@@ -487,7 +495,7 @@ def record_rule_hit(rule_id: str, user_id: str | None = None, today: str | None 
     """
     from app.core.redis_client import get_redis
 
-    today = today or _today_wat_str()
+    today = today or _today_str()
     r = get_redis()
     pipe = r.pipeline(transaction=False)
 
@@ -503,7 +511,7 @@ def record_rule_hit(rule_id: str, user_id: str | None = None, today: str | None 
     pipe.execute()
 
 
-def _record_suppressed_hits(
+def record_suppressed_hits(
     rule_ids: list[str], today: str | None = None, user_id: str | None = None
 ) -> None:
     """Increment suppressed counters for rules blocked by GID rate limit.
@@ -514,7 +522,7 @@ def _record_suppressed_hits(
         return
     from app.core.redis_client import get_redis
 
-    today = today or _today_wat_str()
+    today = today or _today_str()
     r = get_redis()
     pipe = r.pipeline(transaction=False)
     for rid in rule_ids:

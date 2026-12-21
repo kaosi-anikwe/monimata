@@ -3,6 +3,7 @@
  * (`api.get("/plans/{plan_id}/budget", …)`); the auth hub is the fake in authHub.ts.
  */
 import type { BudgetResponse, paths } from "@monimata/shared-types";
+import { waitFor } from "@testing-library/react-native";
 import { setupServer } from "msw/node";
 import { createOpenApiHttp } from "openapi-msw";
 
@@ -58,4 +59,19 @@ export function budgetFor(month: string, tbb = 1_250_000): BudgetResponse {
       },
     ],
   };
+}
+
+/**
+ * Waits until no query or change is in flight, so a screen's last refresh
+ * lands inside the test rather than after it (an act() warning).
+ */
+export async function settleQueries(client: {
+  isFetching: () => number;
+  isMutating: () => number;
+}): Promise<void> {
+  await waitFor(() => {
+    if (client.isFetching() + client.isMutating() > 0) {
+      throw new Error("Still fetching");
+    }
+  });
 }

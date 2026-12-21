@@ -1,0 +1,58 @@
+import type { ReactNode } from "react";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+import { Text } from "../primitives/Text";
+import { sizes, space } from "../tokens";
+
+export type SettingRowProps = {
+  title: string;
+  /** A line under the title saying what the setting does. */
+  description?: string;
+  /** The control: a Switch, a TimeField, a Menu with a value trigger. */
+  control: ReactNode;
+  /** Greys the text when the setting has no effect (its switch is off). */
+  inactive?: boolean;
+  testID?: string;
+  style?: StyleProp<ViewStyle>;
+};
+
+/**
+ * A row in a settings list (inside a ListGroup): title and description on
+ * the left, its control on the right. Unlike ListRow it isn't one element to
+ * screen readers, so the control stays reachable; give the control a label
+ * that names the setting.
+ */
+export function SettingRow({
+  title,
+  description,
+  control,
+  inactive = false,
+  testID,
+  style,
+}: SettingRowProps) {
+  return (
+    <View testID={testID} style={[styles.row, style]}>
+      <View style={[styles.text, inactive && styles.inactive]}>
+        <Text variant="bodyStrong">{title}</Text>
+        {description ? (
+          <Text variant="caption" tone="secondary">
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      {control}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: {
+    minHeight: sizes.touchTarget,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingVertical: space[1.5],
+  },
+  text: { flex: 1, gap: space[0.5] },
+  inactive: { opacity: 0.5 },
+});

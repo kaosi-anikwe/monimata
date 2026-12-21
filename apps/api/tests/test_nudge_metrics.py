@@ -24,10 +24,10 @@ from app.services.dsl_engine import (
     _METRICS_HIT_PREFIX,
     _METRICS_USER_HIT_PREFIX,
     _METRICS_USER_SUPPRESSED_PREFIX,
-    _record_suppressed_hits,
     get_rule_metrics_from_redis,
     get_user_rule_metrics_from_redis,
     record_rule_hit,
+    record_suppressed_hits,
 )
 
 # ── record_rule_hit ──────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ class TestRecordRuleHit:
         assert not any(_METRICS_USER_HIT_PREFIX in k for k in incr_keys)
 
 
-# ── _record_suppressed_hits ──────────────────────────────────────────────────
+# ── record_suppressed_hits ──────────────────────────────────────────────────
 
 
 class TestRecordSuppressedHits:
@@ -87,7 +87,7 @@ class TestRecordSuppressedHits:
         mock_redis.pipeline.return_value = mock_pipe
         mock_get_redis.return_value = mock_redis
 
-        _record_suppressed_hits(["r1", "r2"], "2026-05-20")
+        record_suppressed_hits(["r1", "r2"], "2026-05-20")
 
         assert mock_pipe.incr.call_count == 2
         assert mock_pipe.expire.call_count == 2
@@ -100,7 +100,7 @@ class TestRecordSuppressedHits:
         mock_redis.pipeline.return_value = mock_pipe
         mock_get_redis.return_value = mock_redis
 
-        _record_suppressed_hits(["r1"], "2026-05-20", user_id="user-1")
+        record_suppressed_hits(["r1"], "2026-05-20", user_id="user-1")
 
         incr_keys = [call[0][0] for call in mock_pipe.incr.call_args_list]
         assert any(_METRICS_USER_SUPPRESSED_PREFIX in k for k in incr_keys)
@@ -109,7 +109,7 @@ class TestRecordSuppressedHits:
 
     @patch("app.core.redis_client.get_redis")
     def test_empty_list_is_noop(self, mock_get_redis):
-        _record_suppressed_hits([], "2026-05-20")
+        record_suppressed_hits([], "2026-05-20")
         mock_get_redis.assert_not_called()
 
 

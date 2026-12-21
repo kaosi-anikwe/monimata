@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import type { UntitledIcon } from "../primitives/Icon";
 
 export type MenuItem = {
@@ -19,7 +21,12 @@ export type MenuSection = {
 export type MenuProps = {
   /** The trigger's icon. Defaults to the platform's "more": ⋯ on iOS, ⋮ on Android. */
   icon?: UntitledIcon;
-  /** Required: the trigger has no visible text. */
+  /**
+   * Draws the trigger instead of the round icon button: a plain view, such as
+   * a settings row's current value and a chevron. The menu handles the press.
+   */
+  trigger?: ReactNode;
+  /** What the trigger opens, for screen readers ("Plan options", "Daily limit, 3 a day"). */
   accessibilityLabel: string;
   sections: MenuSection[];
   onSelect: (id: string) => void;

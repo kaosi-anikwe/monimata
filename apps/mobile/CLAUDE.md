@@ -26,7 +26,7 @@ Update this list as each step lands.
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
    - [x] 7d. Paywall and plan currency (on Android; the Samsung, iOS and real store products are still to check)
    - [x] 7e. App shell and a read-only Plan: native tabs, header, Ready to Assign, month picker, category groups, rings or bars (Q85), hide amounts
-   - [ ] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications
+   - [x] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications (Q88–Q97)
    - [ ] 7g. Moving money: Assign, move money, cover overspending, the history of moves
    - [ ] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views
    - [ ] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings
@@ -35,7 +35,7 @@ Update this list as each step lands.
 
 A control ships in the step that builds what it opens (Q80). Each step ticks off its own lines here, and isn't done while one is open.
 
-- [ ] Bell in the Plan header, with an unread dot (7f)
+- [x] Bell in the Plan header, with an unread dot (7f)
 - [ ] Nudges inside the screens they're about (Q20): category Nudges on category detail and in Spotlight's Needs attention (7i), transaction Nudges on transaction detail (Transactions)
 - [ ] "+ Assign" in the Plan header (7g)
 - [ ] Overspent banner on the Plan, opening Overspent categories (7g)
@@ -46,6 +46,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (Transactions, Q77)
 - [ ] Accounts and Reflect tabs show only their title (Accounts, Reflect)
 - [ ] Avatar in the Plan header opens Profile (Profile)
+- [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (Transactions, Q96); today it only marks it read
+- [ ] Opening a target nudge opens its category's detail (7i, Q96); today it opens the Plan
+- [ ] The AI-key update (`ai_credential_invalid`) opens Settings, and Settings has a Notifications row opening the same screen as the Nudges gear (Profile / Settings, Q96)
+- [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (multiple plans, Q88)
 
 ## Legacy code
 

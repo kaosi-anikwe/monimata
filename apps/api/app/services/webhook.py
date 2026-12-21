@@ -358,7 +358,10 @@ def handle_pdf_attachments(
             from app.services.nudge_engine import send_statement_received_push
 
             send_statement_received_push(
-                db, user=user, bank_name=bank_slug.replace("_", " ").title()
+                db,
+                user=user,
+                bank_name=bank_slug.replace("_", " ").title(),
+                plan_id=str(account.plan_id),
             )
         except Exception:
             logger.exception("handle_pdf_attachments: send_statement_received_push failed")
@@ -508,8 +511,11 @@ def handle_email_alert(
         from app.services.nudge_engine import send_transaction_received_push
 
         send_transaction_received_push(
-            user=user,
-            db=db,
+            db,
+            user,
+            plan_id=str(account.plan_id),
+            transaction_id=str(tx.id),
+            bank_name=bank_info.display_name,
             amount=alert.amount,
             transaction_type=alert.transaction_type,
             narration=narration,

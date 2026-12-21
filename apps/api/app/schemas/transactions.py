@@ -119,7 +119,7 @@ class TransactionSplitRequest(BaseModel):
 class ManualTransactionRequest(BaseModel):
     account_id: UUID
     date: datetime
-    amount: int  # minor units; negative = debit, positive = credit
+    amount: int  # milliunits (ADR 0006); negative = debit, positive = credit
     narration: str
     type: Literal["debit", "credit"]
     category_id: UUID | None = None

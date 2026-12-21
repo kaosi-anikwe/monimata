@@ -15,118 +15,52 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Nudge Engine — evaluates DSL rules and creates Nudge rows.
+Nudge engine: evaluates DSL rules and creates Nudge rows, then pushes them.
 
-All transaction-triggered nudges are fully DSL-driven with per-group
-rate limiting via Redis counters (driven by the user's fatigue_limit).
+Two kinds of row live in ``nudges`` (Q81, Q91):
 
-Operational notifications (statements, receipts, transaction alerts) are
-not rate-limited — they fire every time.
+- **Nudges** (``trigger_type == "nudge"``): personal messages from the DSL rules
+  about the user's own spending. One transaction raises at most one, from the
+  matching rule with the highest ``priority`` (Q98). The user's daily
+  ``fatigue_limit`` caps both how many of one rule group's nudges are saved a
+  day and how many nudges are pushed a day in all; one over the push cap is
+  still listed, without a push. The "Nudges" switch (``enabled``) turns them off.
+- **Updates** (every other ``trigger_type``): operational messages about bank
+  alerts, statements, receipts and AI categorisation. Never limited and always
+  listed; the "Updates" switch (``updates_push``) only stops their push.
 
-Quiet hours:
-  Derived from user.nudge_settings.quiet_hours_start / quiet_hours_end (HH:MM, WAT).
-  During quiet hours, nudge.delivered_at is set to None (queued).
-  The `deliver_queued_nudges` beat task (07:05 WAT) dispatches all queued nudges.
-  Outside quiet hours, nudge.delivered_at = created_at and a push is sent immediately.
-
-Push delivery:
-  Calls push_service.send_push_notification which handles both Expo push tokens.
-  Failures are logged and swallowed — never affect the caller.
+Quiet hours, the daily limits and the clock in a rule's time conditions follow
+the time zone of the user's most recently seen phone (Q94), Lagos by default.
+A row created in quiet hours is kept with ``delivered_at = NULL`` and pushed by
+the ``deliver_queued_nudges`` beat task once the quiet hours end.
 """
 
 from __future__ import annotations
 
 import logging
 import random
-from datetime import UTC, datetime, time, timedelta, timezone
-from typing import TYPE_CHECKING
+from datetime import UTC, datetime, time, timedelta
+from typing import TYPE_CHECKING, cast
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session
 
+from app.core.clock import LAGOS
 from app.core.money import format_money
+from app.services.update_copy import TITLES, pick_template, say, voice_of
 
 logger = logging.getLogger(__name__)
-
-# West Africa Time — UTC+1, no daylight saving.
-WAT = timezone(timedelta(hours=1))
 
 if TYPE_CHECKING:
     from app.models.nudge import Nudge
     from app.models.transaction import Transaction
     from app.models.user import User
 
-TITLES: dict[str, str] = {
-    "transaction_received": "{tx_type} Alert",
-    "statement_received": "Statement received",
-    "statement_processed": "Statement imported",
-    "receipt_received": "Receipt received",
-    "receipt_processed": "Receipt imported",
-    "receipt_failed": "Receipt import failed",
-    "receipt_duplicate": "Already recorded",
-    "statement_failed": "Statement import failed",
-}
+NUDGE = "nudge"
 
-MESSAGES: dict[str, list[str]] = {
-    "transaction_received": [
-        "{type_verb} {amount} — {narration}. Balance: {balance}.",
-        "{amount} {type_verb_past} your account. {narration}. Bal: {balance}.",
-    ],
-    "statement_received": [
-        "Your {bank_name} statement don land. We dey process am now.",
-        "{bank_name} statement received — importing your transactions in the background.",
-    ],
-    "statement_processed": [
-        "{imported} new transactions imported from your {bank_name} statement."
-        "{updated} existing updated.",
-        "Done! {imported} new, {updated} updated from your {bank_name} statement.",
-    ],
-    "receipt_received": [
-        "Your {bank_name} receipt don land. We dey process am now.",
-        "{bank_name} receipt received — importing your transaction in the background.",
-    ],
-    "receipt_processed": [
-        "Transaction of {amount} {direction} recorded from your {bank_name} receipt.",
-        "Done! {amount} {direction} imported from your {bank_name} receipt.",
-    ],
-    "receipt_duplicate": [
-        "That {amount} {bank_name} transaction is already in your records — no need to re-upload.",
-        "This {bank_name} receipt looks like a duplicate."
-        "The {amount} transaction is already saved.",
-    ],
-    "statement_failed": [
-        "Couldn't import your {bank_name} statement. "
-        "Download a fresh copy directly from your bank app and try again.",
-        "Your {bank_name} statement couldn't be parsed. "
-        "Make sure it's an unmodified PDF from your bank and re-upload.",
-    ],
-}
-
-# Reason-keyed messages for receipt_failed — kept separate so MESSAGES stays list[str]-typed.
-RECEIPT_FAILED_MESSAGES: dict[str, str] = {
-    "unrecognised": (
-        "We couldn't identify this receipt. "
-        "Make sure it's a clear, unedited photo or PDF of your bank transaction receipt."
-    ),
-    "no_account": (
-        "We recognised a {bank_name} receipt but your {bank_name} account isn't linked. "
-        "Add the account in MoniMata and re-upload."
-    ),
-    "parse_failed": (
-        "We found a {bank_name} receipt but couldn't read the transaction details. "
-        "Try a clearer photo or export the receipt as a PDF."
-    ),
-}
-
-# Maps operational trigger_type → navigation screen.
-# Used only for statement/receipt/transaction notifications — not for nudges
-# (those always go to the nudges screen via trigger_type="nudge").
-# Valid screen values the app must handle:
-#   "transactions"  – transaction list (account feed)
-#   "transaction"   – single transaction detail (requires data.transaction_id)
-#   "accounts"      – accounts / linked-banks screen
-#   "nudges"        – in-app notifications list
+# Where tapping an update takes the user. Nudges carry their rule's screen.
 PUSH_SCREEN: dict[str, str] = {
-    "transaction_received": "transactions",
+    "transaction_received": "transaction",
     "statement_received": "accounts",
     "statement_processed": "transactions",
     "statement_failed": "accounts",
@@ -139,18 +73,33 @@ PUSH_SCREEN: dict[str, str] = {
     "llm_categorization_failed": "settings",
 }
 
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-
 # Bank alerts and receipts come from Nigerian banks, so their amounts are naira
 # whatever the plan's currency.
 ALERT_CURRENCY = "NGN"
 
 
-def _is_quiet_hours(nudge_settings: dict) -> bool:
-    """Return True if the current WAT clock time is within the user's quiet period."""
-    now_wat = datetime.now(WAT).time()
+def is_update(trigger_type: str) -> bool:
+    return trigger_type != NUDGE
+
+
+# ── The user's clock ──────────────────────────────────────────────────────────
+
+
+def user_zone(user: User) -> ZoneInfo:
+    """The time zone of the user's most recently seen phone, or Lagos."""
+    for device in user.push_devices:
+        try:
+            return ZoneInfo(device.time_zone)
+        except (ZoneInfoNotFoundError, ValueError):
+            continue
+    return LAGOS
+
+
+def _is_quiet_hours(
+    nudge_settings: dict, zone: ZoneInfo = LAGOS, at: datetime | None = None
+) -> bool:
+    """Whether ``at`` (default now) falls in the user's quiet hours, on their clock."""
+    local = (at or datetime.now(UTC)).astimezone(zone).time()
     qs: str = nudge_settings.get("quiet_hours_start", "23:00")
     qe: str = nudge_settings.get("quiet_hours_end", "07:00")
     try:
@@ -160,10 +109,80 @@ def _is_quiet_hours(nudge_settings: dict) -> bool:
         return False
     start = time(sh, sm)
     end = time(eh, em)
-    # Quiet window spans midnight if start > end (e.g. 23:00 → 07:00)
+    if start == end:
+        return False
+    # The quiet window spans midnight when it starts later than it ends (23:00 → 07:00).
     if start > end:
-        return now_wat >= start or now_wat < end
-    return start <= now_wat < end
+        return local >= start or local < end
+    return start <= local < end
+
+
+# ── Push ──────────────────────────────────────────────────────────────────────
+
+
+def push_data(nudge: Nudge) -> dict:
+    """The push's ``data``: the row's context plus the fields the app routes by."""
+    ctx = nudge.context or {}
+    data = {**ctx}
+    data["trigger_type"] = nudge.trigger_type
+    data["kind"] = "update" if is_update(nudge.trigger_type) else "nudge"
+    data["nudge_id"] = nudge.id
+    data["user_id"] = nudge.user_id
+    data["plan_id"] = nudge.plan_id
+    data["nudge_type"] = ctx.get("nudge_type") or nudge.trigger_type
+    data["screen"] = ctx.get("screen") or PUSH_SCREEN.get(nudge.trigger_type, "nudges")
+    if nudge.category_id:
+        data["category_id"] = nudge.category_id
+    return data
+
+
+def wants_push(user: User, trigger_type: str) -> bool:
+    ns = user.nudge_settings or {}
+    if is_update(trigger_type):
+        return bool(ns.get("updates_push", True))
+    return bool(ns.get("enabled", True))
+
+
+def _take_push_slot(user: User) -> bool:
+    """Count one of today's nudge pushes, on the user's clock; False once the
+    daily limit is used up (Q98). Updates don't count.
+
+    A Redis failure lets the push through rather than lose it.
+    """
+    from app.core.redis_client import get_redis
+
+    now = datetime.now(user_zone(user))
+    key = f"rl:nudge_push:{user.id}:{now:%Y-%m-%d}"
+    midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    limit = int((user.nudge_settings or {}).get("fatigue_limit", 3))
+    try:
+        r = get_redis()
+        used = int(cast(int, r.incr(key)))
+        r.expire(key, max(1, int((midnight - now).total_seconds())))
+    except Exception:
+        logger.warning("Daily push count failed for user=%s", user.id, exc_info=True)
+        return True
+    return used <= limit
+
+
+def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
+    """Push a row to the user's phones, in the Android channel for its kind,
+    unless the user turned that kind off or has had today's nudge pushes."""
+    from app.services.push_service import push_to_user
+
+    if not wants_push(user, nudge.trigger_type):
+        return
+    if not is_update(nudge.trigger_type) and not _take_push_slot(user):
+        logger.info("Daily push limit reached: nudge=%s user=%s listed only", nudge.id, user.id)
+        return
+    push_to_user(
+        db,
+        user,
+        title=nudge.title or "MoniMata",
+        body=nudge.message,
+        data=push_data(nudge),
+        channel_id="updates" if is_update(nudge.trigger_type) else "nudges",
+    )
 
 
 # ── Core creator ─────────────────────────────────────────────────────────────
@@ -178,28 +197,22 @@ def create_nudge(
     context: dict,
     category_id: str | None = None,
     *,
+    plan_id: str | None = None,
     rule_id: str | None = None,
     send_push: bool = True,
-    transaction_id: str | None = None,
-    push_data: dict | None = None,
 ) -> Nudge:
-    """
-    Persist a Nudge row and optionally dispatch a push notification.
+    """Save a nudge or update and push it, or keep it for after quiet hours.
 
-    Quiet hours:
-      Outside quiet hours → delivered_at = now, push sent.
-      Inside quiet hours  → delivered_at = None (queued for 07:05 WAT delivery).
-
-    The push send swallows errors — nudge row is always committed regardless.
+    The push swallows its errors: the row is kept whatever happens to it.
     """
     from app.models.nudge import Nudge
-    from app.services.push_service import send_push_notification
 
     now = datetime.now(UTC)
-    quiet = _is_quiet_hours(user.nudge_settings or {})
+    quiet = _is_quiet_hours(user.nudge_settings or {}, user_zone(user), now)
 
     nudge = Nudge(
         user_id=user.id,
+        plan_id=plan_id,
         trigger_type=trigger_type,
         title=title,
         message=message,
@@ -209,194 +222,175 @@ def create_nudge(
         delivered_at=None if quiet else now,
     )
     db.add(nudge)
-    db.flush()  # populate nudge.id without committing the outer transaction
+    db.flush()  # gives nudge.id without committing the caller's transaction
 
-    if send_push and not quiet and user.expo_push_token:
-        ctx = nudge.context or {}
-        # Start with the full context so the client has everything on arrival,
-        # then overlay the canonical push fields to guarantee they're present.
-        _push_data = {**ctx}
-        _push_data["trigger_type"] = trigger_type
-        _push_data["nudge_id"] = nudge.id
-        _push_data["nudge_type"] = ctx.get("nudge_type") or trigger_type
-        _push_data["screen"] = ctx.get("screen") or PUSH_SCREEN.get(trigger_type, "nudges")
-        if nudge.category_id:
-            _push_data["category_id"] = nudge.category_id
-        if transaction_id:
-            _push_data["transaction_id"] = transaction_id
-        if push_data:
-            _push_data.update(push_data)
-        expired = send_push_notification(
-            token=user.expo_push_token,
-            title=title,
-            body=message,
-            data=_push_data,
-        )
-        if expired:
-            user.expo_push_token = None
-            db.flush()
+    if send_push and not quiet:
+        push_nudge(db, user, nudge)
 
     logger.info(
-        "Nudge created: type=%s user=%s category=%s queued=%s",
+        "Nudge created: type=%s user=%s plan=%s queued=%s",
         trigger_type,
         user.id,
-        category_id,
+        plan_id,
         quiet,
     )
-    if quiet:
-        # Calculate the next delivery window using the user's own quiet_hours_end
-        # (not a hardcoded time), so the log is accurate for custom schedules.
-        ns_log = user.nudge_settings or {}
-        qe_str: str = ns_log.get("quiet_hours_end", "07:00")
-        try:
-            eh, em = map(int, qe_str.split(":"))
-        except (ValueError, AttributeError):
-            eh, em = 7, 0
-        now_wat = datetime.now(WAT)
-        next_delivery = now_wat.replace(hour=eh, minute=em, second=0, microsecond=0)
-        if now_wat >= next_delivery:
-            next_delivery += timedelta(days=1)
-        logger.info(
-            "Nudge queued (quiet hours active): type=%s nudge_id=%s user=%s — "
-            "will be delivered at %s WAT (quiet_hours_end=%s)",
-            trigger_type,
-            nudge.id,
-            user.id,
-            next_delivery.strftime("%Y-%m-%d %H:%M"),
-            qe_str,
-        )
     return nudge
 
 
-# ── Trigger evaluators ────────────────────────────────────────────────────────
+def deliver_queued(db: Session) -> set[str]:
+    """Push every row kept during quiet hours whose user's quiet hours are over.
+
+    Returns the ids of the users who got something.
+    """
+    from app.models.nudge import Nudge
+    from app.models.user import User
+
+    now = datetime.now(UTC)
+    queued = (
+        db.query(Nudge)
+        .filter(Nudge.delivered_at.is_(None), Nudge.created_at < now)
+        .order_by(Nudge.created_at)
+        .all()
+    )
+    delivered: set[str] = set()
+    for nudge in queued:
+        user = db.get(User, nudge.user_id)
+        if user is None:
+            continue
+        if _is_quiet_hours(user.nudge_settings or {}, user_zone(user), now):
+            continue
+        nudge.delivered_at = now
+        push_nudge(db, user, nudge)
+        delivered.add(str(user.id))
+    db.commit()
+    return delivered
+
+
+# ── Updates ───────────────────────────────────────────────────────────────────
+
+
+def _update(
+    db: Session,
+    user: User,
+    key: str,
+    trigger_type: str,
+    context: dict,
+    *,
+    plan_id: str | None,
+    **values: object,
+) -> Nudge:
+    """Create an update whose title and message are ``key`` in the user's voice."""
+    nudge = create_nudge(
+        db,
+        user,
+        trigger_type,
+        TITLES.get(key) or TITLES[trigger_type],
+        say(key, voice_of(user.nudge_settings), **values),
+        context={"nudge_type": trigger_type, "screen": PUSH_SCREEN[trigger_type], **context},
+        plan_id=plan_id,
+    )
+    db.commit()
+    return nudge
 
 
 def send_transaction_received_push(
-    user: User,
     db: Session,
+    user: User,
+    *,
+    plan_id: str,
+    transaction_id: str,
     amount: int,
     transaction_type: str,
     narration: str,
     balance: int | None,
-) -> None:
-    """
-    Send an immediate push notification when a bank alert transaction arrives.
-
-    This is a lightweight fire-and-forget push — it does NOT create a Nudge
-    row and does NOT respect fatigue limits, because it is a factual
-    confirmation (not a behavioural nudge).  Quiet hours are still respected:
-    the push is suppressed if the user is in their quiet window.
-
-    Called synchronously from the bank-alert webhook handler, before the
-    Celery categorization task runs.
-    """
-    from app.services.push_service import send_push_notification
-
-    if not user.expo_push_token:
-        return
-
-    ns = user.nudge_settings or {}
-    if _is_quiet_hours(ns):
-        logger.info(
-            "send_transaction_received_push: suppressed for user=%s — quiet hours active "
-            "(push is not queued; transaction_received pushes are fire-and-forget)",
-            user.id,
-        )
-        return
-
-    amount_str = format_money(amount, ALERT_CURRENCY)
-    balance_str = format_money(balance, ALERT_CURRENCY) if balance is not None else "—"
-    is_credit = transaction_type == "credit"
-
-    tx_type = "Credit" if is_credit else "Debit"
-    type_verb = "Credit" if is_credit else "Debit"
-    type_verb_past = "credited to" if is_credit else "debited from"
-
-    title = TITLES["transaction_received"].format(tx_type=tx_type)
-    message = random.choice(MESSAGES["transaction_received"]).format(
-        type_verb=type_verb,
-        type_verb_past=type_verb_past,
-        amount=amount_str,
-        narration=narration,
-        balance=balance_str,
-    )
-
-    expired = send_push_notification(
-        token=user.expo_push_token,
-        title=title,
-        body=message,
-        data={
-            "trigger_type": "transaction_received",
-            "screen": "transactions",
+    bank_name: str | None = None,
+) -> Nudge:
+    """Update: a bank alert became a transaction (Q91). ``amount`` and
+    ``balance`` are naira milliunits from the bank."""
+    direction = "credit" if transaction_type == "credit" else "debit"
+    amount_display = format_money(abs(amount), ALERT_CURRENCY)
+    return _update(
+        db,
+        user,
+        f"transaction_received_{direction}",
+        "transaction_received",
+        {
+            "transaction_id": transaction_id,
             "amount": abs(amount),
+            "amount_display": amount_display,
+            "currency": ALERT_CURRENCY,
+            "direction": direction,
+            "bank_name": bank_name,
         },
-    )
-    if expired:
-        user.expo_push_token = None
-        db.flush()
-    logger.debug(
-        "send_transaction_received_push: sent to user=%s amount=%d type=%s",
-        user.id,
-        abs(amount),
-        transaction_type,
+        plan_id=plan_id,
+        amount=amount_display,
+        narration=narration,
+        balance=format_money(balance, ALERT_CURRENCY) if balance is not None else "unknown",
     )
 
 
-def send_statement_received_push(db: Session, user: User, bank_name: str) -> None:
-    """Fire-and-forget push: statement received, processing in background."""
-    create_nudge(
+def send_statement_received_push(
+    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
+) -> Nudge:
+    return _update(
         db,
         user,
         "statement_received",
-        TITLES["statement_received"],
-        random.choice(MESSAGES["statement_received"]).format(bank_name=bank_name),
-        context={
-            "nudge_type": "statement_received",
-            "screen": PUSH_SCREEN["statement_received"],
-            "bank_name": bank_name,
-        },
+        "statement_received",
+        {"bank_name": bank_name},
+        plan_id=plan_id,
+        bank_name=bank_name,
     )
-    db.commit()
 
 
 def send_statement_processed_push(
-    db: Session, user: User, bank_name: str, imported: int, updated: int
-) -> None:
-    """Fire-and-forget push: statement fully imported."""
-    create_nudge(
+    db: Session,
+    user: User,
+    bank_name: str,
+    imported: int,
+    updated: int,
+    *,
+    plan_id: str | None = None,
+) -> Nudge:
+    return _update(
         db,
         user,
         "statement_processed",
-        TITLES["statement_processed"],
-        random.choice(MESSAGES["statement_processed"]).format(
-            bank_name=bank_name, imported=imported, updated=updated
-        ),
-        context={
-            "nudge_type": "statement_processed",
-            "screen": PUSH_SCREEN["statement_processed"],
-            "bank_name": bank_name,
-            "imported": imported,
-            "updated": updated,
-        },
+        "statement_processed",
+        {"bank_name": bank_name, "imported": imported, "updated": updated},
+        plan_id=plan_id,
+        bank_name=bank_name,
+        imported=imported,
+        updated=updated,
     )
-    db.commit()
 
 
-def send_receipt_received_push(db: Session, user: User, bank_name: str) -> None:
-    """Fire-and-forget push: receipt image received, processing in background."""
-    create_nudge(
+def send_statement_failed_push(
+    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
+) -> Nudge:
+    return _update(
+        db,
+        user,
+        "statement_failed",
+        "statement_failed",
+        {"bank_name": bank_name},
+        plan_id=plan_id,
+        bank_name=bank_name,
+    )
+
+
+def send_receipt_received_push(
+    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
+) -> Nudge:
+    return _update(
         db,
         user,
         "receipt_received",
-        TITLES["receipt_received"],
-        random.choice(MESSAGES["receipt_received"]).format(bank_name=bank_name),
-        context={
-            "nudge_type": "receipt_received",
-            "screen": PUSH_SCREEN["receipt_received"],
-            "bank_name": bank_name,
-        },
+        "receipt_received",
+        {"bank_name": bank_name},
+        plan_id=plan_id,
+        bank_name=bank_name,
     )
-    db.commit()
 
 
 def send_receipt_processed_push(
@@ -406,39 +400,29 @@ def send_receipt_processed_push(
     amount: int,
     direction: str,
     transaction_id: str,
-) -> None:
-    """Fire-and-forget push: receipt transaction fully imported.
-
-    Parameters
-    ----------
-    amount:
-        Absolute amount in milliunits.
-    direction:
-        ``"credit"`` or ``"debit"``.
-    transaction_id:
-        ID of the imported transaction.
-    """
+    *,
+    plan_id: str | None = None,
+) -> Nudge:
+    """``amount`` is the absolute amount in naira milliunits."""
     amount_display = format_money(amount, ALERT_CURRENCY)
-    create_nudge(
+    return _update(
         db,
         user,
         "receipt_processed",
-        TITLES["receipt_processed"],
-        random.choice(MESSAGES["receipt_processed"]).format(
-            bank_name=bank_name, amount=amount_display, direction=direction
-        ),
-        context={
-            "nudge_type": "receipt_processed",
-            "screen": PUSH_SCREEN["receipt_processed"],
+        "receipt_processed",
+        {
             "bank_name": bank_name,
             "amount": amount,
             "amount_display": amount_display,
+            "currency": ALERT_CURRENCY,
             "direction": direction,
             "transaction_id": transaction_id,
         },
-        transaction_id=transaction_id,
+        plan_id=plan_id,
+        bank_name=bank_name,
+        amount=amount_display,
+        direction=direction,
     )
-    db.commit()
 
 
 def send_receipt_duplicate_push(
@@ -447,28 +431,26 @@ def send_receipt_duplicate_push(
     bank_name: str,
     amount: int,
     transaction_id: str,
-) -> None:
-    """Fire-and-forget push: receipt was a duplicate of an existing transaction."""
+    *,
+    plan_id: str | None = None,
+) -> Nudge:
     amount_display = format_money(amount, ALERT_CURRENCY)
-    create_nudge(
+    return _update(
         db,
         user,
         "receipt_duplicate",
-        TITLES["receipt_duplicate"],
-        random.choice(MESSAGES["receipt_duplicate"]).format(
-            bank_name=bank_name, amount=amount_display
-        ),
-        context={
-            "nudge_type": "receipt_duplicate",
-            "screen": PUSH_SCREEN["receipt_duplicate"],
+        "receipt_duplicate",
+        {
             "bank_name": bank_name,
             "amount": amount,
             "amount_display": amount_display,
+            "currency": ALERT_CURRENCY,
             "transaction_id": transaction_id,
         },
-        transaction_id=transaction_id,
+        plan_id=plan_id,
+        bank_name=bank_name,
+        amount=amount_display,
     )
-    db.commit()
 
 
 def send_receipt_failed_push(
@@ -476,57 +458,25 @@ def send_receipt_failed_push(
     user: User,
     reason: str,
     bank_name: str = "",
-) -> None:
-    """Fire-and-forget push: receipt processing failed.
-
-    Parameters
-    ----------
-    reason:
-        One of ``"unrecognised"``, ``"no_account"``, or ``"parse_failed"``.
-        Controls the message body so the user gets an actionable hint.
-    bank_name:
-        Display name of the identified bank, if known.  May be empty when
-        the receipt could not be identified at all.
-    """
-    reasons = RECEIPT_FAILED_MESSAGES
-    template: str = reasons.get(reason, reasons["unrecognised"])
-    body = template.format(bank_name=bank_name) if bank_name else template.split(".")[0] + "."
-    create_nudge(
+    *,
+    plan_id: str | None = None,
+) -> Nudge:
+    """``reason`` is ``unrecognised``, ``no_account`` or ``parse_failed``; the
+    message tells the user what to do about it. Without a bank, it can only
+    be ``unrecognised``."""
+    if reason not in ("unrecognised", "no_account", "parse_failed") or not bank_name:
+        reason_key = "unrecognised"
+    else:
+        reason_key = reason
+    return _update(
         db,
         user,
+        f"receipt_failed_{reason_key}",
         "receipt_failed",
-        TITLES["receipt_failed"],
-        body,
-        context={
-            "nudge_type": "receipt_failed",
-            "screen": PUSH_SCREEN["receipt_failed"],
-            "reason": reason,
-            "bank_name": bank_name,
-        },
+        {"reason": reason, "bank_name": bank_name},
+        plan_id=plan_id,
+        bank_name=bank_name,
     )
-    db.commit()
-
-
-def send_statement_failed_push(db: Session, user: User, bank_name: str) -> None:
-    """Fire-and-forget push: statement processing failed.
-
-    Sent when the statement PDF cannot be parsed (wrong format, corrupted,
-    or unsupported bank variant).  Always includes the bank name so the
-    user knows which file to re-download.
-    """
-    create_nudge(
-        db,
-        user,
-        "statement_failed",
-        TITLES["statement_failed"],
-        random.choice(MESSAGES["statement_failed"]).format(bank_name=bank_name),
-        context={
-            "nudge_type": "statement_failed",
-            "screen": PUSH_SCREEN["statement_failed"],
-            "bank_name": bank_name,
-        },
-    )
-    db.commit()
 
 
 # ── DSL evaluation path ───────────────────────────────────────────────────────
@@ -539,9 +489,36 @@ def _get_event_type(tx: Transaction) -> str:
     return "debit_cat" if tx.category_id else "debit_uncat"
 
 
+# Facts that are amounts of money. A condition on one compares against a
+# threshold in the rule's own currency (Q89).
+MONEY_FACTS = frozenset({"tx.amt", "cat.amt", "cat.spent", "cat.rem"})
+
+
+def compares_money(conds: dict) -> bool:
+    """Whether any condition in a rule's tree compares an amount of money."""
+    for node in conds.get("rules", []):
+        if "rules" in node:
+            if compares_money(node):
+                return True
+            continue
+        if node.get("fact") in MONEY_FACTS:
+            return True
+        if node.get("op") == "count_where":
+            if (node.get("val") or {}).get("filter", {}).get("fact") == "tx.amt":
+                return True
+    return False
+
+
+def runs_in(rule: dict, currency: str) -> bool:
+    """A rule runs for a plan in its own currency; one that compares no money
+    runs for every plan."""
+    return rule.get("currency", ALERT_CURRENCY) == currency or not compares_money(rule["conds"])
+
+
 def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     """
-    Evaluate all active DSL rules for the event type implied by `tx`.
+    Evaluate the active DSL rules for the event type implied by `tx` and save
+    one nudge, from the matching rule with the highest priority (Q98).
     """
     from app.core.clock import month_of
     from app.core.redis_client import load_rules_for_evt
@@ -557,14 +534,18 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         set_gid_rate_limit,
     )
 
+    plan = db.get(Plan, tx.plan_id)
+    currency = plan.currency if plan is not None else ALERT_CURRENCY
+
     evt_type = _get_event_type(tx)
-    rules = load_rules_for_evt(evt_type)
+    rules = [r for r in load_rules_for_evt(evt_type) if runs_in(r, currency)]
     if not rules:
         return
 
     ns = user.nudge_settings or {}
+    zone = user_zone(user)
     fatigue_limit = int(ns.get("fatigue_limit", 3))
-    rules = filter_rules_by_gid_rate_limit(rules, user.id, fatigue_limit)
+    rules = filter_rules_by_gid_rate_limit(rules, user.id, fatigue_limit, zone=zone)
     if not rules:
         return
 
@@ -591,21 +572,21 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         bm = Ledger.load(db, tx.plan_id).category(tx.category_id, month_of(tx.date))
         target = cat.target  # lazy-loads via the Category → CategoryTarget relationship
 
-    plan = db.get(Plan, tx.plan_id)
-    currency = plan.currency if plan is not None else ALERT_CURRENCY
-    context = hydrate_context(tx, cat, bm, history, target=target, currency=currency)
+    context = hydrate_context(tx, cat, bm, history, target=target, currency=currency, zone=zone)
+    voice = voice_of(ns)
 
     # Categorised events bind the nudge to the category for dedup purposes.
     cid = tx.category_id if evt_type.endswith("_cat") else None
-    matched = run_dsl_rules(rules, context)
+    # Most urgent first; rules of equal priority keep their order.
+    matched = sorted(run_dsl_rules(rules, context), key=lambda m: -m[0].get("priority", 50))
 
-    for rule, match_count in matched:
+    for i, (rule, match_count) in enumerate(matched):
         slug = rule["slug"]
 
         # Restore the correct match_count snapshot before rendering the template.
         context["hist"].match_count = match_count
         try:
-            message = random.choice(rule["action"]["tmpls"]).format(**context)
+            message = random.choice(pick_template(rule["action"]["tmpls"], voice)).format(**context)
             raw_title = rule.get("title", "")
             title = raw_title.format(**context) if raw_title else slug.replace("_", " ").title()
         except (KeyError, AttributeError, IndexError, TypeError):
@@ -640,16 +621,16 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         create_nudge(
             db,
             user,
-            "nudge",
+            NUDGE,
             title,
             message,
             context=nudge_context,
             category_id=cid,
+            plan_id=tx.plan_id,
             rule_id=rule["id"],
-            transaction_id=tx.id,
         )
         try:
-            set_gid_rate_limit(user.id, rule["gid"])
+            set_gid_rate_limit(user.id, rule["gid"], zone=zone)
             record_rule_hit(rule["id"], user_id=user.id)
         except Exception:
             logger.warning(
@@ -658,6 +639,18 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
                 user.id,
                 exc_info=True,
             )
+        # One nudge per transaction (Q98): the other matches count as suppressed.
+        _suppress([r["id"] for r, _ in matched[i + 1 :]], user)
+        return
+
+
+def _suppress(rule_ids: list[str], user: User) -> None:
+    from app.services.dsl_engine import record_suppressed_hits
+
+    try:
+        record_suppressed_hits(rule_ids, user_id=user.id)
+    except Exception:
+        logger.warning("Failed to record suppressed rules for user=%s", user.id, exc_info=True)
 
 
 def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:

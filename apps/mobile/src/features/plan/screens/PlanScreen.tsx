@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PushPrompt } from "@/features/nudges";
 import { errorMessage } from "@/lib/api/errors";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
@@ -157,6 +158,7 @@ export function PlanScreen() {
           setPicking(false);
         }}
       />
+      <PushPrompt />
     </View>
   );
 }

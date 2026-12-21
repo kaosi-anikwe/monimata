@@ -23,6 +23,7 @@ import {
   Card,
   Chip,
   ChipGroup,
+  ChoiceMenu,
   Emoji,
   EmptyState,
   FundingBar,
@@ -38,11 +39,15 @@ import {
   SearchField,
   SegmentedPill,
   SelectField,
+  SettingRow,
   Sheet,
   sizes,
   space,
+  SwipeToDismiss,
+  Switch,
   Text,
   TextField,
+  TimeField,
   useTheme,
 } from "@/ui";
 
@@ -82,11 +87,7 @@ export function ComponentGallery({
           />
         </View>
         <View style={styles.wrap}>
-          <IconButton
-            icon={Bell01}
-            accessibilityLabel="Notifications"
-            onPress={() => {}}
-          />
+          <BellDemo />
           <IconButton
             icon={DotsVertical}
             accessibilityLabel="More"
@@ -232,7 +233,101 @@ export function ComponentGallery({
       <Section title="Sheet">
         <SheetDemo />
       </Section>
+
+      <Section title="Settings">
+        <SettingsDemo />
+      </Section>
+
+      <Section title="Swipe to dismiss">
+        <SwipeDemo />
+      </Section>
     </>
+  );
+}
+
+/** Each tap adds an unread (the dot pops in, the bell rings); the fourth clears them. */
+function BellDemo() {
+  const [unread, setUnread] = useState(0);
+  return (
+    <IconButton
+      icon={Bell01}
+      dot={unread > 0}
+      ringKey={unread}
+      accessibilityLabel={unread ? `Nudges, ${unread} unread` : "Nudges"}
+      onPress={() => setUnread((n) => (n >= 3 ? 0 : n + 1))}
+    />
+  );
+}
+
+function SettingsDemo() {
+  const [on, setOn] = useState(true);
+  const [from, setFrom] = useState("22:00");
+  const [voice, setVoice] = useState<"pidgin" | "formal">("pidgin");
+  return (
+    <ListGroup>
+      <SettingRow
+        title="Nudges"
+        description="When your spending, budget or targets need you."
+        control={
+          <Switch
+            value={on}
+            onValueChange={setOn}
+            accessibilityLabel="Nudges"
+          />
+        }
+      />
+      <SettingRow
+        title="Quiet from"
+        control={
+          <TimeField
+            value={from}
+            onChange={setFrom}
+            accessibilityLabel="Quiet hours start"
+          />
+        }
+      />
+      <SettingRow
+        title="Voice"
+        inactive={!on}
+        control={
+          <ChoiceMenu
+            value={voice}
+            options={[
+              { value: "pidgin", label: "Pidgin" },
+              { value: "formal", label: "English" },
+            ]}
+            onChange={setVoice}
+            accessibilityLabel="Voice"
+          />
+        }
+      />
+    </ListGroup>
+  );
+}
+
+const SWIPE_ROWS = ["Food don almost finish", "Money don land", "Rent is due"];
+
+/** Swipe a row fully either way; Reset brings them back. */
+function SwipeDemo() {
+  const [rows, setRows] = useState(SWIPE_ROWS);
+  return (
+    <View style={styles.stack}>
+      {rows.map((row) => (
+        <SwipeToDismiss
+          key={row}
+          onDismiss={() => setRows((all) => all.filter((r) => r !== row))}
+        >
+          <ListRow title={row} subtitle="Swipe me away" />
+        </SwipeToDismiss>
+      ))}
+      <Button
+        size="xs"
+        variant="secondary"
+        label="Reset"
+        onPress={() => setRows(SWIPE_ROWS)}
+        style={styles.selfStart}
+      />
+    </View>
   );
 }
 
@@ -560,6 +655,8 @@ function TargetCard() {
 }
 
 const styles = StyleSheet.create({
+  stack: { gap: space[2] },
+  selfStart: { alignSelf: "flex-start" },
   wrap: {
     flexDirection: "row",
     flexWrap: "wrap",
