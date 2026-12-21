@@ -259,4 +259,7 @@ def assignment_row(db: Session, plan_id: str, category_id: str, month: date) -> 
             assigned=0,
         )
         db.add(row)
+        # The session doesn't flush before queries, so without this a second
+        # lookup in the same request would make a second row.
+        db.flush()
     return row

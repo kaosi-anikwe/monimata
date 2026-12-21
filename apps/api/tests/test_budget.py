@@ -109,6 +109,14 @@ class TestSetAssignment:
         assert resp.status_code == 404
 
 
+def _move(from_id, to_id, amount):
+    return {
+        "kind": "move",
+        "month": "2026-05",
+        "moves": [{"from_category_id": from_id, "to_category_id": to_id, "amount": amount}],
+    }
+
+
 class TestMoveMoney:
     def test_move_money(self, client: TestClient, db: Session):
         make_user(db)
@@ -118,30 +126,21 @@ class TestMoveMoney:
         make_budget_month(db, TEST_PLAN_ID, cat1, "2026-05", assigned=50000)
 
         resp = client.post(
-            f"{PLAN_URL}/budget/move",
-            json={
-                "from_category_id": cat1,
-                "to_category_id": cat2,
-                "amount": 20000,
-                "month": "2026-05",
-            },
+            f"{PLAN_URL}/budget/changes",
+            json=_move(cat1, cat2, 20000),
         )
-        assert resp.status_code == 200
+        assert resp.status_code == 201
         data = resp.json()
-        assert data["amount"] == 20000
+        assert data["kind"] == "move"
+        assert data["moves"][0]["amount"] == 20000
 
     def test_same_category_rejected(self, client: TestClient, db: Session):
         make_user(db)
         gid = make_group(db)
         cid = make_category(db, gid)
         resp = client.post(
-            f"{PLAN_URL}/budget/move",
-            json={
-                "from_category_id": cid,
-                "to_category_id": cid,
-                "amount": 1000,
-                "month": "2026-05",
-            },
+            f"{PLAN_URL}/budget/changes",
+            json=_move(cid, cid, 1000),
         )
         assert resp.status_code == 422
 
@@ -152,13 +151,8 @@ class TestMoveMoney:
         cat2 = make_category(db, gid, name="Transport")
         # cat1 has 0 available
         resp = client.post(
-            f"{PLAN_URL}/budget/move",
-            json={
-                "from_category_id": cat1,
-                "to_category_id": cat2,
-                "amount": 50000,
-                "month": "2026-05",
-            },
+            f"{PLAN_URL}/budget/changes",
+            json=_move(cat1, cat2, 50000),
         )
         assert resp.status_code == 422
 
@@ -167,13 +161,8 @@ class TestMoveMoney:
         gid = make_group(db)
         cid = make_category(db, gid)
         resp = client.post(
-            f"{PLAN_URL}/budget/move",
-            json={
-                "from_category_id": cid,
-                "to_category_id": str(uuid.uuid4()),
-                "amount": 1000,
-                "month": "2026-05",
-            },
+            f"{PLAN_URL}/budget/changes",
+            json=_move(cid, str(uuid.uuid4()), 1000),
         )
         assert resp.status_code == 404
 
@@ -183,13 +172,8 @@ class TestMoveMoney:
         cat1 = make_category(db, gid, name="A")
         cat2 = make_category(db, gid, name="B")
         resp = client.post(
-            f"{PLAN_URL}/budget/move",
-            json={
-                "from_category_id": cat1,
-                "to_category_id": cat2,
-                "amount": 0,
-                "month": "2026-05",
-            },
+            f"{PLAN_URL}/budget/changes",
+            json=_move(cat1, cat2, 0),
         )
         assert resp.status_code == 422
 

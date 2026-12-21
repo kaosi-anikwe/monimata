@@ -8,7 +8,8 @@ import { Menu } from "./Menu";
 
 export type ChoiceMenuProps<T extends string> = {
   value: T;
-  options: readonly { value: T; label: string }[];
+  /** `short` is shown on the control once chosen, when `label` is too long for it. */
+  options: readonly { value: T; label: string; short?: string }[];
   onChange: (value: T) => void;
   /** Names the setting for screen readers ("Daily limit"); the choice is added. */
   accessibilityLabel: string;
@@ -46,7 +47,7 @@ export function ChoiceMenu<T extends string>({
       trigger={
         <View style={styles.trigger}>
           <Text variant="bodyMedium" tone="secondary" numberOfLines={1}>
-            {chosen?.label}
+            {chosen?.short ?? chosen?.label}
           </Text>
           <Icon icon={ChevronSelectorVertical} size="sm" tone="secondary" />
         </View>

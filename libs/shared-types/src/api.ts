@@ -346,18 +346,49 @@ export interface paths {
   "/plans/{plan_id}/budget/{category_id}": {
     /**
      * Set Assignment
-     * @description Set (replace) the assigned amount for a category in a month.
+     * @description Set a category's Assigned for a month. The difference moves from or to
+     * Ready to Assign, as one change.
      */
     patch: operations["set_assignment_plans__plan_id__budget__category_id__patch"];
   };
-  "/plans/{plan_id}/budget/move": {
+  "/plans/{plan_id}/budget/changes": {
     /**
-     * Move Money
-     * @description Move money from one category to another within the same month:
-     * decrements Assigned on the source and increments it on the destination.
-     * The source must have at least ``amount`` Available.
+     * Make Change
+     * @description Assign, move or cover, as one change (Q101-Q103).
+     *
+     * - **assign**: every move has Ready to Assign on one side. Assigning may
+     *   take Ready to Assign below zero (Q102).
+     * - **move**: every move is between two categories.
+     * - **cover**: every move goes to the same category, from Ready to Assign
+     *   or other categories.
+     *
+     * Money taken from a category can't be more than its Available.
      */
-    post: operations["move_money_plans__plan_id__budget_move_post"];
+    post: operations["make_change_plans__plan_id__budget_changes_post"];
+  };
+  "/plans/{plan_id}/budget/moves": {
+    /**
+     * List Moves
+     * @description Recent moves, newest first (Q104). Undone changes are left out.
+     *
+     * ``assigned`` is money to or from Ready to Assign; ``moved`` is money
+     * between categories.
+     */
+    get: operations["list_moves_plans__plan_id__budget_moves_get"];
+  };
+  "/plans/{plan_id}/budget/changes/{change_id}/undo": {
+    /**
+     * Undo Change
+     * @description Take a change back (Q105). Its moves leave Recent moves.
+     */
+    post: operations["undo_change_plans__plan_id__budget_changes__change_id__undo_post"];
+  };
+  "/plans/{plan_id}/budget/changes/{change_id}/redo": {
+    /**
+     * Redo Change
+     * @description Make an undone change again (Q105).
+     */
+    post: operations["redo_change_plans__plan_id__budget_changes__change_id__redo_post"];
   };
   "/plans/{plan_id}/budget/tbb": {
     /**
@@ -715,6 +746,47 @@ export interface components {
       /** Assigned */
       assigned: number;
     };
+    /**
+     * AssignResponse
+     * @description The category after setting its Assigned, and the change that did it
+     * (null when the amount was already that).
+     */
+    AssignResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji: string | null;
+      /** Sort Order */
+      sort_order: number;
+      /** Is Hidden */
+      is_hidden: boolean;
+      /** Carried Over */
+      carried_over: number;
+      /** Assigned */
+      assigned: number;
+      /** Activity */
+      activity: number;
+      /** Available */
+      available: number;
+      /** Required This Month */
+      required_this_month: number | null;
+      progress: components["schemas"]["CategoryProgress"];
+      /** Target Amount */
+      target_amount: number | null;
+      /** Target Frequency */
+      target_frequency: string | null;
+      /** Target Behavior */
+      target_behavior: string | null;
+      /** Target Date */
+      target_date: string | null;
+      /** Change Id */
+      change_id?: string | null;
+    };
     /** AuthorSummary */
     AuthorSummary: {
       /** Name */
@@ -728,6 +800,8 @@ export interface components {
     AutoAssignResponse: {
       /** Month */
       month: string;
+      /** Change Id */
+      change_id?: string | null;
       strategy: components["schemas"]["AutoAssignStrategy"];
       /** Assignments Made */
       assignments_made: number;
@@ -847,6 +921,46 @@ export interface components {
       /** Target Date */
       target_date: string | null;
     };
+    /**
+     * BudgetChangeRequest
+     * @description One action: an assignment, a move between categories, or covering an
+     * overspent category from one or more sources (Q101, Q103).
+     */
+    BudgetChangeRequest: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "assign" | "move" | "cover";
+      /** Month */
+      month: string;
+      /** Moves */
+      moves: components["schemas"]["MoveIn"][];
+    };
+    /** BudgetChangeResponse */
+    BudgetChangeResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "assign" | "move" | "cover" | "auto_assign";
+      /** Month */
+      month: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Undone */
+      undone: boolean;
+      /** Moves */
+      moves: components["schemas"]["BudgetMoveResponse"][];
+    };
     /** BudgetGroupResponse */
     BudgetGroupResponse: {
       /**
@@ -864,6 +978,45 @@ export interface components {
       available: number;
       /** Categories */
       categories: components["schemas"]["BudgetCategoryResponse"][];
+    };
+    /**
+     * BudgetMoveResponse
+     * @description One row of Recent moves (Q104). No category is Ready to Assign.
+     */
+    BudgetMoveResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Change Id
+       * Format: uuid
+       */
+      change_id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "assign" | "move" | "cover" | "auto_assign";
+      /** Month */
+      month: string;
+      from_category: components["schemas"]["CategoryRef"] | null;
+      to_category: components["schemas"]["CategoryRef"] | null;
+      /** Amount */
+      amount: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** BudgetMovesPage */
+    BudgetMovesPage: {
+      /** Moves */
+      moves: components["schemas"]["BudgetMoveResponse"][];
+      /** Next Cursor */
+      next_cursor: string | null;
     };
     /** BudgetPerformanceResponse */
     BudgetPerformanceResponse: {
@@ -994,6 +1147,18 @@ export interface components {
       needed: number;
       /** Overspent */
       overspent: number;
+    };
+    /** CategoryRef */
+    CategoryRef: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji?: string | null;
     };
     /** CategoryResponse */
     CategoryResponse: {
@@ -1397,22 +1562,17 @@ export interface components {
       top_categories: components["schemas"]["TopCategorySpend"][];
       comparison: components["schemas"]["MonthComparison"];
     };
-    /** MoveMoneyRequest */
-    MoveMoneyRequest: {
-      /**
-       * From Category Id
-       * Format: uuid
-       */
-      from_category_id: string;
-      /**
-       * To Category Id
-       * Format: uuid
-       */
-      to_category_id: string;
+    /**
+     * MoveIn
+     * @description Money from one place to another. No category is Ready to Assign.
+     */
+    MoveIn: {
+      /** From Category Id */
+      from_category_id?: string | null;
+      /** To Category Id */
+      to_category_id?: string | null;
       /** Amount */
       amount: number;
-      /** Month */
-      month: string;
     };
     /**
      * NudgeKind
@@ -3508,7 +3668,8 @@ export interface operations {
   };
   /**
    * Set Assignment
-   * @description Set (replace) the assigned amount for a category in a month.
+   * @description Set a category's Assigned for a month. The difference moves from or to
+   * Ready to Assign, as one change.
    */
   set_assignment_plans__plan_id__budget__category_id__patch: {
     parameters: {
@@ -3531,7 +3692,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["BudgetCategoryResponse"];
+          "application/json": components["schemas"]["AssignResponse"];
         };
       };
       /** @description Validation Error */
@@ -3543,12 +3704,18 @@ export interface operations {
     };
   };
   /**
-   * Move Money
-   * @description Move money from one category to another within the same month:
-   * decrements Assigned on the source and increments it on the destination.
-   * The source must have at least ``amount`` Available.
+   * Make Change
+   * @description Assign, move or cover, as one change (Q101-Q103).
+   *
+   * - **assign**: every move has Ready to Assign on one side. Assigning may
+   *   take Ready to Assign below zero (Q102).
+   * - **move**: every move is between two categories.
+   * - **cover**: every move goes to the same category, from Ready to Assign
+   *   or other categories.
+   *
+   * Money taken from a category can't be more than its Available.
    */
-  move_money_plans__plan_id__budget_move_post: {
+  make_change_plans__plan_id__budget_changes_post: {
     parameters: {
       path: {
         /** @description The plan the request works in */
@@ -3557,16 +3724,104 @@ export interface operations {
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["MoveMoneyRequest"];
+        "application/json": components["schemas"]["BudgetChangeRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["BudgetChangeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * List Moves
+   * @description Recent moves, newest first (Q104). Undone changes are left out.
+   *
+   * ``assigned`` is money to or from Ready to Assign; ``moved`` is money
+   * between categories.
+   */
+  list_moves_plans__plan_id__budget_moves_get: {
+    parameters: {
+      query?: {
+        kind?: "all" | "assigned" | "moved";
+        /** @description Only moves to or from it */
+        category_id?: string | null;
+        cursor?: string | null;
+        limit?: number;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
       };
     };
     responses: {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
+          "application/json": components["schemas"]["BudgetMovesPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Undo Change
+   * @description Take a change back (Q105). Its moves leave Recent moves.
+   */
+  undo_change_plans__plan_id__budget_changes__change_id__undo_post: {
+    parameters: {
+      path: {
+        change_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BudgetChangeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Redo Change
+   * @description Make an undone change again (Q105).
+   */
+  redo_change_plans__plan_id__budget_changes__change_id__redo_post: {
+    parameters: {
+      path: {
+        change_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["BudgetChangeResponse"];
         };
       };
       /** @description Validation Error */

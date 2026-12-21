@@ -16,11 +16,12 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
+from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
 class AutoAssignStrategy(StrEnum):
@@ -87,11 +88,19 @@ class AssignRequest(BaseModel):
         return v
 
 
-class MoveMoneyRequest(BaseModel):
-    from_category_id: UUID
-    to_category_id: UUID
-    amount: int  # minor units
-    month: str  # "YYYY-MM"
+class AssignResponse(BudgetCategoryResponse):
+    """The category after setting its Assigned, and the change that did it
+    (null when the amount was already that)."""
+
+    change_id: UUID | None = None
+
+
+class MoveIn(BaseModel):
+    """Money from one place to another. No category is Ready to Assign."""
+
+    from_category_id: UUID | None = None
+    to_category_id: UUID | None = None
+    amount: int  # milliunits
 
     @field_validator("amount")
     @classmethod
@@ -99,6 +108,49 @@ class MoveMoneyRequest(BaseModel):
         if v <= 0:
             raise ValueError("amount must be positive")
         return v
+
+
+class BudgetChangeRequest(BaseModel):
+    """One action: an assignment, a move between categories, or covering an
+    overspent category from one or more sources (Q101, Q103)."""
+
+    kind: Literal["assign", "move", "cover"]
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    moves: list[MoveIn] = Field(min_length=1, max_length=20)
+
+
+class CategoryRef(BaseModel):
+    id: UUID
+    name: str
+    emoji: str | None = None
+
+
+class BudgetMoveResponse(BaseModel):
+    """One row of Recent moves (Q104). No category is Ready to Assign."""
+
+    id: UUID
+    change_id: UUID
+    kind: Literal["assign", "move", "cover", "auto_assign"]
+    month: str  # YYYY-MM
+    from_category: CategoryRef | None
+    to_category: CategoryRef | None
+    amount: int  # milliunits
+    created_at: datetime
+
+
+class BudgetChangeResponse(BaseModel):
+    id: UUID
+    kind: Literal["assign", "move", "cover", "auto_assign"]
+    month: str  # YYYY-MM
+    created_at: datetime
+    undone: bool
+    moves: list[BudgetMoveResponse]
+
+
+class BudgetMovesPage(BaseModel):
+    moves: list[BudgetMoveResponse]
+    # Pass back as ``cursor`` for the next, older page; null on the last.
+    next_cursor: str | None
 
 
 class TBBResponse(BaseModel):
@@ -116,6 +168,8 @@ class UnderfundedCategoryResponse(BaseModel):
 
 class AutoAssignResponse(BaseModel):
     month: str
+    # The change it made, for undo; null when nothing changed.
+    change_id: UUID | None = None
     strategy: AutoAssignStrategy
     assignments_made: int
     total_assigned: (

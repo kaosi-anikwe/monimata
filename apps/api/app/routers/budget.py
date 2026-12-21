@@ -15,42 +15,55 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Budget router: the month view, assign, move money, Ready to Assign,
-underfunded categories and auto-assign.
+Budget router: the month view, assign, move money, cover overspending,
+Recent moves with undo and redo, Ready to Assign, underfunded categories and
+auto-assign.
 
-Every figure comes from ``app.services.budget_engine.Ledger``; this module
-only stores Assigned.
+Every figure comes from ``app.services.budget_engine.Ledger``. Assigned is
+the only figure stored, and every change to it goes through
+``app.services.budget_changes`` so it lands in the history (Q100).
 """
 
 from __future__ import annotations
 
+import base64
 import logging
 import math
 import uuid
+from collections import defaultdict
 from dataclasses import asdict
 from datetime import date, datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import or_, tuple_
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.core.money import round_up
+from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
 from app.models.target import CategoryTarget
 from app.schemas.budget import (
     AssignRequest,
+    AssignResponse,
     AutoAssignResponse,
     AutoAssignStrategy,
     BudgetCategoryResponse,
+    BudgetChangeRequest,
+    BudgetChangeResponse,
     BudgetGroupResponse,
+    BudgetMoveResponse,
+    BudgetMovesPage,
     BudgetResponse,
     CategoryProgress,
-    MoveMoneyRequest,
+    CategoryRef,
     TBBResponse,
     UnderfundedCategoryResponse,
 )
+from app.services.budget_changes import Move, record, redo, undo
 from app.services.budget_engine import (
     CategoryMonth,
     Ledger,
@@ -179,80 +192,232 @@ def get_budget(
 # ── PATCH /budget/{category_id}?month= ───────────────────────────────────────
 
 
-@router.patch("/{category_id}", response_model=BudgetCategoryResponse)
+@router.patch("/{category_id}", response_model=AssignResponse)
 def set_assignment(
     category_id: uuid.UUID,
     body: AssignRequest,
     month: str = Depends(_month_param),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> BudgetCategoryResponse:
-    """Set (replace) the assigned amount for a category in a month."""
+) -> AssignResponse:
+    """Set a category's Assigned for a month. The difference moves from or to
+    Ready to Assign, as one change."""
     plan_id = plan.id
     m = parse_month(month)
     cat = _get_category_or_404(db, str(category_id), plan_id)
 
-    assignment_row(db, plan_id, str(category_id), m).assigned = body.assigned
+    delta = body.assigned - assignment_row(db, plan_id, str(category_id), m).assigned
+    change = record(db, plan_id, plan.user_id, "assign", m, [Move(None, str(category_id), delta)])
     db.commit()
 
     ledger = Ledger.load(db, plan_id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
-    return _category_response(
+    response = _category_response(
         cat, ledger.category(str(category_id), m), target, clock.today(), plan.currency
+    )
+    return AssignResponse(
+        **response.model_dump(), change_id=uuid.UUID(change.id) if change else None
     )
 
 
-# ── POST /budget/move ─────────────────────────────────────────────────────────
+# ── Changes: assign, move, cover; Recent moves; undo and redo ────────────────
 
 
-@router.post("/move", response_model=dict)
-def move_money(
-    body: MoveMoneyRequest,
+def _names(db: Session, plan_id: str) -> dict[str, CategoryRef]:
+    """Every category of the plan, hidden ones included, for history rows."""
+    cats = db.query(Category).filter(Category.plan_id == plan_id).all()
+    return {str(c.id): CategoryRef(id=uuid.UUID(c.id), name=c.name, emoji=c.emoji) for c in cats}
+
+
+def _move_response(
+    move: BudgetMove, change: BudgetChange, names: dict[str, CategoryRef]
+) -> BudgetMoveResponse:
+    return BudgetMoveResponse(
+        id=uuid.UUID(move.id),
+        change_id=uuid.UUID(change.id),
+        kind=change.kind,  # type: ignore[arg-type]
+        month=change.month.strftime("%Y-%m"),
+        from_category=names.get(move.from_category_id) if move.from_category_id else None,
+        to_category=names.get(move.to_category_id) if move.to_category_id else None,
+        amount=move.amount,
+        created_at=change.created_at,
+    )
+
+
+def _change_response(change: BudgetChange, names: dict[str, CategoryRef]) -> BudgetChangeResponse:
+    return BudgetChangeResponse(
+        id=uuid.UUID(change.id),
+        kind=change.kind,  # type: ignore[arg-type]
+        month=change.month.strftime("%Y-%m"),
+        created_at=change.created_at,
+        undone=change.undone_at is not None,
+        moves=[_move_response(m, change, names) for m in change.moves],
+    )
+
+
+def _refuse(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+@router.post("/changes", response_model=BudgetChangeResponse, status_code=status.HTTP_201_CREATED)
+def make_change(
+    body: BudgetChangeRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> dict:
+) -> BudgetChangeResponse:
+    """Assign, move or cover, as one change (Q101-Q103).
+
+    - **assign**: every move has Ready to Assign on one side. Assigning may
+      take Ready to Assign below zero (Q102).
+    - **move**: every move is between two categories.
+    - **cover**: every move goes to the same category, from Ready to Assign
+      or other categories.
+
+    Money taken from a category can't be more than its Available.
     """
-    Move money from one category to another within the same month:
-    decrements Assigned on the source and increments it on the destination.
-    The source must have at least ``amount`` Available.
-    """
-    plan_id = plan.id
-
-    if str(body.from_category_id) == str(body.to_category_id):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Source and destination cannot be the same",
+    m = parse_month(body.month)
+    names = _names(db, plan.id)
+    moves = [
+        Move(
+            str(mv.from_category_id) if mv.from_category_id else None,
+            str(mv.to_category_id) if mv.to_category_id else None,
+            mv.amount,
         )
-    try:
-        m = parse_month(body.month)
-    except (ValueError, IndexError):
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="month must be YYYY-MM"
-        )
+        for mv in body.moves
+    ]
 
-    for cat_id in (body.from_category_id, body.to_category_id):
-        _get_category_or_404(db, str(cat_id), plan_id)
+    for mv in moves:
+        for cid in (mv.from_category_id, mv.to_category_id):
+            if cid is not None and cid not in names:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND, detail=f"Category {cid} not found"
+                )
+        if mv.from_category_id == mv.to_category_id:
+            raise _refuse("A move needs two different places")
+        between = mv.from_category_id is not None and mv.to_category_id is not None
+        if body.kind == "assign" and between:
+            raise _refuse("An assignment is from or to Ready to Assign")
+        if body.kind == "move" and not between:
+            raise _refuse("A move is between two categories")
+    if body.kind == "cover" and (
+        len({mv.to_category_id for mv in moves}) != 1 or moves[0].to_category_id is None
+    ):
+        raise _refuse("Covering moves money to one category")
 
-    from_available = Ledger.load(db, plan_id).category(str(body.from_category_id), m).available
-    if from_available < body.amount:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=(
-                f"Insufficient available funds: {from_available} minor units available, "
-                f"{body.amount} minor units requested"
-            ),
-        )
+    taken: dict[str, int] = defaultdict(int)
+    for mv in moves:
+        if mv.from_category_id is not None:
+            taken[mv.from_category_id] += mv.amount
+    if taken:
+        ledger = Ledger.load(db, plan.id)
+        for cid, amount in taken.items():
+            available = ledger.category(cid, m).available
+            if amount > available:
+                raise _refuse(f"{names[cid].name} has {available} available, not {amount}")
 
-    assignment_row(db, plan_id, str(body.from_category_id), m).assigned -= body.amount
-    assignment_row(db, plan_id, str(body.to_category_id), m).assigned += body.amount
+    change = record(db, plan.id, plan.user_id, body.kind, m, moves)
+    assert change is not None  # every move is positive
     db.commit()
+    db.refresh(change)
+    return _change_response(change, names)
 
-    return {
-        "from_category_id": str(body.from_category_id),
-        "to_category_id": str(body.to_category_id),
-        "amount": body.amount,
-        "month": body.month,
-    }
+
+def _cursor(created_at: datetime, move_id: str) -> str:
+    return base64.urlsafe_b64encode(f"{created_at.isoformat()}|{move_id}".encode()).decode()
+
+
+@router.get("/moves", response_model=BudgetMovesPage)
+def list_moves(
+    kind: Literal["all", "assigned", "moved"] = Query("all"),
+    category_id: uuid.UUID | None = Query(None, description="Only moves to or from it"),
+    cursor: str | None = Query(None),
+    limit: int = Query(50, ge=1, le=100),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> BudgetMovesPage:
+    """Recent moves, newest first (Q104). Undone changes are left out.
+
+    ``assigned`` is money to or from Ready to Assign; ``moved`` is money
+    between categories.
+    """
+    q = (
+        db.query(BudgetMove, BudgetChange)
+        .join(BudgetChange, BudgetMove.change_id == BudgetChange.id)
+        .filter(BudgetChange.plan_id == plan.id, BudgetChange.undone_at.is_(None))
+    )
+    if kind == "assigned":
+        q = q.filter(
+            or_(BudgetMove.from_category_id.is_(None), BudgetMove.to_category_id.is_(None))
+        )
+    elif kind == "moved":
+        q = q.filter(BudgetMove.from_category_id.isnot(None), BudgetMove.to_category_id.isnot(None))
+    if category_id is not None:
+        q = q.filter(
+            or_(
+                BudgetMove.from_category_id == str(category_id),
+                BudgetMove.to_category_id == str(category_id),
+            )
+        )
+    if cursor:
+        try:
+            at, move_id = base64.urlsafe_b64decode(cursor.encode()).decode().split("|")
+            after = (datetime.fromisoformat(at), move_id)
+        except (ValueError, UnicodeDecodeError):
+            raise _refuse("Bad cursor")
+        q = q.filter(tuple_(BudgetChange.created_at, BudgetMove.id) < after)
+
+    rows = q.order_by(BudgetChange.created_at.desc(), BudgetMove.id.desc()).limit(limit + 1).all()
+    names = _names(db, plan.id)
+    page = rows[:limit]
+    return BudgetMovesPage(
+        moves=[_move_response(move, change, names) for move, change in page],
+        next_cursor=_cursor(page[-1][1].created_at, page[-1][0].id) if len(rows) > limit else None,
+    )
+
+
+def _own_change(db: Session, change_id: uuid.UUID, plan: CurrentPlan) -> BudgetChange:
+    change = (
+        db.query(BudgetChange)
+        .filter(BudgetChange.id == str(change_id), BudgetChange.plan_id == plan.id)
+        .first()
+    )
+    if change is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Change not found")
+    if change.created_by != plan.user_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only who made a change can undo it"
+        )
+    return change
+
+
+@router.post("/changes/{change_id}/undo", response_model=BudgetChangeResponse)
+def undo_change(
+    change_id: uuid.UUID,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> BudgetChangeResponse:
+    """Take a change back (Q105). Its moves leave Recent moves."""
+    change = _own_change(db, change_id, plan)
+    if change.undone_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already undone")
+    undo(db, change)
+    db.commit()
+    return _change_response(change, _names(db, plan.id))
+
+
+@router.post("/changes/{change_id}/redo", response_model=BudgetChangeResponse)
+def redo_change(
+    change_id: uuid.UUID,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> BudgetChangeResponse:
+    """Make an undone change again (Q105)."""
+    change = _own_change(db, change_id, plan)
+    if change.undone_at is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Not undone")
+    redo(db, change)
+    db.commit()
+    return _change_response(change, _names(db, plan.id))
 
 
 # ── GET /budget/tbb?month= ────────────────────────────────────────────────────
@@ -356,6 +521,7 @@ def auto_assign(
     m = parse_month(month)
     ledger = Ledger.load(db, plan_id)
 
+    moves: list[Move] = []
     assignments_made = 0
     total_assigned = 0  # minor units — net delta
     still_underfunded: list[uuid.UUID] = []
@@ -400,7 +566,7 @@ def auto_assign(
                 still_underfunded.append(uuid.UUID(cat.id))
                 continue
             to_assign = min(shortfall, rta)
-            assignment_row(db, plan_id, str(cat.id), m).assigned += to_assign
+            moves.append(Move(None, str(cat.id), to_assign))
             rta -= to_assign
             total_assigned += to_assign
             assignments_made += 1
@@ -438,14 +604,16 @@ def auto_assign(
             old_assigned = ledger.category(cid, m).assigned
             if proposed == old_assigned:
                 continue
-            assignment_row(db, plan_id, cid, m).assigned = proposed
+            moves.append(Move(None, cid, proposed - old_assigned))
             total_assigned += proposed - old_assigned
             assignments_made += 1
 
+    change = record(db, plan_id, plan.user_id, "auto_assign", m, moves)
     db.commit()
 
     return AutoAssignResponse(
         month=month,
+        change_id=uuid.UUID(change.id) if change else None,
         strategy=strategy,
         assignments_made=assignments_made,
         total_assigned=total_assigned,

@@ -1,0 +1,289 @@
+/**
+ * Moving money on the Plan (7g): assigning and moving from the Assign
+ * sheet, covering overspending, and undoing and redoing from the snackbar
+ * and the ⋯ menu.
+ */
+import type { BudgetChange, BudgetChangePayload } from "@monimata/shared-types";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { http, HttpResponse } from "msw";
+
+import { meQuery } from "@/lib/auth/gateway";
+import { useSession } from "@/lib/auth/session";
+import { saveAccessToken } from "@/lib/auth/tokens";
+import { queryClient } from "@/lib/query/queryClient";
+import { userStorage } from "@/lib/storage/storage";
+import { ada, fakeJwt } from "@/test/authHub";
+import { budget } from "@/test/budget";
+import {
+  api,
+  AUTH_URL,
+  PLAN_ID,
+  server,
+  settleQueries,
+  startMswServer,
+} from "@/test/server";
+import { ThemeProvider } from "@/ui";
+
+import { currentMonth } from "../month";
+import { PlanScreen } from "../screens/PlanScreen";
+import { usePlanView } from "../store";
+import { useUndoStack } from "../undo";
+
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
+startMswServer();
+
+const MONTH = currentMonth();
+let sent: BudgetChangePayload[] = [];
+let steps: string[] = [];
+
+/** The API's answer: the change as saved. */
+function saved(body: BudgetChangePayload, undone = false): BudgetChange {
+  const names: Record<string, string> = {
+    rent: "Rent",
+    internet: "Internet & Data",
+    insurance: "Insurance",
+    "eating-out": "Eating out",
+  };
+  const ref = (id: string | null | undefined) =>
+    id ? { id, name: names[id] ?? id, emoji: "🏠" } : null;
+  return {
+    id: "change-1",
+    kind: body.kind,
+    month: body.month,
+    created_at: new Date().toISOString(),
+    undone,
+    moves: body.moves.map((m, i) => ({
+      id: `move-${i}`,
+      change_id: "change-1",
+      kind: body.kind,
+      month: body.month,
+      from_category: ref(m.from_category_id),
+      to_category: ref(m.to_category_id),
+      amount: m.amount,
+      created_at: new Date().toISOString(),
+    })),
+  };
+}
+
+beforeEach(async () => {
+  userStorage(ada.id).clearAll();
+  queryClient.clear();
+  sent = [];
+  steps = [];
+  useUndoStack.setState({ done: [], undone: [], notice: null });
+  usePlanView.setState({ month: MONTH, collapsed: {}, categoryView: {} });
+  useSession.setState({
+    status: "signedIn",
+    userId: ada.id,
+    planId: PLAN_ID,
+    accessUntil: Date.now() + 86_400_000,
+  });
+  queryClient.setQueryData(meQuery.queryKey, ada);
+  await saveAccessToken(
+    fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
+  );
+  let last: BudgetChangePayload | null = null;
+  server.use(
+    http.get(`${AUTH_URL}/auth/me`, () => HttpResponse.json(ada)),
+    api.get("/plans/{plan_id}", ({ response }) =>
+      response(200).json({
+        id: PLAN_ID,
+        name: "My plan",
+        currency: "NGN",
+        role: "owner",
+        member_count: 1,
+        created_at: `${MONTH}-01T09:00:00Z`,
+        members: [],
+      }),
+    ),
+    api.get("/nudges/unread", ({ response }) =>
+      response(200).json({ nudges: 0, updates: 0 }),
+    ),
+    api.get("/plans/{plan_id}/budget", ({ response }) =>
+      response(200).json(budget(MONTH)),
+    ),
+    api.post(
+      "/plans/{plan_id}/budget/changes",
+      async ({ request, response }) => {
+        last = (await request.json()) as BudgetChangePayload;
+        sent.push(last);
+        return response(201).json(saved(last));
+      },
+    ),
+    api.post(
+      "/plans/{plan_id}/budget/changes/{change_id}/undo",
+      ({ params, response }) => {
+        steps.push(`undo ${params.change_id}`);
+        return response(200).json(saved(last!, true));
+      },
+    ),
+    api.post(
+      "/plans/{plan_id}/budget/changes/{change_id}/redo",
+      ({ params, response }) => {
+        steps.push(`redo ${params.change_id}`);
+        return response(200).json(saved(last!));
+      },
+    ),
+  );
+});
+
+afterEach(() => settleQueries(queryClient));
+
+async function show() {
+  await render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <PlanScreen />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("₦12,000");
+}
+
+test("+ Assign gives a category what it needs, and the snackbar undoes it", async () => {
+  await show();
+  await fireEvent.press(screen.getByTestId("plan-assign"));
+  // Categories that still need money come first.
+  await fireEvent.press(await screen.findByTestId("assign-to-internet"));
+  await fireEvent.press(screen.getByText("Needed ₦6,500.00"));
+  await fireEvent.press(screen.getByTestId("assign-save"));
+
+  await waitFor(() =>
+    expect(sent).toEqual([
+      {
+        kind: "assign",
+        month: MONTH,
+        moves: [
+          {
+            from_category_id: null,
+            to_category_id: "internet",
+            amount: 6_500_000,
+          },
+        ],
+      },
+    ]),
+  );
+  expect(
+    await screen.findByText("Assigned ₦6,500.00 to Internet & Data"),
+  ).toBeTruthy();
+
+  await fireEvent.press(screen.getByTestId("plan-snackbar-action"));
+  await waitFor(() => expect(steps).toEqual(["undo change-1"]));
+  expect(
+    await screen.findByText("Undone: Assigned ₦6,500.00 to Internet & Data"),
+  ).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Redo" }));
+  await waitFor(() =>
+    expect(steps).toEqual(["undo change-1", "redo change-1"]),
+  );
+});
+
+test("taking from a category makes it a move, up to its Available", async () => {
+  await show();
+  await fireEvent.press(screen.getByTestId("plan-assign"));
+  await fireEvent.press(await screen.findByTestId("assign-to-insurance"));
+  await fireEvent.press(
+    screen.getByRole("menuitem", { name: "Internet & Data · ₦12,000.00" }),
+  );
+  expect(screen.getByText("Move money")).toBeTruthy();
+
+  await fireEvent.changeText(screen.getByTestId("assign-amount"), "13000");
+  expect(screen.getByText("Internet & Data has ₦12,000.00")).toBeTruthy();
+  expect(screen.getByTestId("assign-save")).toBeDisabled();
+
+  await fireEvent.changeText(screen.getByTestId("assign-amount"), "2,000");
+  await fireEvent.press(screen.getByTestId("assign-save"));
+  await waitFor(() =>
+    expect(sent[0]).toEqual({
+      kind: "move",
+      month: MONTH,
+      moves: [
+        {
+          from_category_id: "internet",
+          to_category_id: "insurance",
+          amount: 2_000_000,
+        },
+      ],
+    }),
+  );
+  expect(
+    await screen.findByText(
+      "Moved ₦2,000.00 from Internet & Data to Insurance",
+    ),
+  ).toBeTruthy();
+});
+
+test("the overspent banner covers from Ready to Assign in one tap", async () => {
+  await show();
+  await fireEvent.press(screen.getByText("Cover 1 overspent category"));
+  await fireEvent.press(
+    await screen.findByTestId("cover-from-ready-to-assign"),
+  );
+  await fireEvent.press(screen.getByText("Cover ₦4,000.00"));
+  await waitFor(() =>
+    expect(sent[0]).toEqual({
+      kind: "cover",
+      month: MONTH,
+      moves: [
+        {
+          from_category_id: null,
+          to_category_id: "eating-out",
+          amount: 4_000_000,
+        },
+      ],
+    }),
+  );
+});
+
+test("a source that isn't enough leaves room to select another", async () => {
+  server.use(
+    api.get("/plans/{plan_id}/budget", ({ response }) =>
+      response(200).json(budget(MONTH, 1_000_000)),
+    ),
+  );
+  await render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <PlanScreen />
+      </ThemeProvider>
+    </QueryClientProvider>,
+  );
+  await fireEvent.press(await screen.findByText("Cover 1 overspent category"));
+  await fireEvent.press(
+    await screen.findByTestId("cover-from-ready-to-assign"),
+  );
+  await fireEvent.press(screen.getByText("Cover ₦1,000.00"));
+
+  expect(await screen.findByText("of ₦4,000.00")).toBeTruthy();
+  expect(sent).toEqual([]);
+  await fireEvent.press(screen.getByTestId("cover-another"));
+  await fireEvent.press(screen.getByTestId("cover-from-internet"));
+  await fireEvent.press(screen.getByText("Cover ₦3,000.00"));
+
+  await waitFor(() =>
+    expect(sent[0]?.moves).toEqual([
+      {
+        from_category_id: null,
+        to_category_id: "eating-out",
+        amount: 1_000_000,
+      },
+      {
+        from_category_id: "internet",
+        to_category_id: "eating-out",
+        amount: 3_000_000,
+      },
+    ]),
+  );
+});

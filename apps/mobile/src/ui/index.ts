@@ -66,6 +66,11 @@ export {
 export { SettingRow, type SettingRowProps } from "./patterns/SettingRow";
 export { Sheet, type SheetProps } from "./patterns/Sheet";
 export {
+  Snackbar,
+  SnackbarSlot,
+  type SnackbarProps,
+} from "./patterns/Snackbar";
+export {
   SwipeToDismiss,
   type SwipeToDismissProps,
 } from "./patterns/SwipeToDismiss";

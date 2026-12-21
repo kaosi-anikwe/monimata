@@ -27,7 +27,7 @@ Update this list as each step lands.
    - [x] 7d. Paywall and plan currency (on Android; the Samsung, iOS and real store products are still to check)
    - [x] 7e. App shell and a read-only Plan: native tabs, header, Ready to Assign, month picker, category groups, rings or bars (Q85), hide amounts
    - [x] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications (Q88–Q97)
-   - [ ] 7g. Moving money: Assign, move money, cover overspending, the history of moves
+   - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
    - [ ] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views
    - [ ] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings
 
@@ -37,11 +37,12 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 
 - [x] Bell in the Plan header, with an unread dot (7f)
 - [ ] Nudges inside the screens they're about (Q20): category Nudges on category detail and in Spotlight's Needs attention (7i), transaction Nudges on transaction detail (Transactions)
-- [ ] "+ Assign" in the Plan header (7g)
-- [ ] Overspent banner on the Plan, opening Overspent categories (7g)
+- [x] "+ Assign" in the Plan header (7g)
+- [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [ ] Edit and Filter in the Plan's ⋯ menu (7h), and Open plan (multiple plans); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Categories / Spotlight pill on the Plan (7i)
 - [ ] Tapping a category row opens category detail (7i)
+- [ ] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
 - [ ] The Plan's empty state "Start working with real numbers" with Add account and Watch how it works (Accounts)
 - [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (Transactions, Q77)
 - [ ] Accounts and Reflect tabs show only their title (Accounts, Reflect)

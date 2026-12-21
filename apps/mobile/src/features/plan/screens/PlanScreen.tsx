@@ -1,5 +1,6 @@
 import { WifiOff } from "@untitledui/icons/WifiOff";
-import { useState } from "react";
+import { useRouter } from "expo-router";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -14,11 +15,25 @@ import { PushPrompt } from "@/features/nudges";
 import { errorMessage } from "@/lib/api/errors";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
-import { EmptyState, Icon, Text, layout, space, useTheme } from "@/ui";
+import {
+  EmptyState,
+  Icon,
+  Snackbar,
+  SnackbarSlot,
+  Text,
+  layout,
+  space,
+  useTheme,
+} from "@/ui";
 
 import { useBudget } from "../api/budget";
+import { useUndoRedo } from "../api/changes";
+import { AssignSheet } from "../components/AssignSheet";
 import { CategoryGroupSection } from "../components/CategoryGroupSection";
+import { CoverSheet } from "../components/CoverSheet";
 import { MonthPickerSheet } from "../components/MonthPickerSheet";
+import { OverspentBanner } from "../components/OverspentBanner";
+import { OverspentSheet } from "../components/OverspentSheet";
 import { PlanHeader } from "../components/PlanHeader";
 import { ReadyToAssign } from "../components/ReadyToAssign";
 import { currentMonth, openMonths } from "../month";
@@ -28,6 +43,14 @@ import {
   useCollapsedGroups,
   usePlanView,
 } from "../store";
+import { dismissNotice, useUndoStack } from "../undo";
+
+/** Which sheet of moving money is open. */
+type Open =
+  | { sheet: "assign" }
+  | { sheet: "overspent" }
+  | { sheet: "cover"; categoryId: string }
+  | null;
 
 /**
  * The Plan tab (Figma "Home screen" 42:6292): Ready to Assign for a month,
@@ -45,6 +68,17 @@ export function PlanScreen() {
   const [view, setView] = useCategoryView();
   const [picking, setPicking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [open, setOpenState] = useState<Open>(null);
+  // A sheet's key changes as it opens, so it starts afresh, and stays while
+  // it closes, so it can animate away.
+  const [openings, setOpenings] = useState(0);
+  const setOpen = (next: Open) => {
+    if (next) setOpenings((n) => n + 1);
+    setOpenState(next);
+  };
+  const router = useRouter();
+  const notice = useUndoStack((state) => state.notice);
+  const { undo, redo } = useUndoRedo();
 
   const today = currentMonth();
   const { first, last } = openMonths(plan.data?.created_at);
@@ -54,6 +88,16 @@ export function PlanScreen() {
   const groups = (budget.data?.groups ?? []).filter(
     (group) => !group.is_hidden,
   );
+  const categories = useMemo(
+    () =>
+      groups.flatMap((group) => group.categories.filter((c) => !c.is_hidden)),
+    [groups],
+  );
+  const overspent = categories.filter((c) => c.available < 0);
+  const covering =
+    open?.sheet === "cover"
+      ? (categories.find((c) => c.id === open.categoryId) ?? null)
+      : null;
 
   return (
     <View
@@ -93,13 +137,18 @@ export function PlanScreen() {
             },
           ]}
         />
-        <PlanHeader view={view} onChangeView={setView} />
+        <PlanHeader
+          view={view}
+          onChangeView={setView}
+          onAssign={() => setOpen({ sheet: "assign" })}
+        />
         <View style={styles.hero}>
           <ReadyToAssign
             amount={shown?.tbb ?? null}
             currency={currency}
             month={month}
             onPickMonth={() => setPicking(true)}
+            onOpenMoves={() => router.push("/moves")}
           />
           {!online && (
             <View style={styles.offline} accessible>
@@ -110,6 +159,19 @@ export function PlanScreen() {
             </View>
           )}
         </View>
+
+        {shown && overspent.length > 0 ? (
+          <OverspentBanner
+            count={overspent.length}
+            onPress={() =>
+              setOpen(
+                overspent.length === 1
+                  ? { sheet: "cover", categoryId: overspent[0]!.id }
+                  : { sheet: "overspent" },
+              )
+            }
+          />
+        ) : null}
 
         {budget.data ? (
           groups.length > 0 ? (
@@ -158,6 +220,46 @@ export function PlanScreen() {
           setPicking(false);
         }}
       />
+      <AssignSheet
+        key={`assign-${openings}`}
+        isPresented={open?.sheet === "assign"}
+        onDismiss={() => setOpen(null)}
+        month={month}
+        currency={currency}
+        categories={categories}
+        readyToAssign={shown?.tbb ?? 0}
+      />
+      <OverspentSheet
+        isPresented={open?.sheet === "overspent"}
+        onDismiss={() => setOpen(null)}
+        categories={overspent}
+        currency={currency}
+        onChoose={(categoryId) => setOpen({ sheet: "cover", categoryId })}
+      />
+      <CoverSheet
+        key={`cover-${openings}`}
+        isPresented={open?.sheet === "cover"}
+        onDismiss={() => setOpen(null)}
+        month={month}
+        currency={currency}
+        category={covering}
+        categories={categories}
+        readyToAssign={shown?.tbb ?? 0}
+      />
+      <SnackbarSlot>
+        {notice ? (
+          <Snackbar
+            key={notice.key}
+            message={notice.message}
+            action={{
+              label: notice.action === "undo" ? "Undo" : "Redo",
+              onPress: notice.action === "undo" ? undo : redo,
+            }}
+            onHide={() => dismissNotice(notice.key)}
+            testID="plan-snackbar"
+          />
+        ) : null}
+      </SnackbarSlot>
       <PushPrompt />
     </View>
   );

@@ -17,9 +17,22 @@ const features = {
   message: "src/ui is shared by every feature, so it cannot depend on one.",
 };
 
+// ES2023 array methods that type-check but Hermes in RN 0.88 doesn't have:
+// they crash at runtime ("undefined is not a function").
+const hermesMissing = ["toSorted", "toReversed", "toSpliced", "with"].map(
+  (property) => ({
+    property,
+    message: `Hermes has no Array.prototype.${property}; copy the array and use the mutating method.`,
+  }),
+);
+
 module.exports = defineConfig([
   expoConfig,
   { ignores: ["dist/*"] },
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    rules: { "no-restricted-properties": ["error", ...hermesMissing] },
+  },
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/ui/**"],

@@ -316,15 +316,16 @@ class TestBudgetRoutes:
         make_budget_month(db, TEST_PLAN_ID, food, "2026-01", assigned=10_000)
         _spend(db, account, food, 8_000, JAN)
 
-        move = {"from_category_id": food, "to_category_id": rent, "month": "2026-01"}
-        assert (
-            client.post(f"{PLAN_URL}/budget/move", json={**move, "amount": 3_000}).status_code
-            == 422
-        )
-        assert (
-            client.post(f"{PLAN_URL}/budget/move", json={**move, "amount": 2_000}).status_code
-            == 200
-        )
+        def move(amount: int) -> int:
+            body = {
+                "kind": "move",
+                "month": "2026-01",
+                "moves": [{"from_category_id": food, "to_category_id": rent, "amount": amount}],
+            }
+            return client.post(f"{PLAN_URL}/budget/changes", json=body).status_code
+
+        assert move(3_000) == 422
+        assert move(2_000) == 201
         assert _food_activity(client, food) == -8_000
 
     def test_ready_to_assign_route(self, client: TestClient, db: Session):

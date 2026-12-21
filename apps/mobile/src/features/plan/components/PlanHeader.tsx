@@ -1,24 +1,36 @@
+import { Plus } from "@untitledui/icons/Plus";
+import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
 import { NudgesBell } from "@/features/nudges";
 import { useCurrentUser } from "@/lib/auth/session";
-import { Avatar, Menu, Text, space } from "@/ui";
+import { Avatar, Button, Menu, Text, space, type MenuItem } from "@/ui";
 
+import { useUndoRedo } from "../api/changes";
 import { greeting } from "../greeting";
 import type { CategoryView } from "../store";
 
 type Props = {
   view: CategoryView;
   onChangeView: (view: CategoryView) => void;
+  /** "+ Assign": opens the Assign sheet. */
+  onAssign: () => void;
 };
 
 /**
- * The Plan's header (Figma 42:6303): avatar, greeting and name, the bell
- * (the Nudges page), and the ⋯ menu, which for now switches categories
- * between rings and bars (Q86). Assign, and Edit and Filter in the menu,
- * join it in the steps that build them (Q80).
+ * The Plan's header (Figma 42:6303): avatar, greeting and name, "+ Assign",
+ * the bell (the Nudges page), and the ⋯ menu: undo and redo of this
+ * session's changes (Q105), Recent moves (Q104), and rings or bars (Q86).
+ * Edit and Filter join the menu in 7h (Q80).
  */
-export function PlanHeader({ view, onChangeView }: Props) {
+export function PlanHeader({ view, onChangeView, onAssign }: Props) {
+  const router = useRouter();
+  const { nextUndo, nextRedo, undo, redo, busy } = useUndoRedo();
+  const history: MenuItem[] = [
+    ...(nextUndo ? [{ id: "undo", title: "Undo", disabled: busy }] : []),
+    ...(nextRedo ? [{ id: "redo", title: "Redo", disabled: busy }] : []),
+    { id: "moves", title: "Recent moves" },
+  ];
   const { data: me } = useCurrentUser();
   const name =
     [me?.first_name, me?.last_name].filter(Boolean).join(" ") ||
@@ -40,10 +52,19 @@ export function PlanHeader({ view, onChangeView }: Props) {
         </View>
       </View>
       <View style={styles.actions}>
+        <Button
+          label="Assign"
+          icon={Plus}
+          size="sm"
+          variant="secondary"
+          onPress={onAssign}
+          testID="plan-assign"
+        />
         <NudgesBell />
         <Menu
           accessibilityLabel="Plan options"
           sections={[
+            { items: history },
             {
               items: [
                 view === "rings"
@@ -54,6 +75,9 @@ export function PlanHeader({ view, onChangeView }: Props) {
           ]}
           onSelect={(id) => {
             if (id === "rings" || id === "bars") onChangeView(id);
+            else if (id === "undo") undo();
+            else if (id === "redo") redo();
+            else if (id === "moves") router.push("/moves");
           }}
           testID="plan-menu"
         />
