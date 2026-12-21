@@ -117,7 +117,7 @@ export function SegmentedPill<T extends string>({
               }}
               style={styles.segment}
             >
-              <Text variant="caption" tone="secondary" numberOfLines={1}>
+              <Text variant="labelLarge" tone="secondary" numberOfLines={1}>
                 {option.label}
               </Text>
             </Pressable>
@@ -136,7 +136,7 @@ export function SegmentedPill<T extends string>({
           <Animated.View style={[styles.selectedLabels, selectedLabels]}>
             {options.map((option) => (
               <View key={option.value} style={styles.segment}>
-                <Text variant="captionStrong" tone="onAccent" numberOfLines={1}>
+                <Text variant="labelLarge" tone="onAccent" numberOfLines={1}>
                   {option.label}
                 </Text>
               </View>

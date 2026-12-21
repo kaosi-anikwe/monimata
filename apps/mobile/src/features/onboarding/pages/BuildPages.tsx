@@ -65,7 +65,7 @@ function Checklist({
       {rows.map((row) => (
         <View key={row.label} style={styles.row}>
           <RowIcon icon={row.icon} />
-          <Text variant="bodyStrong" tone="secondary" style={styles.rowLabel}>
+          <Text variant="titleSmall" tone="secondary" style={styles.rowLabel}>
             {row.label}
           </Text>
         </View>
@@ -127,7 +127,7 @@ export function LetsBuildPage({ frame }: { frame: Frame }) {
       >
         <Rise index={0}>
           <Text
-            variant="title3"
+            variant="titleLargeEmphasized"
             style={styles.center}
             accessibilityRole="header"
           >

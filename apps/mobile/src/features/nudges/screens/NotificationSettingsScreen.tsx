@@ -63,8 +63,8 @@ export function NotificationSettingsScreen() {
           headerStyle: { backgroundColor: colors.background.screen },
           headerTintColor: colors.text.primary,
           headerTitleStyle: {
-            fontFamily: textStyles.headline.fontFamily,
-            fontSize: textStyles.headline.fontSize,
+            fontFamily: textStyles.titleLarge.fontFamily,
+            fontSize: textStyles.titleLarge.fontSize,
           },
           headerBackButtonDisplayMode: "minimal",
         }}
@@ -131,7 +131,7 @@ export function NotificationSettingsScreen() {
                 }
               />
             </ListGroup>
-            <Text variant="caption" tone="secondary" style={styles.note}>
+            <Text variant="bodyMedium" tone="secondary" style={styles.note}>
               {s.quiet_hours_start === s.quiet_hours_end
                 ? "Pushes can come at any hour. Set two different times for a quiet stretch."
                 : "Nothing pushes in these hours, on your phone's clock. What comes in waits until they end."}
@@ -171,7 +171,11 @@ export function NotificationSettingsScreen() {
                 entering={FadeIn.duration(motion.duration.fast)}
                 exiting={FadeOut.duration(motion.duration.fast)}
               >
-                <Text variant="caption" tone="danger" accessibilityRole="alert">
+                <Text
+                  variant="bodyMedium"
+                  tone="danger"
+                  accessibilityRole="alert"
+                >
                   {`That change didn't save. ${errorMessage(update.error)}`}
                 </Text>
               </Animated.View>
@@ -227,7 +231,7 @@ function PhonePermission() {
       <Card style={styles.permission} testID="push-permission">
         <View style={styles.permissionText}>
           <Icon icon={BellOff01} size="md" tone="secondary" />
-          <Text variant="body" style={styles.flex}>
+          <Text variant="bodyMedium" style={styles.flex}>
             {canAsk
               ? "Notifications are off. Turn them on to hear when your money needs you."
               : "Notifications for MoniMata are off in your phone's settings."}

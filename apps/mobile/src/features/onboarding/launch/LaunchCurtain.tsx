@@ -161,7 +161,10 @@ export function LaunchCurtain({
             wordsStyle,
           ]}
         >
-          <Text variant="title3" style={{ color: colors.text.primary }}>
+          <Text
+            variant="titleLargeEmphasized"
+            style={{ color: colors.text.primary }}
+          >
             {greeting}
           </Text>
         </Animated.View>

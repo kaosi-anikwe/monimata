@@ -46,9 +46,9 @@ export function ListRow({
     <>
       {leading}
       <View style={styles.text}>
-        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="bodyLarge">{title}</Text>
         {typeof subtitle === "string" ? (
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodyMedium" tone="secondary">
             {subtitle}
           </Text>
         ) : (

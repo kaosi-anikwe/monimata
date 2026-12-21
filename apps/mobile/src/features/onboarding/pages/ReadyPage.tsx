@@ -327,7 +327,7 @@ export function ReadyPage({ frame }: { frame: Frame }) {
       <View style={[styles.copy, { top: (BOARD.height + 56) * k }]}>
         <Rise index={2}>
           <Text
-            variant="largeTitle2"
+            variant="headlineMediumEmphasized"
             accessibilityRole="header"
             accessibilityLabel={`Your plan is ready. Welcome${name ? `, ${name}` : ""}!`}
             style={styles.centred}
@@ -335,7 +335,7 @@ export function ReadyPage({ frame }: { frame: Frame }) {
             {name ? `Welcome, ${name}! 🎉` : "Welcome! 🎉"}
           </Text>
           <Text
-            variant="lead"
+            variant="bodyLarge"
             tone="secondary"
             style={[styles.centred, styles.subtitle]}
           >
@@ -360,10 +360,10 @@ export function ReadyPage({ frame }: { frame: Frame }) {
           >
             <FlagCircle currency={shown} />
             <View style={styles.cardText}>
-              <Text variant="caption" tone="secondary">
+              <Text variant="bodyMedium" tone="secondary">
                 Plan currency
               </Text>
-              <Text variant="bodyStrong" numberOfLines={2}>
+              <Text variant="bodyLarge" numberOfLines={2}>
                 {currencyLabel(shown)}
               </Text>
             </View>

@@ -22,10 +22,10 @@ export type AvatarProps = {
 };
 
 const initialsVariant: Record<AvatarSize, TextStyleName> = {
-  xs: "micro",
-  sm: "captionStrong",
-  md: "bodyStrong",
-  xl: "title1",
+  xs: "labelSmall",
+  sm: "labelMedium",
+  md: "labelLarge",
+  xl: "headlineSmallEmphasized",
 };
 
 /** Up to two initials (first and last word); `max` 1 for the smallest avatars. */

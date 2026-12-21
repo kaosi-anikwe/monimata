@@ -111,7 +111,7 @@ export function SignInPage({ frame }: { frame: Frame }) {
           }}
         >
           {({ pressed }) => (
-            <Text variant="callout" style={{ opacity: pressed ? 0.6 : 1 }}>
+            <Text variant="labelLarge" style={{ opacity: pressed ? 0.6 : 1 }}>
               Forgot password?
             </Text>
           )}

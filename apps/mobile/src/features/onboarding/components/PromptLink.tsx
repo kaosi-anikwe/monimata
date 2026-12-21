@@ -35,7 +35,7 @@ export function PromptLink({
     >
       <Text tone="secondary">
         {prompt}{" "}
-        <Text variant="bodyStrong" tone={disabled ? "secondary" : "primary"}>
+        <Text variant="labelLarge" tone={disabled ? "secondary" : "primary"}>
           {/* Non-breaking spaces: at large text sizes the link wraps as one
               piece ("Sign in"), never split across two lines. */}
           {link.replaceAll(" ", "\u00A0")}

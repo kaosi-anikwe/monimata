@@ -149,10 +149,10 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
         />
       </Rise>
       <Rise index={7}>
-        <Text variant="caption" tone="secondary" style={styles.terms}>
+        <Text variant="bodySmall" tone="secondary" style={styles.terms}>
           By continuing you agree to the{" "}
           <Text
-            variant="captionStrong"
+            variant="bodySmallEmphasized"
             accessibilityRole="link"
             onPress={() => void WebBrowser.openBrowserAsync(legalUrls.terms)}
           >
@@ -160,7 +160,7 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           </Text>{" "}
           &{" "}
           <Text
-            variant="captionStrong"
+            variant="bodySmallEmphasized"
             accessibilityRole="link"
             onPress={() => void WebBrowser.openBrowserAsync(legalUrls.privacy)}
           >

@@ -49,7 +49,7 @@ export function TimeField({
           disabled && styles.disabled,
         ]}
       >
-        <Text variant="bodyStrong">{formatTime(value)}</Text>
+        <Text variant="labelLarge">{formatTime(value)}</Text>
       </FeedbackPressable>
       {open ? (
         <Host colorScheme={scheme}>

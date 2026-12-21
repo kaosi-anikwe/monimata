@@ -23,7 +23,7 @@ Layers, from `apps/mobile/CLAUDE.md`:
 
   Most fills in the screens are raw values rather than bound variables. Where variables are bound, several come from the Untitled UI kit (`text-tertiary` #535862, `border-secondary` #e9eaeb) and the Apple iOS kit (`Border` #dadada, `Background/Primary`), not from MoniMata Brand.
 
-- **Type.** App text is **Manrope** (Regular, Medium, SemiBold) as raw text properties. The only text style is the Apple kit's SF Pro Text, used by the status bar. There is no MoniMata type scale as variables or styles.
+- **Type.** App text is **Manrope** (Regular, Medium, SemiBold) as raw text properties. The only text style is the Apple kit's SF Pro Text, used by the status bar. There is no MoniMata type scale as variables or styles. The app uses Material 3's type scale instead; `typography.md` maps Figma's text to it by role.
 - **Spacing and radius.** No variables. Values are raw per frame.
 - **Icons.** Mostly **Untitled UI** icons (`chevron-right`, `home-05`, `bell-01`, `coins-stacked-03`, `bank`, `wallet-02` and about 60 more), with a few Phosphor, Hugeicons and Streamline icons mixed in. Category chips and onboarding options use **emoji** (🛒, 🚗, 💡).
 - **System chrome.** The status bar, home indicator, keyboards and tab bar come from Apple's iOS UI kit. They are drawn by the OS and are not built.

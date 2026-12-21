@@ -151,7 +151,7 @@ function Gallery({
             ] as const
           ).map((group) => (
             <View key={group} style={styles.swatchGroup}>
-              <Text variant="captionStrong" tone="secondary">
+              <Text variant="labelLarge" tone="secondary">
                 {group}
               </Text>
               <View style={styles.swatches}>
@@ -166,7 +166,7 @@ function Gallery({
                         },
                       ]}
                     />
-                    <Text variant="micro" tone="secondary">
+                    <Text variant="labelSmall" tone="secondary">
                       {name}
                     </Text>
                   </View>
@@ -181,7 +181,7 @@ function Gallery({
             {Object.entries(galleryIcons).map(([name, icon]) => (
               <View key={name} style={styles.swatchCell}>
                 <Icon icon={icon} size="lg" />
-                <Text variant="micro" tone="secondary">
+                <Text variant="labelSmall" tone="secondary">
                   {name}
                 </Text>
               </View>
@@ -200,7 +200,7 @@ function Gallery({
             .map(([step, value]) => (
               <View key={step} style={styles.spaceRow}>
                 <Text
-                  variant="caption"
+                  variant="bodySmall"
                   tone="secondary"
                   style={styles.spaceLabel}
                 >
@@ -227,7 +227,7 @@ function Gallery({
                     { borderRadius: value, borderColor: colors.border.strong },
                   ]}
                 />
-                <Text variant="micro" tone="secondary">
+                <Text variant="labelSmall" tone="secondary">
                   {name}
                 </Text>
               </View>
@@ -245,7 +245,7 @@ function Gallery({
                     },
                   ]}
                 />
-                <Text variant="micro" tone="secondary">
+                <Text variant="labelSmall" tone="secondary">
                   {name}
                 </Text>
               </View>
@@ -281,7 +281,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   return (
     <View style={styles.section}>
-      <Text variant="headline">{title}</Text>
+      <Text variant="titleMedium">{title}</Text>
       <View
         style={[
           styles.card,
@@ -300,7 +300,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View style={styles.row}>
-      <Text variant="bodyStrong">{label}</Text>
+      <Text variant="bodyLarge">{label}</Text>
       {children}
     </View>
   );

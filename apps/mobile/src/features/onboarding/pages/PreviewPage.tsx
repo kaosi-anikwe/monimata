@@ -75,7 +75,7 @@ export function PreviewPage() {
           >
             {({ pressed }) => (
               <Text
-                variant="bodyLarge"
+                variant="bodyLargeEmphasized"
                 tone="secondary"
                 style={{ opacity: pressed ? 0.6 : 1 }}
               >
@@ -89,7 +89,11 @@ export function PreviewPage() {
       {template.groups.map((group, i) => (
         <Rise key={group.name} index={2 + i} style={styles.group}>
           <View style={styles.heading}>
-            <Text variant="body" tone="secondary" accessibilityRole="header">
+            <Text
+              variant="titleSmall"
+              tone="secondary"
+              accessibilityRole="header"
+            >
               {group.name}
             </Text>
             <View
@@ -108,8 +112,8 @@ export function PreviewPage() {
                   },
                 ]}
               >
-                <Text variant="body">{category.emoji}</Text>
-                <Text variant="bodyStrong">{category.name}</Text>
+                <Text variant="bodyLarge">{category.emoji}</Text>
+                <Text variant="bodyLarge">{category.name}</Text>
               </View>
             ))}
           </View>

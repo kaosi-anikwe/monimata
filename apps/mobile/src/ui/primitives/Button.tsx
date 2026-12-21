@@ -60,11 +60,11 @@ const sizeSpec: Record<
   ButtonSize,
   { text: TextStyleName; paddingHorizontal: number; icon: "xs" | "sm" | "md" }
 > = {
-  lg: { text: "headline", paddingHorizontal: space[6], icon: "md" },
-  provider: { text: "headline", paddingHorizontal: space[6], icon: "md" },
-  md: { text: "bodyStrong", paddingHorizontal: space[5], icon: "sm" },
-  sm: { text: "bodyStrong", paddingHorizontal: space[4], icon: "sm" },
-  xs: { text: "captionStrong", paddingHorizontal: space[3], icon: "xs" },
+  lg: { text: "titleMedium", paddingHorizontal: space[6], icon: "md" },
+  provider: { text: "titleMedium", paddingHorizontal: space[6], icon: "md" },
+  md: { text: "labelLarge", paddingHorizontal: space[5], icon: "sm" },
+  sm: { text: "labelLarge", paddingHorizontal: space[4], icon: "sm" },
+  xs: { text: "labelLarge", paddingHorizontal: space[3], icon: "xs" },
 };
 
 /**

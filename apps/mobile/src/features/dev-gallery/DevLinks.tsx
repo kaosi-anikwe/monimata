@@ -9,12 +9,12 @@ export function DevLinks() {
   return (
     <View style={styles.links}>
       <Link href="/dev/ui-gallery">
-        <Text variant="headline" tone="brand">
+        <Text variant="titleMedium" tone="brand">
           Open UI gallery
         </Text>
       </Link>
       <Link href="/dev/data">
-        <Text variant="headline" tone="brand">
+        <Text variant="titleMedium" tone="brand">
           Open data layer
         </Text>
       </Link>

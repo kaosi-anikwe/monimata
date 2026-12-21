@@ -34,8 +34,8 @@ const ICON_SIZE = 20;
 const SHADOW_ROOM = 6;
 // Manrope, as in the rest of the app, at the `lead` size.
 const ITEM_TEXT = {
-  fontFamily: textStyles.lead.fontFamily,
-  fontSize: textStyles.lead.fontSize,
+  fontFamily: textStyles.labelLarge.fontFamily,
+  fontSize: textStyles.labelLarge.fontSize,
 };
 
 /**

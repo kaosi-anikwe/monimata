@@ -29,7 +29,7 @@ export function Badge({ label, tone = "neutral", style }: BadgeProps) {
     <View
       style={[styles.base, { backgroundColor: spec[tone].bg(colors) }, style]}
     >
-      <Text variant="captionStrong" tone={spec[tone].text}>
+      <Text variant="labelMedium" tone={spec[tone].text}>
         {label}
       </Text>
     </View>

@@ -63,7 +63,11 @@ export function AvatarStack({
             },
           ]}
         >
-          <Text variant="micro" tone="secondary" maxFontSizeMultiplier={1.2}>
+          <Text
+            variant="labelSmall"
+            tone="secondary"
+            maxFontSizeMultiplier={1.2}
+          >
             +{extra}
           </Text>
         </View>

@@ -41,14 +41,14 @@ export function EmptyState({
       ) : null}
       <View style={styles.text}>
         <Text
-          variant="headline"
+          variant="titleMedium"
           style={styles.center}
           accessibilityRole="header"
         >
           {title}
         </Text>
         {body ? (
-          <Text variant="caption" tone="secondary" style={styles.center}>
+          <Text variant="bodyMedium" tone="secondary" style={styles.center}>
             {body}
           </Text>
         ) : null}

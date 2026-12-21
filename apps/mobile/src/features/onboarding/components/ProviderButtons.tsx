@@ -75,7 +75,7 @@ export function ProviderButtons({
         <View
           style={[styles.rule, { backgroundColor: colors.border.default }]}
         />
-        <Text variant="caption" tone="secondary">
+        <Text variant="bodyMedium" tone="secondary">
           OR
         </Text>
         <View

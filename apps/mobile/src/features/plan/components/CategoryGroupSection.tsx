@@ -70,13 +70,13 @@ export function CategoryGroupSection({
         <Animated.View style={chevron}>
           <Icon icon={ChevronDown} size="sm" tone="secondary" />
         </Animated.View>
-        <Text variant="headline" style={styles.name} numberOfLines={1}>
+        <Text variant="titleMedium" style={styles.name} numberOfLines={1}>
           {group.name}
         </Text>
         <Amount
           amount={group.available}
           currency={currency}
-          variant="caption"
+          variant="bodyMedium"
           tone="secondary"
         />
       </Pressable>

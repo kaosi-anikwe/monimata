@@ -24,9 +24,9 @@ export function ExistingAccountSheet({
       footer={<Button label="Continue" onPress={onContinue} />}
     >
       {email ? (
-        <Text variant="body" tone="secondary">
+        <Text variant="bodyMedium" tone="secondary">
           Signed in as{" "}
-          <Text variant="bodyStrong" tone="primary">
+          <Text variant="bodyMediumEmphasized" tone="primary">
             {email}
           </Text>
         </Text>

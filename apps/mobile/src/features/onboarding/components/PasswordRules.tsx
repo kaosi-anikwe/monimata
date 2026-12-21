@@ -23,7 +23,7 @@ export function PasswordRules({ password }: { password: string }) {
               size="sm"
               tone={met ? "positive" : "secondary"}
             />
-            <Text variant="caption" tone={met ? "positive" : "secondary"}>
+            <Text variant="bodySmall" tone={met ? "positive" : "secondary"}>
               {rule.label}
             </Text>
           </View>

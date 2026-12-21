@@ -112,13 +112,13 @@ function PlanCard({
     >
       <View style={styles.text}>
         <View style={styles.nameRow}>
-          <Text variant="headline">{name}</Text>
+          <Text variant="titleMedium">{name}</Text>
           {badge ? (
             <View
               style={[styles.badge, { backgroundColor: colors.accent.lime }]}
             >
               <Text
-                variant="captionStrong"
+                variant="labelMedium"
                 style={{ color: colors.text.onAccent }}
               >
                 {badge}
@@ -126,9 +126,9 @@ function PlanCard({
             </View>
           ) : null}
         </View>
-        <Text variant="bodyStrong">{price}</Text>
+        <Text variant="titleMedium">{price}</Text>
         {detail ? (
-          <Text variant="caption" tone="secondary">
+          <Text variant="bodyMedium" tone="secondary">
             {detail}
           </Text>
         ) : null}
