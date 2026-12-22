@@ -7,44 +7,16 @@ from pydantic import ValidationError
 
 
 class TestAccountSchemas:
-    def test_valid_manual_account(self):
-        from app.schemas.accounts import AddManualAccountRequest
+    def test_account_number_is_ten_digits(self):
+        from pydantic import ValidationError
 
-        req = AddManualAccountRequest(
-            institution="GTBank",
-            bank_slug="gtbank",
-            account_number="0123456789",
-            alias="My GTB",
-        )
-        assert req.account_number == "0123456789"
+        from app.schemas.accounts import AccountCreate
 
-    def test_short_account_number_rejected(self):
-        from app.schemas.accounts import AddManualAccountRequest
-
-        with pytest.raises(ValidationError):
-            AddManualAccountRequest(
-                institution="GTBank",
-                bank_slug="gtbank",
-                account_number="123",
-                alias="Bad",
-            )
-
-    def test_non_digit_account_number_rejected(self):
-        from app.schemas.accounts import AddManualAccountRequest
-
-        with pytest.raises(ValidationError):
-            AddManualAccountRequest(
-                institution="GTBank",
-                bank_slug="gtbank",
-                account_number="012345678A",
-                alias="Bad",
-            )
-
-    def test_negative_balance_rejected(self):
-        from app.schemas.accounts import UpdateManualBalanceRequest
-
-        with pytest.raises(ValidationError):
-            UpdateManualBalanceRequest(balance=-1)
+        base = {"name": "GTBank", "account_type": "current", "currency": "NGN"}
+        assert AccountCreate(**base, account_number="0123456789").account_number == "0123456789"
+        for bad in ("12345", "01234abcde"):
+            with pytest.raises(ValidationError):
+                AccountCreate(**base, account_number=bad)
 
 
 class TestTransactionSchemas:

@@ -25,11 +25,11 @@ import {
   layout,
   space,
   useTheme,
+  stackHeader,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
 import { refreshBudget, useMoves, type MovesFilter } from "../api/changes";
-import { stackHeader } from "../header";
 import { usePlanView } from "../store";
 import { moveLines } from "../moves";
 

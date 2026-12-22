@@ -1,4 +1,4 @@
-import type { BankAccount, BudgetResponse } from "@monimata/shared-types";
+import type { Account, BudgetResponse } from "@monimata/shared-types";
 import { HttpResponse } from "msw";
 
 import { ada, createAuthHub, type AuthHub } from "@/test/authHub";
@@ -164,7 +164,7 @@ it("is typed from the API schema", () => {
       "/plans/{plan_id}/budget",
       accounts,
     );
-    const list: BankAccount[] | undefined = app.queryClient.getQueryData(
+    const list: Account[] | undefined = app.queryClient.getQueryData(
       apiQuery("/plans/{plan_id}/accounts", accounts).queryKey,
     );
     // @ts-expect-error: the budget isn't a list

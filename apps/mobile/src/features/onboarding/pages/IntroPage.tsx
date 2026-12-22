@@ -53,7 +53,7 @@ export const slides: readonly Slide[] = [
   {
     art: AccountsArt,
     title: "All your money in one place",
-    body: "Track cash, bank accounts, cards and loans together.",
+    body: "Track your bank accounts and cash together.",
   },
   {
     art: TargetsArt,

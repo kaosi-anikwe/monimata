@@ -621,7 +621,7 @@ def account_balances(
         .filter(
             BankAccount.plan_id == plan.id,
             BankAccount.is_active.is_(True),
-            BankAccount.deleted_at.is_(None),
+            BankAccount.closed_at.is_(None),
         )
         .order_by(BankAccount.institution)
         .all()
@@ -790,7 +790,7 @@ def age_of_money(
     bal_q = db.query(func.coalesce(func.sum(BankAccount.balance), 0)).filter(
         BankAccount.plan_id == plan.id,
         BankAccount.is_active.is_(True),
-        BankAccount.deleted_at.is_(None),
+        BankAccount.closed_at.is_(None),
     )
     if aids:
         bal_q = bal_q.filter(BankAccount.id.in_(aids))

@@ -60,6 +60,8 @@ jest.mock("react-native-reanimated", () => {
     cubicBezier: () => "ease-out",
     ReduceMotion: { System: "system", Always: "always", Never: "never" },
     FadeIn: layoutAnimation(),
+    FadeInUp: layoutAnimation(),
+    ZoomIn: layoutAnimation(),
     FadeOut: layoutAnimation(),
     FadeOutDown: layoutAnimation(),
     SlideInDown: layoutAnimation(),

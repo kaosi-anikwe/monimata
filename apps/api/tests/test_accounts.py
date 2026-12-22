@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+import uuid
 from xml.etree.ElementTree import fromstring
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from tests.conftest import PLAN_URL, make_account, make_user
+from app.models.plan import Plan, PlanMember, PlanRole
+from tests.conftest import (
+    PLAN_URL,
+    TEST_PLAN_ID,
+    make_account,
+    make_transaction,
+    make_user,
+)
 
 
 class TestSupportedBanks:
@@ -95,6 +103,21 @@ class TestGmailFilter:
         assert resp.status_code == 422
 
 
+def _create(client: TestClient, **body) -> dict:
+    payload = {"name": "Wallet", "account_type": "cash", "currency": "NGN", "balance": 0}
+    payload.update(body)
+    resp = client.post(f"{PLAN_URL}/accounts", json=payload)
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def _rta(db: Session) -> int:
+    from app.core import clock
+    from app.services.budget_engine import Ledger
+
+    return Ledger.load(db, TEST_PLAN_ID).ready_to_assign(clock.current_month())
+
+
 class TestListAccounts:
     def test_empty_list(self, client: TestClient, db: Session):
         make_user(db)
@@ -102,178 +125,198 @@ class TestListAccounts:
         assert resp.status_code == 200
         assert resp.json() == []
 
-    def test_returns_user_accounts(self, client: TestClient, db: Session):
+    def test_shows_only_the_last_four_digits(self, client: TestClient, db: Session):
         make_user(db)
         make_account(db, institution="GTBank")
-        resp = client.get(f"{PLAN_URL}/accounts")
-        assert resp.status_code == 200
-        data = resp.json()
-        assert len(data) == 1
-        assert data[0]["institution"] == "GTBank"
+        [account] = client.get(f"{PLAN_URL}/accounts").json()
+        assert account["institution"] == "GTBank"
+        assert account["account_number_last4"] == "7890"
+        assert "account_number" not in account
 
-    def test_excludes_deleted_accounts(self, client: TestClient, db: Session):
-        from datetime import UTC, datetime
+    def test_lists_closed_accounts_too(self, client: TestClient, db: Session):
+        make_user(db)
+        account = _create(client)
+        client.post(f"{PLAN_URL}/accounts/{account['id']}/close", json={})
+        [listed] = client.get(f"{PLAN_URL}/accounts").json()
+        assert listed["closed_at"] is not None
 
-        from app.models.bank_account import BankAccount
+    def test_compares_with_the_balance_the_bank_stated(self, client: TestClient, db: Session):
+        from app.models.transaction import Transaction
 
         make_user(db)
-        acct_id = make_account(db)
-        acct = db.query(BankAccount).filter(BankAccount.id == acct_id).first()
-        assert acct is not None
-        acct.deleted_at = datetime.now(UTC)
+        account_id = make_account(db)
+        tx_id = make_transaction(db, TEST_PLAN_ID, account_id, amount=50_000, tx_type="credit")
+        tx = db.get(Transaction, tx_id)
+        assert tx is not None
+        tx.balance_after = 80_000
         db.commit()
+        [account] = client.get(f"{PLAN_URL}/accounts").json()
+        assert account["bank_balance"] == 80_000
+        assert account["bank_difference"] == 30_000
 
-        resp = client.get(f"{PLAN_URL}/accounts")
-        assert resp.status_code == 200
-        assert resp.json() == []
 
-
-class TestAddManualAccount:
-    def test_create_manual_account(self, client: TestClient, db: Session):
+class TestCreateAccount:
+    def test_cash_starting_balance_goes_to_ready_to_assign(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.post(
-            f"{PLAN_URL}/accounts/manual",
-            json={
-                "institution": "GTBank",
-                "bank_slug": "gtbank",
-                "account_number": "0123456789",
-                "alias": "My GTB",
-                "account_type": "SAVINGS",
-                "currency": "NGN",
-                "balance": 100000,
-            },
-        )
-        assert resp.status_code == 201
-        data = resp.json()
-        assert data["institution"] == "GTBank"
-        assert data["alias"] == "My GTB"
+        account = _create(client, balance=32_200_000)
+        assert account["institution"] == "Cash"
+        assert account["account_type"] == "cash"
+        assert account["balance"] == 32_200_000
+        assert account["transaction_count"] == 1
+        assert _rta(db) == 32_200_000
 
-    def test_unsupported_bank_rejected(self, client: TestClient, db: Session):
+    def test_supported_bank_needs_its_account_number(self, client: TestClient, db: Session):
         make_user(db)
-        resp = client.post(
-            f"{PLAN_URL}/accounts/manual",
-            json={
-                "institution": "Unknown Bank",
-                "bank_slug": "nonexistent_bank_xyz",
-                "account_number": "0123456789",
-                "alias": "My Account",
-            },
-        )
-        assert resp.status_code == 400
+        body = {"name": "GTBank", "account_type": "current", "currency": "NGN"}
+        resp = client.post(f"{PLAN_URL}/accounts", json={**body, "bank_slug": "gtbank"})
+        assert resp.status_code == 422
+        account = _create(client, **body, bank_slug="gtbank", account_number="0123456789")
+        assert account["bank_slug"] == "gtbank"
+        assert account["account_number_last4"] == "6789"
 
-    def test_duplicate_account_number_rejected(self, client: TestClient, db: Session):
+    def test_one_account_number_in_one_plan(self, client: TestClient, db: Session):
+        from tests.conftest import TEST_USER_ID
+
         make_user(db)
-        # Create first account
-        client.post(
-            f"{PLAN_URL}/accounts/manual",
-            json={
-                "institution": "GTBank",
-                "bank_slug": "gtbank",
-                "account_number": "0123456789",
-                "alias": "First",
-            },
-        )
-        # Try duplicate
-        resp = client.post(
-            f"{PLAN_URL}/accounts/manual",
-            json={
-                "institution": "GTBank",
-                "bank_slug": "gtbank",
-                "account_number": "0123456789",
-                "alias": "Second",
-            },
-        )
+        plan = Plan(id=str(uuid.uuid4()), name="Second", created_by=TEST_USER_ID)
+        db.add(plan)
+        db.flush()
+        db.add(PlanMember(plan_id=plan.id, user_id=TEST_USER_ID, role=PlanRole.owner))
+        db.commit()
+        body = {
+            "name": "GTBank",
+            "account_type": "savings",
+            "currency": "NGN",
+            "bank_slug": "gtbank",
+            "account_number": "0123456789",
+        }
+        assert client.post(f"/plans/{plan.id}/accounts", json=body).status_code == 201
+        resp = client.post(f"{PLAN_URL}/accounts", json=body)
         assert resp.status_code == 409
+        assert "another of your plans" in resp.json()["detail"]
 
-    def test_invalid_account_number_format(self, client: TestClient, db: Session):
+    def test_other_bank_is_counted(self, client: TestClient, db: Session):
+        from app.models.bank_request import BankRequest
+
+        make_user(db)
+        _create(client, name="Moniepoint", account_type="current", institution="Moniepoint")
+        _create(client, name="Shop", account_type="current", institution=" moniepoint ")
+        request = db.get(BankRequest, "moniepoint")
+        assert request is not None and request.count == 2
+
+    def test_currency_must_be_the_plans(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.post(
-            f"{PLAN_URL}/accounts/manual",
-            json={
-                "institution": "GTBank",
-                "bank_slug": "gtbank",
-                "account_number": "123",
-                "alias": "Bad",
-            },
+            f"{PLAN_URL}/accounts",
+            json={"name": "Dom", "account_type": "cash", "currency": "USD"},
+        )
+        assert resp.status_code == 422
+        assert "Open a plan in USD" in resp.json()["detail"]
+
+    def test_cash_has_no_bank(self, client: TestClient, db: Session):
+        make_user(db)
+        resp = client.post(
+            f"{PLAN_URL}/accounts",
+            json={"name": "x", "account_type": "cash", "currency": "NGN", "bank_slug": "gtbank"},
         )
         assert resp.status_code == 422
 
 
-class TestUpdateAlias:
-    def test_update_alias(self, client: TestClient, db: Session):
+class TestUpdateAccount:
+    def test_edits_only_what_is_sent(self, client: TestClient, db: Session):
         make_user(db)
-        acct_id = make_account(db)
-        resp = client.patch(f"{PLAN_URL}/accounts/{acct_id}/alias", json={"alias": "New Name"})
-        assert resp.status_code == 200
-        assert resp.json()["alias"] == "New Name"
-
-    def test_update_alias_not_found(self, client: TestClient, db: Session):
-        make_user(db)
-        import uuid
-
-        resp = client.patch(f"{PLAN_URL}/accounts/{uuid.uuid4()}/alias", json={"alias": "X"})
-        assert resp.status_code == 404
-
-
-class TestUpdateBalance:
-    def test_update_balance(self, client: TestClient, db: Session):
-        make_user(db)
-        acct_id = make_account(db, balance=0)
+        account = _create(client, name="Wallet", note="Pocket money")
         resp = client.patch(
-            f"{PLAN_URL}/accounts/{acct_id}/balance",
-            json={"balance": 50000, "note": "Manual update"},
+            f"{PLAN_URL}/accounts/{account['id']}", json={"exclude_from_net_worth": True}
         )
         assert resp.status_code == 200
+        assert resp.json()["note"] == "Pocket money"
+        resp = client.patch(f"{PLAN_URL}/accounts/{account['id']}", json={"note": None})
+        assert resp.json()["note"] is None
+        assert resp.json()["exclude_from_net_worth"] is True
 
-    def test_negative_balance_rejected(self, client: TestClient, db: Session):
+    def test_cash_stays_cash(self, client: TestClient, db: Session):
         make_user(db)
-        acct_id = make_account(db)
-        resp = client.patch(f"{PLAN_URL}/accounts/{acct_id}/balance", json={"balance": -100})
+        account = _create(client)
+        resp = client.patch(
+            f"{PLAN_URL}/accounts/{account['id']}", json={"account_type": "savings"}
+        )
         assert resp.status_code == 422
-
-
-class TestDeleteAccount:
-    def test_soft_delete(self, client: TestClient, db: Session):
-        from app.models.bank_account import BankAccount
-
-        make_user(db)
-        acct_id = make_account(db)
-        resp = client.delete(f"{PLAN_URL}/accounts/{acct_id}")
-        assert resp.status_code == 204
-
-        acct = db.query(BankAccount).filter(BankAccount.id == acct_id).first()
-        assert acct is not None
-        assert acct.deleted_at is not None
-
-    def test_delete_not_found(self, client: TestClient, db: Session):
-        make_user(db)
-        import uuid
-
-        resp = client.delete(f"{PLAN_URL}/accounts/{uuid.uuid4()}")
-        assert resp.status_code == 404
 
 
 class TestReconcileAccount:
-    def test_reconcile_no_delta(self, client: TestClient, db: Session):
+    def test_matching_balance_records_the_check(self, client: TestClient, db: Session):
         make_user(db)
-        acct_id = make_account(db, balance=0)
+        account = _create(client, balance=10_000)
         resp = client.post(
-            f"{PLAN_URL}/accounts/{acct_id}/reconcile",
-            json={"true_actual_balance": 0},
+            f"{PLAN_URL}/accounts/{account['id']}/reconcile", json={"balance": 10_000}
         )
-        assert resp.status_code == 200
-        data = resp.json()
-        assert data["delta"] == 0
-        assert data["transaction_id"] is None
+        assert resp.json() == {"delta": 0, "transaction_id": None}
+        [listed] = client.get(f"{PLAN_URL}/accounts").json()
+        assert listed["reconciled_at"] is not None
 
-    def test_reconcile_with_delta(self, client: TestClient, db: Session):
+    def test_difference_is_an_adjustment(self, client: TestClient, db: Session):
         make_user(db)
-        acct_id = make_account(db, balance=0)
+        account = _create(client, balance=10_000)
         resp = client.post(
-            f"{PLAN_URL}/accounts/{acct_id}/reconcile",
-            json={"true_actual_balance": 10000},
+            f"{PLAN_URL}/accounts/{account['id']}/reconcile", json={"balance": 7_500}
+        )
+        assert resp.json()["delta"] == -2_500
+        assert _rta(db) == 7_500
+
+
+class TestCloseAccount:
+    def test_needs_a_home_for_what_is_left(self, client: TestClient, db: Session):
+        make_user(db)
+        account = _create(client, balance=5_000)
+        resp = client.post(f"{PLAN_URL}/accounts/{account['id']}/close", json={})
+        assert resp.status_code == 409
+
+    def test_transfer_moves_the_balance_without_touching_ready_to_assign(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        old = _create(client, name="Old", balance=5_000)
+        new = _create(client, name="New", balance=1_000)
+        resp = client.post(
+            f"{PLAN_URL}/accounts/{old['id']}/close", json={"to_account_id": new["id"]}
         )
         assert resp.status_code == 200
-        data = resp.json()
-        assert data["delta"] == 10000
-        assert data["transaction_id"] is not None
+        assert resp.json()["balance"] == 0
+        balances = {a["name"]: a["balance"] for a in client.get(f"{PLAN_URL}/accounts").json()}
+        assert balances == {"Old": 0, "New": 6_000}
+        assert _rta(db) == 6_000
+
+    def test_adjustment_leaves_ready_to_assign(self, client: TestClient, db: Session):
+        make_user(db)
+        account = _create(client, balance=5_000)
+        resp = client.post(f"{PLAN_URL}/accounts/{account['id']}/close", json={"adjust": True})
+        assert resp.status_code == 200
+        assert _rta(db) == 0
+
+    def test_reopen(self, client: TestClient, db: Session):
+        make_user(db)
+        account = _create(client)
+        client.post(f"{PLAN_URL}/accounts/{account['id']}/close", json={})
+        resp = client.post(f"{PLAN_URL}/accounts/{account['id']}/reopen")
+        assert resp.json()["closed_at"] is None
+
+
+class TestDeleteAccount:
+    def test_removes_the_account_and_its_transfers(self, client: TestClient, db: Session):
+        from app.models.transaction import Transaction
+
+        make_user(db)
+        old = _create(client, name="Old", balance=5_000)
+        new = _create(client, name="New")
+        client.post(f"{PLAN_URL}/accounts/{old['id']}/close", json={"to_account_id": new["id"]})
+        resp = client.delete(f"{PLAN_URL}/accounts/{old['id']}")
+        assert resp.status_code == 204
+        [left] = client.get(f"{PLAN_URL}/accounts").json()
+        assert left["balance"] == 0
+        assert db.query(Transaction).filter(Transaction.transfer_id.isnot(None)).count() == 0
+
+    def test_not_found(self, client: TestClient, db: Session):
+        make_user(db)
+        resp = client.delete(f"{PLAN_URL}/accounts/{uuid.uuid4()}")
+        assert resp.status_code == 404

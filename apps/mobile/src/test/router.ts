@@ -35,11 +35,15 @@ export function routerMock() {
     replace: record("replace"),
     dismissTo: record("dismissTo"),
     back: record("back"),
+    setParams: record("setParams"),
   };
   return {
     useRouter: () => fake,
     router: fake,
     useLocalSearchParams: () => router.params,
+    // A link renders its contents; tests don't follow it.
+    Link: ({ children }: { children?: ReactNode }) =>
+      createElement(Fragment, null, children),
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(effect, [effect]);
     },

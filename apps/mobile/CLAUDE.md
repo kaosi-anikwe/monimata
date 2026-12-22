@@ -33,7 +33,7 @@ Update this list as each step lands.
    - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
    - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
    - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
-   - [ ] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth
+   - [x] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth (Q182–Q189)
    - [ ] 7k. Bank alerts and statements: the Gmail forwarding guide, each account's alert status, alerts MoniMata can't place, statement upload
    - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
@@ -65,10 +65,16 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Categories / Spotlight pill on the Plan (7i)
 - [x] Tapping a category row opens category detail (7i)
 - [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
-- [ ] The Plan's empty state "Start working with real numbers": Add account (7j), Watch how it works (7q)
+- [x] The Plan's "Start working with real numbers" card opens Add account (7j)
+- [ ] Its Watch how it works (7q)
 - [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77)
-- [ ] Accounts and Reflect tabs show only their title (7j, 7p)
+- [x] The Accounts tab (7j)
+- [ ] The Reflect tab shows only its title (7p)
 - [ ] Avatar in the Plan header opens Profile (7q)
+- [ ] "Set up alerts" on Account added, "Link to bank" in account detail's ⋯ menu, and each account's alert status (7k)
+- [ ] An alert for a closed account asks to reopen it (7k, Q171)
+- [ ] Tapping a transaction on account detail opens it (7l)
+- [ ] Net worth over time, from the Accounts tab (7p)
 - [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (7l, Q96); today it only marks it read
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [ ] The AI-key update (`ai_credential_invalid`) opens AI settings (7n), and Settings has a Notifications row opening the same screen as the Nudges gear (7q, Q96)
@@ -128,6 +134,8 @@ An API change lands in the same PR as the screen that needs it: the FastAPI rout
 - Maestro end-to-end flows for log in, assign money, add a transaction and recategorise, added as each flow is built.
 
 ## A screen is done when
+
+Figma is the starting point, not the last word. Every screen keeps the app's minimalist look (few surfaces, key figures as body-size label–amount rows, colour only where it means something) and follows Material 3's principles: its type scale, an 8 dp spacing grid, touch targets of at least 48 dp, one clear hierarchy per screen, and motion that explains a change. Where a frame conflicts with these, the screen follows them and the PR says so.
 
 - it matches its Figma frame, or departs from it for a reason the PR states (link the node in the PR),
 - it is checked on iOS and Android, in light and dark mode, and at the largest text size,

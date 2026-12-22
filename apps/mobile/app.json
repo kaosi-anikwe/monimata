@@ -86,7 +86,8 @@
           "icon": "./assets/icons/notification-icon.png",
           "color": "#2D6A2D"
         }
-      ]
+      ],
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

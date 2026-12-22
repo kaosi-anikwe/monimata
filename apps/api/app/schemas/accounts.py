@@ -14,83 +14,98 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
+
+AccountType = Literal["savings", "current", "cash"]
 
 
-class AddManualAccountRequest(BaseModel):
-    institution: str
-    bank_slug: str  # registry slug from GET /accounts/supported-banks
-    account_number: str = Field(min_length=10, max_length=10, pattern=r"^\d{10}$")
-    alias: str  # user-defined display name
-    account_type: str = "SAVINGS"  # "SAVINGS" | "CURRENT"
-    currency: str = "NGN"
-    # Optional opening balance in minor units; defaults to 0
+class AccountCreate(BaseModel):
+    """A new account (Q184).
+
+    - A supported bank: ``bank_slug`` and its 10-digit ``account_number``,
+      so its forwarded alerts find it.
+    - A bank MoniMata can't read yet: ``institution`` only; the user updates
+      it themselves.
+    - Cash: neither, with ``account_type`` "cash".
+    """
+
+    name: str = Field(min_length=1, max_length=60)
+    account_type: AccountType
+    currency: str = Field(min_length=3, max_length=3)
+    # Minor units; becomes the account's starting balance (Ready to Assign).
     balance: int = 0
+    bank_slug: str | None = None
+    institution: str | None = Field(default=None, max_length=60)
+    account_number: str | None = Field(default=None, pattern=r"^\d{10}$")
+    note: str | None = Field(default=None, max_length=200)
 
 
-class UpdateManualBalanceRequest(BaseModel):
-    balance: int = Field(ge=0, description="New balance in minor units")
-    note: str | None = None
+class AccountUpdate(BaseModel):
+    """Edit account (Q187): only the fields sent change."""
 
-
-class UpdateAliasRequest(BaseModel):
-    alias: str
-
-
-class UpdateExcludeFromNetWorthRequest(BaseModel):
-    exclude_from_net_worth: bool
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    account_type: AccountType | None = None
+    note: str | None = Field(default=None, max_length=200)
+    exclude_from_net_worth: bool | None = None
 
 
 class ReconcileRequest(BaseModel):
-    true_actual_balance: int = Field(description="Verified real-world balance in minor units")
+    """The balance the user's bank shows right now (Q182)."""
+
+    balance: int = Field(description="Minor units")
 
 
 class ReconcileResponse(BaseModel):
-    delta: int  # minor units — positive = injected into TBB, negative = removed
-    new_balance: int  # minor units — verified balance after reconciliation
-    transaction_id: str | None = None  # None when delta == 0
+    # Minor units recorded as an adjustment; 0 when the balance matched.
+    delta: int
+    transaction_id: str | None = None
+
+
+class CloseRequest(BaseModel):
+    """What happens to a balance left in an account being closed (Q171).
+
+    ``to_account_id`` moves it there as a Transfer; ``adjust`` records it as
+    an adjustment that leaves Ready to Assign. Neither is needed at zero.
+    """
+
+    to_account_id: str | None = None
+    adjust: bool = False
 
 
 class SupportedBankResponse(BaseModel):
     slug: str
     name: str
     channels: list[Literal["email", "statement", "receipt"]]
+    # None when we have no logo for the bank; the app shows a lettered tile.
+    logo_url: str | None = None
 
 
-class BankAccountResponse(BaseModel):
+class AccountResponse(BaseModel):
     id: str
+    name: str
+    account_type: AccountType
+    # The bank's name, or "Cash".
     institution: str
+    # Set when MoniMata reads this bank's alerts.
     bank_slug: str | None = None
-    account_name: str
-    alias: str | None = None
-    account_number: str | None = None
-    account_type: str
+    logo_url: str | None = None
+    # Only the last four digits ever leave the server (Q186).
+    account_number_last4: str | None = None
     currency: str
-    balance: int  # minor units
-    balance_as_of: datetime | None = None
-    last_synced_at: datetime | None = None
-    is_active: bool
+    # Minor units: the starting balance plus every transaction.
+    balance: int
+    # The balance the bank last stated in an alert, when it was, and how far
+    # MoniMata's balance at that moment was from it (Q146, Q182).
+    bank_balance: int | None = None
+    bank_balance_at: datetime | None = None
+    bank_difference: int = 0
+    start_date: date
+    note: str | None = None
+    reconciled_at: datetime | None = None
+    closed_at: datetime | None = None
     exclude_from_net_worth: bool = False
-    deleted_at: datetime | None = None
+    transaction_count: int = 0
     created_at: datetime
-
-    model_config = {"from_attributes": True}
-
-    @field_validator("account_number", mode="before")
-    @classmethod
-    def _decrypt_account_number(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        # If it's already a 10-digit string (plaintext, pre-migration) return as-is.
-        if v.isdigit() and len(v) == 10:
-            return v
-        # Otherwise treat as an AES-GCM encrypted blob.
-        try:
-            from app.core.security import decrypt_pii
-
-            return decrypt_pii(v)
-        except Exception:
-            return v  # last-resort: return raw rather than crash

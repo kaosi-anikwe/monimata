@@ -1,5 +1,5 @@
-import type { Theme } from "@/ui";
-import { textStyles } from "@/ui";
+import type { Theme } from "../theme/ThemeProvider";
+import { textStyles } from "../tokens";
 
 /** The native stack header of a screen pushed over the Plan. */
 export function stackHeader(colors: Theme["colors"], title: string) {

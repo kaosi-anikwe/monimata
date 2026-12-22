@@ -1,3 +1,4 @@
+import { Plus } from "@untitledui/icons/Plus";
 import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
@@ -37,7 +38,7 @@ import {
   useTheme,
 } from "@/ui";
 
-import { useBudget } from "../api/budget";
+import { useBudget, useHasOpenAccount } from "../api/budget";
 import { useUndoRedo } from "../api/changes";
 import { useTopPriorities } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
@@ -91,6 +92,7 @@ export function PlanScreen() {
   const currency = usePlanCurrency();
   const plan = useCurrentPlan();
   const budget = useBudget(month);
+  const hasAccount = useHasOpenAccount();
   const online = useOnline();
   const { isCollapsed, toggle } = useCollapsedGroups();
   const [view, setView] = useCategoryView();
@@ -259,7 +261,18 @@ export function PlanScreen() {
           )
         ) : null}
 
-        {!spotlight && alert ? (
+        {!spotlight && hasAccount === false ? (
+          <EmptyState
+            title="Start working with real numbers"
+            body="Add the accounts you spend from. Their balances fund Ready to Assign."
+            action={{
+              label: "Add account",
+              icon: Plus,
+              onPress: () =>
+                router.push({ pathname: "/accounts", params: { add: "1" } }),
+            }}
+          />
+        ) : !spotlight && alert ? (
           <AttentionBanner
             alert={alert}
             more={alerts.slice(1).reduce((sum, a) => sum + rowsOf(a), 0)}

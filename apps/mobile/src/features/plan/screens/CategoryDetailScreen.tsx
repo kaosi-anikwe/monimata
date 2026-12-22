@@ -45,7 +45,7 @@ import { useTarget } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
-import { stackHeader } from "../header";
+import { stackHeader } from "@/ui";
 import { longMonthLabel, monthName, parseMonth } from "../month";
 import { categoryLook, type CategoryState } from "../status";
 import { usePlanView } from "../store";

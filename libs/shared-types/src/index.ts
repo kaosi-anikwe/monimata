@@ -38,11 +38,12 @@ export type PlanTemplate = components['schemas']['PlanTemplateResponse'];
 export type PlanTemplateGroup = components['schemas']['TemplateGroupResponse'];
 
 // ── Accounts ─────────────────────────────────────────────────────────────────
-export type BankAccount = components['schemas']['BankAccountResponse'];
+export type Account = components['schemas']['AccountResponse'];
+export type AccountType = Account['account_type'];
+export type AccountCreate = components['schemas']['AccountCreate'];
+export type AccountUpdate = components['schemas']['AccountUpdate'];
+export type CloseAccountPayload = components['schemas']['CloseRequest'];
 export type SupportedBank = components['schemas']['SupportedBankResponse'];
-export type AddManualAccountPayload = components['schemas']['AddManualAccountRequest'];
-export type UpdateAliasPayload = components['schemas']['UpdateAliasRequest'];
-export type UpdateManualBalancePayload = components['schemas']['UpdateManualBalanceRequest'];
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 export type Transaction = components['schemas']['TransactionResponse'];

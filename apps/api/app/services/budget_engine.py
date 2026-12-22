@@ -150,6 +150,7 @@ class Ledger:
             .filter(
                 *counted,
                 Transaction.category_id.is_(None),
+                Transaction.transfer_id.is_(None),
                 Transaction.is_split.is_(False),
             )
             .group_by(tx_month)

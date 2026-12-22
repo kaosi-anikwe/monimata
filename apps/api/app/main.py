@@ -162,6 +162,7 @@ app.add_middleware(
 app.include_router(plans.templates_router, prefix="/plan-templates", tags=["plans"])
 # Supported banks is open; the Gmail filter guards itself.
 app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
+app.include_router(accounts.banks_router, prefix="/banks", tags=["accounts"])
 app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
 # A phone registers for push at sign-in and leaves at sign-out, with or
 # without access (Q92).

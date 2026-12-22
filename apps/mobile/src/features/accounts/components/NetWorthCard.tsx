@@ -1,0 +1,158 @@
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import Animated, {
+  useReducedMotion,
+  type CSSTransitionProperties,
+} from "react-native-reanimated";
+
+import {
+  Amount,
+  Card,
+  Text,
+  cssEasing,
+  motion,
+  radius,
+  selectionFeedback,
+  space,
+  useTheme,
+} from "@/ui";
+
+import type { Slice } from "../split";
+
+type Props = {
+  netWorth: number;
+  currency: string;
+  /** Null when there's nothing to compare (Q183): the card shows the total only. */
+  slices: readonly Slice[] | null;
+  selected: string | null;
+  onSelect: (key: string | null) => void;
+};
+
+/**
+ * Net worth and how it's spread across accounts (Q183): one bar, a segment
+ * per account, largest first. The account list below is its legend. The
+ * segments grow in from the left the first time the card shows.
+ */
+export function NetWorthCard({
+  netWorth,
+  currency,
+  slices,
+  selected,
+  onSelect,
+}: Props) {
+  const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
+  // Zero widths for the first frame, so the transition grows them in.
+  const [grown, setGrown] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setGrown(true));
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  const picked = slices?.find((s) => s.key === selected) ?? null;
+
+  return (
+    <Card padded style={styles.card} testID="net-worth">
+      <View style={styles.figure}>
+        <Text variant="bodyMedium" tone="secondary">
+          Net worth
+        </Text>
+        <Amount
+          amount={netWorth}
+          currency={currency}
+          variant="headlineSmall"
+          tone={netWorth < 0 ? "danger" : "primary"}
+          testID="net-worth-amount"
+        />
+      </View>
+      {slices ? (
+        <>
+          <View style={styles.bar} testID="net-worth-bar">
+            {slices.map((slice) => {
+              const dimmed = selected !== null && selected !== slice.key;
+              return (
+                <Animated.View
+                  key={slice.key}
+                  style={[
+                    !reduceMotion && growTransition,
+                    { flexGrow: grown || reduceMotion ? slice.share : 0 },
+                  ]}
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${slice.name}, ${Math.round(slice.share * 100)}%`}
+                    accessibilityState={{ selected: selected === slice.key }}
+                    onPress={() => {
+                      selectionFeedback();
+                      onSelect(selected === slice.key ? null : slice.key);
+                    }}
+                    hitSlop={{ top: space[4], bottom: space[4] }}
+                    style={styles.flex}
+                    testID={`net-worth-segment-${slice.key}`}
+                  >
+                    <Animated.View
+                      style={[
+                        styles.segment,
+                        !reduceMotion && fadeTransition,
+                        {
+                          backgroundColor: segmentColour(colors, slice.colour),
+                          opacity: dimmed ? 0.3 : 1,
+                        },
+                      ]}
+                    />
+                  </Pressable>
+                </Animated.View>
+              );
+            })}
+          </View>
+          <Text
+            variant="bodyMedium"
+            tone="secondary"
+            accessibilityLiveRegion="polite"
+            testID="net-worth-picked"
+          >
+            {picked
+              ? `${picked.name} · ${Math.round(picked.share * 100)}%`
+              : "Tap the bar to see each account's share"}
+          </Text>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+/** A segment's colour: the chart series, "Others" in its last, grey. */
+export function segmentColour(
+  colors: ReturnType<typeof useTheme>["colors"],
+  index: number,
+): string {
+  const series = colors.chart.series;
+  return series[Math.min(index, series.length - 1)];
+}
+
+const growTransition: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: "flexGrow",
+  transitionDuration: motion.duration.slow,
+  transitionTimingFunction: cssEasing.out,
+};
+
+const fadeTransition: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: "opacity",
+  transitionDuration: motion.duration.fast,
+  transitionTimingFunction: cssEasing.out,
+};
+
+const BAR = 12;
+
+const styles = StyleSheet.create({
+  card: { gap: space[3] },
+  figure: { gap: space[1] },
+  bar: {
+    flexDirection: "row",
+    height: BAR,
+    gap: 2,
+    borderRadius: radius.full,
+    overflow: "hidden",
+  },
+  flex: { flex: 1 },
+  segment: { flex: 1, borderRadius: 2 },
+});

@@ -39,12 +39,31 @@ export function groupByDay<T extends { created_at: string }>(
   items: readonly T[],
   now = new Date(),
 ): { label: string; items: T[] }[] {
+  return groupByDate(items, (item) => item.created_at, now);
+}
+
+/** Like `groupByDay`, for items dated by another field (a transaction's date). */
+export function groupByDate<T>(
+  items: readonly T[],
+  dateOf: (item: T) => string,
+  now = new Date(),
+): { label: string; items: T[] }[] {
   const days: { label: string; items: T[] }[] = [];
   for (const item of items) {
-    const label = dayLabel(new Date(item.created_at), now);
+    const label = dayLabel(new Date(dateOf(item)), now);
     const last = days.at(-1);
     if (last?.label === label) last.items.push(item);
     else days.push({ label, items: [item] });
   }
   return days;
+}
+
+/** How long ago, briefly: "just now", "5 min ago", "2 h ago", then the day. */
+export function agoLabel(date: Date, now = new Date()): string {
+  const minutes = Math.floor((now.getTime() - date.getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  return dayLabel(date, now);
 }

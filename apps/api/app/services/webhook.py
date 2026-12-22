@@ -130,7 +130,6 @@ def find_account_by_number(
         .filter(
             BankAccount.plan_id.in_(member_plan_ids(user_id)),
             BankAccount.bank_slug == bank_slug,
-            BankAccount.deleted_at.is_(None),
         )
         .all()
     ):
@@ -163,7 +162,6 @@ def find_account_by_last4(
         .filter(
             BankAccount.plan_id.in_(member_plan_ids(user_id)),
             BankAccount.bank_slug == bank_slug,
-            BankAccount.deleted_at.is_(None),
         )
         .all()
     )
@@ -277,7 +275,6 @@ def try_unlock_protected_pdf(
         .filter(
             BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
             BankAccount.bank_slug == bank_hint.slug,
-            BankAccount.deleted_at.is_(None),
         )
         .all()
     ):
@@ -443,7 +440,6 @@ def handle_email_alert(
             .filter(
                 BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
                 BankAccount.bank_slug == bank_info.slug,
-                BankAccount.deleted_at.is_(None),
             )
             .order_by(BankAccount.created_at)
             .first()
