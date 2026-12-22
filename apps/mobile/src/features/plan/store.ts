@@ -93,9 +93,9 @@ export function useCategoryView(): [
   );
   const view: CategoryView =
     chosen ??
-    (userId && userStorage(userId).getString(CATEGORY_VIEW_KEY) === "bars"
-      ? "bars"
-      : "rings");
+    (userId && userStorage(userId).getString(CATEGORY_VIEW_KEY) === "rings"
+      ? "rings"
+      : "bars");
   const setView = useCallback(
     (next: CategoryView) => {
       if (!userId) return;
