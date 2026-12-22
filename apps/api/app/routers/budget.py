@@ -45,6 +45,7 @@ from app.core.deps import CurrentPlan, get_current_plan
 from app.core.money import round_up
 from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
+from app.models.category_snooze import CategorySnooze
 from app.models.target import CategoryTarget
 from app.schemas.budget import (
     AssignRequest,
@@ -70,7 +71,12 @@ from app.services.budget_engine import (
     assignment_row,
     parse_month,
 )
-from app.services.budget_logic import category_progress, required_this_month
+from app.services.budget_logic import (
+    category_progress,
+    monthly_equivalent,
+    required_this_month,
+    target_ask,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -96,14 +102,32 @@ def _targets_by_category(db: Session, category_ids: list[str]) -> dict[str, Cate
     return {str(t.category_id): t for t in targets}
 
 
+def _snoozed(db: Session, plan_id: str, m: date) -> set[str]:
+    """The categories whose targets are snoozed in month ``m`` (Q116)."""
+    rows = (
+        db.query(CategorySnooze.category_id)
+        .filter(CategorySnooze.plan_id == plan_id, CategorySnooze.month == m)
+        .all()
+    )
+    return {str(r.category_id) for r in rows}
+
+
 def _category_response(
     cat: Category,
     cm: CategoryMonth,
     target: CategoryTarget | None,
     today: date,
     currency: str,
+    snoozed: bool = False,
 ) -> BudgetCategoryResponse:
-    required = required_this_month(target, cm, today, currency)
+    # A snoozed target asks for nothing this month.
+    snoozed = snoozed and target is not None
+    required = 0 if snoozed else required_this_month(target, cm, today, currency)
+    overfunded = (
+        target is not None
+        and not snoozed
+        and cm.assigned > target_ask(target, cm.carried_over, today, currency)
+    )
     return BudgetCategoryResponse(
         id=uuid.UUID(cat.id),
         name=cat.name,
@@ -120,6 +144,9 @@ def _category_response(
         target_frequency=target.frequency if target else None,
         target_behavior=target.behavior if target else None,
         target_date=target.target_date if target else None,
+        snoozed=snoozed,
+        overfunded=overfunded,
+        cost_per_month=monthly_equivalent(target, today, currency) if target else None,
     )
 
 
@@ -160,6 +187,7 @@ def get_budget(
         db.query(Category).filter(Category.plan_id == plan_id).order_by(Category.sort_order).all()
     )
     targets = _targets_by_category(db, [str(c.id) for c in cats])
+    snoozed = _snoozed(db, plan_id, m)
     cats_by_group: dict[str, list[Category]] = {}
     for cat in cats:
         cats_by_group.setdefault(str(cat.group_id), []).append(cat)
@@ -172,6 +200,7 @@ def get_budget(
                 targets.get(str(cat.id)),
                 today,
                 plan.currency,
+                str(cat.id) in snoozed,
             )
             for cat in cats_by_group.get(str(group.id), [])
         ]
@@ -186,7 +215,25 @@ def get_budget(
 
     group_responses = [group_response(group) for group in groups]
 
-    return BudgetResponse(month=month, tbb=ledger.ready_to_assign(m), groups=group_responses)
+    hidden_groups = {str(g.id) for g in groups if g.is_hidden}
+    cost_to_be_me = 0
+    targets_this_month = 0
+    for cat in cats:
+        target = targets.get(str(cat.id))
+        if target is None or cat.is_hidden or str(cat.group_id) in hidden_groups:
+            continue
+        cost_to_be_me += monthly_equivalent(target, today, plan.currency)
+        if str(cat.id) not in snoozed:
+            carried = ledger.category(str(cat.id), m).carried_over
+            targets_this_month += target_ask(target, carried, today, plan.currency)
+
+    return BudgetResponse(
+        month=month,
+        tbb=ledger.ready_to_assign(m),
+        groups=group_responses,
+        cost_to_be_me=cost_to_be_me,
+        targets_this_month=targets_this_month,
+    )
 
 
 # ── PATCH /budget/{category_id}?month= ───────────────────────────────────────
@@ -213,7 +260,12 @@ def set_assignment(
     ledger = Ledger.load(db, plan_id)
     target = db.query(CategoryTarget).filter(CategoryTarget.category_id == str(category_id)).first()
     response = _category_response(
-        cat, ledger.category(str(category_id), m), target, clock.today(), plan.currency
+        cat,
+        ledger.category(str(category_id), m),
+        target,
+        clock.today(),
+        plan.currency,
+        str(category_id) in _snoozed(db, plan_id, m),
     )
     return AssignResponse(
         **response.model_dump(), change_id=uuid.UUID(change.id) if change else None
@@ -448,10 +500,11 @@ def _underfunded(
         db.query(Category).filter(Category.plan_id == plan_id, Category.is_hidden.is_(False)).all()
     )
     targets = _targets_by_category(db, [str(c.id) for c in cats])
+    snoozed = _snoozed(db, plan_id, m)
     result = []
     for cat in cats:
         target = targets.get(str(cat.id))
-        if target is None:
+        if target is None or str(cat.id) in snoozed:
             continue
         cm = ledger.category(str(cat.id), m)
         req = required_this_month(target, cm, today, currency)

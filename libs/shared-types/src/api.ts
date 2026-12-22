@@ -3,7 +3,6 @@
  * Do not make direct changes to the file.
  */
 
-
 export interface paths {
   "/plan-templates": {
     /**
@@ -425,6 +424,15 @@ export interface paths {
      */
     post: operations["auto_assign_plans__plan_id__budget_auto_assign_post"];
   };
+  "/plans/{plan_id}/income": {
+    /** Get Income */
+    get: operations["get_income_plans__plan_id__income_get"];
+    /**
+     * Set Income
+     * @description Replace the plan's income sources with the list sent, in its order.
+     */
+    put: operations["set_income_plans__plan_id__income_put"];
+  };
   "/plans/{plan_id}/categories": {
     /**
      * List Categories
@@ -437,11 +445,32 @@ export interface paths {
   "/plans/{plan_id}/categories/{category_id}": {
     /**
      * Delete Category
-     * @description Delete a category if it has no transactions. Otherwise hide it.
+     * @description Delete a category (Q113). One that ever had a transaction or money
+     * needs `merge_into`: that category takes its transactions and every
+     * month's Assigned, so no figure changes. 409 without it.
      */
     delete: operations["delete_category_plans__plan_id__categories__category_id__delete"];
     /** Update Category */
     patch: operations["update_category_plans__plan_id__categories__category_id__patch"];
+  };
+  "/plans/{plan_id}/categories/order": {
+    /**
+     * Set Order
+     * @description Order every group and category at once (Reorder, Q115).
+     */
+    put: operations["set_order_plans__plan_id__categories_order_put"];
+  };
+  "/plans/{plan_id}/categories/{category_id}/snooze": {
+    /**
+     * Snooze
+     * @description Snooze the category's target for a month (Q116): it asks for nothing.
+     */
+    put: operations["snooze_plans__plan_id__categories__category_id__snooze_put"];
+    /**
+     * Wake
+     * @description End a snooze: the target asks for its money again that month.
+     */
+    delete: operations["wake_plans__plan_id__categories__category_id__snooze_delete"];
   };
   "/plans/{plan_id}/categories/{category_id}/sort": {
     /** Sort Category */
@@ -464,8 +493,8 @@ export interface paths {
   "/plans/{plan_id}/category-groups/{group_id}": {
     /**
      * Delete Group
-     * @description Delete a group only if it has no categories.
-     * If it has categories, archive it (is_hidden=True) instead.
+     * @description Delete a group (Q113). A group with categories needs `move_to`: its
+     * categories move there, so none is lost. 409 without it.
      */
     delete: operations["delete_group_plans__plan_id__category_groups__group_id__delete"];
     /** Update Group */
@@ -784,6 +813,18 @@ export interface components {
       target_behavior: string | null;
       /** Target Date */
       target_date: string | null;
+      /**
+       * Snoozed
+       * @default false
+       */
+      snoozed?: boolean;
+      /**
+       * Overfunded
+       * @default false
+       */
+      overfunded?: boolean;
+      /** Cost Per Month */
+      cost_per_month?: number | null;
       /** Change Id */
       change_id?: string | null;
     };
@@ -814,7 +855,12 @@ export interface components {
      * AutoAssignStrategy
      * @enum {string}
      */
-    AutoAssignStrategy: "underfunded" | "assigned_last_month" | "spent_last_month" | "avg_assigned" | "avg_spent";
+    AutoAssignStrategy:
+      | "underfunded"
+      | "assigned_last_month"
+      | "spent_last_month"
+      | "avg_assigned"
+      | "avg_spent";
     /** BankAccountResponse */
     BankAccountResponse: {
       /** Id */
@@ -920,6 +966,18 @@ export interface components {
       target_behavior: string | null;
       /** Target Date */
       target_date: string | null;
+      /**
+       * Snoozed
+       * @default false
+       */
+      snoozed?: boolean;
+      /**
+       * Overfunded
+       * @default false
+       */
+      overfunded?: boolean;
+      /** Cost Per Month */
+      cost_per_month?: number | null;
     };
     /**
      * BudgetChangeRequest
@@ -1042,6 +1100,16 @@ export interface components {
       /** Groups */
       groups: components["schemas"]["BudgetGroupResponse"][];
       /**
+       * Cost To Be Me
+       * @default 0
+       */
+      cost_to_be_me?: number;
+      /**
+       * Targets This Month
+       * @default 0
+       */
+      targets_this_month?: number;
+      /**
        * Total Debit
        * @default 0
        */
@@ -1131,6 +1199,15 @@ export interface components {
       is_hidden: boolean;
       /** Categories */
       categories: components["schemas"]["CategoryResponse"][];
+    };
+    /**
+     * CategoryLayout
+     * @description Every group of the plan, top to bottom, each with every one of its
+     * categories (Q115). A category listed under another group moves there.
+     */
+    CategoryLayout: {
+      /** Groups */
+      groups: components["schemas"]["GroupLayout"][];
     };
     /**
      * CategoryProgress
@@ -1435,22 +1512,58 @@ export interface components {
      * Debt
      * @enum {string}
      */
-    Debt: "car_loan" | "student_loan" | "credit_card" | "personal_loan" | "owed_to_family" | "none";
+    Debt:
+      | "car_loan"
+      | "student_loan"
+      | "credit_card"
+      | "personal_loan"
+      | "owed_to_family"
+      | "none";
+    /** ErrorDetail */
+    ErrorDetail: {
+      /** Detail */
+      detail: string;
+    };
     /**
      * Fun
      * @enum {string}
      */
-    Fun: "eating_out" | "owambe" | "travel" | "gifts" | "streaming" | "gaming" | "hobbies" | "hair_and_beauty" | "fashion" | "gym";
+    Fun:
+      | "eating_out"
+      | "owambe"
+      | "travel"
+      | "gifts"
+      | "streaming"
+      | "gaming"
+      | "hobbies"
+      | "hair_and_beauty"
+      | "fashion"
+      | "gym";
     /**
      * Goal
      * @enum {string}
      */
-    Goal: "paycheck_to_paycheck" | "pay_off_debt" | "save_for_something_big" | "less_money_stress" | "guilt_free_spending";
+    Goal:
+      | "paycheck_to_paycheck"
+      | "pay_off_debt"
+      | "save_for_something_big"
+      | "less_money_stress"
+      | "guilt_free_spending";
     /**
      * Granularity
      * @enum {string}
      */
     Granularity: "daily" | "weekly" | "monthly";
+    /** GroupLayout */
+    GroupLayout: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Category Ids */
+      category_ids: string[];
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -1460,7 +1573,14 @@ export interface components {
      * HeardFrom
      * @enum {string}
      */
-    HeardFrom: "friend_or_family" | "instagram" | "tiktok" | "x" | "youtube" | "podcast" | "other";
+    HeardFrom:
+      | "friend_or_family"
+      | "instagram"
+      | "tiktok"
+      | "x"
+      | "youtube"
+      | "podcast"
+      | "other";
     /**
      * Household
      * @enum {string}
@@ -1481,6 +1601,40 @@ export interface components {
     IncomeExpenseTrendResponse: {
       /** Points */
       points: components["schemas"]["IncomeExpensePoint"][];
+    };
+    /**
+     * IncomeRequest
+     * @description The plan's whole list, in order; it replaces what was there.
+     */
+    IncomeRequest: {
+      /** Sources */
+      sources: components["schemas"]["IncomeSourceIn"][];
+    };
+    /** IncomeResponse */
+    IncomeResponse: {
+      /** Sources */
+      sources: components["schemas"]["IncomeSourceResponse"][];
+      /** Total */
+      total: number;
+    };
+    /** IncomeSourceIn */
+    IncomeSourceIn: {
+      /** Name */
+      name: string;
+      /** Amount */
+      amount: number;
+    };
+    /** IncomeSourceResponse */
+    IncomeSourceResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Amount */
+      amount: number;
     };
     /** LlmCategorizeResponse */
     LlmCategorizeResponse: {
@@ -1601,7 +1755,10 @@ export interface components {
       /** Message */
       message: string;
       /** Context */
-      context?: components["schemas"]["DSLNudgeContext"] | components["schemas"]["OperationalNudgeContext"] | null;
+      context?:
+        | components["schemas"]["DSLNudgeContext"]
+        | components["schemas"]["OperationalNudgeContext"]
+        | null;
       /**
        * Plan Id
        * @description The plan it is about (Q88)
@@ -1627,7 +1784,14 @@ export interface components {
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen: "transactions" | "transaction" | "budget" | "target" | "nudges" | "accounts" | "settings";
+    NudgeScreen:
+      | "transactions"
+      | "transaction"
+      | "budget"
+      | "target"
+      | "nudges"
+      | "accounts"
+      | "settings";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
@@ -1677,7 +1841,20 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed";
+    NudgeTriggerType:
+      | "nudge"
+      | "system"
+      | "transaction_received"
+      | "statement_received"
+      | "statement_processed"
+      | "receipt_received"
+      | "receipt_processed"
+      | "receipt_failed"
+      | "receipt_duplicate"
+      | "statement_failed"
+      | "ai_credential_invalid"
+      | "llm_categorization_complete"
+      | "llm_categorization_failed";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -1982,7 +2159,8 @@ export interface components {
        * Frequency
        * @enum {string}
        */
-      frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
+      frequency:
+        "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
       /**
        * Interval
        * @default 1
@@ -2019,7 +2197,8 @@ export interface components {
        * Frequency
        * @enum {string}
        */
-      frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
+      frequency:
+        "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
       /** Interval */
       interval: number;
       /** Day Of Week */
@@ -2256,7 +2435,17 @@ export interface components {
        */
       updated_at: string;
       /** Categorization Source */
-      categorization_source: ("exact_match" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "manual") | null;
+      categorization_source:
+        | (
+            | "exact_match"
+            | "global_merchant"
+            | "keyword"
+            | "vector"
+            | "heuristic"
+            | "llm"
+            | "manual"
+          )
+        | null;
       /** Category Confidence */
       category_confidence: number;
     };
@@ -2264,7 +2453,8 @@ export interface components {
      * TransactionSource
      * @enum {string}
      */
-    TransactionSource: "bank_alert" | "statement" | "receipt" | "manual" | "system";
+    TransactionSource:
+      "bank_alert" | "statement" | "receipt" | "manual" | "system";
     /** TransactionSplitItem */
     TransactionSplitItem: {
       /**
@@ -2305,7 +2495,8 @@ export interface components {
      * Transport
      * @enum {string}
      */
-    Transport: "own_car" | "ride_hailing" | "bus" | "keke_or_okada" | "train" | "walk";
+    Transport:
+      "own_car" | "ride_hailing" | "bus" | "keke_or_okada" | "train" | "walk";
     /** UnderfundedCategoryResponse */
     UnderfundedCategoryResponse: {
       /**
@@ -2415,7 +2606,6 @@ export type $defs = Record<string, never>;
 export type external = Record<string, never>;
 
 export interface operations {
-
   /**
    * Preview Template
    * @description The starter plan these answers build, for the questionnaire to show
@@ -3938,6 +4128,60 @@ export interface operations {
       };
     };
   };
+  /** Get Income */
+  get_income_plans__plan_id__income_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["IncomeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Set Income
+   * @description Replace the plan's income sources with the list sent, in its order.
+   */
+  set_income_plans__plan_id__income_put: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["IncomeRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["IncomeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /**
    * List Categories
    * @description Return all category groups with their nested categories.
@@ -3994,10 +4238,16 @@ export interface operations {
   };
   /**
    * Delete Category
-   * @description Delete a category if it has no transactions. Otherwise hide it.
+   * @description Delete a category (Q113). One that ever had a transaction or money
+   * needs `merge_into`: that category takes its transactions and every
+   * month's Assigned, so no figure changes. 409 without it.
    */
   delete_category_plans__plan_id__categories__category_id__delete: {
     parameters: {
+      query?: {
+        /** @description The category that takes this one's money and transactions */
+        merge_into?: string | null;
+      };
       path: {
         category_id: string;
         /** @description The plan the request works in */
@@ -4008,6 +4258,12 @@ export interface operations {
       /** @description Successful Response */
       204: {
         content: never;
+      };
+      /** @description Needs a choice first */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
       };
       /** @description Validation Error */
       422: {
@@ -4037,6 +4293,97 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["CategoryResponse"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Set Order
+   * @description Order every group and category at once (Reorder, Q115).
+   */
+  set_order_plans__plan_id__categories_order_put: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CategoryLayout"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Snooze
+   * @description Snooze the category's target for a month (Q116): it asks for nothing.
+   */
+  snooze_plans__plan_id__categories__category_id__snooze_put: {
+    parameters: {
+      query: {
+        month: string;
+      };
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Needs a choice first */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Wake
+   * @description End a snooze: the target asks for its money again that month.
+   */
+  wake_plans__plan_id__categories__category_id__snooze_delete: {
+    parameters: {
+      query: {
+        month: string;
+      };
+      path: {
+        category_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
       };
       /** @description Validation Error */
       422: {
@@ -4086,7 +4433,8 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["CategoryTargetResponse"] | null;
+          "application/json":
+            components["schemas"]["CategoryTargetResponse"] | null;
         };
       };
       /** @description Validation Error */
@@ -4201,11 +4549,15 @@ export interface operations {
   };
   /**
    * Delete Group
-   * @description Delete a group only if it has no categories.
-   * If it has categories, archive it (is_hidden=True) instead.
+   * @description Delete a group (Q113). A group with categories needs `move_to`: its
+   * categories move there, so none is lost. 409 without it.
    */
   delete_group_plans__plan_id__category_groups__group_id__delete: {
     parameters: {
+      query?: {
+        /** @description The group that takes this group's categories */
+        move_to?: string | null;
+      };
       path: {
         group_id: string;
         /** @description The plan the request works in */
@@ -4216,6 +4568,12 @@ export interface operations {
       /** @description Successful Response */
       204: {
         content: never;
+      };
+      /** @description Needs a choice first */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
       };
       /** @description Validation Error */
       422: {

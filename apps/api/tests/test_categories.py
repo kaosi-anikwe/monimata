@@ -82,18 +82,18 @@ class TestDeleteGroup:
         resp = client.delete(f"{PLAN_URL}/category-groups/{gid}")
         assert resp.status_code == 204
 
-    def test_delete_group_with_categories_hides(self, client: TestClient, db: Session):
+    def test_delete_group_with_categories_asks_where_they_go(self, client: TestClient, db: Session):
         from app.models.category import CategoryGroup
 
         make_user(db)
         gid = make_group(db)
         make_category(db, gid, name="Food")
         resp = client.delete(f"{PLAN_URL}/category-groups/{gid}")
-        assert resp.status_code == 204
+        assert resp.status_code == 409
 
         group = db.query(CategoryGroup).filter(CategoryGroup.id == gid).first()
         assert group is not None
-        assert group.is_hidden is True
+        assert group.is_hidden is False
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -181,7 +181,7 @@ class TestDeleteCategory:
         resp = client.delete(f"{PLAN_URL}/categories/{cid}")
         assert resp.status_code == 204
 
-    def test_delete_used_category_hides(self, client: TestClient, db: Session):
+    def test_delete_used_category_asks_for_a_merge(self, client: TestClient, db: Session):
         from app.models.category import Category
 
         make_user(db)
@@ -191,11 +191,11 @@ class TestDeleteCategory:
         make_transaction(db, TEST_PLAN_ID, acct_id, category_id=cid)
 
         resp = client.delete(f"{PLAN_URL}/categories/{cid}")
-        assert resp.status_code == 204
+        assert resp.status_code == 409
 
         cat = db.query(Category).filter(Category.id == cid).first()
         assert cat is not None
-        assert cat.is_hidden is True
+        assert cat.is_hidden is False
 
 
 class TestSortCategory:

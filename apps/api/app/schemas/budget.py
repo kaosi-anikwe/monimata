@@ -59,6 +59,13 @@ class BudgetCategoryResponse(BaseModel):
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
     target_behavior: str | None  # "set_aside" | "refill" | "balance" | None
     target_date: date | None  # "YYYY-MM-DD" deadline for yearly/custom targets; None otherwise
+    # Its target is snoozed this month: it asks for nothing (Q116).
+    snoozed: bool = False
+    # It has a target and more was assigned this month than the target asked.
+    overfunded: bool = False
+    # Its target's cost spread over a month, for Edit plan (Q109); None
+    # without a target.
+    cost_per_month: int | None = None
 
 
 class BudgetGroupResponse(BaseModel):
@@ -74,6 +81,10 @@ class BudgetResponse(BaseModel):
     month: str  # "YYYY-MM"
     tbb: int  # minor units: Ready to Assign
     groups: list[BudgetGroupResponse]
+    # Edit plan's summary (Q109), over categories that aren't hidden:
+    # every target's cost spread over a month, and what targets ask this month.
+    cost_to_be_me: int = 0
+    targets_this_month: int = 0
     total_debit: int = 0  # calculated on mobile
 
 
