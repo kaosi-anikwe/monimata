@@ -15,8 +15,8 @@ type Props = {
   onChangeView: (view: CategoryView) => void;
   /** "+ Assign": opens the Assign sheet. */
   onAssign: () => void;
-  /** Filter: opens Filter views (Q116). */
-  onFilter: () => void;
+  /** Filter: opens Filter views (Q116). Left out in Spotlight (Q121). */
+  onFilter?: () => void;
 };
 
 /**
@@ -69,7 +69,7 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
             {
               items: [
                 { id: "edit", title: "Edit plan" },
-                { id: "filter", title: "Filter" },
+                ...(onFilter ? [{ id: "filter", title: "Filter" }] : []),
               ],
             },
             { items: history },
@@ -87,7 +87,7 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
             else if (id === "redo") redo();
             else if (id === "moves") router.push("/moves");
             else if (id === "edit") router.push("/edit-plan");
-            else if (id === "filter") onFilter();
+            else if (id === "filter") onFilter?.();
           }}
           testID="plan-menu"
         />

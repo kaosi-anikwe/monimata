@@ -125,3 +125,21 @@ test("a filter chip shows its count in a badge", async () => {
   expect(screen.getByRole("radio", { name: "Snoozed, 1" })).toBeTruthy();
   expect(screen.getByText("1")).toBeTruthy();
 });
+
+test("an option row can say more under its label", async () => {
+  await render(
+    <OptionRow
+      role="radio"
+      label="Refill up to ₦250,000"
+      description="Top up only what you spent"
+      selected
+      onPress={() => {}}
+    />,
+  );
+  expect(
+    screen.getByRole("radio", {
+      name: "Refill up to ₦250,000, Top up only what you spent",
+    }),
+  ).toBeChecked();
+  expect(screen.getByText("Top up only what you spent")).toBeTruthy();
+});

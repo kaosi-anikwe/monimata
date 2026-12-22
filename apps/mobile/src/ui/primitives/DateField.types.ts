@@ -1,0 +1,34 @@
+export type DateFieldProps = {
+  label: string;
+  /** A calendar date, "YYYY-MM-DD", or null when none is picked. */
+  value: string | null;
+  onChange: (value: string | null) => void;
+  /** Shown while there's no date ("Pick a date"). */
+  placeholder?: string;
+  /** The first date that can be picked. */
+  minimumDate?: Date;
+  /** Can be left without a date: shows "Clear date" once one is picked. */
+  optional?: boolean;
+  error?: string;
+  testID?: string;
+};
+
+/** "YYYY-MM-DD" as that day at midnight, on the phone's clock. */
+export function parseDay(value: string): Date {
+  const [year = 1970, month = 1, day = 1] = value.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export function formatDay(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "2026-03-20" as "20 March 2026". */
+export function showDay(value: string): string {
+  return parseDay(value).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}

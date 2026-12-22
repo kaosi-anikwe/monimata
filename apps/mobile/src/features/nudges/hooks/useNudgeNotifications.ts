@@ -32,7 +32,7 @@ export function useNudgeNotifications(): void {
       open.mutate({ id: data.nudge_id, kind, is_opened: false });
     }
     router.navigate(
-      destinationOf(data.screen) ?? {
+      destinationOf(data.screen, data.category_id) ?? {
         pathname: "/nudges",
         params: { tab: kind },
       },

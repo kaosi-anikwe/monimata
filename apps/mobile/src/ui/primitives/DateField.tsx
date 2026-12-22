@@ -1,0 +1,73 @@
+import { DateTimePicker } from "@expo/ui/community/datetime-picker";
+import { Calendar } from "@untitledui/icons/Calendar";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { useTheme } from "../theme/ThemeProvider";
+import { space } from "../tokens";
+import {
+  formatDay,
+  parseDay,
+  showDay,
+  type DateFieldProps,
+} from "./DateField.types";
+import { ClearDate } from "./DateFieldClear";
+import { SelectField } from "./TextField";
+
+export type { DateFieldProps } from "./DateField.types";
+
+/**
+ * A calendar date in a field (Figma's "Needed By"). iOS: tapping the field
+ * opens SwiftUI's calendar under it, as in the Settings app. Android
+ * (`DateField.android.tsx`): Material's date dialog.
+ */
+export function DateField({
+  label,
+  value,
+  onChange,
+  placeholder = "Pick a date",
+  minimumDate,
+  optional = false,
+  error,
+  testID,
+}: DateFieldProps) {
+  const { scheme, colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.stack}>
+      <SelectField
+        label={label}
+        value={value ? showDay(value) : undefined}
+        placeholder={placeholder}
+        icon={Calendar}
+        error={error}
+        onPress={() => setOpen((o) => !o)}
+        testID={testID}
+      />
+      {open ? (
+        <DateTimePicker
+          mode="date"
+          display="inline"
+          value={value ? parseDay(value) : (minimumDate ?? new Date())}
+          minimumDate={minimumDate}
+          onValueChange={(_event, date) => onChange(formatDay(date))}
+          accentColor={colors.text.brand}
+          themeVariant={scheme}
+        />
+      ) : null}
+      {optional && value ? (
+        <ClearDate
+          onPress={() => {
+            setOpen(false);
+            onChange(null);
+          }}
+          testID={testID ? `${testID}-clear` : undefined}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space[2] },
+});

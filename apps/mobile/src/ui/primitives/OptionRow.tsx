@@ -1,6 +1,6 @@
 import { Check } from "@untitledui/icons/Check";
 import type { ReactNode } from "react";
-import { StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useReducedMotion,
   type CSSTransitionProperties,
@@ -16,6 +16,8 @@ import { Text } from "./Text";
 
 export type OptionRowProps = {
   label: string;
+  /** A second line under the label ("Top up only what you spent"). */
+  description?: string;
   selected: boolean;
   onPress: () => void;
   emoji?: string;
@@ -35,6 +37,7 @@ export type OptionRowProps = {
  */
 export function OptionRow({
   label,
+  description,
   selected,
   onPress,
   emoji,
@@ -50,7 +53,7 @@ export function OptionRow({
   return (
     <FeedbackPressable
       accessibilityRole={role}
-      accessibilityLabel={label}
+      accessibilityLabel={description ? `${label}, ${description}` : label}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       pressedScale={0.98}
@@ -75,9 +78,18 @@ export function OptionRow({
       ]}
     >
       {leading ?? (emoji ? <Text variant="titleLarge">{emoji}</Text> : null)}
-      <Text variant="bodyLargeEmphasized" style={styles.label}>
-        {label}
-      </Text>
+      {description ? (
+        <View style={styles.label}>
+          <Text variant="bodyLargeEmphasized">{label}</Text>
+          <Text variant="bodyMedium" tone="secondary">
+            {description}
+          </Text>
+        </View>
+      ) : (
+        <Text variant="bodyLargeEmphasized" style={styles.label}>
+          {label}
+        </Text>
+      )}
       <Animated.View
         style={[
           styles.check,

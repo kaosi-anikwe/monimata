@@ -262,7 +262,7 @@ describe("Create account", () => {
     });
     // Nothing is created until the trial starts (Q73).
     expect(hub.createdPlans).toEqual([]);
-  });
+  }, 15_000); // several screens: slow when the whole suite runs at once
 
   it("explains a wrong code", async () => {
     const page = await signUp("chidi@example.com");

@@ -63,6 +63,13 @@ const light = {
     glass: "rgba(255, 255, 255, 0.7)",
     grabber: "rgba(117, 117, 117, 0.3)",
   },
+  /**
+   * Series colours for charts, in order (Everyday Spendings' gauge and
+   * bars). An overspent series uses `status.warningFill` instead.
+   */
+  chart: {
+    series: [p.slate500, p.green300, p.green700, p.ink800, p.grey500],
+  },
   gradient: {
     headerWash: ["rgba(250, 255, 246, 0.8)", "rgba(255, 255, 255, 0.8)"],
     targetCard: [p.green800, p.green700],
@@ -199,6 +206,9 @@ const dark: ColorTokens = {
     scrim: "rgba(0, 0, 0, 0.55)",
     glass: "rgba(26, 26, 28, 0.7)",
     grabber: "rgba(166, 166, 171, 0.4)",
+  },
+  chart: {
+    series: [p.slate300, p.green300, p.nightPositive, p.night200, p.night600],
   },
   gradient: {
     headerWash: ["rgba(26, 26, 28, 0.8)", "rgba(16, 16, 17, 0.8)"],

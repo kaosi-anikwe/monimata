@@ -26,6 +26,8 @@ type Pages = InfiniteData<NudgeListResponse, string | null>;
 const LISTS = ["nudges", "list"] as const;
 export const nudgeListKey = (kind: NudgeKind) => [...LISTS, kind] as const;
 export const unreadQuery = apiQuery("/nudges/unread");
+/** Unread nudges about categories: category detail's and Spotlight's (Q117, Q123). */
+const ABOUT = ["nudges", "about"] as const;
 export const settingsQuery = apiQuery("/nudges/settings");
 
 function useSignedIn() {
@@ -53,6 +55,34 @@ export function useNudgeList(kind: NudgeKind) {
   });
 }
 
+/**
+ * Unread nudges about one category (category detail), or about any of a
+ * plan's categories (Spotlight's Needs attention), newest first.
+ */
+export function useCategoryNudges(
+  about: { categoryId: string } | { planId: string },
+) {
+  const categoryId = "categoryId" in about ? about.categoryId : undefined;
+  const planId = "planId" in about ? about.planId : undefined;
+  return useQuery({
+    queryKey: [...ABOUT, categoryId ?? null, planId ?? null],
+    queryFn: ({ signal }) =>
+      apiRequest("get", "/nudges", {
+        params: {
+          query: {
+            kind: "nudge",
+            unread: true,
+            limit: PAGE_SIZE,
+            ...(categoryId ? { category_id: categoryId } : {}),
+            ...(planId ? { plan_id: planId } : {}),
+          },
+        },
+        signal,
+      }).then((page) => page.nudges),
+    enabled: useSignedIn() && Boolean(categoryId ?? planId),
+  });
+}
+
 /** How many of each kind are unread: the bell's dot and the tab counts. */
 export function useUnreadCounts() {
   return useQuery({ ...unreadQuery, enabled: useSignedIn() });
@@ -62,6 +92,7 @@ export function useUnreadCounts() {
 export function refreshNudges(queryClient: QueryClient): Promise<void> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: LISTS }),
+    queryClient.invalidateQueries({ queryKey: ABOUT }),
     queryClient.invalidateQueries({ queryKey: apiKey("/nudges/unread") }),
   ]).then(() => undefined);
 }
@@ -116,6 +147,9 @@ export function useOpenNudge() {
       if (nudge.is_opened) return;
       editRows(queryClient, (row) =>
         row.id === nudge.id ? { ...row, is_opened: true } : row,
+      );
+      queryClient.setQueriesData<Nudge[]>({ queryKey: ABOUT }, (rows) =>
+        rows?.filter((row) => row.id !== nudge.id),
       );
       lowerUnread(queryClient, nudge.kind);
     },

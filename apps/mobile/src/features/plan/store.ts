@@ -21,7 +21,12 @@ type PlanView = {
   categoryView: Record<string, CategoryView>;
   /** The filter view by `${userId}:${planId}` (Q116); read from storage on first use. */
   filterView: Record<string, FilterView>;
+  /** Categories or Spotlight by `${userId}:${planId}` (Q121); read from storage on first use. */
+  mode: Record<string, PlanMode>;
 };
+
+/** What the Plan lists under Ready to Assign (Q121). */
+export type PlanMode = "categories" | "spotlight";
 
 /** How a category shows its month: a ring round its emoji, or a bar (Q85). */
 export type CategoryView = "rings" | "bars";
@@ -31,6 +36,7 @@ export const usePlanView = create<PlanView>()(() => ({
   collapsed: {},
   categoryView: {},
   filterView: {},
+  mode: {},
 }));
 
 export function selectMonth(month: Month): void {
@@ -141,4 +147,32 @@ export function useFilterView(): [FilterView, (view: FilterView) => void] {
     [userId, planId, key],
   );
   return [view, setView];
+}
+
+const modeKey = (planId: string) => `plan.${planId}.mode`;
+
+/** The current plan's Categories or Spotlight (Categories until picked), and a setter. */
+export function usePlanMode(): [PlanMode, (mode: PlanMode) => void] {
+  const userId = useSession((state) => state.userId);
+  const planId = useSession((state) => state.planId);
+  const key = userId && planId ? `${userId}:${planId}` : null;
+  const chosen = usePlanView((state) => (key ? state.mode[key] : undefined));
+  const mode: PlanMode =
+    chosen ??
+    (userId &&
+    planId &&
+    userStorage(userId).getString(modeKey(planId)) === "spotlight"
+      ? "spotlight"
+      : "categories");
+  const setMode = useCallback(
+    (next: PlanMode) => {
+      if (!userId || !planId || !key) return;
+      userStorage(userId).set(modeKey(planId), next);
+      usePlanView.setState((state) => ({
+        mode: { ...state.mode, [key]: next },
+      }));
+    },
+    [userId, planId, key],
+  );
+  return [mode, setMode];
 }

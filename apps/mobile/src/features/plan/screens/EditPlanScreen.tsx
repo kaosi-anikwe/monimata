@@ -12,14 +12,13 @@ import {
   ScrollView,
   StyleSheet,
   View,
-  useWindowDimensions,
 } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
-import { formatMoney } from "@/lib/money/format";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
   Amount,
+  Button,
   Card,
   Emoji,
   EmptyState,
@@ -34,16 +33,19 @@ import {
   space,
   useTheme,
   type UntitledIcon,
+  useStacked,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
 import { useCreateGroup, useIncome, useUpdateGroup } from "../api/categories";
+import { useTarget } from "../api/targets";
 import { DeleteGroupSheet } from "../components/DeleteGroupSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { HideGroupSheet } from "../components/HideGroupSheet";
 import { IncomeSheet } from "../components/IncomeSheet";
 import { NameSheet } from "../components/NameSheet";
 import { NewCategorySheet } from "../components/NewCategorySheet";
+import { TargetSheet } from "../components/TargetSheet";
 import { stackHeader } from "../header";
 import { usePlanView } from "../store";
 
@@ -55,13 +57,14 @@ type Open =
   | { sheet: "hide"; group: BudgetGroup }
   | { sheet: "delete"; group: BudgetGroup }
   | { sheet: "category"; category: BudgetCategory; groupId: string }
+  | { sheet: "target"; category: BudgetCategory }
   | null;
 
 /**
  * Edit plan (Figma 110:26202, 7h): what the plan costs and brings in, and
  * its groups and categories to create, rename, hide, delete and reorder.
- * Every action takes effect at once (Q107). Add target and the Everyday
- * Spendings gauge come with targets (7i).
+ * Every action takes effect at once (Q107), and each category's target is
+ * set from its row (Q127).
  */
 export function EditPlanScreen() {
   const { colors } = useTheme();
@@ -79,6 +82,13 @@ export function EditPlanScreen() {
     setOpenState(next);
   };
   const [lastGroup, setLastGroup] = useState<string | null>(null);
+  // Kept after the sheet closes, so it can animate away.
+  const [targeting, setTargeting] = useState<BudgetCategory | null>(null);
+  const target = useTarget(targeting?.id ?? "");
+  const openTarget = (category: BudgetCategory) => {
+    setTargeting(category);
+    setOpen({ sheet: "target", category });
+  };
 
   const groups = useMemo(() => budget.data?.groups ?? [], [budget.data]);
   const shownGroups = groups.filter((g) => !g.is_hidden);
@@ -199,6 +209,7 @@ export function EditPlanScreen() {
               onCategory={(category) =>
                 setOpen({ sheet: "category", category, groupId: group.id })
               }
+              onTarget={openTarget}
             />
           ))}
           {shownGroups.length === 0 ? (
@@ -228,6 +239,7 @@ export function EditPlanScreen() {
                   onCategory={(category) =>
                     setOpen({ sheet: "category", category, groupId: group.id })
                   }
+                  onTarget={openTarget}
                 />
               ))}
               {hiddenCategories.length > 0 ? (
@@ -240,6 +252,7 @@ export function EditPlanScreen() {
                       onPress={() =>
                         setOpen({ sheet: "category", category, groupId })
                       }
+                      onTarget={() => openTarget(category)}
                     />
                   ))}
                 </ListGroup>
@@ -318,6 +331,20 @@ export function EditPlanScreen() {
         others={everyCategory.filter((c) => c.id !== editing?.category.id)}
         month={month}
       />
+      {targeting ? (
+        <TargetSheet
+          // Starts again once its target has loaded.
+          key={`target-${openings}-${target.data ? "set" : "none"}`}
+          isPresented={
+            open?.sheet === "target" &&
+            (targeting.cost_per_month == null || target.data !== undefined)
+          }
+          onDismiss={() => setOpen(null)}
+          category={targeting}
+          target={target.data}
+          currency={currency}
+        />
+      ) : null}
       <IncomeSheet
         key={`income-${openings}`}
         isPresented={open?.sheet === "income"}
@@ -328,9 +355,6 @@ export function EditPlanScreen() {
     </View>
   );
 }
-
-/** As in ListRow and CategoryRow: where side-by-side content stacks. */
-const STACK_AT_FONT_SCALE = 1.5;
 
 function Tile({
   label,
@@ -349,7 +373,7 @@ function Tile({
 }) {
   const { colors } = useTheme();
   // Large text: one tile per line, so an amount never breaks.
-  const stacked = useWindowDimensions().fontScale >= STACK_AT_FONT_SCALE;
+  const stacked = useStacked();
   const body = (
     <>
       <View style={styles.tileTop}>
@@ -396,11 +420,13 @@ function GroupCard({
   currency,
   onMenu,
   onCategory,
+  onTarget,
 }: {
   group: BudgetGroup;
   currency: string;
   onMenu: (action: GroupAction) => void;
   onCategory: (category: BudgetCategory) => void;
+  onTarget: (category: BudgetCategory) => void;
 }) {
   const visible = group.is_hidden
     ? group.categories
@@ -412,7 +438,14 @@ function GroupCard({
         <View style={styles.flex}>
           <Text variant="titleMedium">{group.name}</Text>
           <Text variant="bodySmall" tone="secondary">
-            Total {formatMoney(total, currency)}/month
+            Total{" "}
+            <Amount
+              amount={total}
+              currency={currency}
+              variant="bodySmall"
+              tone="secondary"
+            />
+            /month
           </Text>
         </View>
         <Menu
@@ -441,6 +474,7 @@ function GroupCard({
               category={category}
               currency={currency}
               onPress={() => onCategory(category)}
+              onTarget={() => onTarget(category)}
             />
           ))}
         </ListGroup>
@@ -457,22 +491,45 @@ function CategoryEditRow({
   category,
   currency,
   onPress,
+  onTarget,
 }: {
   category: BudgetCategory;
   currency: string;
   onPress: () => void;
+  onTarget: () => void;
 }) {
-  const subtitle = category.snoozed
-    ? "Snoozed this month"
-    : category.cost_per_month != null
-      ? `Target ${formatMoney(category.cost_per_month, currency)} a month`
-      : "No target";
+  const hasTarget = category.cost_per_month != null;
+  const subtitle = category.snoozed ? (
+    "Snoozed this month"
+  ) : hasTarget ? (
+    <Text variant="bodyMedium" tone="secondary">
+      Target{" "}
+      <Amount
+        amount={category.cost_per_month ?? 0}
+        currency={currency}
+        variant="bodyMedium"
+        tone="secondary"
+      />{" "}
+      a month
+    </Text>
+  ) : (
+    "No target"
+  );
   return (
     <ListRow
       title={category.name}
       subtitle={subtitle}
       leading={<Emoji emoji={category.emoji ?? "•"} box={sizes.iconTile} />}
-      accessory="chevron"
+      trailing={
+        <Button
+          label={hasTarget ? "Edit target" : "Add target"}
+          size="sm"
+          variant="secondary"
+          accessibilityLabel={`${hasTarget ? "Edit" : "Add"} ${category.name}'s target`}
+          onPress={onTarget}
+          testID={`edit-target-${category.id}`}
+        />
+      }
       onPress={onPress}
       accessibilityHint="Edit its name, emoji and group, hide or delete it"
       testID={`edit-category-${category.id}`}

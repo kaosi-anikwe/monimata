@@ -1,7 +1,7 @@
 /**
- * A month of a plan's budget for tests: two groups with a funded, an
- * underfunded, an empty, a hidden and an overspent category, and a hidden
- * group.
+ * A month of a plan's budget for tests: two groups with a funded (Rent,
+ * with a monthly target and two moves), an underfunded, an empty, a hidden
+ * and an overspent category, and a hidden group.
  */
 import type { BudgetCategory, BudgetResponse } from "@monimata/shared-types";
 
@@ -46,6 +46,9 @@ export function budget(month: string, tbb = 12_000_000): BudgetResponse {
   return {
     month,
     tbb,
+    // Internet & Data's need (Spotlight, Q123), and the month's spending (Q124).
+    needed_this_month: 6_500_000,
+    everyday: { category_ids: ["eating-out"], available: -4_000_000 },
     groups: [
       {
         id: "bills",
@@ -57,6 +60,11 @@ export function budget(month: string, tbb = 12_000_000): BudgetResponse {
           category("rent", "Rent", {
             assigned: 250_000_000,
             required_this_month: 0,
+            target_amount: 250_000_000,
+            target_frequency: "monthly",
+            target_behavior: "set_aside",
+            cost_per_month: 250_000_000,
+            moves: 2,
           }),
           category("internet", "Internet & Data", {
             assigned: 12_000_000,

@@ -1,0 +1,575 @@
+import type { BudgetCategory, CategoryTarget } from "@monimata/shared-types";
+import { BarChart07 } from "@untitledui/icons/BarChart07";
+import { CalendarCheck01 } from "@untitledui/icons/CalendarCheck01";
+import { CoinsStacked01 } from "@untitledui/icons/CoinsStacked01";
+import { Plus } from "@untitledui/icons/Plus";
+import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
+import { Target04 } from "@untitledui/icons/Target04";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
+
+import { NudgeRow, useCategoryNudges, useOpenNudge } from "@/features/nudges";
+import { errorMessage } from "@/lib/api/errors";
+import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import {
+  Amount,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  IconTile,
+  ListGroup,
+  ListRow,
+  ProgressBar,
+  Snackbar,
+  SnackbarSlot,
+  Text,
+  layout,
+  radius,
+  space,
+  useTheme,
+  type BadgeTone,
+  type UntitledIcon,
+  useStacked,
+} from "@/ui";
+
+import { useBudget } from "../api/budget";
+import { useUndoRedo } from "../api/changes";
+import { useTarget } from "../api/targets";
+import { AssignSheet } from "../components/AssignSheet";
+import { EditCategorySheet } from "../components/EditCategorySheet";
+import { TargetSheet } from "../components/TargetSheet";
+import { stackHeader } from "../header";
+import { longMonthLabel, parseMonth, shortMonthName } from "../month";
+import { categoryLook, type CategoryState } from "../status";
+import { usePlanView } from "../store";
+import { targetCadence } from "../target";
+import { dismissNotice, useUndoStack } from "../undo";
+
+type Open = "edit" | "target" | "assign" | "move" | null;
+
+/**
+ * Category detail (Figma 115:30538, Q117): a category's month, its target,
+ * moving money in or out, its moves and its unread Nudges, for the month
+ * the Plan shows.
+ */
+export function CategoryDetailScreen() {
+  const { colors } = useTheme();
+  const stacked = useStacked();
+  const router = useRouter();
+  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const month = usePlanView((state) => state.month);
+  const currency = usePlanCurrency();
+  const budget = useBudget(month);
+  const target = useTarget(id);
+  const nudges = useCategoryNudges({ categoryId: id });
+  const openNudge = useOpenNudge();
+  const notice = useUndoStack((state) => state.notice);
+  const { undo, redo } = useUndoRedo();
+  const [open, setOpenState] = useState<Open>(null);
+  const [openings, setOpenings] = useState(0);
+  const setOpen = (next: Open) => {
+    if (next) setOpenings((n) => n + 1);
+    setOpenState(next);
+  };
+
+  const groups = useMemo(() => budget.data?.groups ?? [], [budget.data]);
+  const group = groups.find((g) => g.categories.some((c) => c.id === id));
+  const category = group?.categories.find((c) => c.id === id) ?? null;
+  const shownCategories = useMemo(
+    () =>
+      groups
+        .filter((g) => !g.is_hidden)
+        .flatMap((g) => g.categories.filter((c) => !c.is_hidden)),
+    [groups],
+  );
+
+  const header = (
+    <Stack.Screen
+      options={{
+        ...stackHeader(colors, category?.name ?? ""),
+        headerRight: category
+          ? () => (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${category.name}`}
+                onPress={() => setOpen("edit")}
+                hitSlop={space[2]}
+                testID="category-edit"
+              >
+                <Text variant="labelLarge" tone="brand">
+                  Edit
+                </Text>
+              </Pressable>
+            )
+          : undefined,
+      }}
+    />
+  );
+
+  if (!category) {
+    return (
+      <View
+        style={[styles.screen, { backgroundColor: colors.background.screen }]}
+      >
+        {header}
+        {budget.isError ? (
+          <EmptyState
+            title="This category didn't load"
+            body={errorMessage(budget.error)}
+            action={{
+              label: "Try again",
+              onPress: () => void budget.refetch(),
+            }}
+          />
+        ) : budget.data ? (
+          <EmptyState
+            title="This category is gone"
+            body="It was deleted, or merged into another one."
+            action={{ label: "Back to the Plan", onPress: () => router.back() }}
+          />
+        ) : (
+          <ActivityIndicator
+            accessibilityLabel="Loading the category"
+            color={colors.text.secondary}
+            style={styles.loading}
+          />
+        )}
+      </View>
+    );
+  }
+
+  const look = categoryLook(category);
+  const badge = BADGES[look.state.kind];
+
+  return (
+    <View
+      style={[styles.screen, { backgroundColor: colors.background.screen }]}
+    >
+      {header}
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.content}
+        testID="category-detail"
+      >
+        <Card padded style={[styles.available, stacked && styles.column]}>
+          <View style={styles.availableText}>
+            <Amount
+              amount={category.available}
+              currency={currency}
+              variant="headlineSmall"
+              tone={category.available < 0 ? "danger" : "primary"}
+            />
+            <Text variant="bodyMedium" tone="secondary">
+              Available {category.name}
+            </Text>
+          </View>
+          {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
+        </Card>
+
+        <View style={styles.tiles}>
+          <Stat
+            icon={CoinsStacked01}
+            label={`Assigned in ${shortMonthName(parseMonth(month).index)}`}
+            amount={category.assigned}
+            currency={currency}
+          />
+          <Stat
+            icon={BarChart07}
+            label="Activity"
+            amount={category.activity}
+            currency={currency}
+          />
+          <Stat
+            icon={CalendarCheck01}
+            label="Carried over"
+            amount={category.carried_over}
+            currency={currency}
+          />
+        </View>
+
+        <TargetCard
+          category={category}
+          target={target.data}
+          state={look.state}
+          ring={look.ring}
+          currency={currency}
+          onEdit={() => setOpen("target")}
+        />
+
+        <View style={styles.section}>
+          <Text variant="titleMedium" accessibilityRole="header">
+            Actions
+          </Text>
+          <View style={styles.actions}>
+            <Action
+              icon={Plus}
+              label="Assign"
+              onPress={() => setOpen("assign")}
+              testID="category-assign"
+            />
+            <Action
+              icon={SwitchHorizontal01}
+              label="Move money"
+              onPress={() => setOpen("move")}
+              testID="category-move"
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text variant="titleMedium" accessibilityRole="header">
+            Recent activity
+          </Text>
+          <ListGroup>
+            <ListRow
+              leading={<IconTile icon={SwitchHorizontal01} />}
+              title={`${category.moves ?? 0} ${category.moves === 1 ? "move" : "moves"}`}
+              subtitle={`Moves in ${longMonthLabel(month)}`}
+              accessory="chevron"
+              onPress={() =>
+                router.push({ pathname: "/moves", params: { category: id } })
+              }
+              testID="category-moves"
+            />
+          </ListGroup>
+        </View>
+
+        {nudges.data && nudges.data.length > 0 ? (
+          <View style={styles.section}>
+            <Text variant="titleMedium" accessibilityRole="header">
+              Nudges
+            </Text>
+            <Card>
+              {nudges.data.map((nudge) => (
+                <NudgeRow
+                  key={nudge.id}
+                  nudge={nudge}
+                  onPress={() => openNudge.mutate(nudge)}
+                />
+              ))}
+            </Card>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <EditCategorySheet
+        key={`edit-${openings}`}
+        isPresented={open === "edit"}
+        onDismiss={() => setOpen(null)}
+        category={category}
+        groupId={group?.id ?? null}
+        groups={groups}
+        others={shownCategories.filter((c) => c.id !== id)}
+        month={month}
+      />
+      <TargetSheet
+        // Starts again once its target has loaded.
+        key={`target-${openings}-${target.data ? "set" : "none"}`}
+        isPresented={open === "target"}
+        onDismiss={() => setOpen(null)}
+        category={category}
+        target={target.data}
+        currency={currency}
+      />
+      <AssignSheet
+        key={`assign-${openings}`}
+        isPresented={open === "assign" || open === "move"}
+        onDismiss={() => setOpen(null)}
+        month={month}
+        currency={currency}
+        categories={shownCategories}
+        readyToAssign={budget.data?.tbb ?? 0}
+        to={open === "assign" ? id : undefined}
+        from={open === "move" ? id : undefined}
+      />
+      <SnackbarSlot>
+        {notice ? (
+          <Snackbar
+            key={notice.key}
+            message={notice.message}
+            action={{
+              label: notice.action === "undo" ? "Undo" : "Redo",
+              onPress: notice.action === "undo" ? undo : redo,
+            }}
+            onHide={() => dismissNotice(notice.key)}
+            testID="category-snackbar"
+          />
+        ) : null}
+      </SnackbarSlot>
+    </View>
+  );
+}
+
+const BADGES: Record<
+  CategoryState["kind"],
+  { label: string; tone: BadgeTone } | null
+> = {
+  overspent: { label: "Overspent", tone: "danger" },
+  underfunded: { label: "Underfunded", tone: "warning" },
+  funded: { label: "Fully funded", tone: "positive" },
+  snoozed: { label: "Snoozed", tone: "neutral" },
+  unassigned: null,
+  spent: null,
+  ready: null,
+};
+
+function Stat({
+  icon,
+  label,
+  amount,
+  currency,
+}: {
+  icon: UntitledIcon;
+  label: string;
+  amount: number;
+  currency: string;
+}) {
+  const stacked = useStacked();
+  return (
+    <Card padded style={[styles.tile, stacked && styles.tileStacked]}>
+      <Icon icon={icon} size="sm" tone="positive" />
+      <Text variant="bodySmall" tone="secondary">
+        {label}
+      </Text>
+      <Amount
+        amount={amount}
+        currency={currency}
+        variant="titleSmall"
+        numberOfLines={stacked ? undefined : 1}
+        adjustsFontSizeToFit={!stacked}
+        minimumFontScale={0.7}
+      />
+    </Card>
+  );
+}
+
+function Action({
+  icon,
+  label,
+  onPress,
+  testID,
+}: {
+  icon: UntitledIcon;
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      testID={testID}
+      style={({ pressed }) => [
+        styles.action,
+        {
+          backgroundColor: colors.background.card,
+          borderColor: colors.border.default,
+        },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Icon icon={icon} size="md" />
+      <Text variant="labelLarge" tone="secondary">
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** The dark-green target card, or its "Add a target" prompt (Q117). */
+function TargetCard({
+  category,
+  target,
+  state,
+  ring,
+  currency,
+  onEdit,
+}: {
+  category: BudgetCategory;
+  target: CategoryTarget | null | undefined;
+  state: CategoryState;
+  ring: number;
+  currency: string;
+  onEdit: () => void;
+}) {
+  const { colors } = useTheme();
+  const stacked = useStacked();
+  const [from, to] = colors.gradient.targetCard;
+  const brand = {
+    backgroundColor: from,
+    experimental_backgroundImage: `linear-gradient(112deg, ${from}, ${to})`,
+  };
+  const hasTarget = category.target_amount != null;
+
+  if (!hasTarget) {
+    return (
+      <Card padded style={[styles.target, brand]}>
+        <View style={styles.targetTitle}>
+          <Icon icon={Target04} size="md" color={colors.text.onBrandCard} />
+          <Text variant="titleMedium" tone="onBrandCardStrong">
+            Add a target
+          </Text>
+        </View>
+        <Text tone="onBrandCard">
+          Say what {category.name} needs, and the Plan tells you what to assign
+          each month.
+        </Text>
+        <Button
+          label="Add target"
+          size="sm"
+          onPress={onEdit}
+          style={styles.selfStart}
+          testID="category-add-target"
+        />
+      </Card>
+    );
+  }
+
+  const percent = Math.round(ring * 100);
+  return (
+    <Card padded style={[styles.target, brand]} testID="category-target">
+      <View style={styles.targetTitle}>
+        <Icon icon={Target04} size="md" color={colors.text.onBrandCard} />
+        <Text variant="titleMedium" tone="onBrandCardStrong">
+          {category.name} target
+        </Text>
+      </View>
+      {target?.reason ? <Text tone="onBrandCard">{target.reason}</Text> : null}
+      <View style={[styles.targetFigures, stacked && styles.column]}>
+        <Text variant="headlineSmall" tone="onBrandCardStrong">
+          {percent}%
+        </Text>
+        <Text
+          variant="bodyMedium"
+          tone="onBrandCard"
+          style={!stacked && styles.cadence}
+        >
+          <Amount
+            amount={category.target_amount ?? 0}
+            currency={currency}
+            variant="bodyMedium"
+            tone="onBrandCard"
+          />{" "}
+          {targetCadence({
+            frequency: category.target_frequency as CategoryTarget["frequency"],
+            target_date: category.target_date,
+          })}
+        </Text>
+      </View>
+      <ProgressBar
+        value={ring}
+        size="lg"
+        glow
+        accessibilityLabel={`${category.name} target, ${percent}% funded`}
+      />
+      <View style={[styles.targetFoot, stacked && styles.column]}>
+        <Text
+          variant="bodyMedium"
+          tone="onBrandCard"
+          style={!stacked && styles.flex}
+        >
+          <TargetLine state={state} currency={currency} />
+        </Text>
+        <Button
+          label="Edit target"
+          size="sm"
+          onPress={onEdit}
+          testID="category-edit-target"
+        />
+      </View>
+    </Card>
+  );
+}
+
+function TargetLine({
+  state,
+  currency,
+}: {
+  state: CategoryState;
+  currency: string;
+}) {
+  switch (state.kind) {
+    case "snoozed":
+      return "Snoozed this month";
+    case "underfunded":
+      return (
+        <>
+          <Amount
+            amount={state.amount}
+            currency={currency}
+            variant="bodyMedium"
+            tone="onBrandCard"
+          />{" "}
+          more needed this month
+        </>
+      );
+    case "overspent":
+      return (
+        <>
+          <Amount
+            amount={state.amount}
+            currency={currency}
+            variant="bodyMedium"
+            tone="onBrandCard"
+          />{" "}
+          overspent
+        </>
+      );
+    default:
+      return "You've assigned everything 🎉";
+  }
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: {
+    padding: layout.screenPadding,
+    paddingBottom: space[12],
+    gap: layout.sectionGap,
+  },
+  loading: { marginTop: space[10] },
+  available: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[3],
+  },
+  availableText: { flex: 1, gap: space[1] },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
+  tile: { flexGrow: 1, flexBasis: 100, gap: space[1.5] },
+  tileStacked: { flexBasis: "100%" },
+  column: { flexDirection: "column", alignItems: "flex-start" },
+  target: { borderWidth: 0, gap: space[3] },
+  targetTitle: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  targetFigures: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: space[2],
+  },
+  cadence: { flex: 1, textAlign: "right" },
+  targetFoot: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  flex: { flex: 1 },
+  selfStart: { alignSelf: "flex-start" },
+  section: { gap: space[3] },
+  actions: { flexDirection: "row", gap: space[2] },
+  action: {
+    flex: 1,
+    alignItems: "center",
+    gap: space[2],
+    paddingVertical: space[4],
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    borderCurve: "continuous",
+  },
+  pressed: { opacity: 0.6 },
+});

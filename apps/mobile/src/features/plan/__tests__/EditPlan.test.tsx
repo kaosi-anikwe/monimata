@@ -232,8 +232,10 @@ describe("Edit plan", () => {
     await show(<EditPlanScreen />);
     expect(await screen.findByText("₦505,000.00")).toBeTruthy();
     expect(await screen.findByText("₦600,000.00")).toBeTruthy();
-    expect(screen.getByText("₦18,500.00")).toBeTruthy();
-    expect(screen.getByText("Total ₦18,500.00/month")).toBeTruthy();
+    // Monthly Targets, and Internet's own target.
+    expect(screen.getAllByText("₦18,500.00")).toHaveLength(2);
+    // Bills: Rent's ₦250,000 and Internet's ₦18,500 a month.
+    expect(screen.getByText("₦268,500.00")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("edit-plan-done"));
     expect(router.calls).toContainEqual(["back", undefined]);
   });

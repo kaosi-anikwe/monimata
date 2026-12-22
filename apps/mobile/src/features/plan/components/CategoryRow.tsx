@@ -1,10 +1,5 @@
 import type { BudgetCategory } from "@monimata/shared-types";
-import {
-  StyleSheet,
-  View,
-  useWindowDimensions,
-  type ViewStyle,
-} from "react-native";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
   type CSSTransitionProperties,
 } from "react-native-reanimated";
@@ -24,6 +19,7 @@ import {
   useRolling,
   useTheme,
   type TextTone,
+  useStacked,
 } from "@/ui";
 
 import {
@@ -41,6 +37,8 @@ type Props = {
   month: string;
   /** A ring round the emoji, or a bar under the row (Q85). */
   view: CategoryView;
+  /** Opens the category's detail (Q117). */
+  onPress?: () => void;
 };
 
 /**
@@ -48,12 +46,18 @@ type Props = {
  * its emoji in a progress ring, its name, what its month looks like, and
  * its Available.
  */
-export function CategoryRow({ category, currency, month, view }: Props) {
+export function CategoryRow({
+  category,
+  currency,
+  month,
+  view,
+  onPress,
+}: Props) {
   const { colors } = useTheme();
   const look = categoryLook(category);
   // At large text sizes the pill moves under the status line, so neither
   // squeezes the other.
-  const stacked = useWindowDimensions().fontScale >= STACK_AT_FONT_SCALE;
+  const stacked = useStacked();
   const hidden = useAmountsHidden((state) => state.hidden);
   const spoken = (amount: number) =>
     hidden ? "amount hidden" : spokenMoney(amount, currency);
@@ -66,10 +70,17 @@ export function CategoryRow({ category, currency, month, view }: Props) {
   const { progress } = look;
 
   return (
-    <View
+    <Pressable
       accessible
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityHint={onPress ? "Shows its details" : undefined}
       accessibilityLabel={`${category.name}, ${spokenState(look.state, spoken)}, Available ${spoken(category.available)}`}
-      style={view === "bars" && styles.withBar}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        view === "bars" && styles.withBar,
+        pressed && styles.pressed,
+      ]}
       testID={`category-${category.id}`}
     >
       <View style={[styles.row, stacked && styles.stackedRow]}>
@@ -116,7 +127,7 @@ export function CategoryRow({ category, currency, month, view }: Props) {
           testID={`category-bar-${category.id}`}
         />
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -262,8 +273,6 @@ function hasFraction(amount: number): boolean {
   return amount % MILLIUNITS !== 0;
 }
 
-const STACK_AT_FONT_SCALE = 1.5;
-
 const styles = StyleSheet.create({
   withBar: { gap: space[2], paddingBottom: space[3] },
   emojiDisc: {
@@ -277,6 +286,7 @@ const styles = StyleSheet.create({
     gap: space[3],
     minHeight: sizes.row,
   },
+  pressed: { opacity: 0.6 },
   stackedRow: { alignItems: "flex-start", paddingVertical: space[2] },
   text: { flex: 1, gap: space[0.5], alignItems: "flex-start" },
   pill: {
