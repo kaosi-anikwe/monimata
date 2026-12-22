@@ -31,10 +31,33 @@ def _make_nudge(db: Session, user_id: str = TEST_USER_ID, **kwargs) -> str:
             is_dismissed=kwargs.get("is_dismissed", False),
             delivered_at=kwargs.get("delivered_at", datetime.now(UTC)),
             created_at=kwargs.get("created_at", datetime.now(UTC)),
+            category_id=kwargs.get("category_id"),
         )
     )
     db.commit()
     return nudge_id
+
+
+class TestCategoryNudges:
+    def test_unread_ones_about_a_category_or_a_plans_categories(
+        self, client: TestClient, db: Session
+    ):
+        from tests.conftest import make_category, make_group
+
+        make_user(db)
+        gid = make_group(db)
+        rent = make_category(db, gid, name="Rent")
+        food = make_category(db, gid, name="Food")
+        about_rent = _make_nudge(db, category_id=rent)
+        _make_nudge(db, category_id=rent, is_opened=True)
+        about_food = _make_nudge(db, category_id=food)
+        _make_nudge(db)  # about no category
+
+        def ids(query: str) -> set[str]:
+            return {n["id"] for n in client.get(f"/nudges?{query}").json()["nudges"]}
+
+        assert ids(f"unread=true&category_id={rent}") == {about_rent}
+        assert ids(f"unread=true&plan_id={TEST_PLAN_ID}") == {about_rent, about_food}
 
 
 class TestListNudges:

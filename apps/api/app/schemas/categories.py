@@ -21,7 +21,14 @@ from enum import StrEnum
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 # Room for the longest emoji sequences (families, flags with modifiers).
 EMOJI_MAX = 16
@@ -134,6 +141,8 @@ class CategoryTargetUpsert(BaseModel):
     day_of_month: int | None = None  # 1-31; 0=last day; monthly only
     target_date: date | None = None  # yearly / custom due date
     repeats: bool = False  # custom only
+    # Why the user wants it (Q119); blank means none.
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
 
     @field_validator("target_amount")
     @classmethod
@@ -141,6 +150,17 @@ class CategoryTargetUpsert(BaseModel):
         if v <= 0:
             raise ValueError("target_amount must be positive")
         return v
+
+    @field_validator("reason")
+    @classmethod
+    def blank_is_none(cls, v: str | None) -> str | None:
+        return v or None
+
+    @model_validator(mode="after")
+    def by_date_needs_a_date(self) -> CategoryTargetUpsert:
+        if self.frequency == TargetFrequency.custom and self.target_date is None:
+            raise ValueError("A target by a date needs its date")
+        return self
 
 
 class CategoryTargetResponse(BaseModel):
@@ -153,6 +173,7 @@ class CategoryTargetResponse(BaseModel):
     day_of_month: int | None
     target_date: date | None
     repeats: bool
+    reason: str | None
     updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

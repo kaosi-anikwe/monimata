@@ -61,6 +61,7 @@ from app.schemas.budget import (
     BudgetResponse,
     CategoryProgress,
     CategoryRef,
+    EverydaySpending,
     TBBResponse,
     UnderfundedCategoryResponse,
 )
@@ -162,6 +163,30 @@ def _get_category_or_404(db: Session, category_id: str, plan_id: str) -> Categor
 # ── GET /budget?month= ────────────────────────────────────────────────────────
 
 
+def _moves_by_category(db: Session, plan_id: str, m: date) -> dict[str, int]:
+    """How many moves each category had in a month, leaving out undone ones."""
+    rows = (
+        db.query(BudgetMove.from_category_id, BudgetMove.to_category_id)
+        .join(BudgetChange, BudgetMove.change_id == BudgetChange.id)
+        .filter(
+            BudgetChange.plan_id == plan_id,
+            BudgetChange.undone_at.is_(None),
+            BudgetChange.month == m,
+        )
+        .all()
+    )
+    counts: defaultdict[str, int] = defaultdict(int)
+    for source, target in rows:
+        for cid in (source, target):
+            if cid is not None:
+                counts[str(cid)] += 1
+    return counts
+
+
+# How many categories Everyday Spendings shows (Q124).
+EVERYDAY_COUNT = 5
+
+
 @router.get("", response_model=BudgetResponse)
 def get_budget(
     month: str = Depends(_month_param),
@@ -214,6 +239,10 @@ def get_budget(
         )
 
     group_responses = [group_response(group) for group in groups]
+    moves = _moves_by_category(db, plan_id, m)
+    for g in group_responses:
+        for c in g.categories:
+            c.moves = moves.get(str(c.id), 0)
 
     hidden_groups = {str(g.id) for g in groups if g.is_hidden}
     cost_to_be_me = 0
@@ -227,12 +256,29 @@ def get_budget(
             carried = ledger.category(str(cat.id), m).carried_over
             targets_this_month += target_ask(target, carried, today, plan.currency)
 
+    shown = [
+        c
+        for g in group_responses
+        if not g.is_hidden
+        for c in g.categories
+        if not c.is_hidden and c.activity < 0
+    ]
+    everyday = sorted(shown, key=lambda c: c.activity)[:EVERYDAY_COUNT]
+    listed = [
+        c for g in group_responses if not g.is_hidden for c in g.categories if not c.is_hidden
+    ]
+
     return BudgetResponse(
         month=month,
         tbb=ledger.ready_to_assign(m),
         groups=group_responses,
         cost_to_be_me=cost_to_be_me,
         targets_this_month=targets_this_month,
+        needed_this_month=sum(c.required_this_month or 0 for c in listed),
+        everyday=EverydaySpending(
+            category_ids=[c.id for c in everyday],
+            available=sum(c.available for c in everyday),
+        ),
     )
 
 

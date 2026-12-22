@@ -423,6 +423,7 @@ def upsert_target(
     target.day_of_month = body.day_of_month
     target.target_date = body.target_date
     target.repeats = body.repeats
+    target.reason = body.reason
 
     db.commit()
     db.refresh(target)
