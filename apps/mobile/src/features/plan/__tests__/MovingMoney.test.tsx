@@ -83,7 +83,13 @@ beforeEach(async () => {
   sent = [];
   steps = [];
   useUndoStack.setState({ done: [], undone: [], notice: null });
-  usePlanView.setState({ month: MONTH, collapsed: {}, categoryView: {} });
+  usePlanView.setState({
+    month: MONTH,
+    collapsed: {},
+    categoryView: {},
+    filterView: {},
+    mode: {},
+  });
   useSession.setState({
     status: "signedIn",
     userId: ada.id,
@@ -141,7 +147,8 @@ beforeEach(async () => {
 
 afterEach(() => settleQueries(queryClient));
 
-async function show() {
+/** Shows the Plan, once Ready to Assign shows `ready`. */
+async function show(ready = "₦12,000") {
   await render(
     <QueryClientProvider client={queryClient}>
       <GestureHandlerRootView>
@@ -151,7 +158,7 @@ async function show() {
       </GestureHandlerRootView>
     </QueryClientProvider>,
   );
-  await screen.findByText("₦12,000");
+  await screen.findByText(ready);
 }
 
 test("+ Assign gives a category what it needs, and the snackbar undoes it", async () => {
@@ -291,4 +298,82 @@ test("a source that isn't enough leaves room to select another", async () => {
       },
     ]),
   );
+});
+
+describe("the banner shows the most urgent problem (Q130)", () => {
+  function overAssigned() {
+    server.use(
+      api.get("/plans/{plan_id}/budget", ({ response }) =>
+        response(200).json(budget(MONTH, -30_000_000)),
+      ),
+    );
+  }
+
+  test("assigning more than there is comes first, taken back from categories", async () => {
+    overAssigned();
+    await show("\u2212₦30,000");
+    const banner = screen.getByTestId("attention-banner-overAssigned");
+    expect(banner).toHaveTextContent(
+      "You assigned ₦30,000.00 more than you have",
+    );
+    await fireEvent.press(banner);
+    expect(screen.getByText("Cover Ready to Assign")).toBeTruthy();
+    // Ready to Assign is short, so it isn't a source.
+    expect(screen.queryByTestId("cover-from-ready-to-assign")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("cover-from-internet"));
+    await fireEvent.press(screen.getByText("Cover ₦12,000.00"));
+    await fireEvent.press(await screen.findByTestId("cover-another"));
+    await fireEvent.press(screen.getByTestId("cover-from-rent"));
+    await fireEvent.press(screen.getByText("Cover ₦18,000.00"));
+    await waitFor(() =>
+      expect(sent[0]).toEqual({
+        kind: "assign",
+        month: MONTH,
+        moves: [
+          {
+            from_category_id: "internet",
+            to_category_id: null,
+            amount: 12_000_000,
+          },
+          {
+            from_category_id: "rent",
+            to_category_id: null,
+            amount: 18_000_000,
+          },
+        ],
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Moved ₦30,000.00 from 2 categories to Ready to Assign",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("the others are a row away, in Spotlight", async () => {
+    overAssigned();
+    await show("\u2212₦30,000");
+    // Overspent Eating out and underfunded Internet are behind it.
+    await fireEvent.press(await screen.findByText("2 more need attention"));
+    expect(await screen.findByTestId("spotlight")).toBeTruthy();
+    expect(screen.getByTestId("attention-over-assigned")).toBeTruthy();
+    expect(screen.queryByTestId("attention-banner")).toBeNull();
+  });
+
+  test("with nothing overspent, targets short of money show", async () => {
+    const month = budget(MONTH);
+    month.groups[1]!.categories[0]!.available = 0;
+    server.use(
+      api.get("/plans/{plan_id}/budget", ({ response }) =>
+        response(200).json(month),
+      ),
+    );
+    await show();
+    const banner = screen.getByTestId("attention-banner-underfunded");
+    expect(banner).toHaveTextContent("1 target needs ₦6,500.00 more");
+    await fireEvent.press(banner);
+    expect(screen.getByTestId("assign-sheet")).toBeTruthy();
+    expect(screen.queryByTestId("attention-banner-more")).toBeNull();
+  });
 });

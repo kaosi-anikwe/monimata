@@ -40,6 +40,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Transaction Nudges on transaction detail (Transactions, Q20)
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
+- [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
+- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review (Transactions) and a bank connection to sign in again (linked bank accounts) (Q130)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (multiple plans)
 - [ ] The loan payoff target, from a loan account's category (Accounts, Q120)

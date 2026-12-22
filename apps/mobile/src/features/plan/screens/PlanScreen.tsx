@@ -42,15 +42,16 @@ import { useUndoRedo } from "../api/changes";
 import { useTopPriorities } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
 import { CategoryGroupSection } from "../components/CategoryGroupSection";
-import { CoverSheet } from "../components/CoverSheet";
+import { CoverSheet, READY_TO_ASSIGN_SHORT } from "../components/CoverSheet";
 import { FilterSheet } from "../components/FilterSheet";
 import { MonthPickerSheet } from "../components/MonthPickerSheet";
-import { OverspentBanner } from "../components/OverspentBanner";
+import { AttentionBanner } from "../components/AttentionBanner";
 import { OverspentSheet } from "../components/OverspentSheet";
 import { PlanHeader } from "../components/PlanHeader";
 import { PrioritiesSheet } from "../components/PrioritiesSheet";
 import { SpotlightView } from "../components/SpotlightView";
 import { ReadyToAssign } from "../components/ReadyToAssign";
+import { alertsOf, attentionOf, rowsOf } from "../attention";
 import { currentMonth, openMonths } from "../month";
 import {
   selectMonth,
@@ -75,7 +76,8 @@ type Open =
   | { sheet: "filter" }
   | { sheet: "priorities" }
   | { sheet: "overspent" }
-  | { sheet: "cover"; categoryId: string }
+  /** A category's id, or null for Ready to Assign below zero (Q130). */
+  | { sheet: "cover"; categoryId: string | null }
   | null;
 
 /**
@@ -129,7 +131,10 @@ export function PlanScreen() {
       groups.flatMap((group) => group.categories.filter((c) => !c.is_hidden)),
     [groups],
   );
-  const overspent = categories.filter((c) => c.available < 0);
+  const attention = useMemo(() => (shown ? attentionOf(shown) : null), [shown]);
+  const overspent = attention?.overspent ?? [];
+  const alerts = attention ? alertsOf(attention) : [];
+  const [alert] = alerts;
   const sections = useMemo(
     () => planSections(budget.data?.groups ?? [], filter),
     [budget.data, filter],
@@ -143,9 +148,11 @@ export function PlanScreen() {
     : sections.groups;
   const filterLabel = FILTER_VIEWS.find((v) => v.id === filter)?.label ?? "";
   const covering =
-    open?.sheet === "cover"
-      ? (categories.find((c) => c.id === open.categoryId) ?? null)
-      : null;
+    open?.sheet !== "cover"
+      ? null
+      : open.categoryId === null
+        ? READY_TO_ASSIGN_SHORT
+        : (categories.find((c) => c.id === open.categoryId) ?? null);
 
   return (
     <View
@@ -252,16 +259,23 @@ export function PlanScreen() {
           )
         ) : null}
 
-        {!spotlight && shown && overspent.length > 0 ? (
-          <OverspentBanner
-            count={overspent.length}
-            onPress={() =>
-              setOpen(
-                overspent.length === 1
-                  ? { sheet: "cover", categoryId: overspent[0]!.id }
-                  : { sheet: "overspent" },
-              )
-            }
+        {!spotlight && alert ? (
+          <AttentionBanner
+            alert={alert}
+            more={alerts.slice(1).reduce((sum, a) => sum + rowsOf(a), 0)}
+            currency={currency}
+            onPress={() => {
+              if (alert.kind === "overAssigned") {
+                setOpen({ sheet: "cover", categoryId: null });
+              } else if (alert.kind === "underfunded") {
+                setOpen({ sheet: "assign" });
+              } else if (overspent.length === 1) {
+                setOpen({ sheet: "cover", categoryId: overspent[0]!.id });
+              } else {
+                setOpen({ sheet: "overspent" });
+              }
+            }}
+            onMore={() => setMode("spotlight")}
           />
         ) : null}
 
@@ -383,7 +397,7 @@ export function PlanScreen() {
         onDismiss={() => setOpen(null)}
         month={month}
         currency={currency}
-        category={covering}
+        covering={covering}
         categories={categories}
         readyToAssign={shown?.tbb ?? 0}
       />

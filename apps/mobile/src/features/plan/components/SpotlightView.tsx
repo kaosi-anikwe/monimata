@@ -33,6 +33,7 @@ import {
   useTheme,
 } from "@/ui";
 
+import { attentionOf } from "../attention";
 import type { CategoryView } from "../store";
 import { CategoryRow } from "./CategoryRow";
 
@@ -47,7 +48,8 @@ type Props = {
   view: CategoryView;
   onOpenCategory: (categoryId: string) => void;
   onEditPriorities: () => void;
-  onCover: (categoryId: string) => void;
+  /** A category's id, or null for Ready to Assign below zero (Q130). */
+  onCover: (categoryId: string | null) => void;
   onAssign: () => void;
   onShowSnoozed: () => void;
   onOpenNudge: (nudge: Nudge) => void;
@@ -86,11 +88,10 @@ export function SpotlightView({
     const category = byId.get(id);
     return category ? [category] : [];
   });
-  const overspent = shown.filter((c) => c.available < 0);
-  const underfunded = shown.filter(
-    (c) => (c.required_this_month ?? 0) > 0 && c.available >= 0,
+  const { overAssigned, overspent, underfunded, needed, snoozed } = useMemo(
+    () => attentionOf(budget),
+    [budget],
   );
-  const snoozed = shown.filter((c) => c.snoozed);
   const everyday = (budget.everyday?.category_ids ?? []).flatMap((id) => {
     const category = byId.get(id);
     return category ? [category] : [];
@@ -141,12 +142,34 @@ export function SpotlightView({
         <Text variant="titleMedium" accessibilityRole="header">
           Needs attention
         </Text>
-        {overspent.length +
+        {(overAssigned > 0 ? 1 : 0) +
+          overspent.length +
           underfunded.length +
           snoozed.length +
           nudges.length >
         0 ? (
           <ListGroup>
+            {overAssigned > 0 ? (
+              <ListRow
+                leading={<IconTile icon={AlertCircle} />}
+                title="Assigned more than you have"
+                subtitle={
+                  <Text variant="bodyMedium" tone="secondary">
+                    Take{" "}
+                    <Amount
+                      amount={overAssigned}
+                      currency={currency}
+                      variant="bodyMedium"
+                      tone="secondary"
+                    />{" "}
+                    back from categories
+                  </Text>
+                }
+                accessory="chevron"
+                onPress={() => onCover(null)}
+                testID="attention-over-assigned"
+              />
+            ) : null}
             {overspent.map((category) => (
               <ListRow
                 key={category.id}
@@ -176,7 +199,7 @@ export function SpotlightView({
                 subtitle={
                   <Text variant="bodyMedium" tone="secondary">
                     <Amount
-                      amount={budget.needed_this_month ?? 0}
+                      amount={needed}
                       currency={currency}
                       variant="bodyMedium"
                       tone="secondary"
