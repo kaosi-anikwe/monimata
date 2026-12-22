@@ -41,6 +41,8 @@ import {
   SelectField,
   SettingRow,
   Sheet,
+  Snackbar,
+  SnackbarSlot,
   sizes,
   space,
   SwipeToDismiss,
@@ -246,7 +248,47 @@ export function ComponentGallery({
       <Section title="Swipe to dismiss">
         <SwipeDemo />
       </Section>
+
+      <Section title="Snackbar">
+        <SnackbarDemo />
+      </Section>
     </>
+  );
+}
+
+/** Show a snackbar; its Undo swaps to a Redo, as on the Plan. */
+function SnackbarDemo() {
+  const [shown, setShown] = useState<null | { key: number; undone: boolean }>(
+    null,
+  );
+  return (
+    <View style={styles.snackbarStage}>
+      <Button
+        label="Show snackbar"
+        variant="secondary"
+        onPress={() => setShown({ key: Date.now(), undone: false })}
+      />
+      <SnackbarSlot>
+        {shown ? (
+          <Snackbar
+            key={shown.key}
+            message={
+              shown.undone
+                ? "Undone: Assigned ₦20,000.00 to Rent"
+                : "Assigned ₦20,000.00 to Rent"
+            }
+            action={{
+              label: shown.undone ? "Redo" : "Undo",
+              onPress: () =>
+                setShown({ key: Date.now(), undone: !shown.undone }),
+            }}
+            onHide={() =>
+              setShown((now) => (now?.key === shown.key ? null : now))
+            }
+          />
+        ) : null}
+      </SnackbarSlot>
+    </View>
   );
 }
 
@@ -660,6 +702,7 @@ function TargetCard() {
 }
 
 const styles = StyleSheet.create({
+  snackbarStage: { minHeight: 140 },
   stack: { gap: space[2] },
   selfStart: { alignSelf: "flex-start" },
   wrap: {

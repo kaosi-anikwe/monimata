@@ -1,0 +1,88 @@
+/**
+ * This session's changes to the budget, for undo and redo (Q105), like
+ * YNAB's: kept in memory only, per plan, and forgotten at sign-out. Making a
+ * new change clears what could be redone. The snackbar shows the latest
+ * step with the way back.
+ */
+import { create } from "zustand";
+
+import { useSession } from "@/lib/auth/session";
+
+export type UndoEntry = { planId: string; changeId: string; message: string };
+
+/** The snackbar: what just happened, and Undo or Redo. */
+export type Notice = {
+  key: number;
+  message: string;
+  action: "undo" | "redo";
+};
+
+type UndoStack = {
+  done: UndoEntry[];
+  undone: UndoEntry[];
+  notice: Notice | null;
+  stepped: (way: "undo" | "redo", planId: string) => void;
+};
+
+let noticeKey = 0;
+
+export const useUndoStack = create<UndoStack>()((set, get) => ({
+  done: [],
+  undone: [],
+  notice: null,
+  stepped: (way, planId) => {
+    const { done, undone } = get();
+    const from = way === "undo" ? done : undone;
+    const at = from.findLastIndex((e) => e.planId === planId);
+    const entry = from[at];
+    if (!entry) return;
+    const rest = from.filter((_, i) => i !== at);
+    set(
+      way === "undo"
+        ? {
+            done: rest,
+            undone: [...undone, entry],
+            notice: {
+              key: ++noticeKey,
+              message: `Undone: ${entry.message}`,
+              action: "redo",
+            },
+          }
+        : {
+            undone: rest,
+            done: [...done, entry],
+            notice: {
+              key: ++noticeKey,
+              message: entry.message,
+              action: "undo",
+            },
+          },
+    );
+  },
+}));
+
+/** A change was made: it can be undone, and nothing of this plan's can be redone. */
+export function recordChange(
+  planId: string,
+  changeId: string,
+  message: string,
+): void {
+  useUndoStack.setState((state) => ({
+    done: [...state.done, { planId, changeId, message }],
+    undone: state.undone.filter((e) => e.planId !== planId),
+    notice: { key: ++noticeKey, message, action: "undo" },
+  }));
+}
+
+export function dismissNotice(key: number): void {
+  useUndoStack.setState((state) =>
+    state.notice?.key === key ? { notice: null } : {},
+  );
+}
+
+// Another person may sign in on this phone: their undo starts empty.
+useSession.subscribe((state, previous) => {
+  if (previous.status === "signedIn" && state.status !== "signedIn") {
+    useUndoStack.setState({ done: [], undone: [], notice: null });
+  }
+});

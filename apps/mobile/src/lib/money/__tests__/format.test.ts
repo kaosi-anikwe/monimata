@@ -1,5 +1,5 @@
 import { CURRENCIES, currency, currencyLabel, flag } from "../currencies";
-import { formatMoney, spokenMoney, toMilliunits } from "../format";
+import { formatMoney, parseAmount, spokenMoney, toMilliunits } from "../format";
 
 test.each([
   [0, "NGN", {}, "₦0.00"],
@@ -41,4 +41,21 @@ test("every currency has a flag and a label", () => {
 
 test("an unknown code still formats", () => {
   expect(formatMoney(1_000, "ZZZ")).toBe("ZZZ 1.00");
+});
+
+describe("parseAmount", () => {
+  test("reads what a person types, to the currency's coin", () => {
+    expect(parseAmount("2500", "NGN")).toBe(2_500_000);
+    expect(parseAmount("1,250.5", "NGN")).toBe(1_250_500);
+    expect(parseAmount(" 12.05 ", "NGN")).toBe(12_050);
+    expect(parseAmount(".5", "NGN")).toBe(500);
+    expect(parseAmount("500", "JPY")).toBe(500_000);
+  });
+
+  test("refuses what isn't an amount", () => {
+    for (const text of ["", ".", "12.345", "-5", "abc", "1.2.3"]) {
+      expect(parseAmount(text, "NGN")).toBeNull();
+    }
+    expect(parseAmount("5.5", "JPY")).toBeNull();
+  });
 });

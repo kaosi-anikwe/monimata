@@ -23,6 +23,7 @@ const light = {
     meta: p.green700, // small green captions; textMeta fails AA on white
     brand: p.green700,
     onInverse: p.white,
+    inverseAction: p.green300, // a snackbar's action on the inverse surface
     onBrandCard: p.mint, // figures on the dark-green target card
     onBrandCardStrong: p.white, // titles on the dark-green target card
     onAccent: p.green900, // text on lime fills
@@ -158,6 +159,7 @@ const dark: ColorTokens = {
     meta: p.nightBrand, // as in light, meta captions are the brand green
     brand: p.nightBrand,
     onInverse: p.night950,
+    inverseAction: p.green700,
     onBrandCard: p.mint, // figures on the dark-green target card
     onBrandCardStrong: p.white, // titles on the dark-green target card
     onAccent: p.green900,

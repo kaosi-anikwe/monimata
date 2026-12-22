@@ -1,5 +1,11 @@
 import { Plus } from "@untitledui/icons/Plus";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react-native";
+import { Dimensions } from "react-native";
 import { useState } from "react";
 
 import { Amount } from "../../primitives/Amount";
@@ -164,3 +170,41 @@ test("menu: a labelled trigger, and the picked item's id", async () => {
   await fireEvent.press(screen.getByRole("menuitem", { name: "Show as bars" }));
   expect(onSelect).toHaveBeenCalledWith("bars");
 });
+
+type Instance = ReturnType<typeof screen.getByText>;
+
+/** The nearest element holding both texts: the row, or its text column. */
+function commonParent(a: Instance, b: Instance) {
+  for (let node = a.parent; node; node = node.parent) {
+    if (within(node).queryByText(b.props.children) !== null) return node;
+  }
+  return null;
+}
+
+test.each([
+  [1, "row"],
+  [2, undefined],
+])(
+  "at font scale %d a row's value sits beside or under its title",
+  async (fontScale, holder) => {
+    const dims = jest
+      .spyOn(Dimensions, "get")
+      .mockReturnValue({ width: 360, height: 800, scale: 3, fontScale });
+    try {
+      await render(
+        <ListRow
+          title="Electricity"
+          trailing={<Amount amount={22_000_000} currency="NGN" />}
+          testID="row"
+        />,
+      );
+      const shared = commonParent(
+        screen.getByText("₦22,000.00"),
+        screen.getByText("Electricity"),
+      );
+      expect(shared?.props.testID).toBe(holder);
+    } finally {
+      dims.mockRestore();
+    }
+  },
+);

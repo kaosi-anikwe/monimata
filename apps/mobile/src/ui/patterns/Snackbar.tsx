@@ -1,0 +1,222 @@
+import { useEffect, useRef } from "react";
+import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type EntryExitAnimationFunction,
+} from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
+
+import { easing } from "../internal/motion";
+import { Text } from "../primitives/Text";
+import { useTheme } from "../theme/ThemeProvider";
+import { layout, motion, radius, space } from "../tokens";
+
+export type SnackbarProps = {
+  /** What just happened ("Assigned ₦20,000.00 to Rent"). */
+  message: string;
+  /** One action, such as Undo. */
+  action?: { label: string; onPress: () => void };
+  /** Its time is up, or its action was taken: stop rendering it. */
+  onHide: () => void;
+  /** How long it stays, in ms. Screen readers get it twice as long. */
+  duration?: number;
+  testID?: string;
+};
+
+// Long enough to read and reach Undo; Undo is also in the screen's menu.
+const DURATION = 4000;
+/** How far it rises from: about its own height, from behind the tab bar. */
+const RISE = 64;
+/** A drag this far down, or a flick, dismisses it. */
+const SWIPE = 24;
+const FLICK = 500;
+
+/**
+ * Material's snackbar, moving as YNAB's does (Q106): a short message that
+ * rises and fades in from the bottom edge, holds a few seconds, then glides
+ * back down. A swipe down or a tap on the message dismisses it early, and
+ * screen readers hear the message. Render it while there's something to
+ * say; give it a new `key` for each message so the timer restarts.
+ */
+export function Snackbar({
+  message,
+  action,
+  onHide,
+  duration = DURATION,
+  testID,
+}: SnackbarProps) {
+  const { colors } = useTheme();
+  const reduceMotion = useReducedMotion();
+  // The latest onHide, so a parent passing a new function each render
+  // doesn't restart the timer.
+  const hide = useRef(onHide);
+  useEffect(() => {
+    hide.current = onHide;
+  });
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let cancelled = false;
+    void AccessibilityInfo.isScreenReaderEnabled().then((reading) => {
+      if (cancelled) return;
+      if (reading) AccessibilityInfo.announceForAccessibility(message);
+      timer = setTimeout(
+        () => hide.current(),
+        reading ? duration * 2 : duration,
+      );
+    });
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [message, duration]);
+
+  // A swipe moves it with the finger, then it slides away on its own; the
+  // exit animation then has nothing left to do.
+  const drag = useSharedValue(0);
+  const fade = useSharedValue(1);
+  const swiped = useSharedValue(false);
+  const dismiss = () => hide.current();
+  const pan = usePanGesture({
+    activeOffsetY: 8,
+    failOffsetX: [-16, 16],
+    onUpdate: (event) => {
+      "worklet";
+      drag.set(Math.max(0, event.translationY));
+    },
+    onDeactivate: (event) => {
+      "worklet";
+      if (drag.get() > SWIPE || event.velocityY > FLICK) {
+        swiped.set(true);
+        const out = { duration: motion.duration.fast, easing: easing.out };
+        drag.set(withTiming(drag.get() + RISE, out));
+        fade.set(
+          withTiming(0, out, (done) => {
+            if (done) scheduleOnRN(dismiss);
+          }),
+        );
+      } else {
+        drag.set(withSpring(0, { velocity: event.velocityY }));
+      }
+    },
+  });
+  const dragged = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [{ translateY: drag.get() }],
+  }));
+
+  const entering: EntryExitAnimationFunction = () => {
+    "worklet";
+    const rise = reduceMotion ? 0 : RISE;
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: rise }] },
+      animations: {
+        opacity: withTiming(1, { duration: motion.duration.fast }),
+        transform: [
+          {
+            translateY: withTiming(0, {
+              duration: motion.duration.base,
+              easing: easing.out,
+            }),
+          },
+        ],
+      },
+    };
+  };
+  const exiting: EntryExitAnimationFunction = () => {
+    "worklet";
+    const sink = reduceMotion || swiped.get() ? 0 : RISE;
+    const out = { duration: motion.duration.base, easing: easing.out };
+    return {
+      initialValues: {
+        opacity: swiped.get() ? 0 : 1,
+        transform: [{ translateY: 0 }],
+      },
+      animations: {
+        opacity: withTiming(0, out),
+        transform: [{ translateY: withTiming(sink, out) }],
+      },
+    };
+  };
+
+  return (
+    <Animated.View entering={entering} exiting={exiting} testID={testID}>
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          style={[
+            styles.bar,
+            { backgroundColor: colors.background.inverse },
+            dragged,
+          ]}
+        >
+          <Pressable
+            accessible={false}
+            onPress={() => onHide()}
+            style={styles.message}
+            testID={testID ? `${testID}-message` : undefined}
+          >
+            <Text variant="bodyMedium" tone="onInverse">
+              {message}
+            </Text>
+          </Pressable>
+          {action ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                action.onPress();
+                onHide();
+              }}
+              hitSlop={space[2]}
+              style={({ pressed }) => [
+                styles.action,
+                pressed && styles.pressed,
+              ]}
+              testID={testID ? `${testID}-action` : undefined}
+            >
+              <Text variant="labelLarge" tone="inverseAction">
+                {action.label}
+              </Text>
+            </Pressable>
+          ) : null}
+        </Animated.View>
+      </GestureDetector>
+    </Animated.View>
+  );
+}
+
+/** Where a screen puts its snackbar: pinned above the bottom edge. */
+export function SnackbarSlot({ children }: { children?: React.ReactNode }) {
+  return (
+    <View pointerEvents="box-none" style={styles.slot}>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  slot: {
+    position: "absolute",
+    left: layout.screenPadding,
+    right: layout.screenPadding,
+    bottom: space[4],
+  },
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    minHeight: 48,
+    paddingVertical: space[3],
+    paddingLeft: space[4],
+    paddingRight: space[3],
+    borderRadius: radius.md,
+    borderCurve: "continuous",
+  },
+  message: { flex: 1 },
+  action: { paddingHorizontal: space[2], paddingVertical: space[1] },
+  pressed: { opacity: 0.6 },
+});

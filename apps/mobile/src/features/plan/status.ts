@@ -75,3 +75,23 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
     progress,
   };
 }
+
+/** The Available pill's colour, as YNAB colours it (Q106). */
+export type PillTone = "danger" | "warning" | "positive" | "neutral";
+
+/**
+ * The pill's colour for an Available of `amount`: red below zero, amber
+ * while a target still needs money, green with money in it, grey at zero.
+ * Called with the category's own Available it gives the row's colour; called
+ * with the figures an Available rolls through after money moves, it gives
+ * the colours it passes on the way (a monthly target's need falls as its
+ * Available rises, so Available + need is the point it's funded).
+ */
+export function pillTone(amount: number, category: BudgetCategory): PillTone {
+  if (amount < 0) return "danger";
+  const required = category.required_this_month;
+  if (required != null && amount < category.available + required) {
+    return "warning";
+  }
+  return amount > 0 ? "positive" : "neutral";
+}

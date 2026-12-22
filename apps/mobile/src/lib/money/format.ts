@@ -62,3 +62,16 @@ export function spokenMoney(amount: number, code: string): string {
 export function toMilliunits(units: number): number {
   return Math.round(units * MILLIUNITS);
 }
+
+/**
+ * What the user typed ("1,250.5") → milliunits, to the currency's coin.
+ * Null when it isn't an amount, or has more decimals than the currency.
+ */
+export function parseAmount(text: string, code: string): number | null {
+  const cleaned = text.replace(/[,\s]/g, "");
+  const { decimals } = currencyOf(code);
+  const pattern =
+    decimals === 0 ? /^\d+$/ : new RegExp(`^\\d*(\\.\\d{0,${decimals}})?$`);
+  if (!cleaned || cleaned === "." || !pattern.test(cleaned)) return null;
+  return toMilliunits(Number(cleaned));
+}

@@ -3,7 +3,6 @@
  * group, collapsing a group, rings or bars, the month picker and hiding
  * amounts.
  */
-import type { BudgetCategory, BudgetResponse } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -13,6 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { http, HttpResponse } from "msw";
 
 import { meQuery } from "@/lib/auth/gateway";
@@ -22,6 +22,7 @@ import { queryClient } from "@/lib/query/queryClient";
 import { userStorage } from "@/lib/storage/storage";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { ada, fakeJwt } from "@/test/authHub";
+import { budget } from "@/test/budget";
 import { api, AUTH_URL, PLAN_ID, server, startMswServer } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
@@ -46,98 +47,6 @@ startMswServer();
 // The test runs on today's date: months are worked out from it.
 const TODAY = currentMonth();
 const PLAN_START = addMonths(TODAY, -4);
-
-function category(
-  id: string,
-  name: string,
-  figures: Partial<BudgetCategory>,
-): BudgetCategory {
-  const base = {
-    id,
-    name,
-    emoji: "🏠",
-    sort_order: 0,
-    is_hidden: false,
-    carried_over: 0,
-    assigned: 0,
-    activity: 0,
-    required_this_month: null,
-    target_amount: null,
-    target_frequency: null,
-    target_behavior: null,
-    target_date: null,
-    ...figures,
-  };
-  const available = base.carried_over + base.assigned + base.activity;
-  // The API's parts for a category without a target.
-  const funded = Math.max(0, base.carried_over + base.assigned);
-  const spent = Math.min(Math.max(0, -base.activity), funded);
-  return {
-    ...base,
-    available,
-    progress: figures.progress ?? {
-      spent,
-      available: funded - spent,
-      needed: 0,
-      overspent: Math.max(0, -available),
-    },
-  };
-}
-
-function budget(month: string, tbb = 12_000_000): BudgetResponse {
-  return {
-    month,
-    tbb,
-    groups: [
-      {
-        id: "bills",
-        name: "Bills",
-        sort_order: 0,
-        is_hidden: false,
-        available: 250_000_000,
-        categories: [
-          category("rent", "Rent", {
-            assigned: 250_000_000,
-            required_this_month: 0,
-          }),
-          category("internet", "Internet & Data", {
-            assigned: 12_000_000,
-            required_this_month: 6_500_000,
-            progress: {
-              spent: 0,
-              available: 12_000_000,
-              needed: 6_500_000,
-              overspent: 0,
-            },
-          }),
-          category("insurance", "Insurance", {}),
-          category("old", "Old gym", { is_hidden: true }),
-        ],
-      },
-      {
-        id: "everyday",
-        name: "Everyday",
-        sort_order: 1,
-        is_hidden: false,
-        available: -4_000_000,
-        categories: [
-          category("eating-out", "Eating out", {
-            assigned: 10_000_000,
-            activity: -14_000_000,
-          }),
-        ],
-      },
-      {
-        id: "archived",
-        name: "Archived",
-        sort_order: 2,
-        is_hidden: true,
-        available: 0,
-        categories: [],
-      },
-    ],
-  };
-}
 
 let requestedMonths: string[] = [];
 
@@ -193,9 +102,11 @@ beforeEach(async () => {
 function show() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <PlanScreen />
-      </ThemeProvider>
+      <GestureHandlerRootView>
+        <ThemeProvider>
+          <PlanScreen />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     </QueryClientProvider>,
   );
 }

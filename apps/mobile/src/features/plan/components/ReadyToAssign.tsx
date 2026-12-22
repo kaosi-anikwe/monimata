@@ -18,13 +18,21 @@ type Props = {
   currency: string;
   month: Month;
   onPickMonth: () => void;
+  /** The figure opens Recent moves (Q104). */
+  onOpenMoves: () => void;
 };
 
 /**
  * The Plan's headline (Q78): Ready to Assign for the month on show. The
  * month opens the month picker; the eye hides every amount in the app (Q83).
  */
-export function ReadyToAssign({ amount, currency, month, onPickMonth }: Props) {
+export function ReadyToAssign({
+  amount,
+  currency,
+  month,
+  onPickMonth,
+  onOpenMoves,
+}: Props) {
   const hidden = useAmountsHidden((state) => state.hidden);
   return (
     <View style={styles.hero}>
@@ -48,15 +56,22 @@ export function ReadyToAssign({ amount, currency, month, onPickMonth }: Props) {
             –
           </Text>
         ) : (
-          <Amount
-            amount={amount}
-            currency={currency}
-            variant="headlineLargeEmphasized"
-            tone={amount < 0 ? "danger" : "primary"}
-            // Whole amounts drop ".00", as in the design; any fraction shows.
-            decimals={amount % MILLIUNITS !== 0}
-            testID="ready-to-assign"
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint="Opens Recent moves"
+            onPress={onOpenMoves}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Amount
+              amount={amount}
+              currency={currency}
+              variant="headlineLargeEmphasized"
+              tone={amount < 0 ? "danger" : "primary"}
+              // Whole amounts drop ".00", as in the design; any fraction shows.
+              decimals={amount % MILLIUNITS !== 0}
+              testID="ready-to-assign"
+            />
+          </Pressable>
         )}
         <Pressable
           accessibilityRole="switch"

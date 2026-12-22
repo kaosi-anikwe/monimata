@@ -1,0 +1,41 @@
+/**
+ * Words for money moving: the snackbar after a change, and the rows of
+ * Recent moves (Figma 107:24033). No category is Ready to Assign.
+ */
+import type { BudgetChange, BudgetMove } from "@monimata/shared-types";
+
+import { formatMoney } from "@/lib/money/format";
+
+export const READY_TO_ASSIGN = "Ready to Assign";
+
+const nameOf = (ref: BudgetMove["from_category"]) =>
+  ref?.name ?? READY_TO_ASSIGN;
+
+/** "Assigned ₦20,000.00 to Rent", "Moved ₦4,200.00 from Fitness to Eating out". */
+export function describeChange(change: BudgetChange, currency: string): string {
+  const total = change.moves.reduce((sum, m) => sum + m.amount, 0);
+  const money = formatMoney(total, currency);
+  const [first] = change.moves;
+  if (!first) return "Nothing moved";
+  if (change.kind === "cover") {
+    return `Covered ${money} of ${nameOf(first.to_category)}'s overspending`;
+  }
+  if (change.moves.length > 1) {
+    return `Assigned ${money} to ${change.moves.length} categories`;
+  }
+  if (!first.from_category)
+    return `Assigned ${money} to ${nameOf(first.to_category)}`;
+  return `Moved ${money} from ${nameOf(first.from_category)} to ${nameOf(first.to_category)}`;
+}
+
+/** A Recent moves row: "From Fitness" over "Moved to Eating out". */
+export function moveLines(move: BudgetMove): {
+  title: string;
+  subtitle: string;
+} {
+  const assigned = !move.from_category || !move.to_category;
+  return {
+    title: `From ${nameOf(move.from_category)}`,
+    subtitle: `${assigned && move.to_category ? "Assigned" : "Moved"} to ${nameOf(move.to_category)}`,
+  };
+}

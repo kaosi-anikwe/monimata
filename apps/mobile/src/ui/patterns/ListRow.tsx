@@ -1,7 +1,13 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import type { ReactNode } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 
 import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { Icon } from "../primitives/Icon";
@@ -42,6 +48,9 @@ export function ListRow({
   testID,
   style,
 }: ListRowProps) {
+  // At large text the trailing value goes under the text, so neither the
+  // title nor an amount breaks mid-word in a narrow column.
+  const stacked = useWindowDimensions().fontScale >= STACK_AT_FONT_SCALE;
   const content = (
     <>
       {leading}
@@ -54,8 +63,11 @@ export function ListRow({
         ) : (
           subtitle
         )}
+        {stacked && trailing ? (
+          <View style={styles.under}>{trailing}</View>
+        ) : null}
       </View>
-      {trailing}
+      {stacked ? null : trailing}
       {accessory === "chevron" && (
         <Icon icon={ChevronRight} size="md" tone="secondary" />
       )}
@@ -98,6 +110,8 @@ export function ListRow({
   );
 }
 
+const STACK_AT_FONT_SCALE = 1.5;
+
 const styles = StyleSheet.create({
   row: {
     minHeight: sizes.touchTarget,
@@ -107,4 +121,5 @@ const styles = StyleSheet.create({
     paddingVertical: space[1],
   },
   text: { flex: 1, gap: space[0.5] },
+  under: { alignSelf: "flex-start" },
 });

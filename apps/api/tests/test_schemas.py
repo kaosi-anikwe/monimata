@@ -86,15 +86,20 @@ class TestBudgetSchemas:
             AssignRequest(assigned=-1)
 
     def test_zero_move_amount_rejected(self):
-        from app.schemas.budget import MoveMoneyRequest
+        from app.schemas.budget import MoveIn
 
         with pytest.raises(ValidationError, match="positive"):
-            MoveMoneyRequest(
+            MoveIn(
                 from_category_id="00000000-0000-0000-0000-000000000001",
                 to_category_id="00000000-0000-0000-0000-000000000002",
                 amount=0,
-                month="2026-05",
             )
+
+    def test_a_change_needs_a_move(self):
+        from app.schemas.budget import BudgetChangeRequest
+
+        with pytest.raises(ValidationError):
+            BudgetChangeRequest(kind="assign", month="2026-05", moves=[])
 
     def test_auto_assign_strategy_values(self):
         from app.schemas.budget import AutoAssignStrategy
