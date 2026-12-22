@@ -78,7 +78,14 @@ export const shadows = {
  * easings.
  */
 export const motion = {
-  duration: { press: 120, fast: 150, base: 250, slow: 400 },
+  duration: {
+    press: 120,
+    fast: 150,
+    base: 250,
+    slow: 400,
+    /** A figure rolling to its new value after money moves. */
+    roll: 600,
+  },
   easing: {
     out: [0.23, 1, 0.32, 1],
     inOut: [0.77, 0, 0.175, 1],

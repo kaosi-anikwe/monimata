@@ -76,6 +76,7 @@ export {
 } from "./patterns/SwipeToDismiss";
 
 // Theme and tokens
+export { useRolling } from "./hooks/useRolling";
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
 

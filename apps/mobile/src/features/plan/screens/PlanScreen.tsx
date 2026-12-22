@@ -9,6 +9,7 @@ import {
   StyleSheet,
   View,
 } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { PushPrompt } from "@/features/nudges";
@@ -22,6 +23,7 @@ import {
   SnackbarSlot,
   Text,
   layout,
+  motion,
   space,
   useTheme,
 } from "@/ui";
@@ -175,16 +177,23 @@ export function PlanScreen() {
 
         {budget.data ? (
           groups.length > 0 ? (
-            groups.map((group) => (
-              <CategoryGroupSection
-                key={group.id}
-                group={group}
-                currency={currency}
-                collapsed={isCollapsed(group.id)}
-                onToggle={() => toggle(group.id)}
-                view={view}
-              />
-            ))
+            // Slides up, not jumps, when the overspent banner goes.
+            <Animated.View
+              layout={LinearTransition.duration(motion.duration.base)}
+              style={styles.groups}
+            >
+              {groups.map((group) => (
+                <CategoryGroupSection
+                  key={group.id}
+                  group={group}
+                  currency={currency}
+                  month={month}
+                  collapsed={isCollapsed(group.id)}
+                  onToggle={() => toggle(group.id)}
+                  view={view}
+                />
+              ))}
+            </Animated.View>
           ) : (
             <EmptyState
               title="No categories yet"
@@ -284,6 +293,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[12],
     gap: layout.sectionGap,
   },
+  groups: { gap: layout.sectionGap },
   hero: { alignItems: "center", gap: space[3], paddingVertical: space[6] },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   loading: { marginTop: space[10] },

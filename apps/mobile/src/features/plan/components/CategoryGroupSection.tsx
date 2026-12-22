@@ -19,6 +19,8 @@ import { CategoryRow } from "./CategoryRow";
 type Props = {
   group: BudgetGroup;
   currency: string;
+  /** The month shown, so a new month's figures don't roll. */
+  month: string;
   collapsed: boolean;
   onToggle: () => void;
   view: CategoryView;
@@ -32,6 +34,7 @@ type Props = {
 export function CategoryGroupSection({
   group,
   currency,
+  month,
   collapsed,
   onToggle,
   view,
@@ -92,6 +95,7 @@ export function CategoryGroupSection({
                 <CategoryRow
                   category={category}
                   currency={currency}
+                  month={month}
                   view={view}
                 />
               </Fragment>

@@ -1,10 +1,15 @@
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-  FadeOutDown,
-  SlideInDown,
+  useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  type EntryExitAnimationFunction,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { easing } from "../internal/motion";
 import { Text } from "../primitives/Text";
@@ -23,11 +28,18 @@ export type SnackbarProps = {
   testID?: string;
 };
 
-const DURATION = 6000;
+// Long enough to read and reach Undo; Undo is also in the screen's menu.
+const DURATION = 4000;
+/** How far it rises from: about its own height, from behind the tab bar. */
+const RISE = 64;
+/** A drag this far down, or a flick, dismisses it. */
+const SWIPE = 24;
+const FLICK = 500;
 
 /**
- * Material's snackbar: a short message at the bottom of the screen, with
- * one action, gone after a few seconds. It slides up and fades out, and
+ * Material's snackbar, moving as YNAB's does (Q106): a short message that
+ * rises and fades in from the bottom edge, holds a few seconds, then glides
+ * back down. A swipe down or a tap on the message dismisses it early, and
  * screen readers hear the message. Render it while there's something to
  * say; give it a new `key` for each message so the timer restarts.
  */
@@ -64,36 +76,115 @@ export function Snackbar({
     };
   }, [message, duration]);
 
-  return (
-    <Animated.View
-      entering={
-        reduceMotion
-          ? undefined
-          : SlideInDown.duration(motion.duration.base).easing(easing.out)
+  // A swipe moves it with the finger, then it slides away on its own; the
+  // exit animation then has nothing left to do.
+  const drag = useSharedValue(0);
+  const fade = useSharedValue(1);
+  const swiped = useSharedValue(false);
+  const dismiss = () => hide.current();
+  const pan = usePanGesture({
+    activeOffsetY: 8,
+    failOffsetX: [-16, 16],
+    onUpdate: (event) => {
+      "worklet";
+      drag.set(Math.max(0, event.translationY));
+    },
+    onDeactivate: (event) => {
+      "worklet";
+      if (drag.get() > SWIPE || event.velocityY > FLICK) {
+        swiped.set(true);
+        const out = { duration: motion.duration.fast, easing: easing.out };
+        drag.set(withTiming(drag.get() + RISE, out));
+        fade.set(
+          withTiming(0, out, (done) => {
+            if (done) scheduleOnRN(dismiss);
+          }),
+        );
+      } else {
+        drag.set(withSpring(0, { velocity: event.velocityY }));
       }
-      exiting={FadeOutDown.duration(motion.duration.fast)}
-      style={[styles.bar, { backgroundColor: colors.background.inverse }]}
-      testID={testID}
-    >
-      <Text variant="bodyMedium" tone="onInverse" style={styles.message}>
-        {message}
-      </Text>
-      {action ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            action.onPress();
-            onHide();
-          }}
-          hitSlop={space[2]}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-          testID={testID ? `${testID}-action` : undefined}
+    },
+  });
+  const dragged = useAnimatedStyle(() => ({
+    opacity: fade.get(),
+    transform: [{ translateY: drag.get() }],
+  }));
+
+  const entering: EntryExitAnimationFunction = () => {
+    "worklet";
+    const rise = reduceMotion ? 0 : RISE;
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: rise }] },
+      animations: {
+        opacity: withTiming(1, { duration: motion.duration.fast }),
+        transform: [
+          {
+            translateY: withTiming(0, {
+              duration: motion.duration.base,
+              easing: easing.out,
+            }),
+          },
+        ],
+      },
+    };
+  };
+  const exiting: EntryExitAnimationFunction = () => {
+    "worklet";
+    const sink = reduceMotion || swiped.get() ? 0 : RISE;
+    const out = { duration: motion.duration.base, easing: easing.out };
+    return {
+      initialValues: {
+        opacity: swiped.get() ? 0 : 1,
+        transform: [{ translateY: 0 }],
+      },
+      animations: {
+        opacity: withTiming(0, out),
+        transform: [{ translateY: withTiming(sink, out) }],
+      },
+    };
+  };
+
+  return (
+    <Animated.View entering={entering} exiting={exiting} testID={testID}>
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          style={[
+            styles.bar,
+            { backgroundColor: colors.background.inverse },
+            dragged,
+          ]}
         >
-          <Text variant="labelLarge" tone="inverseAction">
-            {action.label}
-          </Text>
-        </Pressable>
-      ) : null}
+          <Pressable
+            accessible={false}
+            onPress={() => onHide()}
+            style={styles.message}
+            testID={testID ? `${testID}-message` : undefined}
+          >
+            <Text variant="bodyMedium" tone="onInverse">
+              {message}
+            </Text>
+          </Pressable>
+          {action ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                action.onPress();
+                onHide();
+              }}
+              hitSlop={space[2]}
+              style={({ pressed }) => [
+                styles.action,
+                pressed && styles.pressed,
+              ]}
+              testID={testID ? `${testID}-action` : undefined}
+            >
+              <Text variant="labelLarge" tone="inverseAction">
+                {action.label}
+              </Text>
+            </Pressable>
+          ) : null}
+        </Animated.View>
+      </GestureDetector>
     </Animated.View>
   );
 }

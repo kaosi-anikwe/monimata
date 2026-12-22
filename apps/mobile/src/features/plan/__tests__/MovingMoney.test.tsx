@@ -11,6 +11,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { http, HttpResponse } from "msw";
 
 import { meQuery } from "@/lib/auth/gateway";
@@ -143,9 +144,11 @@ afterEach(() => settleQueries(queryClient));
 async function show() {
   await render(
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <PlanScreen />
-      </ThemeProvider>
+      <GestureHandlerRootView>
+        <ThemeProvider>
+          <PlanScreen />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     </QueryClientProvider>,
   );
   await screen.findByText("₦12,000");
@@ -255,9 +258,11 @@ test("a source that isn't enough leaves room to select another", async () => {
   );
   await render(
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <PlanScreen />
-      </ThemeProvider>
+      <GestureHandlerRootView>
+        <ThemeProvider>
+          <PlanScreen />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     </QueryClientProvider>,
   );
   await fireEvent.press(await screen.findByText("Cover 1 overspent category"));

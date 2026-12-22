@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+
 import { ThemeProvider } from "../../theme/ThemeProvider";
 import { Snackbar } from "../Snackbar";
 
@@ -8,14 +10,16 @@ afterEach(() => jest.useRealTimers());
 
 function show(onHide: () => void, onPress = jest.fn()) {
   return render(
-    <ThemeProvider>
-      <Snackbar
-        message="Assigned ₦20,000.00 to Rent"
-        action={{ label: "Undo", onPress }}
-        onHide={onHide}
-        duration={1000}
-      />
-    </ThemeProvider>,
+    <GestureHandlerRootView>
+      <ThemeProvider>
+        <Snackbar
+          message="Assigned ₦20,000.00 to Rent"
+          action={{ label: "Undo", onPress }}
+          onHide={onHide}
+          duration={1000}
+        />
+      </ThemeProvider>
+    </GestureHandlerRootView>,
   );
 }
 
@@ -36,5 +40,18 @@ test("goes once its time is up", async () => {
   await Promise.resolve();
   await Promise.resolve();
   jest.advanceTimersByTime(1000);
+  expect(onHide).toHaveBeenCalledTimes(1);
+});
+
+test("a tap on the message dismisses it early", async () => {
+  const onHide = jest.fn();
+  await render(
+    <GestureHandlerRootView>
+      <ThemeProvider>
+        <Snackbar message="Moved ₦2,000.00" onHide={onHide} testID="bar" />
+      </ThemeProvider>
+    </GestureHandlerRootView>,
+  );
+  await fireEvent.press(screen.getByTestId("bar-message"));
   expect(onHide).toHaveBeenCalledTimes(1);
 });

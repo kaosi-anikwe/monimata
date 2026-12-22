@@ -1,5 +1,6 @@
 import type { BudgetCategory } from "@monimata/shared-types";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { MILLIUNITS, spokenMoney } from "@/lib/money/format";
 import { useAmountsHidden } from "@/lib/preferences/amounts";
@@ -9,18 +10,28 @@ import {
   FundingBar,
   ProgressRing,
   Text,
+  motion,
   radius,
   sizes,
   space,
+  useRolling,
   useTheme,
+  type TextTone,
 } from "@/ui";
 
-import { categoryLook, type CategoryState } from "../status";
+import {
+  categoryLook,
+  pillTone,
+  type CategoryState,
+  type PillTone,
+} from "../status";
 import type { CategoryView } from "../store";
 
 type Props = {
   category: BudgetCategory;
   currency: string;
+  /** The month shown: a new month's figures appear at once, not rolling. */
+  month: string;
   /** A ring round the emoji, or a bar under the row (Q85). */
   view: CategoryView;
 };
@@ -30,7 +41,7 @@ type Props = {
  * its emoji in a progress ring, its name, what its month looks like, and
  * its Available.
  */
-export function CategoryRow({ category, currency, view }: Props) {
+export function CategoryRow({ category, currency, month, view }: Props) {
   const { colors } = useTheme();
   const look = categoryLook(category);
   // At large text sizes the pill moves under the status line, so neither
@@ -41,7 +52,7 @@ export function CategoryRow({ category, currency, view }: Props) {
     hidden ? "amount hidden" : spokenMoney(amount, currency);
 
   const pill = (
-    <AvailablePill amount={category.available} currency={currency} />
+    <AvailablePill category={category} currency={currency} month={month} />
   );
 
   const emoji = <Emoji emoji={category.emoji ?? "•"} box={sizes.ring.size} />;
@@ -177,31 +188,63 @@ function spokenState(
 }
 
 /**
- * The Available pill. The ring and the status line already say how the
- * month is going, so the pill only adds colour when the amount is negative.
+ * The Available pill, coloured by how the category stands (Q106). After
+ * money moves its figure rolls to the new one, and its colour changes as
+ * the figure crosses zero or the target's need: red, amber, green.
  */
 function AvailablePill({
-  amount,
+  category,
   currency,
+  month,
 }: {
-  amount: number;
+  category: BudgetCategory;
   currency: string;
+  month: string;
 }) {
   const { colors } = useTheme();
+  const rolled = useRolling(category.available, `${month}:${category.id}`);
+  // Whole units while rolling, so the cents don't flicker; exact at rest.
+  const shown = rolled.rolling
+    ? Math.round(rolled.value / MILLIUNITS) * MILLIUNITS
+    : category.available;
+  const tone = pillTone(rolled.rolling ? rolled.value : shown, category);
+  const look = PILL[tone];
+  const fill = look.fill ? colors.status[look.fill] : "transparent";
   return (
-    <View
+    <Animated.View
       importantForAccessibility="no-hide-descendants"
-      style={[styles.pill, { borderColor: colors.border.default }]}
+      style={[
+        styles.pill,
+        styles.pillColour,
+        {
+          backgroundColor: fill,
+          borderColor: look.fill ? fill : colors.border.default,
+        },
+      ]}
+      testID={`category-pill-${category.id}`}
     >
       <Amount
-        amount={amount}
+        amount={shown}
         currency={currency}
         variant="labelLarge"
-        tone={amount < 0 ? "danger" : "primary"}
+        tone={look.text}
       />
-    </View>
+    </Animated.View>
   );
 }
+
+const PILL: Record<
+  PillTone,
+  {
+    fill: "dangerTint" | "warningTint" | "positiveTint" | null;
+    text: TextTone;
+  }
+> = {
+  danger: { fill: "dangerTint", text: "danger" },
+  warning: { fill: "warningTint", text: "warning" },
+  positive: { fill: "positiveTint", text: "positive" },
+  neutral: { fill: null, text: "primary" },
+};
 
 /** Status lines drop ".00" from whole amounts; any fraction shows. */
 function hasFraction(amount: number): boolean {
@@ -234,5 +277,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[2.5],
     borderWidth: 1,
     borderRadius: radius.full,
+  },
+  pillColour: {
+    transitionProperty: ["backgroundColor", "borderColor"],
+    transitionDuration: motion.duration.fast,
   },
 });

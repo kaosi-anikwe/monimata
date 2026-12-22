@@ -12,6 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { http, HttpResponse } from "msw";
 
 import { meQuery } from "@/lib/auth/gateway";
@@ -101,9 +102,11 @@ beforeEach(async () => {
 function show() {
   return render(
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <PlanScreen />
-      </ThemeProvider>
+      <GestureHandlerRootView>
+        <ThemeProvider>
+          <PlanScreen />
+        </ThemeProvider>
+      </GestureHandlerRootView>
     </QueryClientProvider>,
   );
 }

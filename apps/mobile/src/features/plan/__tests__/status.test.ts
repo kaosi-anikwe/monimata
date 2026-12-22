@@ -1,6 +1,6 @@
 import type { BudgetCategory } from "@monimata/shared-types";
 
-import { categoryLook } from "../status";
+import { categoryLook, pillTone } from "../status";
 
 function category(figures: Partial<BudgetCategory>): BudgetCategory {
   const base = {
@@ -91,4 +91,27 @@ test("the ring and the bar draw the API's parts", () => {
   );
   expect(look.progress).toBe(progress);
   expect(look.ring).toBe(0.25);
+});
+
+describe("pillTone", () => {
+  test("colours a pill as YNAB does", () => {
+    const overspent = category({ assigned: 10_000, activity: -14_000 });
+    expect(pillTone(overspent.available, overspent)).toBe("danger");
+    const short = category({ assigned: 20_000, required_this_month: 15_000 });
+    expect(pillTone(short.available, short)).toBe("warning");
+    const funded = category({ assigned: 35_000, required_this_month: 0 });
+    expect(pillTone(funded.available, funded)).toBe("positive");
+    const plain = category({ assigned: 8_000 });
+    expect(pillTone(plain.available, plain)).toBe("positive");
+    const empty = category({ assigned: 5_000, activity: -5_000 });
+    expect(pillTone(empty.available, empty)).toBe("neutral");
+  });
+
+  test("a figure rolling to funded passes red, then amber, then green", () => {
+    // Covered and topped up to its 35,000 target.
+    const funded = category({ assigned: 35_000, required_this_month: 0 });
+    expect(
+      [-4_000, 0, 20_000, 34_999, 35_000].map((v) => pillTone(v, funded)),
+    ).toEqual(["danger", "warning", "warning", "warning", "positive"]);
+  });
 });
