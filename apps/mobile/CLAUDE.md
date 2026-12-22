@@ -2,7 +2,7 @@
 
 The app is being rebuilt from scratch, shipping as 0.9.0: every screen of the Figma redesign (file `2KHwoRpRqLjea5NiwTlv6l`, page "Ploished screens") and the flows it implies, plus every legacy feature that still fits. Figma guides layout and the design system; it isn't a blueprint of every flow. The project shell is kept (Expo config, EAS, Metro, assets, identifiers); the UI and data code are replaced.
 
-MoniMata budgets the YNAB way but works differently, for the Nigerian market: transactions arrive on their own (bank alert emails forwarded from Gmail, receipt and statement uploads), auto-categorisation predicts their category, and the user confirms it. The app keeps the user on track through Nudges even when it isn't opened. Accounts are savings, current and cash; there are no Payees, loans or open-banking links.
+MoniMata budgets the YNAB way but works differently, for the Nigerian market: transactions arrive on their own (bank alert emails forwarded from Gmail, receipt and statement uploads), auto-categorisation predicts their category, and the user confirms it in Review. The app keeps the user on track through Nudges even when it isn't opened. Accounts are savings, current and cash; there are no Payees, loans or open-banking links.
 
 - **Vocabulary:** name things with the terms in the root `GLOSSARY.md`, in code, UI copy and commits. Where the API uses a different name (e.g. `tbb`), convert it at the API layer.
 - **Decisions:** read `docs/adr/` before changing how data flows, how platform UI is built, or what may import what.
@@ -33,17 +33,17 @@ Update this list as each step lands.
    - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
    - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
    - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
-   - [ ] 7j. Accounts: savings, current and cash accounts, account detail, reconcile, net worth
-   - [ ] 7k. Bank alerts and statements: the Gmail forwarding guide, each account's alert status, statement upload
-   - [ ] 7l. Transactions: the + button, add, edit, split and repeat, transaction detail
-   - [ ] 7m. Categorise: grouped review, the card deck, the streak
+   - [ ] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth
+   - [ ] 7k. Bank alerts and statements: the Gmail forwarding guide, each account's alert status, alerts MoniMata can't place, statement upload
+   - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
+   - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
-   - [ ] 7q. Profile, Settings and Help
+   - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
-   - [ ] 7t. Subscriptions
+   - [ ] 7t. Subscriptions, including MoniMata Together
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps
@@ -56,7 +56,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
-- [ ] The Plan's banner and Spotlight's Needs attention add uncategorised transactions (7m) and bank alerts that have gone quiet (7k) (Q130)
+- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review, first of all (7m, Q141), and bank alerts that have gone quiet (7k) (Q130)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
 - [ ] Category detail's transactions row (7l, Q117), and Spotlight's "Review transactions" card (7m, Q123)
