@@ -136,6 +136,32 @@ def required_this_month(
     return None
 
 
+def target_ask(target, carried_over: int, today: date, currency: str = DEFAULT_CURRENCY) -> int:
+    """What a target asks for in a month before anything is assigned to it:
+    its need with nothing assigned and nothing spent. "Monthly targets" on
+    Edit plan adds these up (Q109), and a category is overfunded when its
+    Assigned is more than this.
+    """
+    from app.services.budget_engine import CategoryMonth
+
+    empty = CategoryMonth("", today.replace(day=1), carried_over, 0, 0)
+    return required_this_month(target, empty, today, currency) or 0
+
+
+def monthly_equivalent(target, today: date, currency: str = DEFAULT_CURRENCY) -> int:
+    """A target's cost spread over a month, whatever its frequency: what it
+    adds to "Cost to be me" (Q109)."""
+    amount: int = target.target_amount
+    if target.frequency == "monthly":
+        return amount
+    if target.frequency == "weekly":
+        return round_up(ceil(amount * 52 / 12), currency)
+    if target.frequency == "yearly":
+        return round_up(ceil(amount / 12), currency)
+    # A one-off goal by a date: this month's share of it.
+    return target_ask(target, 0, today, currency)
+
+
 @dataclass(frozen=True)
 class Progress:
     """

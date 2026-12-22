@@ -18,23 +18,27 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 # Room for the longest emoji sequences (families, flags with modifiers).
 EMOJI_MAX = 16
+
+# A group's or a category's name, trimmed.
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 
 # ── Category Groups ───────────────────────────────────────────────────────────
 
 
 class CategoryGroupCreate(BaseModel):
-    name: str
+    name: Name
     sort_order: int | None = None
 
 
 class CategoryGroupUpdate(BaseModel):
-    name: str | None = None
+    name: Name | None = None
     sort_order: int | None = None
     is_hidden: bool | None = None
 
@@ -54,7 +58,7 @@ class CategoryGroupResponse(BaseModel):
 
 class CategoryCreate(BaseModel):
     group_id: UUID
-    name: str
+    name: Name
     emoji: str | None = Field(default=None, max_length=EMOJI_MAX)
     sort_order: int | None = None
 
@@ -62,7 +66,7 @@ class CategoryCreate(BaseModel):
 class CategoryUpdate(BaseModel):
     """Fields left out are unchanged; ``emoji: null`` removes the emoji."""
 
-    name: str | None = None
+    name: Name | None = None
     emoji: str | None = Field(default=None, max_length=EMOJI_MAX)
     group_id: UUID | None = None
     sort_order: int | None = None
@@ -91,6 +95,19 @@ class CategoryGroupWithCategories(BaseModel):
     categories: list[CategoryResponse]
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class GroupLayout(BaseModel):
+    id: UUID
+    # Its categories, top to bottom.
+    category_ids: list[UUID]
+
+
+class CategoryLayout(BaseModel):
+    """Every group of the plan, top to bottom, each with every one of its
+    categories (Q115). A category listed under another group moves there."""
+
+    groups: list[GroupLayout] = Field(min_length=1)
 
 
 # ── Category Targets ──────────────────────────────────────────────────────────

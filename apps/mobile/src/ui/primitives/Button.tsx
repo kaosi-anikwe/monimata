@@ -27,7 +27,8 @@ import {
 import { Icon, type UntitledIcon } from "./Icon";
 import { Text } from "./Text";
 
-export type ButtonVariant = "primary" | "secondary";
+/** `danger` is secondary with red text, for deleting. */
+export type ButtonVariant = "primary" | "secondary" | "danger";
 export type ButtonSize = keyof typeof sizes.button;
 
 export type ButtonProps = {
@@ -93,7 +94,11 @@ export function Button({
   const inactive = disabled || loading || done;
   const busy = loading && !done;
   const primary = variant === "primary";
-  const labelColor = primary ? colors.action.onPrimary : colors.text.primary;
+  const labelColor = primary
+    ? colors.action.onPrimary
+    : variant === "danger"
+      ? colors.text.danger
+      : colors.text.primary;
 
   return (
     <FeedbackPressable

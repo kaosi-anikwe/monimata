@@ -1,6 +1,7 @@
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { Chip } from "../primitives/Chip";
+import type { UntitledIcon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
 import { space } from "../tokens";
 
@@ -8,7 +9,9 @@ export type ChipOption<T extends string> = {
   value: T;
   label: string;
   emoji?: string;
+  icon?: UntitledIcon;
   count?: number;
+  testID?: string;
 };
 
 type Common<T extends string> = {
@@ -59,7 +62,9 @@ export function ChipGroup<T extends string>(props: ChipGroupProps<T>) {
             key={o.value}
             label={o.label}
             emoji={o.emoji}
+            icon={o.icon}
             count={o.count}
+            testID={o.testID}
             role={props.multiple ? "checkbox" : "radio"}
             appearance={appearance}
             selected={isSelected(o.value)}

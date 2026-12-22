@@ -82,6 +82,7 @@ from app.routers import (  # noqa: E402
     budget,
     categories,
     content,
+    income,
     nudges,
     plans,
     recurring,
@@ -179,6 +180,7 @@ PLAN = "/plans/{plan_id}"
 app.include_router(accounts.router, prefix=f"{PLAN}/accounts", tags=["accounts"])
 app.include_router(transactions.router, prefix=f"{PLAN}/transactions", tags=["transactions"])
 app.include_router(budget.router, prefix=f"{PLAN}/budget", tags=["budget"])
+app.include_router(income.router, prefix=f"{PLAN}/income", tags=["plans"])
 app.include_router(categories.router, prefix=f"{PLAN}/categories", tags=["categories"])
 app.include_router(categories.groups_router, prefix=f"{PLAN}/category-groups", tags=["categories"])
 app.include_router(reports.router, prefix=f"{PLAN}/reports", tags=["reports"])

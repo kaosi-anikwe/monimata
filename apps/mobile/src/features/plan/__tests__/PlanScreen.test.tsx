@@ -177,25 +177,35 @@ test("opens a collapsed group as it was left", async () => {
   expect(screen.queryByText("Eating out")).toBeNull();
 });
 
-test("shows categories as rings, or as bars once picked, and remembers it", async () => {
+test("shows categories as bars, or as rings once picked, and remembers it", async () => {
   await show();
   await screen.findByText("Rent");
-  expect(screen.queryByTestId("category-bar-internet")).toBeNull();
-
-  await fireEvent.press(
-    screen.getByRole("menuitem", { name: "Show category progress as bars" }),
-  );
   // Internet: 12,000 given and none spent, 6,500 still needed.
   expect(screen.getByTestId("category-bar-internet")).toHaveAccessibilityValue({
     now: 65,
   });
   expect(screen.getByTestId("category-bar-eating-out")).toBeTruthy();
-  expect(userStorage(ada.id).getString("plan.categoryView")).toBe("bars");
 
   await fireEvent.press(
     screen.getByRole("menuitem", { name: "Show category progress as rings" }),
   );
   expect(screen.queryByTestId("category-bar-internet")).toBeNull();
+  expect(userStorage(ada.id).getString("plan.categoryView")).toBe("rings");
+
+  await fireEvent.press(
+    screen.getByRole("menuitem", { name: "Show category progress as bars" }),
+  );
+  expect(screen.getByTestId("category-bar-internet")).toBeTruthy();
+});
+
+test("opens in rings when the user last picked them", async () => {
+  userStorage(ada.id).set("plan.categoryView", "rings");
+  await show();
+  await screen.findByText("Rent");
+  expect(screen.queryByTestId("category-bar-rent")).toBeNull();
+  expect(
+    screen.getByRole("menuitem", { name: "Show category progress as bars" }),
+  ).toBeTruthy();
 });
 
 test("opens in bars when the user last picked them", async () => {

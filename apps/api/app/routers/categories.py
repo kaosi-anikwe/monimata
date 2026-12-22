@@ -28,27 +28,40 @@ import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
+from app.models.budget import BudgetMonth
 from app.models.category import Category, CategoryGroup
+from app.models.category_snooze import CategorySnooze
 from app.models.target import CategoryTarget
-from app.models.transaction import Transaction
 from app.schemas.categories import (
     CategoryCreate,
     CategoryGroupCreate,
     CategoryGroupResponse,
     CategoryGroupUpdate,
     CategoryGroupWithCategories,
+    CategoryLayout,
     CategoryResponse,
     CategoryTargetResponse,
     CategoryTargetUpsert,
     CategoryUpdate,
 )
+from app.schemas.errors import ErrorDetail
+from app.services import category_admin
+from app.services.budget_engine import parse_month
 
 logger = logging.getLogger(__name__)
+
+MONTH = r"^\d{4}-(0[1-9]|1[0-2])$"
+
+# Refusals the app answers with a choice: where a group's categories go, which
+# category takes a deleted one's history, or that only a target can snooze.
+CONFLICT: dict[int | str, dict[str, object]] = {
+    409: {"model": ErrorDetail, "description": "Needs a choice first"}
+}
 
 router = APIRouter()  # /categories
 groups_router = APIRouter()  # /category-groups
@@ -129,28 +142,36 @@ def update_group(
     return group
 
 
-@groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+@groups_router.delete("/{group_id}", status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
 def delete_group(
     group_id: UUID,
+    move_to: UUID | None = Query(
+        default=None, description="The group that takes this group's categories"
+    ),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """
-    Delete a group only if it has no categories.
-    If it has categories, archive it (is_hidden=True) instead.
-    """
+    """Delete a group (Q113). A group with categories needs `move_to`: its
+    categories move there, so none is lost. 409 without it."""
     group = _get_group_or_404(db, str(group_id), plan.id)
     has_categories = (
-        db.query(Category)
+        db.query(Category.id)
         .filter(Category.group_id == str(group_id), Category.plan_id == plan.id)
         .first()
     ) is not None
-
     if has_categories:
-        group.is_hidden = True
-        group.updated_at = datetime.now(UTC)
-        db.commit()
-        return
+        if move_to is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Choose a group for this group's categories",
+            )
+        if move_to == group_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A group can't take its own categories",
+            )
+        into = _get_group_or_404(db, str(move_to), plan.id)
+        category_admin.move_categories(db, plan.id, group, into)
 
     db.delete(group)
     db.commit()
@@ -257,33 +278,98 @@ def update_category(
     return cat
 
 
-@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{category_id}", status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
 def delete_category(
     category_id: UUID,
+    merge_into: UUID | None = Query(
+        default=None, description="The category that takes this one's money and transactions"
+    ),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """
-    Delete a category if it has no transactions. Otherwise hide it.
-    """
+    """Delete a category (Q113). One that ever had a transaction or money
+    needs `merge_into`: that category takes its transactions and every
+    month's Assigned, so no figure changes. 409 without it."""
     cat = _get_category_or_404(db, str(category_id), plan.id)
-    has_transactions = (
-        db.query(Transaction)
-        .filter(
-            Transaction.category_id == str(category_id),
-            Transaction.plan_id == plan.id,
+    if merge_into is not None:
+        if merge_into == category_id:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail="A category can't merge into itself",
+            )
+        into = _get_category_or_404(db, str(merge_into), plan.id)
+        category_admin.merge(db, plan.id, cat, into)
+    elif category_admin.has_history(db, plan.id, str(category_id)):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Choose a category to take this one's money and transactions",
         )
-        .first()
-    ) is not None
-
-    if has_transactions:
-        cat.is_hidden = True
-        cat.updated_at = datetime.now(UTC)
-        db.commit()
-        return
+    else:
+        # Rows left at zero (an assignment undone) would block the delete.
+        db.query(BudgetMonth).filter(
+            BudgetMonth.plan_id == plan.id, BudgetMonth.category_id == str(category_id)
+        ).delete(synchronize_session=False)
 
     db.delete(cat)
     db.commit()
+
+
+@router.put("/order", status_code=status.HTTP_204_NO_CONTENT)
+def set_order(
+    body: CategoryLayout,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> None:
+    """Order every group and category at once (Reorder, Q115)."""
+    try:
+        category_admin.set_layout(
+            db,
+            plan.id,
+            [(str(g.id), [str(c) for c in g.category_ids]) for g in body.groups],
+        )
+    except category_admin.LayoutError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="List every group and category once",
+        ) from None
+    db.commit()
+
+
+@router.put("/{category_id}/snooze", status_code=status.HTTP_204_NO_CONTENT, responses=CONFLICT)
+def snooze(
+    category_id: UUID,
+    month: str = Query(pattern=MONTH),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Snooze the category's target for a month (Q116): it asks for nothing."""
+    _get_category_or_404(db, str(category_id), plan.id)
+    if db.query(CategoryTarget.id).filter_by(category_id=str(category_id)).first() is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT, detail="Only a target can be snoozed"
+        )
+    m = parse_month(month)
+    exists = db.query(CategorySnooze.id).filter_by(category_id=str(category_id), month=m).first()
+    if exists is None:
+        db.add(CategorySnooze(plan_id=plan.id, category_id=str(category_id), month=m))
+        db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{category_id}/snooze", status_code=status.HTTP_204_NO_CONTENT)
+def wake(
+    category_id: UUID,
+    month: str = Query(pattern=MONTH),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> Response:
+    """End a snooze: the target asks for its money again that month."""
+    _get_category_or_404(db, str(category_id), plan.id)
+    db.query(CategorySnooze).filter_by(
+        category_id=str(category_id), month=parse_month(month)
+    ).delete(synchronize_session=False)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.patch("/{category_id}/sort", response_model=CategoryResponse)

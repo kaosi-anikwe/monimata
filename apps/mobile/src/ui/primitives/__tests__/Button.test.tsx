@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { StyleSheet, Text } from "react-native";
 
+import { colorSchemes } from "../../tokens";
 import { Button } from "../Button";
 import { IconButton } from "../IconButton";
 
@@ -113,4 +114,11 @@ test("an icon button's dot shows only while set", async () => {
   );
   expect(opacity()).toBe(1);
   expect(screen.getByRole("button", { name: "Nudges, 2 unread" })).toBeTruthy();
+});
+
+test("a danger button reads in red", async () => {
+  await render(<Button label="Delete group" variant="danger" />);
+  expect(screen.getByText("Delete group")).toHaveStyle({
+    color: colorSchemes.light.text.danger,
+  });
 });

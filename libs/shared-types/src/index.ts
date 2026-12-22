@@ -81,6 +81,13 @@ export type CategoryGroupCreatePayload = components['schemas']['CategoryGroupCre
 export type CategoryGroupUpdatePayload = components['schemas']['CategoryGroupUpdate'];
 export type CategoryTarget = components['schemas']['CategoryTargetResponse'];
 export type CategoryTargetUpsert = components['schemas']['CategoryTargetUpsert'];
+export type CategoryLayout = components['schemas']['CategoryLayout'];
+export type GroupLayout = components['schemas']['GroupLayout'];
+
+// ── Income ────────────────────────────────────────────────────────────────────
+export type Income = components['schemas']['IncomeResponse'];
+export type IncomeSource = components['schemas']['IncomeSourceResponse'];
+export type IncomePayload = components['schemas']['IncomeRequest'];
 
 // ── Nudges ────────────────────────────────────────────────────────────────────
 export type Nudge = components['schemas']['NudgeResponse'];

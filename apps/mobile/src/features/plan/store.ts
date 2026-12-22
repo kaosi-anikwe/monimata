@@ -11,6 +11,7 @@ import { useSession } from "@/lib/auth/session";
 import { userStorage } from "@/lib/storage/storage";
 
 import { currentMonth, type Month } from "./month";
+import { FILTER_VIEWS, type FilterView } from "./views";
 
 type PlanView = {
   month: Month;
@@ -18,6 +19,8 @@ type PlanView = {
   collapsed: Record<string, string[]>;
   /** Rings or bars by user id; read from storage on first use. */
   categoryView: Record<string, CategoryView>;
+  /** The filter view by `${userId}:${planId}` (Q116); read from storage on first use. */
+  filterView: Record<string, FilterView>;
 };
 
 /** How a category shows its month: a ring round its emoji, or a bar (Q85). */
@@ -27,6 +30,7 @@ export const usePlanView = create<PlanView>()(() => ({
   month: currentMonth(),
   collapsed: {},
   categoryView: {},
+  filterView: {},
 }));
 
 export function selectMonth(month: Month): void {
@@ -105,6 +109,36 @@ export function useCategoryView(): [
       }));
     },
     [userId],
+  );
+  return [view, setView];
+}
+
+const filterKey = (planId: string) => `plan.${planId}.filterView`;
+
+function storedFilter(userId: string, planId: string): FilterView {
+  const raw = userStorage(userId).getString(filterKey(planId));
+  return FILTER_VIEWS.find((v) => v.id === raw)?.id ?? "all";
+}
+
+/** The current plan's filter view (All until one is picked), and a setter. */
+export function useFilterView(): [FilterView, (view: FilterView) => void] {
+  const userId = useSession((state) => state.userId);
+  const planId = useSession((state) => state.planId);
+  const key = userId && planId ? `${userId}:${planId}` : null;
+  const chosen = usePlanView((state) =>
+    key ? state.filterView[key] : undefined,
+  );
+  const view =
+    chosen ?? (userId && planId ? storedFilter(userId, planId) : "all");
+  const setView = useCallback(
+    (next: FilterView) => {
+      if (!userId || !planId || !key) return;
+      userStorage(userId).set(filterKey(planId), next);
+      usePlanView.setState((state) => ({
+        filterView: { ...state.filterView, [key]: next },
+      }));
+    },
+    [userId, planId, key],
   );
   return [view, setView];
 }

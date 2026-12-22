@@ -28,8 +28,7 @@ type Props = {
 
 /**
  * A category group in the Plan (Q79): a header that collapses it, with the
- * group's Available, over a card of its categories. Hidden categories wait
- * for the filter views (7h).
+ * group's Available, over a card of its categories.
  */
 export function CategoryGroupSection({
   group,
@@ -43,7 +42,8 @@ export function CategoryGroupSection({
   // Only a group the user opens or closes fades; on first draw, and when the
   // system redraws (a text-size change), the cards are simply there.
   const [toggled, setToggled] = useState(false);
-  const categories = group.categories.filter((c) => !c.is_hidden);
+  // The Plan passes only what it lists (`planSections`).
+  const categories = group.categories;
   const chevron = useAnimatedStyle(() => ({
     transform: [
       {

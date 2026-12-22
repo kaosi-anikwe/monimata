@@ -4,6 +4,7 @@ import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { hitSlopFor, selectionFeedback } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, space } from "../tokens";
+import { Icon, type UntitledIcon } from "./Icon";
 import { Text } from "./Text";
 
 export type ChipProps = {
@@ -12,7 +13,9 @@ export type ChipProps = {
   onPress: () => void;
   /** Category or option emoji, shown before the label. */
   emoji?: string;
-  /** Count shown after the label (filter views). */
+  /** Icon shown before the label (filter views). */
+  icon?: UntitledIcon;
+  /** Count shown after the label in a round badge (filter views). */
   count?: number;
   /** `radio` inside single-select groups, `checkbox` inside multi-select groups. */
   role?: "radio" | "checkbox" | "button";
@@ -33,6 +36,7 @@ export function Chip({
   selected,
   onPress,
   emoji,
+  icon,
   count,
   role = "button",
   appearance = "fill",
@@ -81,13 +85,26 @@ export function Chip({
     >
       <View style={[styles.content, tint && styles.tintContent]}>
         {emoji ? <Text variant="bodyMedium">{emoji}</Text> : null}
+        {icon ? <Icon icon={icon} size="sm" tone={tone} /> : null}
         <Text variant="labelLarge" tone={tone}>
           {label}
         </Text>
         {count !== undefined ? (
-          <Text variant="labelLarge" tone={tone}>
-            {count}
-          </Text>
+          <View
+            style={[
+              styles.count,
+              {
+                backgroundColor:
+                  selected && !tint
+                    ? colors.background.card
+                    : colors.background.subtle,
+              },
+            ]}
+          >
+            <Text variant="labelMedium" tone="primary">
+              {count}
+            </Text>
+          </View>
         ) : null}
       </View>
     </FeedbackPressable>
@@ -106,4 +123,13 @@ const styles = StyleSheet.create({
   tint: { minHeight: sizes.chipLarge, paddingHorizontal: space[3] },
   content: { flexDirection: "row", alignItems: "center", gap: space[1] },
   tintContent: { gap: space[1.5] },
+  count: {
+    minWidth: sizes.icon.lg,
+    minHeight: sizes.icon.lg,
+    paddingHorizontal: space[1.5],
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: space[1],
+  },
 });

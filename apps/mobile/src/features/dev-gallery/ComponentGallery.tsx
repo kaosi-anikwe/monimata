@@ -5,7 +5,10 @@
 import { Bank } from "@untitledui/icons/Bank";
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Calendar } from "@untitledui/icons/Calendar";
+import { CheckCircle } from "@untitledui/icons/CheckCircle";
+import { Clock } from "@untitledui/icons/Clock";
 import { Mail01 } from "@untitledui/icons/Mail01";
+import { Menu01 } from "@untitledui/icons/Menu01";
 import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { PiggyBank01 } from "@untitledui/icons/PiggyBank01";
 import { PlayCircle } from "@untitledui/icons/PlayCircle";
@@ -30,12 +33,15 @@ import {
   Icon,
   IconButton,
   IconTile,
+  KeyboardScrollView,
   ListGroup,
   ListRow,
   Menu,
   OptionRow,
   ProgressBar,
   ProgressRing,
+  ReorderList,
+  moved,
   SearchField,
   SegmentedPill,
   SelectField,
@@ -115,6 +121,7 @@ export function ComponentGallery({
             onSelect={() => {}}
           />
         </View>
+        <Button label="Delete group" variant="danger" onPress={() => {}} />
       </Section>
 
       <Section title="Fields">
@@ -252,11 +259,45 @@ export function ComponentGallery({
       <Section title="Snackbar">
         <SnackbarDemo />
       </Section>
+
+      <Section title="Reorder">
+        <ReorderDemo />
+      </Section>
+
+      <Section title="Keyboard scroll">
+        <View style={{ height: 200 }}>
+          <KeyboardScrollView contentContainerStyle={{ gap: space[3] }}>
+            {["Rent", "Electricity", "Internet & Data", "Water"].map((row) => (
+              <ListRow key={row} title={row} />
+            ))}
+            <TextField
+              label="Any emoji"
+              placeholder="Stays above the keyboard"
+            />
+          </KeyboardScrollView>
+        </View>
+      </Section>
     </>
   );
 }
 
 /** Show a snackbar; its Undo swaps to a Redo, as on the Plan. */
+function ReorderDemo() {
+  const [bills, setBills] = useState([
+    { id: "rent", label: "Rent", emoji: "🏠" },
+    { id: "power", label: "Electricity", emoji: "💡" },
+    { id: "data", label: "Internet & Data", emoji: "📶" },
+  ]);
+  return (
+    <View style={{ height: 280 }}>
+      <ReorderList
+        sections={[{ id: "bills", title: "Bills", items: bills }]}
+        onMove={(_, from, to) => setBills((items) => moved(items, from, to))}
+      />
+    </View>
+  );
+}
+
 function SnackbarDemo() {
   const [shown, setShown] = useState<null | { key: number; undone: boolean }>(
     null,
@@ -588,9 +629,9 @@ function Selection() {
       <ChipGroup
         accessibilityLabel="Filter transactions"
         options={[
-          { value: "all", label: "All" },
-          { value: "cleared", label: "Cleared" },
-          { value: "uncleared", label: "Uncleared" },
+          { value: "all", label: "All", icon: Menu01, count: 12 },
+          { value: "cleared", label: "Cleared", icon: CheckCircle, count: 9 },
+          { value: "uncleared", label: "Uncleared", icon: Clock, count: 3 },
         ]}
         value={filter}
         onChange={setFilter}
