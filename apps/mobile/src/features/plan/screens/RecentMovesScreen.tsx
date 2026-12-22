@@ -24,11 +24,11 @@ import {
   SegmentedPill,
   layout,
   space,
-  textStyles,
   useTheme,
 } from "@/ui";
 
 import { refreshBudget, useMoves, type MovesFilter } from "../api/changes";
+import { stackHeader } from "../header";
 import { moveLines } from "../moves";
 
 const FILTERS = [
@@ -103,20 +103,7 @@ export function RecentMovesScreen() {
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
-      <Stack.Screen
-        options={{
-          headerShown: true,
-          title: "Recent moves",
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background.screen },
-          headerTintColor: colors.text.primary,
-          headerTitleStyle: {
-            fontFamily: textStyles.titleLarge.fontFamily,
-            fontSize: textStyles.titleLarge.fontSize,
-          },
-          headerBackButtonDisplayMode: "minimal",
-        }}
-      />
+      <Stack.Screen options={stackHeader(colors, "Recent moves")} />
       <View style={styles.top}>
         <SegmentedPill
           options={FILTERS}

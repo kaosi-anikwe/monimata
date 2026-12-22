@@ -28,7 +28,7 @@ Update this list as each step lands.
    - [x] 7e. App shell and a read-only Plan: native tabs, header, Ready to Assign, month picker, category groups, rings or bars (Q85), hide amounts
    - [x] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications (Q88–Q97)
    - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
-   - [ ] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views
+   - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
    - [ ] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings
 
 ## Waiting on later steps
@@ -39,7 +39,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Nudges inside the screens they're about (Q20): category Nudges on category detail and in Spotlight's Needs attention (7i), transaction Nudges on transaction detail (Transactions)
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
-- [ ] Edit and Filter in the Plan's ⋯ menu (7h), and Open plan (multiple plans); the menu itself and its rings or bars switch are in (Q86)
+- [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
+- [ ] Open plan in the Plan's ⋯ menu (multiple plans)
+- [ ] Add target in Edit plan's category sheet, and the Everyday Spendings gauge on Edit plan (7i, Q112)
+- [ ] Snooze on category detail, beside the one in Edit category (7i, Q116)
 - [ ] Categories / Spotlight pill on the Plan (7i)
 - [ ] Tapping a category row opens category detail (7i)
 - [ ] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
@@ -61,7 +64,7 @@ The v1 app exists only at the tag `mobile-v1-archive`, checked out read-only at 
 ```
 src/
 ├── app/        # Expo Router routes only: each file renders a screen from src/features
-├── ui/         # Design system: tokens/, primitives/, patterns/, public index.ts
+├── ui/         # Design system: tokens/, primitives/, patterns/, hooks/, public index.ts
 ├── features/   # One folder per domain: screens/, components/, hooks/, api/
 └── lib/        # Cross-cutting: API client, query client, storage, Sentry
 ```

@@ -15,15 +15,17 @@ type Props = {
   onChangeView: (view: CategoryView) => void;
   /** "+ Assign": opens the Assign sheet. */
   onAssign: () => void;
+  /** Filter: opens Filter views (Q116). */
+  onFilter: () => void;
 };
 
 /**
  * The Plan's header (Figma 42:6303): avatar, greeting and name, "+ Assign",
  * the bell (the Nudges page), and the ⋯ menu: undo and redo of this
- * session's changes (Q105), Recent moves (Q104), and rings or bars (Q86).
- * Edit and Filter join the menu in 7h (Q80).
+ * session's changes (Q105), Recent moves (Q104), Edit plan and Filter
+ * (7h), and rings or bars (Q86).
  */
-export function PlanHeader({ view, onChangeView, onAssign }: Props) {
+export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
   const router = useRouter();
   const { nextUndo, nextRedo, undo, redo, busy } = useUndoRedo();
   const history: MenuItem[] = [
@@ -64,6 +66,12 @@ export function PlanHeader({ view, onChangeView, onAssign }: Props) {
         <Menu
           accessibilityLabel="Plan options"
           sections={[
+            {
+              items: [
+                { id: "edit", title: "Edit plan" },
+                { id: "filter", title: "Filter" },
+              ],
+            },
             { items: history },
             {
               items: [
@@ -78,6 +86,8 @@ export function PlanHeader({ view, onChangeView, onAssign }: Props) {
             else if (id === "undo") undo();
             else if (id === "redo") redo();
             else if (id === "moves") router.push("/moves");
+            else if (id === "edit") router.push("/edit-plan");
+            else if (id === "filter") onFilter();
           }}
           testID="plan-menu"
         />

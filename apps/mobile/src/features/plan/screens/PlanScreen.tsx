@@ -17,6 +17,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
 import {
+  Button,
   EmptyState,
   Icon,
   Snackbar,
@@ -33,6 +34,7 @@ import { useUndoRedo } from "../api/changes";
 import { AssignSheet } from "../components/AssignSheet";
 import { CategoryGroupSection } from "../components/CategoryGroupSection";
 import { CoverSheet } from "../components/CoverSheet";
+import { FilterSheet } from "../components/FilterSheet";
 import { MonthPickerSheet } from "../components/MonthPickerSheet";
 import { OverspentBanner } from "../components/OverspentBanner";
 import { OverspentSheet } from "../components/OverspentSheet";
@@ -43,13 +45,22 @@ import {
   selectMonth,
   useCategoryView,
   useCollapsedGroups,
+  useFilterView,
   usePlanView,
 } from "../store";
+import {
+  FILTER_VIEWS,
+  HIDDEN_GROUP_ID,
+  hiddenGroup,
+  planSections,
+  viewCounts,
+} from "../views";
 import { dismissNotice, useUndoStack } from "../undo";
 
 /** Which sheet of moving money is open. */
 type Open =
   | { sheet: "assign" }
+  | { sheet: "filter" }
   | { sheet: "overspent" }
   | { sheet: "cover"; categoryId: string }
   | null;
@@ -68,6 +79,7 @@ export function PlanScreen() {
   const online = useOnline();
   const { isCollapsed, toggle } = useCollapsedGroups();
   const [view, setView] = useCategoryView();
+  const [filter, setFilter] = useFilterView();
   const [picking, setPicking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpenState] = useState<Open>(null);
@@ -96,6 +108,18 @@ export function PlanScreen() {
     [groups],
   );
   const overspent = categories.filter((c) => c.available < 0);
+  const sections = useMemo(
+    () => planSections(budget.data?.groups ?? [], filter),
+    [budget.data, filter],
+  );
+  const counts = useMemo(
+    () => viewCounts(budget.data?.groups ?? []),
+    [budget.data],
+  );
+  const listed = sections.hidden.length
+    ? [...sections.groups, hiddenGroup(sections.hidden)]
+    : sections.groups;
+  const filterLabel = FILTER_VIEWS.find((v) => v.id === filter)?.label ?? "";
   const covering =
     open?.sheet === "cover"
       ? (categories.find((c) => c.id === open.categoryId) ?? null)
@@ -143,6 +167,7 @@ export function PlanScreen() {
           view={view}
           onChangeView={setView}
           onAssign={() => setOpen({ sheet: "assign" })}
+          onFilter={() => setOpen({ sheet: "filter" })}
         />
         <View style={styles.hero}>
           <ReadyToAssign
@@ -175,20 +200,44 @@ export function PlanScreen() {
           />
         ) : null}
 
-        {budget.data ? (
-          groups.length > 0 ? (
+        {filter !== "all" ? (
+          <View style={styles.filtered}>
+            <Text variant="titleSmall" style={styles.filteredLabel}>
+              {filterLabel}
+            </Text>
+            <Button
+              label="Show all"
+              size="sm"
+              variant="secondary"
+              onPress={() => setFilter("all")}
+              testID="filter-clear"
+            />
+          </View>
+        ) : null}
+
+        {budget.data && filter !== "all" && listed.length === 0 ? (
+          <EmptyState
+            title={`No ${filterLabel.toLowerCase()} categories`}
+            body="Pick another view, or show them all."
+            action={{ label: "Show all", onPress: () => setFilter("all") }}
+          />
+        ) : budget.data ? (
+          listed.length > 0 ? (
             // Slides up, not jumps, when the overspent banner goes.
             <Animated.View
               layout={LinearTransition.duration(motion.duration.base)}
               style={styles.groups}
             >
-              {groups.map((group) => (
+              {listed.map((group) => (
                 <CategoryGroupSection
                   key={group.id}
                   group={group}
                   currency={currency}
                   month={month}
-                  collapsed={isCollapsed(group.id)}
+                  // The Hidden group starts closed: the store holds it once opened.
+                  collapsed={
+                    isCollapsed(group.id) !== (group.id === HIDDEN_GROUP_ID)
+                  }
                   onToggle={() => toggle(group.id)}
                   view={view}
                 />
@@ -237,6 +286,14 @@ export function PlanScreen() {
         currency={currency}
         categories={categories}
         readyToAssign={shown?.tbb ?? 0}
+      />
+      <FilterSheet
+        key={`filter-${openings}`}
+        isPresented={open?.sheet === "filter"}
+        onDismiss={() => setOpen(null)}
+        view={filter}
+        counts={counts}
+        onApply={setFilter}
       />
       <OverspentSheet
         isPresented={open?.sheet === "overspent"}
@@ -294,6 +351,8 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   groups: { gap: layout.sectionGap },
+  filtered: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  filteredLabel: { flex: 1 },
   hero: { alignItems: "center", gap: space[3], paddingVertical: space[6] },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   loading: { marginTop: space[10] },

@@ -1,3 +1,4 @@
+import { Plus } from "@untitledui/icons/Plus";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { colorSchemes } from "../../tokens";
@@ -107,4 +108,20 @@ test("segmented pill hides the indicator's copy of the labels", async () => {
   expect(
     screen.getAllByText("Outflow", { includeHiddenElements: true }),
   ).toHaveLength(2);
+});
+
+test("a filter chip shows its count in a badge", async () => {
+  await render(
+    <Chip
+      label="Snoozed"
+      icon={Plus}
+      count={1}
+      selected={false}
+      role="radio"
+      onPress={() => {}}
+      testID="chip"
+    />,
+  );
+  expect(screen.getByRole("radio", { name: "Snoozed, 1" })).toBeTruthy();
+  expect(screen.getByText("1")).toBeTruthy();
 });

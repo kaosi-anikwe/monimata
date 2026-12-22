@@ -19,7 +19,9 @@ export type CategoryState =
   /** No target; money was given and some of it spent. */
   | { kind: "spent"; amount: number }
   /** No target; money is there and none of it spent. */
-  | { kind: "ready" };
+  | { kind: "ready" }
+  /** Its target is snoozed this month (Q116). */
+  | { kind: "snoozed" };
 
 export type CategoryLook = {
   state: CategoryState;
@@ -44,6 +46,14 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
       state: { kind: "overspent", amount: -available },
       ring: 1,
       tone: "danger",
+      progress,
+    };
+  }
+  if (category.snoozed) {
+    return {
+      state: { kind: "snoozed" },
+      ring: funded > 0 ? 1 : 0,
+      tone: "positive",
       progress,
     };
   }

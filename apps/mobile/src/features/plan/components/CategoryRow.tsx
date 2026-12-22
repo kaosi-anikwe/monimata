@@ -164,6 +164,8 @@ function StatusLine({
       return <Text variant="bodyLarge">Nothing spent yet</Text>;
     case "unassigned":
       return <Text variant="bodyLarge">Not assigned yet</Text>;
+    case "snoozed":
+      return <Text variant="bodyLarge">Snoozed</Text>;
   }
 }
 
@@ -184,6 +186,8 @@ function spokenState(
       return "Nothing spent yet";
     case "unassigned":
       return "Not assigned yet";
+    case "snoozed":
+      return "Snoozed";
   }
 }
 

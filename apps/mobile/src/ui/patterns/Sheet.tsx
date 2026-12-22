@@ -14,7 +14,8 @@ export type SheetProps = {
    * yourself, from a footer action, to close it: set `isPresented` false.
    */
   onDismiss: () => void;
-  title: string;
+  /** Left out when the body brings its own heading (an icon over a title). */
+  title?: string;
   subtitle?: string;
   children?: ReactNode;
   /** Under the body, usually a primary Button. */
@@ -60,12 +61,14 @@ export function Sheet({
       {/* Fitted: as tall as the content. Tall: the sheet's full height. */}
       <RNHostView matchContents={tall ? false : { vertical: true }}>
         <View style={[styles.content, tall && styles.fill]}>
-          <View style={styles.header}>
-            <Text variant="titleLarge" accessibilityRole="header">
-              {title}
-            </Text>
-            {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
-          </View>
+          {title ? (
+            <View style={styles.header}>
+              <Text variant="titleLarge" accessibilityRole="header">
+                {title}
+              </Text>
+              {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
+            </View>
+          ) : null}
           {children !== undefined ? (
             <View style={tall ? styles.fill : undefined}>{children}</View>
           ) : null}
