@@ -24,7 +24,7 @@ export type SegmentGaugeProps = {
 };
 
 const STROKE = 14;
-/** The gap between segments, in degrees of the arc. */
+/** The visible gap between segments, in degrees of the arc. */
 const GAP = 6;
 
 /**
@@ -41,6 +41,9 @@ export function SegmentGauge({
 }: SegmentGaugeProps) {
   const { colors } = useTheme();
   const radius = (width - STROKE) / 2;
+  // A round cap reaches half the stroke past its arc's end, so each arc
+  // stops that far short: the gaps and the ends show as drawn.
+  const cap = (STROKE / 2 / radius) * (180 / Math.PI);
   const centre = { x: width / 2, y: width / 2 };
   const height = width / 2 + STROKE / 2;
   const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
@@ -68,7 +71,7 @@ export function SegmentGauge({
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
         {arcs.length === 0 ? (
           <Path
-            d={arcPath(centre, radius, 180, 0)}
+            d={arcPath(centre, radius, 180 - cap, cap)}
             stroke={colors.background.track}
             testID={testID ? `${testID}-track` : undefined}
             strokeWidth={STROKE}
@@ -79,7 +82,7 @@ export function SegmentGauge({
           arcs.map((arc, i) => (
             <Path
               key={i}
-              d={arcPath(centre, radius, arc.from, arc.to)}
+              d={arcPath(centre, radius, arc.from - cap, arc.to + cap)}
               stroke={arc.color}
               testID={testID ? `${testID}-segment` : undefined}
               strokeWidth={STROKE}
@@ -94,7 +97,10 @@ export function SegmentGauge({
   );
 }
 
-/** An arc from one angle to another (degrees, 180 at the left, 0 at the right). */
+/**
+ * An arc from one angle to another (degrees, 180 at the left, 0 at the
+ * right). One too short to draw is a dot: its round cap alone.
+ */
 function arcPath(
   centre: { x: number; y: number },
   radius: number,
@@ -105,6 +111,10 @@ function arcPath(
     const rad = (deg * Math.PI) / 180;
     return `${centre.x + radius * Math.cos(rad)} ${centre.y - radius * Math.sin(rad)}`;
   };
+  if (from <= to) {
+    const middle = point((from + to) / 2);
+    return `M ${middle} L ${middle}`;
+  }
   const large = from - to > 180 ? 1 : 0;
   return `M ${point(from)} A ${radius} ${radius} 0 ${large} 1 ${point(to)}`;
 }
