@@ -8,7 +8,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Index, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -19,6 +19,7 @@ class TopPriority(Base):
     __tablename__ = "top_priorities"
     __table_args__ = (
         UniqueConstraint("user_id", "category_id", name="uq_top_priorities_user_category"),
+        Index("ix_top_priorities_plan_user", "plan_id", "user_id"),
     )
 
     id: Mapped[str] = mapped_column(
