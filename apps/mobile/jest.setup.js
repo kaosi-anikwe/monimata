@@ -123,11 +123,11 @@ jest.mock("react-native-mmkv", () => {
       remove: (key) => alive() && file(id).delete(key),
       getAllKeys: () => [...(phone.files.get(id)?.keys() ?? [])],
       clearAll: () => void (alive() && file(id).clear()),
+      trim: () => {},
       get size() {
         return JSON.stringify([...(phone.files.get(id) ?? [])]).length;
       },
     }),
-    deleteMMKV: (id) => alive() && phone.files.delete(id),
     existsMMKV: (id) => phone.files.has(id),
   };
 });

@@ -17,6 +17,15 @@ const features = {
   message: "src/ui is shared by every feature, so it cannot depend on one.",
 };
 
+// react-native-mmkv keeps checking every store it opened (on foreground, on
+// a memory warning) and crashes natively on a deleted one: erase instead.
+const mmkvDelete = {
+  group: ["react-native-mmkv"],
+  importNames: ["deleteMMKV"],
+  message:
+    "A deleted MMKV store crashes the app later; empty it with clearAll() (src/lib/storage).",
+};
+
 // ES2023 array methods that type-check but Hermes in RN 0.88 doesn't have:
 // they crash at runtime ("undefined is not a function").
 const hermesMissing = ["toSorted", "toReversed", "toSpliced", "with"].map(
@@ -36,18 +45,26 @@ module.exports = defineConfig([
   {
     files: ["src/**/*.{ts,tsx}"],
     ignores: ["src/ui/**"],
-    rules: { "no-restricted-imports": ["error", { patterns: [nativeUi] }] },
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [nativeUi, mmkvDelete] }],
+    },
   },
   {
     files: ["src/features/**/*.{ts,tsx}", "src/lib/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [nativeUi, routes] }],
+      "no-restricted-imports": [
+        "error",
+        { patterns: [nativeUi, routes, mmkvDelete] },
+      ],
     },
   },
   {
     files: ["src/ui/**/*.{ts,tsx}"],
     rules: {
-      "no-restricted-imports": ["error", { patterns: [features, routes] }],
+      "no-restricted-imports": [
+        "error",
+        { patterns: [features, routes, mmkvDelete] },
+      ],
     },
   },
 ]);
