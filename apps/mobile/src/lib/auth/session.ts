@@ -25,7 +25,7 @@ import { appVersion } from "../config";
 import { persistCache } from "../query/persistence";
 import { queryClient } from "../query/queryClient";
 import {
-  deleteUserStorage,
+  eraseUserStorage,
   deviceStorage,
   userStorage,
 } from "../storage/storage";
@@ -230,9 +230,9 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   stopPersisting = null;
   await queryClient.cancelQueries();
   queryClient.clear();
-  if (previous && previous !== user.id) deleteUserStorage(previous);
+  if (previous && previous !== user.id) eraseUserStorage(previous);
   // Start empty: what's on disk may be stale, or restored from a backup.
-  deleteUserStorage(user.id);
+  eraseUserStorage(user.id);
   deviceStorage().set(CURRENT_USER_KEY, user.id);
   await openUserData(user.id);
   if (planId) userStorage(user.id).set(CURRENT_PLAN_KEY, planId);
@@ -355,7 +355,7 @@ async function eraseLocalSession(userId: string | null): Promise<void> {
   stopPersisting = null;
   await queryClient.cancelQueries();
   queryClient.clear();
-  if (userId) deleteUserStorage(userId);
+  if (userId) eraseUserStorage(userId);
   deviceStorage().remove(CURRENT_USER_KEY);
   await clearTokens();
 }

@@ -105,7 +105,7 @@ describe("signing in", () => {
     expect(storeFile(`user.${ada.id}`)?.has("query-cache")).toBe(true);
 
     await app.session.signIn({ email: bayo.email, password: PASSWORD });
-    expect(storeFile(`user.${ada.id}`)).toBeUndefined();
+    expect(storeFile(`user.${ada.id}`)?.size ?? 0).toBe(0);
     expect(
       app.queryClient.getQueryData(budgetQuery().queryKey),
     ).toBeUndefined();
@@ -279,7 +279,7 @@ describe("opening the app", () => {
     await waitFor(() => expect(sessionState().status).toBe("signedOut"));
 
     expect(sessionState().endedBecause).toBe("expired");
-    expect(storeFile(`user.${ada.id}`)).toBeUndefined();
+    expect(storeFile(`user.${ada.id}`)?.size ?? 0).toBe(0);
     expect(
       app.queryClient.getQueryData(budgetQuery().queryKey),
     ).toBeUndefined();
@@ -427,7 +427,7 @@ describe("signing out", () => {
       accessUntil: null,
       endedBecause: null,
     });
-    expect(storeFile(`user.${ada.id}`)).toBeUndefined();
+    expect(storeFile(`user.${ada.id}`)?.size ?? 0).toBe(0);
     expect(deviceFile()?.get("settings.theme")).toBe("dark");
     expect(deviceFile()?.has("session.userId")).toBe(false);
     expect(app.queryClient.getQueryCache().getAll()).toEqual([]);
@@ -445,6 +445,6 @@ describe("signing out", () => {
     server.use(http.all("*", () => HttpResponse.error()));
     await app.session.signOut();
     expect(sessionState().status).toBe("signedOut");
-    expect(storeFile(`user.${ada.id}`)).toBeUndefined();
+    expect(storeFile(`user.${ada.id}`)?.size ?? 0).toBe(0);
   });
 });
