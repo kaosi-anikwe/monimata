@@ -1,0 +1,177 @@
+# Roadmap to 0.9.0
+
+The app is done when every Figma screen and the flows it implies are built, and every feature of the legacy app that still fits MoniMata is carried over. Figma shows the layout and the design system, not every flow: where a step departs from a frame, its section says so. Each step is one branch and one PR, and ships its API routes with its screens.
+
+Steps 7a–7i are done (onboarding, auth, paywall, the Plan, Nudges, moving money, categories, targets and Spotlight). Decisions up to Q181 are made and written into the steps they shape; new ones are numbered from Q182, and a step doesn't start while one of its decisions is open. Terms are the root `GLOSSARY.md`'s.
+
+## How money behaves
+
+Rules that several steps build on. Each step implements the parts it touches.
+
+- **What counts (Q152, ADR 0008):** an **Account**'s **Start Date** decides what counts in the **Plan**. **Transactions** before it are history: kept for **Reports** and to teach predictions, categorised automatically where MoniMata can, never counted and never in **Review**. From the **Start Date** on, every **Transaction** counts, whatever its source. A first **Statement** can set the starting balance from its closing balance. This replaces the API's "Clean Cut", which never counts a **Statement**'s **Transactions**.
+- **Predictions (Q143, ADR 0007):** the user's own rule files a **Transaction** without asking, but only while every choice they made for that **Merchant** agreed; once their choices differ, the latest one becomes a **Prediction** (Q161). Every other category MoniMata chooses is a **Prediction**: it counts in its **Category**'s **Activity** at once and waits in **Review**. Changing a confirmed **Transaction**'s **Category** updates the rule, never past **Transactions**, and offers to change that **Merchant**'s others still in **Review**.
+- **Bank charges (Q158):** transfer fees and their VAT, SMS alert fees, card maintenance and the ₦50 levy are recognised by their **Description** and filed in the templates' new "Bank charges" **Category** without asking, because a charge means the same for everyone. If that **Category** is deleted, they become **Predictions**.
+- **Category Kinds (Q167):** each template **Category** carries a **Category Kind** that survives renaming, and the merchant list and keyword rules file **Merchants** under kinds. Today they file them under names the templates no longer create ("Food & Dining", "Airtime & Data"), matched by name with a fuzzy fallback. A **Plan** has at most one **Category** of each kind; a **Category** the user creates has none.
+- **Income and Refunds (Q144, Q157):** money coming in is **Income** by default. It comes up in **Review** only when it looks like a **Refund** (a **Merchant** the user has spent with, or a **Description** that says reversal, with the reversed debit's **Category** predicted) or like half of a **Transfer**.
+- **Uncategorised spending** lowers **Ready to Assign** until it's categorised (Q145).
+- **Transfers (Q142):** MoniMata pairs a debit and a credit between two **Accounts** in the **Plan** (same amount, opposite directions, close in time) and suggests the **Transfer** in **Review**. The user can also mark one by hand, including "Withdrawn to cash". Marking a **Transfer** whose other half hasn't arrived records that half on the other **Account**; when its **Bank Alert** comes, it matches instead of adding a second one.
+- **Duplicates (Q147):** a **Transaction** from a **Statement** or **Receipt** that shares no bank reference with an existing one is matched on **Account**, amount, direction and date (within a day). A certain match updates the existing **Transaction**; a possible one is added and flagged in **Review**. The same matching lets a **Bank Alert** take the place of a repeating **Transaction** recorded in the last 3 days (same **Account** and direction, amount within 10%; it keeps the **Category** and **Memo** and takes the alert's amount: Q159), and records a joint **Account**'s **Transaction** once when both **Members** forward it (Q154).
+- **Correcting a Transaction (Q156, Q175):** a **Transaction** from a **Bank Alert** or **Receipt** can have its amount, date, direction and **Account** corrected, because parsers misread. A **Statement**'s **Transactions** are locked, and when a **Statement** covers an alert's **Transaction**, the **Statement**'s values replace the alert's. The **Description** always stays as the bank wrote it, since grouping and rules read it. "Something's wrong" offers Upload the receipt (read for this **Transaction**, replacing the misread values without matching) or Edit by hand. Each correction logs the bank, the field, what was read and what it became, so we know which parser to fix. A deleted **Transaction** is remembered, so a **Statement** doesn't bring it back. **Transactions** the user added are fully editable.
+- **The bank's balance (Q146, Q156):** when the balance the bank states and MoniMata's disagree, the **Account** says so ("Your bank says ₦X, MoniMata has ₦Y") and offers a **Statement** import or **Reconcile**. When the last alert's balance plus this amount doesn't give this alert's balance, the **Transaction** comes up in **Review** as "Check this amount".
+- **Currency (Q155, Q173):** a **Plan** has one currency, and only **Accounts** in it can be added. Add account pre-selects it and warns when the user picks another: a domiciliary account belongs in a **Plan** in its own currency. The **Plan**'s currency can change while it has no **Transactions**; its empty **Accounts** follow it. Parsers read each alert's currency, and an alert in a currency none of the user's **Plans** use is held, with an Update suggesting a **Plan** in that currency.
+- **What MoniMata keeps:** no alert emails, **Receipts** or **Statements**, only the **Transactions** read from them, and held alerts' details for up to 30 days (Q153, Q165, Q179).
+
+## 7j. Accounts
+
+The Accounts tab and everything about an account except where its transactions come from (7k).
+
+- **Screens:** Accounts `140:40250` (accounts, total net worth), Account detail `146:40912` (balance, its transactions with search, actions), Add account `160:43742` and search results `160:43922` (supported banks with logos, then cash), Unlinked account form `115:31489`, Select account type `115:31522` (savings, current, cash only), Account added `160:45623`, Edit account `151:41846` (rename, exclude from net worth, close), Reconcile balance `147:41361`. The Plan's empty state `74:19540` gains Add account.
+- **Bank logos (Q133, Q151):** each bank's folder in `apps/api/app/services/ingestion/banks/` holds its logo beside its parsers (`logo.svg`, or a 256 px PNG when the bank has no clean SVG), taken from the bank's own site or press kit. The API serves it at `GET /banks/{slug}/logo`, and supported banks and accounts return a `logo_url` carrying the file's hash. The app shows it through `expo-image`, cached on disk; a bank without one gets a lettered tile.
+- **One account, one plan (Q154):** an account number can be in only one **Plan** the user belongs to; adding it again says which **Plan** has it.
+- **Currency** as in "How money behaves" (Q155, Q173).
+- **Start Date** (Q152): an account starts counting on the day it's added, with the balance the user enters.
+- **The bank's balance** (Q146): the mismatch message and its two ways out, Statement import (7k) and Reconcile.
+- **Close and delete (Q171):** Close is the usual action. It needs a zero balance (offering to move what's left as a **Transfer** or record it as an adjustment), keeps the account's **Transactions** in the **Plan** and in Reports, and moves it to a Closed section where it can be reopened; an alert for a closed account asks to reopen it. Delete is for an account added by mistake: it removes the account and its **Transactions**, after a warning that says how many and that past months will change. Today the API's delete only hides an account.
+- **Legacy:** accounts tab (rename, update balance, reconcile, exclude from net worth, delete).
+- **API:** a cash account needs no bank or account number; account types are savings, current and cash; the currency and one-plan rules; Start Date; close, reopen and delete; logos.
+- **Departures:** no loans, credit cards or other debt (added if users ask); no open-banking link; no tracking accounts in another currency.
+- **Waiting lines:** tapping a transaction on account detail opens it (7l).
+
+## 7k. Bank alerts and statements
+
+"Link to bank" means forwarding the bank's alert emails from Gmail to the user's **Forwarding Address**; there is no open-banking partner.
+
+- **Screens:** a forwarding guide reached from Add account and account detail (the address to copy, Gmail's forwarding steps, the filter for the user's banks); each account's alert status; Upload statement on account detail.
+- **Alert status (Q134):** judged by evidence, not a stored "linked" flag. Gmail's forwarding-verification email (already caught by the webhook) shows setup started, the first alert from that bank confirms it works, and afterwards the account shows when its last alert arrived. When an account is quiet for much longer than its usual gap, it says so and a nudge suggests checking the forwarding.
+- **Alerts MoniMata can't place (Q153):** held for 30 days instead of dropped. An alert for an unknown account asks "Add GTBank ••4321?" in **Review** and as an Update; one tap creates the account (its starting balance from the balance the alert states) and brings in what was held, and a user with several **Plans** picks which one (Q170). An alert that could be either of two accounts at the same bank waits in **Review** for the user to pick. Forwarding becomes a way to add accounts. Today the first kind is dropped and the second goes to the user's oldest account at that bank.
+- **Parsers (Q155, Q162):** each bank's parser also reads the currency and cleans its own **Descriptions** (that bank's channel prefixes and reference numbers), tested with fixtures. There is no general tidying across banks.
+- **Statements:** the Start Date rule, duplicate matching and locked values from "How money behaves".
+- **Legacy:** Gmail filter setup, statement upload sheet, the forwarding promo on the accounts tab.
+- **API:** exists (`/accounts/gmail-filter`, `/webhooks/bank-alerts` with Gmail's verification relay, `/uploads/statement`); add the alert status, held alerts, currency and description cleaning in each parser, Start Date in place of Clean Cut (and its section of `apps/api/README.md`), duplicate matching, the balance check and the correction log.
+- **Closes:** the banner's and Needs attention's "bank alerts have gone quiet".
+
+## 7l. Transactions
+
+Adding and editing a transaction, its detail, and transactions inside the screens they belong to.
+
+- **Screens:** the **+** button (a floating button on Android), Add transaction `127:36693` and Add details `127:38006` (amount, money in or out, account, category, date, description, memo), Choose account `127:39471`, Choose category `127:39577`, Transaction added `135:2505`, transaction detail `127:39688`, Delete transaction `127:40040`; split a transaction; repeat a transaction; mark a **Transfer**; Something's wrong.
+- **Money in and money out** are unmistakable while adding and editing: colour, sign and an arrow change together, animated as the user switches.
+- **Editing** follows "Correcting a Transaction" (Q156, Q175).
+- **Transfers** (Q142): marked from transaction detail, including "Withdrawn to cash".
+- **How a Merchant is shown (Q162):** a row's title is the merchant list's display name when it knows the **Merchant**, otherwise the bank-cleaned **Description**; transaction detail shows the full **Description**. **Merchants** can't be renamed (that would bring Payees back); the user's own words go in the **Memo**.
+- **Repeating transactions (Q140, Q159):** "Repeats" on Add details, changed or stopped from the transaction's detail, listed in Reflect's recurring commitments; a matching **Bank Alert** takes a repeat's place.
+- **Every transaction in one list (Q137):** an "All transactions" screen from the Accounts tab (search, and All, To review, In, Out, by account), not a tab; account and category detail show their own.
+- **Nudge detail (Q138):** bring back legacy's detail sheet: tapping a nudge shows why it was sent and what to do, with a button to the screen it's about.
+- **Adding offline (Q164, ADR 0001):** a transaction the user adds while offline is queued: shown as "Waiting to send", counted in no figure until the API has it, and sent when the phone is back online. Every other change still needs a connection. Update `apps/mobile/CLAUDE.md`'s Data and state section when it lands.
+- **Legacy:** add transaction, transaction detail, split transaction, category transactions, live updates over the WebSocket (`useJobEvents`, Q97).
+- **Departures:** no Payees (`127:38541` is not built). The legacy rule that a bank's transaction is read-only except its category and memo is replaced by Q156.
+- **Closes:** the + button, category detail's transactions row, transaction Nudges on detail, opening a transaction nudge or update.
+
+## 7m. Review
+
+The core loop, and MoniMata's main departure from YNAB: **Transactions** arrive on their own with a **Prediction**, and the user confirms them quickly in **Review** (Q160). **Review** holds **Predictions** to confirm, uncategorised **Transactions**, possible **Transfers**, **Refunds** and duplicates, alerts to place, and "Check this amount". It must feel effortless and a little like a game: haptics, motion and a sense of progress throughout.
+
+- **Always visible (Q141):** the Plan's banner, first of all its problems ("N transactions to review"), Spotlight's Review transactions card (Figma `106:23268`), a nudge, and the widget (7s).
+- **Grouped review:** transactions with the same **Merchant** form a group, shown with its **Prediction** and confirmed in one tap; tapping the group shows its transactions. "Confirm all" confirms every **Prediction** at once.
+- **Card deck:** when nothing groups any more, one card at a time with its **Prediction**: swipe right confirms, swipe left sends it to the back, and the category can be chosen by hand.
+- **Pushes (Q148, Q163, Q168, Q177):** every **Transaction** sends a push, so the user knows MoniMata is working even when the app is closed. Its actions follow its state: Confirm and Change for a **Prediction** or an uncategorised one, Assign for **Income**, Change for one filed by the user's rule or as a bank charge; a **Transfer**'s says where the money went. Pushes for the same account within a minute stack under one notification (a group on Android, a thread on iOS). Each phone tells the API its hide-amounts setting with its push token, and while it's on, that phone's pushes leave amounts out. Acting from a push counts towards the **Streak**.
+- **Streak (Q135, Q160, Q169):** counts the days that end with nothing in **Review**, **Predictions** included (a day with no new **Transactions** counts too), never days the app was opened, since MoniMata works without being opened. Forgiving: one missed day a week is covered. Tapping it anywhere (Review's finishing moment, Profile, the widget) opens a Streak sheet: what counts as a day, the day a week it forgives, this week's days and the best streak; the sheet opens by itself the first time a streak starts. A nudge when it's about to break.
+- **The merchant list (Q162, Q167):** stays a hand-edited file grown by pull request, from what we notice ourselves and from support. Its entries move to **Category Kinds** and gain a display name. No report reads across users' **Descriptions**.
+- **Legacy:** `categorize-blitz` (grouped review), `cluster-detail`, `categorize-queue` (card deck), `CategorizationProgress`.
+- **API:** exists (`/transactions/clusters`, `/clusters/categorize`, `/review-queue`, `/{id}/confirm-category`, the categorisation tiers in `services/categorization`). New: the **Prediction** state and what enters **Review** (today only uncategorised debits do), the consistency check on the user's rules, bank charges, **Category Kinds**, the template's "Bank charges" **Category**, push actions and stacking, hide amounts per push device, and the **Streak** (`users.streak` exists, nothing updates it).
+
+## 7n. AI categorisation
+
+The last tier of the categorisation pipeline, with the user's own AI key.
+
+- **Screens:** AI settings (providers Gemini, OpenAI and Anthropic, add and remove a key, run AI categorisation, usage).
+- **What the provider sees (Q176):** each **Transaction**'s bank-cleaned **Description** and the **Plan**'s category names; never amounts, balances, account names or **Memos**. Today the raw **Description** goes, with references and pieces of account numbers. AI settings says exactly this before a key is added, including that names in transfer **Descriptions** are sent.
+- **Legacy:** `ai-settings`.
+- **API:** exists (`/ai/credentials`, `/ai` usage); send the cleaned **Description**.
+- **Closes:** the AI-key update (`ai_credential_invalid`) opens AI settings.
+
+## 7o. Receipts, sharing and quick actions
+
+Ways to capture a transaction from outside the app.
+
+- **Receipts:** upload an image or PDF (camera, photos or files); processed in the background, the transaction arrives by WebSocket and push. A **Receipt** matches an existing **Transaction** as in "Duplicates" (Q147); uploaded from "Something's wrong", it's read for that **Transaction** (Q175). The image isn't kept or attached: the **Transaction** says it came from a **Receipt**, and the image stays in the user's gallery (Q179).
+- **Sharing:** images and PDFs shared to MoniMata from any app become a receipt upload (`expo-share-intent`).
+- **Quick actions:** Add transaction and Upload receipt on the app icon (`expo-quick-actions`).
+- **Legacy:** `upload-receipt`, the share intent and quick actions in the root layout.
+- **API:** exists (`/uploads/receipt`); add matching and the upload for a given **Transaction**.
+
+## 7p. Reflect
+
+The Reflect tab, porting the legacy reports into the new design. Every chart is interactive (touch to read a value, change the range) and animates as its data changes.
+
+- **Screens:** Reflect `160:45156` (summary of the month, age of money, account balances), Spending breakdown `172:45876` and `183:46315`, Net worth `183:46610`, and from legacy: income and expenses, category trend, top merchants, budget performance, cash flow, recurring commitments.
+- **Charts (Q139):** Victory Native XL, on React Native Skia and Reanimated.
+- **What Reports cover:** history before an account's **Start Date** as well (Q152); **Transfers** are neither spending nor **Income**.
+- **Legacy:** every screen in `(reports)`.
+- **API:** exists (`/reports/*`); add month presets and a net worth history series.
+- **Closes:** the Reflect tab.
+
+## 7q. Profile, Settings and Help
+
+- **Screens:** Profile `183:48675` (edit profile, age of money, streak), Settings `183:46194` (notifications, AI settings, app lock, delete account, sign out), Plan settings `183:47216` (name, currency, number and date formats, fresh start, export transactions, delete), App icon `183:46958` (alternate icons), Help center `183:48126` (articles, videos, audio tips, FAQs, support), About (version, open-source licence and source link).
+- **Delete account (Q165):** explains that a store subscription is cancelled in the store, then removes the user from the auth hub and erases their data in the API: **Plans** only they belong to and their membership of shared ones. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) is reworked to match: today its form posts to a placeholder Formspree address, anyone can ask to delete any email, and its copy describes bank connections and goals MoniMata doesn't have. The page takes the email, the API mails a confirmation link to it, and the link runs the same deletion as the app. Its copy lists what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and its usage, subscription status, held alerts for up to 30 days), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
+- **Privacy policy (Q174):** rewritten from the same list in the same website PR. Today it says MoniMata doesn't collect bank account numbers, lists a phone number, date of birth and school nobody stores, and leaves out **Bank Alerts**, **Receipts**, **Statements**, the AI provider and the third parties.
+- **Export transactions (Q165):** a CSV of the **Plan**'s **Transactions**, for the Data Protection Act's right to take your data.
+- **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed with "Open a new plan for another currency".
+- **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to today with its current balance, so everything before becomes history (in Reports, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, **Members** and the user's rules stay. A warning screen confirms it.
+- **Help:** articles come from Sanity, so the Streak article (Q169) is written there.
+- **Legacy:** profile, edit profile, biometric app lock, knowledge hub, about.
+- **Decisions:** where videos and audio tips are hosted, and the support-chat provider.
+- **Closes:** the avatar opens Profile, Settings' Notifications row, the Plan's "Watch how it works".
+
+## 7r. Multiple plans and MoniMata Together
+
+- **Screens:** Open plan in the Plan's ⋯ menu, switching plans, MoniMata together `183:48278` (invite up to 5 people, share link).
+- **Roles (Q178):** the **Owner** pays for **MoniMata Together**, invites and removes **Members**, can delete the **Plan**, and can hand it to another **Member** before leaving. Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
+- **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction** shows who confirmed it. A person's **Streak** counts a day when every **Plan** they belong to ended with nothing in **Review**, whoever cleared it. Both **Members** get a shared account's pushes; when one acts on it, it disappears from the other's phone.
+- **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts.
+- **Who pays (Q172):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access while they're in the **Plan**; the auth hub grants it.
+- **Decision:** how members see each other's changes live (the WebSocket from 7l).
+- **Closes:** Open plan, nudge rows naming their plan.
+
+## 7s. Widgets
+
+Home-screen widgets: the app keeps working when it isn't open.
+
+- **Widgets (Q136):** `expo-widgets` (SwiftUI and Jetpack Compose through Expo UI), built for iOS and Android together, tested on Android first and on iOS once the Apple account is back. Four widgets: transactions to review with the **Streak** (opens **Review**), **Ready to Assign** or a chosen category's **Available**, **Top Priorities**, and quick capture (Add transaction, Upload receipt). They follow hide amounts.
+
+## 7t. Subscriptions
+
+Real store products, managing the subscription from Profile, 7d's open checks on the Samsung and iOS, and the **MoniMata Together** subscription (Q172).
+
+## 8. Release 0.9.0
+
+Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), and the App Store privacy labels and Google Play data safety form matching that policy.
+
+## Figma frames already built
+
+Onboarding and auth `42:6709` to `74:19496` (7a–7d); Home `42:6292`, Spotlight `74:20213`, its empty states `115:35106` and `115:35606`, Month picker `74:21437` (7e, 7i); Recent moves `107:24033`, Overspent categories `109:24545`, Cover overspending `110:25020` and `110:25585`, Categories recent moves `115:31004` (7g); Filter view `100:22721`, Edit plan `110:26202`, Monthly income `110:26748`, New category `110:27910`, Reorder `112:29528`, Hide group `112:29945` (7h); category detail `115:30538`, target `115:31139` (7i).
+
+Not built: the loan target `115:32858` and Car loan `156:42570`, `156:42869` (no loans), Choose payee `127:38541` (no Payees).
+
+## Legacy features
+
+Every legacy screen, and where it lands. The legacy app is at `../monimata-v1/apps/mobile/app`.
+
+| Legacy                                                                    | Lands in                                 |
+| ------------------------------------------------------------------------- | ---------------------------------------- |
+| `(auth)/*`: welcome, sign in, register, forgot and reset password         | Done (7a–7c)                             |
+| `(auth)/onboarding`, `budget-seed`                                        | Done (7c)                                |
+| `(tabs)/budget`, `(budget)/budget-edit`, `(budget)/target/[categoryId]`   | Done (7e–7i)                             |
+| `(tabs)/nudges`, `(profile)/notification-settings`                        | Done (7f); the nudge detail sheet (Q138) |
+| `(tabs)/index`: home dashboard (balance, month in and out, streak card)   | Plan and Reflect; streak in 7m           |
+| `(tabs)/accounts`, `(profile)/bank-accounts`                              | 7j, statement upload in 7k               |
+| `(profile)/gmail-filter`                                                  | 7k                                       |
+| `(tabs)/transactions`: every transaction, search and filters              | 7l (Q137)                                |
+| `(transactions)/add-transaction`, `transaction/[id]`, `split-transaction` | 7l                                       |
+| `(transactions)/category-transactions`                                    | 7l                                       |
+| `(transactions)/categorize-blitz`, `cluster-detail`, `categorize-queue`   | 7m                                       |
+| `(profile)/ai-settings`                                                   | 7n                                       |
+| `(transactions)/upload-receipt`, share intent, quick actions              | 7o                                       |
+| `(reports)/*`                                                             | 7p                                       |
+| `(profile)/profile`, `edit-profile`, `hub/*`, `about`, biometric lock     | 7q                                       |

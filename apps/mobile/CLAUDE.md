@@ -1,9 +1,12 @@
 # MoniMata mobile app
 
-The app is being rebuilt from scratch against the Figma redesign (file `2KHwoRpRqLjea5NiwTlv6l`, page "Ploished screens"), shipping as 0.9.0. The project shell is kept (Expo config, EAS, Metro, assets, identifiers); the UI and data code are replaced. Every design feature ships in 0.9.0.
+The app is being rebuilt from scratch, shipping as 0.9.0: every screen of the Figma redesign (file `2KHwoRpRqLjea5NiwTlv6l`, page "Ploished screens") and the flows it implies, plus every legacy feature that still fits. Figma guides layout and the design system; it isn't a blueprint of every flow. The project shell is kept (Expo config, EAS, Metro, assets, identifiers); the UI and data code are replaced.
+
+MoniMata budgets the YNAB way but works differently, for the Nigerian market: transactions arrive on their own (bank alert emails forwarded from Gmail, receipt and statement uploads), auto-categorisation predicts their category, and the user confirms it in Review. The app keeps the user on track through Nudges even when it isn't opened. Accounts are savings, current and cash; there are no Payees, loans or open-banking links.
 
 - **Vocabulary:** name things with the terms in the root `GLOSSARY.md`, in code, UI copy and commits. Where the API uses a different name (e.g. `tbb`), convert it at the API layer.
 - **Decisions:** read `docs/adr/` before changing how data flows, how platform UI is built, or what may import what.
+- **Roadmap:** read `docs/roadmap.md` before starting a step: its screens, the legacy features it carries over, its API work and its open decisions.
 - **Design inventory:** read `docs/figma-audit.md` before building a screen or a `src/ui` component. It maps every building block to its layer and lists what each feature needs from the API.
 
 ## Rebuild progress
@@ -20,7 +23,7 @@ Update this list as each step lands.
    - [x] 6a. Remove `/sync`; recurring transactions come from a daily job and the recurring-rule routes
    - [x] 6b. Budget figures calculated on read: Activity from transactions, Available month by month, YNAB's Ready to Assign
    - [x] 6c. Plan entity and membership: routes under `/plans/{plan_id}`, the API creates plans, the auth hub stops seeding categories
-7. [ ] Features in order, each with its own API routes: auth, Plan, Transactions, Accounts, Reflect, Profile / Settings / Help, onboarding questionnaire, MoniMata Together and multiple plans, linked bank accounts, subscriptions
+7. [ ] Features, each with its own API routes, in the order of `docs/roadmap.md`
    - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
@@ -30,6 +33,18 @@ Update this list as each step lands.
    - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
    - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
    - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
+   - [ ] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth
+   - [ ] 7k. Bank alerts and statements: the Gmail forwarding guide, each account's alert status, alerts MoniMata can't place, statement upload
+   - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
+   - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
+   - [ ] 7n. AI categorisation with the user's own key
+   - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
+   - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
+   - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
+   - [ ] 7r. Multiple plans and MoniMata Together
+   - [ ] 7s. Widgets
+   - [ ] 7t. Subscriptions, including MoniMata Together
+8. [ ] Release 0.9.0
 
 ## Waiting on later steps
 
@@ -37,28 +52,27 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 
 - [x] Bell in the Plan header, with an unread dot (7f)
 - [x] Category Nudges inside the screens they're about (Q20): on category detail and in Spotlight's Needs attention (7i)
-- [ ] Transaction Nudges on transaction detail (Transactions, Q20)
+- [ ] Transaction Nudges on transaction detail (7l, Q20)
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
-- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review (Transactions) and a bank connection to sign in again (linked bank accounts) (Q130)
+- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review, first of all (7m, Q141), and bank alerts that have gone quiet (7k) (Q130)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
-- [ ] Open plan in the Plan's ⋯ menu (multiple plans)
-- [ ] The loan payoff target, from a loan account's category (Accounts, Q120)
-- [ ] Category detail's transactions row, and Spotlight's "Review transactions" card (Transactions, Q117, Q123)
+- [ ] Open plan in the Plan's ⋯ menu (7r)
+- [ ] Category detail's transactions row (7l, Q117), and Spotlight's "Review transactions" card (7m, Q123)
 - [x] Add target and Edit target on Edit plan's rows (7i, Q127); the Everyday Spendings gauge is in Spotlight, not Edit plan (Q124)
 - [x] Snooze from category detail, through its Edit category sheet (7i, Q116)
 - [x] Categories / Spotlight pill on the Plan (7i)
 - [x] Tapping a category row opens category detail (7i)
 - [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
-- [ ] The Plan's empty state "Start working with real numbers" with Add account and Watch how it works (Accounts)
-- [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (Transactions, Q77)
-- [ ] Accounts and Reflect tabs show only their title (Accounts, Reflect)
-- [ ] Avatar in the Plan header opens Profile (Profile)
-- [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (Transactions, Q96); today it only marks it read
+- [ ] The Plan's empty state "Start working with real numbers": Add account (7j), Watch how it works (7q)
+- [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77)
+- [ ] Accounts and Reflect tabs show only their title (7j, 7p)
+- [ ] Avatar in the Plan header opens Profile (7q)
+- [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (7l, Q96); today it only marks it read
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
-- [ ] The AI-key update (`ai_credential_invalid`) opens Settings, and Settings has a Notifications row opening the same screen as the Nudges gear (Profile / Settings, Q96)
-- [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (multiple plans, Q88)
+- [ ] The AI-key update (`ai_credential_invalid`) opens AI settings (7n), and Settings has a Notifications row opening the same screen as the Nudges gear (7q, Q96)
+- [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
 ## Legacy code
 
@@ -115,10 +129,11 @@ An API change lands in the same PR as the screen that needs it: the FastAPI rout
 
 ## A screen is done when
 
-- it matches its Figma frame (link the node in the PR),
+- it matches its Figma frame, or departs from it for a reason the PR states (link the node in the PR),
 - it is checked on iOS and Android, in light and dark mode, and at the largest text size,
 - loading, empty, error and offline states are handled,
 - controls have accessibility labels,
+- it animates where motion helps the user follow what changed (Reanimated, haptics),
 - and its hooks and flows have the tests above.
 
 ## Workflow
