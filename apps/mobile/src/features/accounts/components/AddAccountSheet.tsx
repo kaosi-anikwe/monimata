@@ -74,30 +74,53 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
           keyboardDismissMode="on-drag"
           contentContainerStyle={styles.listContent}
         >
-          {banks.isPending ? (
-            <ActivityIndicator
-              accessibilityLabel="Loading banks"
-              color={colors.text.secondary}
-            />
-          ) : banks.isError ? (
-            <Text tone="secondary">{errorMessage(banks.error)}</Text>
-          ) : null}
-          {shown.length > 0 ? (
+          {!typed || "cash".includes(typed.toLowerCase()) ? (
             <ListGroup>
-              {shown.map((bank) => (
-                <ListRow
-                  key={bank.slug}
-                  leading={
-                    <BankLogo logoUrl={bank.logo_url} institution={bank.name} />
-                  }
-                  title={bank.name}
-                  subtitle="Reads your forwarded alerts"
-                  accessory="chevron"
-                  onPress={() => pick({ kind: "bank", bank })}
-                  testID={`add-account-bank-${bank.slug}`}
-                />
-              ))}
+              <ListRow
+                leading={<BankLogo institution="Cash" cash />}
+                title="Cash"
+                subtitle="Money in your wallet or at home"
+                accessory="chevron"
+                onPress={() => pick({ kind: "cash" })}
+                testID="add-account-cash"
+              />
             </ListGroup>
+          ) : null}
+          {shown.length > 0 || banks.isPending || banks.isError ? (
+            <View style={styles.banks}>
+              {shown.length > 0 ? (
+                <ListGroup title="Banks">
+                  {shown.map((bank) => (
+                    <ListRow
+                      key={bank.slug}
+                      leading={
+                        <BankLogo
+                          logoUrl={bank.logo_url}
+                          institution={bank.name}
+                        />
+                      }
+                      title={bank.name}
+                      accessory="chevron"
+                      onPress={() => pick({ kind: "bank", bank })}
+                      testID={`add-account-bank-${bank.slug}`}
+                    />
+                  ))}
+                </ListGroup>
+              ) : null}
+              {banks.isPending ? (
+                <ActivityIndicator
+                  accessibilityLabel="Loading banks"
+                  color={colors.text.secondary}
+                />
+              ) : banks.isError ? (
+                <Text tone="secondary">{errorMessage(banks.error)}</Text>
+              ) : (
+                <Text variant="bodySmall" tone="secondary">
+                  MoniMata reads the alert emails you forward from your bank. It
+                  never sees your bank password.
+                </Text>
+              )}
+            </View>
           ) : null}
           {typed && shown.length === 0 && !banks.isPending ? (
             <ListGroup>
@@ -111,22 +134,6 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
               />
             </ListGroup>
           ) : null}
-          {!typed || "cash".includes(typed.toLowerCase()) ? (
-            <ListGroup>
-              <ListRow
-                leading={<BankLogo institution="Cash" cash />}
-                title="Cash"
-                subtitle="Money in your wallet or at home"
-                accessory="chevron"
-                onPress={() => pick({ kind: "cash" })}
-                testID="add-account-cash"
-              />
-            </ListGroup>
-          ) : null}
-          <Text variant="bodySmall" tone="secondary" style={styles.footnote}>
-            MoniMata reads the alert emails you forward from your bank. It never
-            sees your bank password.
-          </Text>
         </ScrollView>
       </View>
     </Sheet>
@@ -137,5 +144,5 @@ const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
   list: { flex: 1 },
   listContent: { gap: space[4], paddingBottom: space[6] },
-  footnote: { textAlign: "center" },
+  banks: { gap: space[2] },
 });
