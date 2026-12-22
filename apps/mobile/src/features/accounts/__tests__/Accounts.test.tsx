@@ -1,0 +1,276 @@
+import type { Account, Transaction } from "@monimata/shared-types";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import type { ReactElement } from "react";
+
+import { useSession } from "@/lib/auth/session";
+import { saveAccessToken } from "@/lib/auth/tokens";
+import { queryClient } from "@/lib/query/queryClient";
+import { ada, fakeJwt } from "@/test/authHub";
+import { resetRouter, router } from "@/test/router";
+import {
+  api,
+  budgetFor,
+  PLAN_ID,
+  server,
+  settleQueries,
+  startMswServer,
+} from "@/test/server";
+import { ThemeProvider } from "@/ui";
+
+import { AccountDetailScreen } from "../screens/AccountDetailScreen";
+import { AccountFormScreen } from "../screens/AccountFormScreen";
+import { AccountsScreen } from "../screens/AccountsScreen";
+
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
+startMswServer();
+
+function account(
+  id: string,
+  name: string,
+  balance: number,
+  more: Partial<Account> = {},
+): Account {
+  return {
+    id,
+    name,
+    account_type: "savings",
+    institution: "GTBank",
+    bank_slug: "gtbank",
+    logo_url: null,
+    account_number_last4: "6789",
+    currency: "NGN",
+    balance,
+    bank_balance: null,
+    bank_balance_at: null,
+    bank_difference: 0,
+    start_date: "2026-12-01",
+    note: null,
+    reconciled_at: null,
+    closed_at: null,
+    exclude_from_net_worth: false,
+    transaction_count: 2,
+    created_at: "2026-12-01T09:00:00Z",
+    ...more,
+  };
+}
+
+function tx(
+  id: string,
+  narration: string,
+  amount: number,
+  more: Partial<Transaction> = {},
+): Transaction {
+  return {
+    id,
+    account_id: "gt",
+    date: new Date().toISOString(),
+    amount,
+    narration,
+    type: amount < 0 ? "debit" : "credit",
+    balance_after: null,
+    category_id: null,
+    memo: null,
+    is_split: false,
+    source: "manual",
+    recurrence_id: null,
+    transfer_id: null,
+    splits: [],
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    categorization_source: null,
+    category_confidence: 0,
+    ...more,
+  } as Transaction;
+}
+
+let accounts: Account[] = [];
+let posted: unknown[] = [];
+let types: string[] = [];
+
+beforeEach(async () => {
+  queryClient.clear();
+  resetRouter();
+  posted = [];
+  types = [];
+  accounts = [
+    account("gt", "Salary", 300_000_000),
+    account("cash", "Wallet", 100_000_000, {
+      account_type: "cash",
+      institution: "Cash",
+      bank_slug: null,
+      account_number_last4: null,
+    }),
+  ];
+  useSession.setState({
+    status: "signedIn",
+    userId: ada.id,
+    planId: PLAN_ID,
+    accessUntil: Date.now() + 86_400_000,
+  });
+  await saveAccessToken(
+    fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
+  );
+  server.use(
+    api.get("/plans/{plan_id}", ({ response }) =>
+      response(200).json({
+        id: PLAN_ID,
+        name: "My plan",
+        currency: "NGN",
+        role: "owner",
+        member_count: 1,
+        created_at: "2026-01-01T09:00:00Z",
+        members: [],
+      }),
+    ),
+    api.get("/plans/{plan_id}/accounts", ({ response }) =>
+      response(200).json(accounts),
+    ),
+    api.get("/plans/{plan_id}/budget", ({ query, response }) =>
+      response(200).json(budgetFor(query.get("month") ?? "2026-12")),
+    ),
+    api.get("/accounts/supported-banks", ({ response }) =>
+      response(200).json([
+        { slug: "gtbank", name: "GTBank", channels: ["email"], logo_url: null },
+      ]),
+    ),
+    api.post("/plans/{plan_id}/accounts", async ({ request, response }) => {
+      const body = await request.json();
+      posted.push(body);
+      const made = account("new", body.name, body.balance ?? 0, {
+        account_type: body.account_type,
+      });
+      accounts = [...accounts, made];
+      return response(201).json(made);
+    }),
+    api.post(
+      "/plans/{plan_id}/accounts/{account_id}/reconcile",
+      async ({ request, response }) => {
+        posted.push(await request.json());
+        return response(200).json({ delta: 0, transaction_id: null });
+      },
+    ),
+    api.get("/plans/{plan_id}/transactions", ({ query, response }) => {
+      const type = query.get("type") ?? "debit";
+      types.push(type);
+      const all = [
+        tx("t1", "SHOPRITE LEKKI", -1_500_000),
+        tx("t2", "Salary December", 250_000_000),
+      ];
+      const items = all.filter((t) => type === "all" || t.type === type);
+      return response(200).json({
+        items,
+        total: items.length,
+        page: 1,
+        limit: 30,
+      });
+    }),
+  );
+});
+
+afterEach(() => settleQueries(queryClient));
+
+async function show(ui: ReactElement) {
+  await render(
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>{ui}</ThemeProvider>
+    </QueryClientProvider>,
+  );
+}
+
+test("shows net worth, each account, and an account's share when its segment is tapped", async () => {
+  await show(<AccountsScreen />);
+  expect(await screen.findByText("Salary")).toBeTruthy();
+  expect(screen.getByTestId("net-worth-amount")).toHaveTextContent(
+    "₦400,000.00",
+  );
+  await fireEvent.press(screen.getByTestId("net-worth-segment-gt"));
+  expect(screen.getByTestId("net-worth-picked")).toHaveTextContent(
+    "Salary · 75%",
+  );
+  await fireEvent.press(screen.getByTestId("account-cash"));
+  expect(router.calls).toContainEqual([
+    "push",
+    { pathname: "/account/[id]", params: { id: "cash" } },
+  ]);
+});
+
+test("with no accounts, offers to add the first", async () => {
+  accounts = [];
+  await show(<AccountsScreen />);
+  expect(await screen.findByText("Add your first account")).toBeTruthy();
+  expect(screen.queryByTestId("net-worth-bar")).toBeNull();
+});
+
+test("adds a cash account and says where its money went", async () => {
+  router.params = { kind: "cash" };
+  await show(<AccountFormScreen />);
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-balance"),
+    "15,000",
+  );
+  await fireEvent.press(screen.getByTestId("account-form-save"));
+  expect(await screen.findByTestId("account-added")).toBeTruthy();
+  expect(posted).toEqual([
+    expect.objectContaining({
+      name: "Cash",
+      account_type: "cash",
+      currency: "NGN",
+      balance: 15_000_000,
+    }),
+  ]);
+  expect(screen.getByText(/is now in Ready to Assign/)).toBeTruthy();
+});
+
+test("a bank account needs its ten-digit number", async () => {
+  router.params = { kind: "bank", slug: "gtbank", institution: "GTBank" };
+  await show(<AccountFormScreen />);
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "01234",
+  );
+  expect(screen.getByTestId("account-form-save")).toBeDisabled();
+  expect(screen.getByText("Account numbers have 10 digits")).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "0123456789",
+  );
+  expect(screen.getByTestId("account-form-save")).toBeEnabled();
+});
+
+test("account detail shows the bank's word, and filters money in", async () => {
+  accounts[0] = account("gt", "Salary", 300_000_000, {
+    bank_balance: 310_000_000,
+    bank_balance_at: new Date().toISOString(),
+    bank_difference: 10_000_000,
+  });
+  router.params = { id: "gt" };
+  await show(<AccountDetailScreen />);
+  expect(await screen.findByTestId("account-off")).toBeTruthy();
+  expect(await screen.findByText("SHOPRITE LEKKI")).toBeTruthy();
+  expect(screen.getByText("To review")).toBeTruthy();
+  await fireEvent.press(screen.getByText("In"));
+  await waitFor(() => expect(screen.queryByText("SHOPRITE LEKKI")).toBeNull());
+  expect(screen.getByText("Salary December")).toBeTruthy();
+  expect(types).toContain("credit");
+});
+
+test("reconciling with Yes records the balance as it is", async () => {
+  router.params = { id: "gt" };
+  await show(<AccountDetailScreen />);
+  await screen.findByTestId("account-balance");
+  await fireEvent.press(screen.getByRole("menuitem", { name: "Reconcile" }));
+  await fireEvent.press(await screen.findByTestId("reconcile-yes"));
+  await screen.findByText("SHOPRITE LEKKI");
+  expect(posted).toContainEqual({ balance: 300_000_000 });
+});

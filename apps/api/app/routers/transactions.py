@@ -123,6 +123,7 @@ def _upsert_narration_map(db: Session, plan_id: str, narration: str, category_id
         .filter(
             Transaction.plan_id == plan_id,
             Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
         )
         .all()
     )
@@ -167,7 +168,7 @@ def list_transactions(
     if category_id:
         query = query.filter(Transaction.category_id == str(category_id))
     if uncategorized is True:
-        query = query.filter(Transaction.category_id.is_(None))
+        query = query.filter(Transaction.category_id.is_(None), Transaction.transfer_id.is_(None))
     # Dates are days in Lagos; end_date is inclusive.
     if start_date:
         try:
@@ -246,7 +247,8 @@ def list_clusters(
         db.execute(
             text(
                 "SELECT COUNT(*) FROM transactions"
-                " WHERE plan_id = :pid AND category_id IS NULL AND type = 'debit'"
+                " WHERE plan_id = :pid AND category_id IS NULL"
+                " AND transfer_id IS NULL AND type = 'debit'"
             ),
             {"pid": plan.id},
         ).scalar()
@@ -303,7 +305,7 @@ def list_cluster_transactions(
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
                 WHERE plan_id = :pid
-                  AND category_id IS NULL
+                  AND category_id IS NULL AND transfer_id IS NULL
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
@@ -322,6 +324,7 @@ def list_cluster_transactions(
         .filter(
             Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
             Transaction.cleaned_narration.in_(members),
         )
         .order_by(Transaction.date.desc(), Transaction.created_at.desc())
@@ -372,7 +375,7 @@ def categorize_cluster(
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
                 WHERE plan_id = :pid
-                  AND category_id IS NULL
+                  AND category_id IS NULL AND transfer_id IS NULL
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
@@ -390,6 +393,7 @@ def categorize_cluster(
         .filter(
             Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
             Transaction.cleaned_narration.in_(members),
         )
         .all()
@@ -431,6 +435,7 @@ def get_review_queue(
         .filter(
             Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
             Transaction.type == "debit",
         )
         .order_by(Transaction.date.asc())
@@ -443,7 +448,8 @@ def get_review_queue(
         db.execute(
             text(
                 "SELECT COUNT(*) FROM transactions"
-                " WHERE plan_id = :pid AND category_id IS NULL AND type = 'debit'"
+                " WHERE plan_id = :pid AND category_id IS NULL"
+                " AND transfer_id IS NULL AND type = 'debit'"
             ),
             {"pid": plan.id},
         ).scalar()

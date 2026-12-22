@@ -89,6 +89,10 @@ class Transaction(Base):
         ForeignKey("recurring_rules.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # Shared by the two halves of a Transfer between accounts in the Plan
+    # (Q142, Q188). A Transfer has no category and counts as neither income
+    # nor activity.
+    transfer_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True, index=True)
     # Bank-issued reference / transaction number stored for idempotent dedup.
     # A partial unique index on (account_id, external_ref) WHERE external_ref
     # IS NOT NULL prevents duplicate ingestion of the same bank alert.

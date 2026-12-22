@@ -31,6 +31,7 @@ import {
   space,
   useTheme,
   Divider,
+  stackHeader,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
@@ -43,7 +44,6 @@ import { IncomeSheet } from "../components/IncomeSheet";
 import { NameSheet } from "../components/NameSheet";
 import { NewCategorySheet } from "../components/NewCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
-import { stackHeader } from "../header";
 import { usePlanView } from "../store";
 
 type Open =

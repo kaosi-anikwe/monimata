@@ -192,6 +192,7 @@ def run_llm_categorization(
                 Transaction.plan_id == plan_id,
                 Transaction.plan_id.in_(member_plan_ids(user_id)),
                 Transaction.category_id.is_(None),
+                Transaction.transfer_id.is_(None),
             )
             .all()
         )
@@ -654,6 +655,7 @@ def process_bank_statement(
                     .filter(
                         Transaction.account_id == account_id,
                         Transaction.category_id.is_(None),
+                        Transaction.transfer_id.is_(None),
                         Transaction.source == TransactionSource.system,
                     )
                     .scalar()
@@ -667,6 +669,7 @@ def process_bank_statement(
                     .filter(
                         Transaction.account_id == account_id,
                         Transaction.category_id.is_(None),
+                        Transaction.transfer_id.is_(None),
                         Transaction.source.notin_(
                             [
                                 TransactionSource.statement,
@@ -921,7 +924,6 @@ def process_receipt(
             .filter(
                 BankAccount.plan_id == plan_id,
                 BankAccount.bank_slug == bank_slug,
-                BankAccount.deleted_at.is_(None),
             )
             .all()
         )

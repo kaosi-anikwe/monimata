@@ -39,7 +39,7 @@ import { Piece, SlideMotionProvider, type Idle } from "../intro/motion";
 import { Rise, usePageMotion } from "../stage/enter";
 import { fit, springs, type Frame } from "../stage/poses";
 import { CurrencySheet, FlagCircle } from "../sheets/CurrencySheet";
-import { useOnboarding } from "../store";
+import { setPlanCurrency, useOnboarding } from "../store";
 import {
   CoinFarLeft,
   CoinFarRight,
@@ -375,6 +375,8 @@ export function ReadyPage({ frame }: { frame: Frame }) {
       <CurrencySheet
         isPresented={currencyOpen}
         onDismiss={() => setCurrencyOpen(false)}
+        selected={shown.code}
+        onPick={setPlanCurrency}
       />
 
       <BottomActions>

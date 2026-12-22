@@ -80,6 +80,7 @@ export {
 } from "./patterns/ReorderList.types";
 export { Sheet, type SheetProps } from "./patterns/Sheet";
 export { KeyboardScrollView } from "./patterns/KeyboardScrollView";
+export { stackHeader } from "./patterns/stackHeader";
 export {
   Snackbar,
   SnackbarSlot,
@@ -95,6 +96,8 @@ export { useRolling } from "./hooks/useRolling";
 export { useStacked } from "./hooks/useStacked";
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
+// CSS easing strings for Reanimated CSS transitions, from `motion.easing`.
+export { cssEasing } from "./internal/motion";
 
 // Haptics for moments outside a control (a sign-in that went through, a
 // month picked in a grid of plain views).

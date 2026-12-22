@@ -1,8 +1,8 @@
 /**
- * The plan currency picker, from "Your plan is ready" (Q74). Every currency
- * the API accepts, naira first, then by name; search matches the name, the
- * code or the symbol. Picking one closes the sheet. Changing it later
- * relabels the plan's amounts, it doesn't convert them.
+ * A currency picker: the plan's currency on "Your plan is ready" (Q74), an
+ * account's on Add account (Q155). Every currency the API accepts, naira
+ * first, then by name; search matches the name, the code or the symbol.
+ * Picking one closes the sheet.
  */
 import { Check } from "@untitledui/icons/Check";
 import { useMemo, useState } from "react";
@@ -15,8 +15,6 @@ import {
   type Currency,
 } from "@/lib/money/currencies";
 import { Icon, layout, Sheet, space, Text, TextField, useTheme } from "@/ui";
-
-import { setPlanCurrency, useOnboarding } from "../store";
 
 /** Naira first (MoniMata's home), then A to Z by name. */
 const ORDERED: readonly Currency[] = [
@@ -39,12 +37,18 @@ function matches(c: Currency, query: string): boolean {
 export function CurrencySheet({
   isPresented,
   onDismiss,
+  selected,
+  onPick,
+  title = "Plan currency",
+  subtitle = "Amounts in your plan show in this currency.",
 }: {
   isPresented: boolean;
   onDismiss: () => void;
+  selected: string;
+  onPick: (code: string) => void;
+  title?: string;
+  subtitle?: string;
 }) {
-  const selected =
-    useOnboarding((state) => state.planCurrency) ?? DEFAULT_CURRENCY;
   const [query, setQuery] = useState("");
   const shown = useMemo(
     () => ORDERED.filter((c) => matches(c, query)),
@@ -56,8 +60,8 @@ export function CurrencySheet({
       isPresented={isPresented}
       onDismiss={onDismiss}
       size="tall"
-      title="Plan currency"
-      subtitle="Amounts in your plan show in this currency."
+      title={title}
+      subtitle={subtitle}
     >
       <View style={styles.body}>
         <TextField
@@ -84,7 +88,7 @@ export function CurrencySheet({
               currency={item}
               selected={item.code === selected}
               onPress={() => {
-                setPlanCurrency(item.code);
+                onPick(item.code);
                 setQuery("");
                 onDismiss();
               }}

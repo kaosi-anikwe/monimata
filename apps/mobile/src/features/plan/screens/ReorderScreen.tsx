@@ -11,11 +11,11 @@ import {
   layout,
   space,
   useTheme,
+  stackHeader,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
 import { useSetOrder } from "../api/categories";
-import { stackHeader } from "../header";
 import {
   draftOf,
   layoutOf,

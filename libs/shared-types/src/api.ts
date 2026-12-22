@@ -3,6 +3,7 @@
  * Do not make direct changes to the file.
  */
 
+
 export interface paths {
   "/plan-templates": {
     /**
@@ -16,10 +17,9 @@ export interface paths {
   "/accounts/supported-banks": {
     /**
      * Supported Banks
-     * @description Return every bank that MoniMata can ingest data from.
+     * @description Every bank MoniMata reads alerts from: the Add account list (Q184).
      *
-     * Open endpoint — no authentication required.  Used to drive the bank
-     * picker in the "add account" flow.
+     * Open endpoint, used before an account exists.
      */
     get: operations["supported_banks_accounts_supported_banks_get"];
   };
@@ -38,6 +38,10 @@ export interface paths {
      * containment (quoted keywords).
      */
     get: operations["gmail_filter_accounts_gmail_filter_get"];
+  };
+  "/banks/{slug}/logo": {
+    /** Bank Logo */
+    get: operations["bank_logo_banks__slug__logo_get"];
   };
   "/webhooks/bank-alerts": {
     /**
@@ -185,63 +189,56 @@ export interface paths {
      */
     get: operations["get_ai_usage_ai_usage_get"];
   };
-  "/plans/{plan_id}/accounts/manual": {
-    /**
-     * Add Manual Account
-     * @description Create a manual bank account.
-     *
-     * The alias field is the user-facing display name and is always editable.
-     * account_name mirrors alias on creation and can be updated independently.
-     */
-    post: operations["add_manual_account_plans__plan_id__accounts_manual_post"];
-  };
   "/plans/{plan_id}/accounts": {
-    /** List Accounts */
+    /**
+     * List Accounts
+     * @description Every account in the Plan, closed ones too, oldest first.
+     */
     get: operations["list_accounts_plans__plan_id__accounts_get"];
-  };
-  "/plans/{plan_id}/accounts/{account_id}/alias": {
     /**
-     * Update Alias
-     * @description Update the display alias for any account (manual or linked).
-     */
-    patch: operations["update_alias_plans__plan_id__accounts__account_id__alias_patch"];
-  };
-  "/plans/{plan_id}/accounts/{account_id}/exclude-from-net-worth": {
-    /**
-     * Update Exclude From Net Worth
-     * @description Toggle whether this account is excluded from the net-worth calculation.
-     */
-    patch: operations["update_exclude_from_net_worth_plans__plan_id__accounts__account_id__exclude_from_net_worth_patch"];
-  };
-  "/plans/{plan_id}/accounts/{account_id}/balance": {
-    /**
-     * Update Manual Balance
-     * @description Update the balance of a manual account via an adjustment transaction.
+     * Create Account
+     * @description Add an account; its balance becomes its starting balance (Q184).
      *
-     * The delta between the current computed balance and the target is recorded
-     * as a credit (balance increase) or debit (balance decrease) transaction.
-     * This keeps TBB accurate and lets the user assign the adjustment to a
-     * category — particularly useful when updating from a zero balance.
+     * The starting balance is recorded as a transaction on the Start Date, so
+     * it reaches Ready to Assign like any income.
      */
-    patch: operations["update_manual_balance_plans__plan_id__accounts__account_id__balance_patch"];
+    post: operations["create_account_plans__plan_id__accounts_post"];
   };
   "/plans/{plan_id}/accounts/{account_id}": {
     /**
      * Delete Account
-     * @description Soft-delete an account. Transaction history is preserved.
+     * @description Delete an account added by mistake, with its transactions (Q171).
+     *
+     * The other half of each of its Transfers goes too, so no lone half is
+     * left looking like money that came from nowhere.
      */
     delete: operations["delete_account_plans__plan_id__accounts__account_id__delete"];
+    /** Update Account */
+    patch: operations["update_account_plans__plan_id__accounts__account_id__patch"];
   };
   "/plans/{plan_id}/accounts/{account_id}/reconcile": {
     /**
      * Reconcile Account
-     * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
+     * @description Agree the balance with the bank's (Q182).
      *
-     * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
-     * synthetic MONIMATA_RECONCILIATION transaction is inserted with
-     * category_id=None so the adjustment flows directly into (or out of) TBB.
+     * A difference is recorded as an adjustment without a category, so it
+     * moves Ready to Assign.
      */
     post: operations["reconcile_account_plans__plan_id__accounts__account_id__reconcile_post"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/close": {
+    /**
+     * Close Account
+     * @description Close an account, keeping its transactions (Q171).
+     *
+     * What's left moves to another account as a Transfer (Q188), or is
+     * recorded as an adjustment that leaves Ready to Assign.
+     */
+    post: operations["close_account_plans__plan_id__accounts__account_id__close_post"];
+  };
+  "/plans/{plan_id}/accounts/{account_id}/reopen": {
+    /** Reopen Account */
+    post: operations["reopen_account_plans__plan_id__accounts__account_id__reopen_post"];
   };
   "/plans/{plan_id}/transactions": {
     /** List Transactions */
@@ -681,31 +678,112 @@ export interface components {
       /** Accounts */
       accounts: components["schemas"]["AccountBalance"][];
     };
-    /** AddManualAccountRequest */
-    AddManualAccountRequest: {
-      /** Institution */
-      institution: string;
-      /** Bank Slug */
-      bank_slug: string;
-      /** Account Number */
-      account_number: string;
-      /** Alias */
-      alias: string;
+    /**
+     * AccountCreate
+     * @description A new account (Q184).
+     *
+     * - A supported bank: ``bank_slug`` and its 10-digit ``account_number``,
+     *   so its forwarded alerts find it.
+     * - A bank MoniMata can't read yet: ``institution`` only; the user updates
+     *   it themselves.
+     * - Cash: neither, with ``account_type`` "cash".
+     */
+    AccountCreate: {
+      /** Name */
+      name: string;
       /**
        * Account Type
-       * @default SAVINGS
+       * @enum {string}
        */
-      account_type?: string;
-      /**
-       * Currency
-       * @default NGN
-       */
-      currency?: string;
+      account_type: "savings" | "current" | "cash";
+      /** Currency */
+      currency: string;
       /**
        * Balance
        * @default 0
        */
       balance?: number;
+      /** Bank Slug */
+      bank_slug?: string | null;
+      /** Institution */
+      institution?: string | null;
+      /** Account Number */
+      account_number?: string | null;
+      /** Note */
+      note?: string | null;
+    };
+    /** AccountResponse */
+    AccountResponse: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Account Type
+       * @enum {string}
+       */
+      account_type: "savings" | "current" | "cash";
+      /** Institution */
+      institution: string;
+      /** Bank Slug */
+      bank_slug?: string | null;
+      /** Logo Url */
+      logo_url?: string | null;
+      /** Account Number Last4 */
+      account_number_last4?: string | null;
+      /** Currency */
+      currency: string;
+      /** Balance */
+      balance: number;
+      /** Bank Balance */
+      bank_balance?: number | null;
+      /** Bank Balance At */
+      bank_balance_at?: string | null;
+      /**
+       * Bank Difference
+       * @default 0
+       */
+      bank_difference?: number;
+      /**
+       * Start Date
+       * Format: date
+       */
+      start_date: string;
+      /** Note */
+      note?: string | null;
+      /** Reconciled At */
+      reconciled_at?: string | null;
+      /** Closed At */
+      closed_at?: string | null;
+      /**
+       * Exclude From Net Worth
+       * @default false
+       */
+      exclude_from_net_worth?: boolean;
+      /**
+       * Transaction Count
+       * @default 0
+       */
+      transaction_count?: number;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * AccountUpdate
+     * @description Edit account (Q187): only the fields sent change.
+     */
+    AccountUpdate: {
+      /** Name */
+      name?: string | null;
+      /** Account Type */
+      account_type?: ("savings" | "current" | "cash") | null;
+      /** Note */
+      note?: string | null;
+      /** Exclude From Net Worth */
+      exclude_from_net_worth?: boolean | null;
     };
     /** AgeOfMoneyResponse */
     AgeOfMoneyResponse: {
@@ -869,51 +947,7 @@ export interface components {
      * AutoAssignStrategy
      * @enum {string}
      */
-    AutoAssignStrategy:
-      | "underfunded"
-      | "assigned_last_month"
-      | "spent_last_month"
-      | "avg_assigned"
-      | "avg_spent";
-    /** BankAccountResponse */
-    BankAccountResponse: {
-      /** Id */
-      id: string;
-      /** Institution */
-      institution: string;
-      /** Bank Slug */
-      bank_slug?: string | null;
-      /** Account Name */
-      account_name: string;
-      /** Alias */
-      alias?: string | null;
-      /** Account Number */
-      account_number?: string | null;
-      /** Account Type */
-      account_type: string;
-      /** Currency */
-      currency: string;
-      /** Balance */
-      balance: number;
-      /** Balance As Of */
-      balance_as_of?: string | null;
-      /** Last Synced At */
-      last_synced_at?: string | null;
-      /** Is Active */
-      is_active: boolean;
-      /**
-       * Exclude From Net Worth
-       * @default false
-       */
-      exclude_from_net_worth?: boolean;
-      /** Deleted At */
-      deleted_at?: string | null;
-      /**
-       * Created At
-       * Format: date-time
-       */
-      created_at: string;
-    };
+    AutoAssignStrategy: "underfunded" | "assigned_last_month" | "spent_last_month" | "avg_assigned" | "avg_spent";
     /** Body_upload_receipt_plans__plan_id__uploads_receipt_post */
     Body_upload_receipt_plans__plan_id__uploads_receipt_post: {
       /** File */
@@ -1430,6 +1464,22 @@ export interface components {
       /** Is Hidden */
       is_hidden?: boolean | null;
     };
+    /**
+     * CloseRequest
+     * @description What happens to a balance left in an account being closed (Q171).
+     *
+     * ``to_account_id`` moves it there as a Transfer; ``adjust`` records it as
+     * an adjustment that leaves Ready to Assign. Neither is needed at zero.
+     */
+    CloseRequest: {
+      /** To Account Id */
+      to_account_id?: string | null;
+      /**
+       * Adjust
+       * @default false
+       */
+      adjust?: boolean;
+    };
     /** ClusterCategorizeRequest */
     ClusterCategorizeRequest: {
       /** Cluster Key */
@@ -1547,13 +1597,7 @@ export interface components {
      * Debt
      * @enum {string}
      */
-    Debt:
-      | "car_loan"
-      | "student_loan"
-      | "credit_card"
-      | "personal_loan"
-      | "owed_to_family"
-      | "none";
+    Debt: "car_loan" | "student_loan" | "credit_card" | "personal_loan" | "owed_to_family" | "none";
     /** ErrorDetail */
     ErrorDetail: {
       /** Detail */
@@ -1580,27 +1624,12 @@ export interface components {
      * Fun
      * @enum {string}
      */
-    Fun:
-      | "eating_out"
-      | "owambe"
-      | "travel"
-      | "gifts"
-      | "streaming"
-      | "gaming"
-      | "hobbies"
-      | "hair_and_beauty"
-      | "fashion"
-      | "gym";
+    Fun: "eating_out" | "owambe" | "travel" | "gifts" | "streaming" | "gaming" | "hobbies" | "hair_and_beauty" | "fashion" | "gym";
     /**
      * Goal
      * @enum {string}
      */
-    Goal:
-      | "paycheck_to_paycheck"
-      | "pay_off_debt"
-      | "save_for_something_big"
-      | "less_money_stress"
-      | "guilt_free_spending";
+    Goal: "paycheck_to_paycheck" | "pay_off_debt" | "save_for_something_big" | "less_money_stress" | "guilt_free_spending";
     /**
      * Granularity
      * @enum {string}
@@ -1625,14 +1654,7 @@ export interface components {
      * HeardFrom
      * @enum {string}
      */
-    HeardFrom:
-      | "friend_or_family"
-      | "instagram"
-      | "tiktok"
-      | "x"
-      | "youtube"
-      | "podcast"
-      | "other";
+    HeardFrom: "friend_or_family" | "instagram" | "tiktok" | "x" | "youtube" | "podcast" | "other";
     /**
      * Household
      * @enum {string}
@@ -1807,10 +1829,7 @@ export interface components {
       /** Message */
       message: string;
       /** Context */
-      context?:
-        | components["schemas"]["DSLNudgeContext"]
-        | components["schemas"]["OperationalNudgeContext"]
-        | null;
+      context?: components["schemas"]["DSLNudgeContext"] | components["schemas"]["OperationalNudgeContext"] | null;
       /**
        * Plan Id
        * @description The plan it is about (Q88)
@@ -1836,14 +1855,7 @@ export interface components {
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen:
-      | "transactions"
-      | "transaction"
-      | "budget"
-      | "target"
-      | "nudges"
-      | "accounts"
-      | "settings";
+    NudgeScreen: "transactions" | "transaction" | "budget" | "target" | "nudges" | "accounts" | "settings";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
@@ -1893,20 +1905,7 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType:
-      | "nudge"
-      | "system"
-      | "transaction_received"
-      | "statement_received"
-      | "statement_processed"
-      | "receipt_received"
-      | "receipt_processed"
-      | "receipt_failed"
-      | "receipt_duplicate"
-      | "statement_failed"
-      | "ai_credential_invalid"
-      | "llm_categorization_complete"
-      | "llm_categorization_failed";
+    NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -2155,20 +2154,21 @@ export interface components {
       category?: components["schemas"]["CategorySummary"] | null;
       author?: components["schemas"]["AuthorSummary"] | null;
     };
-    /** ReconcileRequest */
+    /**
+     * ReconcileRequest
+     * @description The balance the user's bank shows right now (Q182).
+     */
     ReconcileRequest: {
       /**
-       * True Actual Balance
-       * @description Verified real-world balance in minor units
+       * Balance
+       * @description Minor units
        */
-      true_actual_balance: number;
+      balance: number;
     };
     /** ReconcileResponse */
     ReconcileResponse: {
       /** Delta */
       delta: number;
-      /** New Balance */
-      new_balance: number;
       /** Transaction Id */
       transaction_id?: string | null;
     };
@@ -2211,8 +2211,7 @@ export interface components {
        * Frequency
        * @enum {string}
        */
-      frequency:
-        "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
+      frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
       /**
        * Interval
        * @default 1
@@ -2249,8 +2248,7 @@ export interface components {
        * Frequency
        * @enum {string}
        */
-      frequency:
-        "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
+      frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly" | "custom";
       /** Interval */
       interval: number;
       /** Day Of Week */
@@ -2352,6 +2350,8 @@ export interface components {
       name: string;
       /** Channels */
       channels: ("email" | "statement" | "receipt")[];
+      /** Logo Url */
+      logo_url?: string | null;
     };
     /** TBBResponse */
     TBBResponse: {
@@ -2479,6 +2479,8 @@ export interface components {
       created_by?: string | null;
       /** Recurrence Id */
       recurrence_id: string | null;
+      /** Transfer Id */
+      transfer_id?: string | null;
       /** Splits */
       splits: components["schemas"]["TransactionSplitResponse"][];
       /**
@@ -2492,17 +2494,7 @@ export interface components {
        */
       updated_at: string;
       /** Categorization Source */
-      categorization_source:
-        | (
-            | "exact_match"
-            | "global_merchant"
-            | "keyword"
-            | "vector"
-            | "heuristic"
-            | "llm"
-            | "manual"
-          )
-        | null;
+      categorization_source: ("exact_match" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "manual") | null;
       /** Category Confidence */
       category_confidence: number;
     };
@@ -2510,8 +2502,7 @@ export interface components {
      * TransactionSource
      * @enum {string}
      */
-    TransactionSource:
-      "bank_alert" | "statement" | "receipt" | "manual" | "system";
+    TransactionSource: "bank_alert" | "statement" | "receipt" | "manual" | "system";
     /** TransactionSplitItem */
     TransactionSplitItem: {
       /**
@@ -2552,8 +2543,7 @@ export interface components {
      * Transport
      * @enum {string}
      */
-    Transport:
-      "own_car" | "ride_hailing" | "bus" | "keke_or_okada" | "train" | "walk";
+    Transport: "own_car" | "ride_hailing" | "bus" | "keke_or_okada" | "train" | "walk";
     /** UnderfundedCategoryResponse */
     UnderfundedCategoryResponse: {
       /**
@@ -2580,26 +2570,6 @@ export interface components {
       nudges: number;
       /** Updates */
       updates: number;
-    };
-    /** UpdateAliasRequest */
-    UpdateAliasRequest: {
-      /** Alias */
-      alias: string;
-    };
-    /** UpdateExcludeFromNetWorthRequest */
-    UpdateExcludeFromNetWorthRequest: {
-      /** Exclude From Net Worth */
-      exclude_from_net_worth: boolean;
-    };
-    /** UpdateManualBalanceRequest */
-    UpdateManualBalanceRequest: {
-      /**
-       * Balance
-       * @description New balance in minor units
-       */
-      balance: number;
-      /** Note */
-      note?: string | null;
     };
     /** UserNudgeInsightRule */
     UserNudgeInsightRule: {
@@ -2663,6 +2633,7 @@ export type $defs = Record<string, never>;
 export type external = Record<string, never>;
 
 export interface operations {
+
   /**
    * Preview Template
    * @description The starter plan these answers build, for the questionnaire to show
@@ -2692,10 +2663,9 @@ export interface operations {
   };
   /**
    * Supported Banks
-   * @description Return every bank that MoniMata can ingest data from.
+   * @description Every bank MoniMata reads alerts from: the Add account list (Q184).
    *
-   * Open endpoint — no authentication required.  Used to drive the bank
-   * picker in the "add account" flow.
+   * Open endpoint, used before an account exists.
    */
   supported_banks_accounts_supported_banks_get: {
     responses: {
@@ -2724,6 +2694,26 @@ export interface operations {
     parameters: {
       query: {
         bank_slugs: string[];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Bank Logo */
+  bank_logo_banks__slug__logo_get: {
+    parameters: {
+      path: {
+        slug: string;
       };
     };
     responses: {
@@ -3293,40 +3283,9 @@ export interface operations {
     };
   };
   /**
-   * Add Manual Account
-   * @description Create a manual bank account.
-   *
-   * The alias field is the user-facing display name and is always editable.
-   * account_name mirrors alias on creation and can be updated independently.
+   * List Accounts
+   * @description Every account in the Plan, closed ones too, oldest first.
    */
-  add_manual_account_plans__plan_id__accounts_manual_post: {
-    parameters: {
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["AddManualAccountRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      201: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /** List Accounts */
   list_accounts_plans__plan_id__accounts_get: {
     parameters: {
       path: {
@@ -3338,7 +3297,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["BankAccountResponse"][];
+          "application/json": components["schemas"]["AccountResponse"][];
         };
       };
       /** @description Validation Error */
@@ -3350,96 +3309,29 @@ export interface operations {
     };
   };
   /**
-   * Update Alias
-   * @description Update the display alias for any account (manual or linked).
-   */
-  update_alias_plans__plan_id__accounts__account_id__alias_patch: {
-    parameters: {
-      path: {
-        account_id: string;
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateAliasRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Update Exclude From Net Worth
-   * @description Toggle whether this account is excluded from the net-worth calculation.
-   */
-  update_exclude_from_net_worth_plans__plan_id__accounts__account_id__exclude_from_net_worth_patch: {
-    parameters: {
-      path: {
-        account_id: string;
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["UpdateExcludeFromNetWorthRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Update Manual Balance
-   * @description Update the balance of a manual account via an adjustment transaction.
+   * Create Account
+   * @description Add an account; its balance becomes its starting balance (Q184).
    *
-   * The delta between the current computed balance and the target is recorded
-   * as a credit (balance increase) or debit (balance decrease) transaction.
-   * This keeps TBB accurate and lets the user assign the adjustment to a
-   * category — particularly useful when updating from a zero balance.
+   * The starting balance is recorded as a transaction on the Start Date, so
+   * it reaches Ready to Assign like any income.
    */
-  update_manual_balance_plans__plan_id__accounts__account_id__balance_patch: {
+  create_account_plans__plan_id__accounts_post: {
     parameters: {
       path: {
-        account_id: string;
         /** @description The plan the request works in */
         plan_id: string;
       };
     };
     requestBody: {
       content: {
-        "application/json": components["schemas"]["UpdateManualBalanceRequest"];
+        "application/json": components["schemas"]["AccountCreate"];
       };
     };
     responses: {
       /** @description Successful Response */
-      200: {
+      201: {
         content: {
-          "application/json": components["schemas"]["BankAccountResponse"];
+          "application/json": components["schemas"]["AccountResponse"];
         };
       };
       /** @description Validation Error */
@@ -3452,7 +3344,10 @@ export interface operations {
   };
   /**
    * Delete Account
-   * @description Soft-delete an account. Transaction history is preserved.
+   * @description Delete an account added by mistake, with its transactions (Q171).
+   *
+   * The other half of each of its Transfers goes too, so no lone half is
+   * left looking like money that came from nowhere.
    */
   delete_account_plans__plan_id__accounts__account_id__delete: {
     parameters: {
@@ -3475,13 +3370,41 @@ export interface operations {
       };
     };
   };
+  /** Update Account */
+  update_account_plans__plan_id__accounts__account_id__patch: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AccountUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /**
    * Reconcile Account
-   * @description Anchor the tracked balance to a verified real-world balance (spec §8.3).
+   * @description Agree the balance with the bank's (Q182).
    *
-   * Computes delta = true_actual_balance − tracked_balance.  If non-zero, a
-   * synthetic MONIMATA_RECONCILIATION transaction is inserted with
-   * category_id=None so the adjustment flows directly into (or out of) TBB.
+   * A difference is recorded as an adjustment without a category, so it
+   * moves Ready to Assign.
    */
   reconcile_account_plans__plan_id__accounts__account_id__reconcile_post: {
     parameters: {
@@ -3501,6 +3424,65 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["ReconcileResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Close Account
+   * @description Close an account, keeping its transactions (Q171).
+   *
+   * What's left moves to another account as a Transfer (Q188), or is
+   * recorded as an adjustment that leaves Ready to Assign.
+   */
+  close_account_plans__plan_id__accounts__account_id__close_post: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CloseRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AccountResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Reopen Account */
+  reopen_account_plans__plan_id__accounts__account_id__reopen_post: {
+    parameters: {
+      path: {
+        account_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AccountResponse"];
         };
       };
       /** @description Validation Error */
@@ -4550,8 +4532,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json":
-            components["schemas"]["CategoryTargetResponse"] | null;
+          "application/json": components["schemas"]["CategoryTargetResponse"] | null;
         };
       };
       /** @description Validation Error */

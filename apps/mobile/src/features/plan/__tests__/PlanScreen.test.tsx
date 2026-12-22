@@ -23,6 +23,7 @@ import { userStorage } from "@/lib/storage/storage";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
+import { resetRouter, router } from "@/test/router";
 import { api, AUTH_URL, PLAN_ID, server, startMswServer } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
@@ -56,6 +57,7 @@ function toYear(month: string, year: number): string {
 }
 
 beforeEach(async () => {
+  resetRouter();
   userStorage(ada.id).clearAll();
   queryClient.clear();
   requestedMonths = [];
@@ -307,4 +309,18 @@ test("explains a failure and tries again", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Try again" }));
   expect(await screen.findByText("Rent")).toBeTruthy();
   queryClient.setDefaultOptions(defaults);
+});
+
+test("with no open account, offers to add one on the Accounts tab", async () => {
+  server.use(
+    api.get("/plans/{plan_id}/accounts", ({ response }) =>
+      response(200).json([]),
+    ),
+  );
+  await show();
+  await fireEvent.press(await screen.findByText("Add account"));
+  expect(router.calls).toContainEqual([
+    "push",
+    { pathname: "/accounts", params: { add: "1" } },
+  ]);
 });

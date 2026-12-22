@@ -118,7 +118,6 @@ def resolve_statement_directed(
         .filter(
             BankAccount.plan_id == plan_id,
             BankAccount.bank_slug == bank_slug,
-            BankAccount.deleted_at.is_(None),
         )
         .all()
     )
@@ -184,7 +183,6 @@ def resolve_statement_auto(
         .filter(
             BankAccount.plan_id == plan_id,
             BankAccount.bank_slug == resolved_bank_slug,
-            BankAccount.deleted_at.is_(None),
         )
         .all()
     ):

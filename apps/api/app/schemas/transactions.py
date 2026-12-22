@@ -55,6 +55,8 @@ class TransactionResponse(BaseModel):
     source: TransactionSource
     created_by: UUID | None = None  # the member it came from; None when MoniMata made it
     recurrence_id: UUID | None
+    # Shared by a Transfer's two halves (Q142); None otherwise.
+    transfer_id: UUID | None = None
     splits: list[TransactionSplitResponse]
     created_at: datetime
     updated_at: datetime

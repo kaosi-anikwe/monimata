@@ -178,6 +178,7 @@ def trigger_llm_categorization(
         .filter(
             Transaction.plan_id.in_(member_plan_ids(current_user.id)),
             Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
             Transaction.is_split.is_(False),
         )
         .all()

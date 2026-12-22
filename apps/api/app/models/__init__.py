@@ -16,6 +16,7 @@
 
 from app.models.article import Article
 from app.models.bank_account import BankAccount
+from app.models.bank_request import BankRequest
 from app.models.budget import BudgetMonth
 from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
@@ -38,6 +39,7 @@ from app.models.user_ai_usage_log import UserAiUsageLog
 from app.models.user_category_rule import UserCategoryRule
 
 __all__ = [
+    "BankRequest",
     "BudgetChange",
     "BudgetMove",
     "CategorySnooze",
