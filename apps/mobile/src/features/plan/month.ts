@@ -87,6 +87,11 @@ export function shortMonthName(index: number): string {
   return SHORT[index] ?? "";
 }
 
+/** "December". */
+export function monthName(index: number): string {
+  return LONG[index] ?? "";
+}
+
 /**
  * The months the Plan opens (Q82): from the month the plan was created to
  * twelve months after this one.

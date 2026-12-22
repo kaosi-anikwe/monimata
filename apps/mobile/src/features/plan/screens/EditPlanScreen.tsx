@@ -1,9 +1,7 @@
 import type { BudgetCategory, BudgetGroup } from "@monimata/shared-types";
-import { BarChart07 } from "@untitledui/icons/BarChart07";
 import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { Plus } from "@untitledui/icons/Plus";
 import { SwitchVertical01 } from "@untitledui/icons/SwitchVertical01";
-import { Target04 } from "@untitledui/icons/Target04";
 import { Stack, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -32,8 +30,7 @@ import {
   sizes,
   space,
   useTheme,
-  type UntitledIcon,
-  useStacked,
+  Divider,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
@@ -178,20 +175,29 @@ export function EditPlanScreen() {
                 testID="edit-plan-add"
               />
             </View>
-            <View style={styles.tiles}>
-              <Tile
-                label="Monthly Income"
-                icon={BarChart07}
-                amount={income.data?.total ?? null}
-                currency={currency}
+            <Divider />
+            <View>
+              <ListRow
+                title="Monthly income"
+                trailing={
+                  <Figure
+                    amount={income.data?.total ?? null}
+                    currency={currency}
+                  />
+                }
+                accessory="chevron"
+                accessibilityHint="Shows where it comes from"
                 onPress={() => setOpen({ sheet: "income" })}
                 testID="edit-plan-income"
               />
-              <Tile
-                label="Monthly Targets"
-                icon={Target04}
-                amount={budget.data.targets_this_month ?? 0}
-                currency={currency}
+              <ListRow
+                title="Monthly targets"
+                trailing={
+                  <Figure
+                    amount={budget.data.targets_this_month ?? 0}
+                    currency={currency}
+                  />
+                }
               />
             </View>
           </Card>
@@ -356,60 +362,20 @@ export function EditPlanScreen() {
   );
 }
 
-function Tile({
-  label,
-  icon,
+/** A figure, or a dash while it loads. */
+function Figure({
   amount,
   currency,
-  onPress,
-  testID,
 }: {
-  label: string;
-  icon: UntitledIcon;
   amount: number | null;
   currency: string;
-  onPress?: () => void;
-  testID?: string;
 }) {
-  const { colors } = useTheme();
-  // Large text: one tile per line, so an amount never breaks.
-  const stacked = useStacked();
-  const body = (
-    <>
-      <View style={styles.tileTop}>
-        <Text variant="bodySmall" tone="secondary" style={styles.flex}>
-          {label}
-        </Text>
-        <Icon icon={icon} size="sm" tone="positive" />
-      </View>
-      {amount === null ? (
-        <Text variant="titleMedium" tone="secondary">
-          —
-        </Text>
-      ) : (
-        <Amount amount={amount} currency={currency} variant="titleMedium" />
-      )}
-    </>
-  );
-  const style = [
-    styles.tile,
-    stacked && styles.tileStacked,
-    { backgroundColor: colors.background.subtle },
-  ];
-  return onPress ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityHint="Shows where it comes from"
-      onPress={onPress}
-      style={({ pressed }) => [style, pressed && styles.pressed]}
-      testID={testID}
-    >
-      {body}
-    </Pressable>
+  return amount === null ? (
+    <Text variant="bodyLarge" tone="secondary">
+      —
+    </Text>
   ) : (
-    <View accessible style={style}>
-      {body}
-    </View>
+    <Amount amount={amount} currency={currency} variant="bodyLarge" />
   );
 }
 
@@ -555,16 +521,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  tile: {
-    flexGrow: 1,
-    flexBasis: 140,
-    gap: space[2],
-    padding: space[3],
-    borderRadius: radius.md,
-  },
-  tileStacked: { flexBasis: "100%" },
-  tileTop: { flexDirection: "row", alignItems: "center", gap: space[2] },
   pressed: { opacity: 0.6 },
   group: { gap: space[2] },
   groupHead: { flexDirection: "row", alignItems: "center", gap: space[2] },

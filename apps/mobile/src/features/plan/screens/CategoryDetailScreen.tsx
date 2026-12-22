@@ -1,7 +1,4 @@
 import type { BudgetCategory, CategoryTarget } from "@monimata/shared-types";
-import { BarChart07 } from "@untitledui/icons/BarChart07";
-import { CalendarCheck01 } from "@untitledui/icons/CalendarCheck01";
-import { CoinsStacked01 } from "@untitledui/icons/CoinsStacked01";
 import { Plus } from "@untitledui/icons/Plus";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { Target04 } from "@untitledui/icons/Target04";
@@ -39,6 +36,7 @@ import {
   type BadgeTone,
   type UntitledIcon,
   useStacked,
+  Divider,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
@@ -48,7 +46,7 @@ import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
 import { stackHeader } from "../header";
-import { longMonthLabel, parseMonth, shortMonthName } from "../month";
+import { longMonthLabel, monthName, parseMonth } from "../month";
 import { categoryLook, type CategoryState } from "../status";
 import { usePlanView } from "../store";
 import { targetCadence } from "../target";
@@ -160,41 +158,41 @@ export function CategoryDetailScreen() {
         contentContainerStyle={styles.content}
         testID="category-detail"
       >
-        <Card padded style={[styles.available, stacked && styles.column]}>
-          <View style={styles.availableText}>
-            <Amount
-              amount={category.available}
-              currency={currency}
-              variant="headlineSmall"
-              tone={category.available < 0 ? "danger" : "primary"}
-            />
-            <Text variant="bodyMedium" tone="secondary">
-              Available {category.name}
-            </Text>
+        <Card padded style={styles.available}>
+          <View style={[styles.availableTop, stacked && styles.column]}>
+            <View style={styles.availableText}>
+              <Amount
+                amount={category.available}
+                currency={currency}
+                variant="headlineSmall"
+                tone={category.available < 0 ? "danger" : "primary"}
+              />
+              <Text variant="bodyMedium" tone="secondary">
+                Available
+              </Text>
+            </View>
+            {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
           </View>
-          {badge ? <Badge label={badge.label} tone={badge.tone} /> : null}
+          <Divider />
+          {/* How Available adds up, in that order. */}
+          <View>
+            <Figure
+              label="Carried over"
+              amount={category.carried_over}
+              currency={currency}
+            />
+            <Figure
+              label={`Assigned in ${monthName(parseMonth(month).index)}`}
+              amount={category.assigned}
+              currency={currency}
+            />
+            <Figure
+              label="Activity"
+              amount={category.activity}
+              currency={currency}
+            />
+          </View>
         </Card>
-
-        <View style={styles.tiles}>
-          <Stat
-            icon={CoinsStacked01}
-            label={`Assigned in ${shortMonthName(parseMonth(month).index)}`}
-            amount={category.assigned}
-            currency={currency}
-          />
-          <Stat
-            icon={BarChart07}
-            label="Activity"
-            amount={category.activity}
-            currency={currency}
-          />
-          <Stat
-            icon={CalendarCheck01}
-            label="Carried over"
-            amount={category.carried_over}
-            currency={currency}
-          />
-        </View>
 
         <TargetCard
           category={category}
@@ -322,33 +320,22 @@ const BADGES: Record<
   ready: null,
 };
 
-function Stat({
-  icon,
+function Figure({
   label,
   amount,
   currency,
 }: {
-  icon: UntitledIcon;
   label: string;
   amount: number;
   currency: string;
 }) {
-  const stacked = useStacked();
   return (
-    <Card padded style={[styles.tile, stacked && styles.tileStacked]}>
-      <Icon icon={icon} size="sm" tone="positive" />
-      <Text variant="bodySmall" tone="secondary">
-        {label}
-      </Text>
-      <Amount
-        amount={amount}
-        currency={currency}
-        variant="titleSmall"
-        numberOfLines={stacked ? undefined : 1}
-        adjustsFontSizeToFit={!stacked}
-        minimumFontScale={0.7}
-      />
-    </Card>
+    <ListRow
+      title={label}
+      trailing={
+        <Amount amount={amount} currency={currency} variant="bodyLarge" />
+      }
+    />
   );
 }
 
@@ -538,15 +525,13 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },
-  available: {
+  available: { gap: space[3] },
+  availableTop: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: space[3],
   },
   availableText: { flex: 1, gap: space[1] },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  tile: { flexGrow: 1, flexBasis: 100, gap: space[1.5] },
-  tileStacked: { flexBasis: "100%" },
   column: { flexDirection: "column", alignItems: "flex-start" },
   target: { borderWidth: 0, gap: space[3] },
   targetTitle: { flexDirection: "row", alignItems: "center", gap: space[2] },

@@ -34,7 +34,7 @@ import {
 } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
-import { currentMonth } from "../month";
+import { currentMonth, monthName, parseMonth } from "../month";
 import { CategoryDetailScreen } from "../screens/CategoryDetailScreen";
 import { EditPlanScreen } from "../screens/EditPlanScreen";
 import { PlanScreen } from "../screens/PlanScreen";
@@ -277,6 +277,12 @@ describe("Category detail", () => {
     nudges = [nudge("n1", "rent")];
     await show(<CategoryDetailScreen />);
     expect(await screen.findByText("Fully funded")).toBeTruthy();
+    // How Available adds up.
+    expect(screen.getByText("Carried over")).toBeTruthy();
+    expect(
+      screen.getByText(`Assigned in ${monthName(parseMonth(MONTH).index)}`),
+    ).toBeTruthy();
+    expect(screen.getByText("Activity")).toBeTruthy();
     expect(screen.getByText("Rent target")).toBeTruthy();
     expect(await screen.findByText("Home sweet home")).toBeTruthy();
     expect(screen.getByText("100%")).toBeTruthy();
