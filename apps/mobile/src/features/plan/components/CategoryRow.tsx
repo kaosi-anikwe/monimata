@@ -1,6 +1,13 @@
 import type { BudgetCategory } from "@monimata/shared-types";
-import { StyleSheet, View, useWindowDimensions } from "react-native";
-import Animated from "react-native-reanimated";
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from "react-native";
+import Animated, {
+  type CSSTransitionProperties,
+} from "react-native-reanimated";
 
 import { MILLIUNITS, spokenMoney } from "@/lib/money/format";
 import { useAmountsHidden } from "@/lib/preferences/amounts";
@@ -219,7 +226,7 @@ function AvailablePill({
       importantForAccessibility="no-hide-descendants"
       style={[
         styles.pill,
-        styles.pillColour,
+        pillColour,
         {
           backgroundColor: fill,
           borderColor: look.fill ? fill : colors.border.default,
@@ -282,8 +289,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.full,
   },
-  pillColour: {
-    transitionProperty: ["backgroundColor", "borderColor"],
-    transitionDuration: motion.duration.fast,
-  },
 });
+
+/** The pill's colour shifts with its state (Q106). */
+const pillColour: CSSTransitionProperties<ViewStyle> = {
+  transitionProperty: ["backgroundColor", "borderColor"],
+  transitionDuration: motion.duration.fast,
+};
