@@ -36,6 +36,7 @@ Endpoints:
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -44,6 +45,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.deps import CurrentUser, get_current_user
+from app.models.category import Category
 from app.models.nudge import Nudge
 from app.models.push_device import PushDevice
 from app.models.user import User
@@ -93,6 +95,11 @@ def list_nudges(
     kind: NudgeKind = Query(NudgeKind.nudge),
     cursor: str | None = Query(None, description="next_cursor from the previous page"),
     limit: int = Query(30, ge=1, le=100),
+    unread: bool = Query(False, description="Only those not opened yet"),
+    category_id: uuid.UUID | None = Query(None, description="Only those about this category"),
+    plan_id: uuid.UUID | None = Query(
+        None, description="Only those about a category of this plan (Spotlight, Q123)"
+    ),
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeListResponse:
@@ -104,6 +111,14 @@ def list_nudges(
         Nudge.is_dismissed.is_(False),
         _of_kind(kind),
     )
+    if unread:
+        q = q.filter(Nudge.is_opened.is_(False))
+    if category_id is not None:
+        q = q.filter(Nudge.category_id == str(category_id))
+    if plan_id is not None:
+        q = q.join(Category, Category.id == Nudge.category_id).filter(
+            Category.plan_id == str(plan_id)
+        )
     if cursor:
         q = q.filter(_after_cursor(cursor))
     rows = q.order_by(Nudge.created_at.desc(), Nudge.id.desc()).limit(limit + 1).all()

@@ -49,7 +49,7 @@ import {
 } from "../api/nudges";
 import { NudgeRow } from "../components/NudgeRow";
 import { byDay, type ListItem } from "../day";
-import { destinationOf } from "../destination";
+import { destinationOf, stacks } from "../destination";
 
 const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
   nudge: {
@@ -113,8 +113,10 @@ export function NudgesScreen() {
 
   const press = (nudge: Nudge) => {
     open.mutate(nudge);
-    const destination = destinationOf(nudge.context?.screen);
-    if (destination) router.dismissTo(destination);
+    const destination = destinationOf(nudge.context?.screen, nudge.category_id);
+    if (!destination) return;
+    if (stacks(destination)) router.push(destination);
+    else router.dismissTo(destination);
   };
 
   const renderItem = ({ item }: { item: ListItem }) =>

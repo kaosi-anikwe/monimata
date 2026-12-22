@@ -27,6 +27,9 @@ import { OverspentPill } from "./OverspentPill";
 
 const RTA = "ready-to-assign";
 
+/** `covering` for Ready to Assign below zero. */
+export const READY_TO_ASSIGN_SHORT = "readyToAssign";
+
 type Pick = { source: string; amount: number };
 
 type Props = {
@@ -34,8 +37,11 @@ type Props = {
   onDismiss: () => void;
   month: Month;
   currency: string;
-  /** The overspent category. */
-  category: BudgetCategory | null;
+  /**
+   * The overspent category, or Ready to Assign when it's below zero (Q130):
+   * then the money comes back from categories.
+   */
+  covering: BudgetCategory | typeof READY_TO_ASSIGN_SHORT | null;
   categories: readonly BudgetCategory[];
   readyToAssign: number;
 };
@@ -46,6 +52,9 @@ type Props = {
  * much as it has, up to what's overspent (Q103); when it isn't enough,
  * "Select another" adds a second. All of it is one change, undoable (Q105).
  *
+ * Covering Ready to Assign below zero (Q130) works the same way, from
+ * categories only: the money goes back to Ready to Assign.
+ *
  * Give it a new `key` for each opening, so it starts afresh.
  */
 export function CoverSheet({
@@ -53,10 +62,12 @@ export function CoverSheet({
   onDismiss,
   month,
   currency,
-  category,
+  covering,
   categories,
   readyToAssign,
 }: Props) {
+  const toReady = covering === READY_TO_ASSIGN_SHORT;
+  const category = toReady ? null : covering;
   const { colors } = useTheme();
   const [picks, setPicks] = useState<Pick[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -64,7 +75,11 @@ export function CoverSheet({
   const [query, setQuery] = useState("");
   const change = useMakeChange();
 
-  const owed = category ? -category.available : 0;
+  const owed = toReady
+    ? Math.max(0, -readyToAssign)
+    : category
+      ? -category.available
+      : 0;
   const covered = picks.reduce((sum, p) => sum + p.amount, 0);
   const remaining = Math.max(0, owed - covered);
 
@@ -72,7 +87,7 @@ export function CoverSheet({
     const used = new Set(picks.map((p) => p.source));
     const q = query.trim().toLowerCase();
     const list = [
-      ...(readyToAssign > 0 && !used.has(RTA)
+      ...(readyToAssign > 0 && !toReady && !used.has(RTA)
         ? [
             {
               id: RTA,
@@ -94,13 +109,30 @@ export function CoverSheet({
         })),
     ];
     return list.filter((s) => !q || s.name.toLowerCase().includes(q));
-  }, [categories, category?.id, picks, query, readyToAssign]);
+  }, [categories, category?.id, picks, query, readyToAssign, toReady]);
 
   const chosen = sources.find((s) => s.id === selected) ?? null;
   const give = chosen ? Math.min(chosen.available, remaining) : 0;
 
   const save = (all: Pick[]) => {
-    if (!category || all.length === 0) return;
+    if (all.length === 0) return;
+    if (toReady) {
+      // Back to Ready to Assign: an assignment, taken back (the API's rule).
+      change.mutate(
+        {
+          kind: "assign",
+          month,
+          moves: all.map((p) => ({
+            from_category_id: p.source,
+            to_category_id: null,
+            amount: p.amount,
+          })),
+        },
+        { onSuccess: onDismiss },
+      );
+      return;
+    }
+    if (!category) return;
     change.mutate(
       {
         kind: "cover",
@@ -125,14 +157,18 @@ export function CoverSheet({
     else setChoosing(false);
   };
 
-  if (!category) return null;
+  if (!category && !toReady) return null;
 
   return (
     <Sheet
       isPresented={isPresented}
       onDismiss={onDismiss}
-      title="Cover overspending"
-      subtitle="Move money in from where you have it."
+      title={toReady ? `Cover ${READY_TO_ASSIGN}` : "Cover overspending"}
+      subtitle={
+        toReady
+          ? "Take money back from categories that have it."
+          : "Move money in from where you have it."
+      }
       size="tall"
       footer={
         <View style={styles.footer}>
@@ -168,11 +204,19 @@ export function CoverSheet({
           style={[styles.card, { borderColor: colors.border.default }]}
           accessible
         >
-          <Emoji emoji={category.emoji ?? "📁"} box={40} />
+          {category ? (
+            <Emoji emoji={category.emoji ?? "📁"} box={40} />
+          ) : (
+            <IconTile icon={CoinsStacked01} />
+          )}
           <View style={styles.flex}>
-            <Text variant="bodyLarge">{category.name}</Text>
+            <Text variant="bodyLarge">{category?.name ?? READY_TO_ASSIGN}</Text>
             <Text variant="bodyMedium" tone="secondary">
-              {remaining > 0 ? "Overspent" : "Overspending covered"}
+              {remaining > 0
+                ? category
+                  ? "Overspent"
+                  : "Assigned more than you have"
+                : "Covered"}
             </Text>
           </View>
           <OverspentPill amount={-remaining} currency={currency} />
@@ -235,7 +279,9 @@ export function CoverSheet({
                 <Text variant="bodyMedium" tone="secondary" style={styles.none}>
                   {query
                     ? `No category called “${query.trim()}” has money`
-                    : "No category has money to spare, and Ready to Assign is empty."}
+                    : toReady
+                      ? "No category has money to take back."
+                      : "No category has money to spare, and Ready to Assign is empty."}
                 </Text>
               ) : null}
             </ScrollView>

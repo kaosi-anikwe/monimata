@@ -36,6 +36,10 @@ export const palette = {
   ink900: "#101011",
   black: "#000000",
 
+  // Charts (Everyday Spendings)
+  slate500: "#7C8DA6",
+  slate300: "#A9B6C9",
+
   // Status
   amber500: "#EA9C2D", // overspent fills and progress
   amber700: "#9A6200", // overspent text (AA on white)

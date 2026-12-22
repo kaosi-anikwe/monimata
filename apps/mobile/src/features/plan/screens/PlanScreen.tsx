@@ -12,14 +12,22 @@ import {
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { PushPrompt } from "@/features/nudges";
+import {
+  PushPrompt,
+  destinationOf,
+  stacks,
+  useCategoryNudges,
+  useOpenNudge,
+} from "@/features/nudges";
 import { errorMessage } from "@/lib/api/errors";
+import { useSession } from "@/lib/auth/session";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
 import {
   Button,
   EmptyState,
   Icon,
+  SegmentedPill,
   Snackbar,
   SnackbarSlot,
   Text,
@@ -31,21 +39,26 @@ import {
 
 import { useBudget } from "../api/budget";
 import { useUndoRedo } from "../api/changes";
+import { useTopPriorities } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
 import { CategoryGroupSection } from "../components/CategoryGroupSection";
-import { CoverSheet } from "../components/CoverSheet";
+import { CoverSheet, READY_TO_ASSIGN_SHORT } from "../components/CoverSheet";
 import { FilterSheet } from "../components/FilterSheet";
 import { MonthPickerSheet } from "../components/MonthPickerSheet";
-import { OverspentBanner } from "../components/OverspentBanner";
+import { AttentionBanner } from "../components/AttentionBanner";
 import { OverspentSheet } from "../components/OverspentSheet";
 import { PlanHeader } from "../components/PlanHeader";
+import { PrioritiesSheet } from "../components/PrioritiesSheet";
+import { SpotlightView } from "../components/SpotlightView";
 import { ReadyToAssign } from "../components/ReadyToAssign";
+import { alertsOf, attentionOf, rowsOf } from "../attention";
 import { currentMonth, openMonths } from "../month";
 import {
   selectMonth,
   useCategoryView,
   useCollapsedGroups,
   useFilterView,
+  usePlanMode,
   usePlanView,
 } from "../store";
 import {
@@ -61,8 +74,10 @@ import { dismissNotice, useUndoStack } from "../undo";
 type Open =
   | { sheet: "assign" }
   | { sheet: "filter" }
+  | { sheet: "priorities" }
   | { sheet: "overspent" }
-  | { sheet: "cover"; categoryId: string }
+  /** A category's id, or null for Ready to Assign below zero (Q130). */
+  | { sheet: "cover"; categoryId: string | null }
   | null;
 
 /**
@@ -80,6 +95,15 @@ export function PlanScreen() {
   const { isCollapsed, toggle } = useCollapsedGroups();
   const [view, setView] = useCategoryView();
   const [filter, setFilter] = useFilterView();
+  const [mode, setMode] = usePlanMode();
+  const spotlight = mode === "spotlight";
+  // Spotlight's own data loads once it's shown.
+  const priorities = useTopPriorities(spotlight);
+  const planId = useSession((state) => state.planId) ?? "";
+  const planNudges = useCategoryNudges({ planId: spotlight ? planId : "" });
+  const openNudge = useOpenNudge();
+  const openCategory = (id: string) =>
+    router.push({ pathname: "/category/[id]", params: { id } });
   const [picking, setPicking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [open, setOpenState] = useState<Open>(null);
@@ -107,7 +131,10 @@ export function PlanScreen() {
       groups.flatMap((group) => group.categories.filter((c) => !c.is_hidden)),
     [groups],
   );
-  const overspent = categories.filter((c) => c.available < 0);
+  const attention = useMemo(() => (shown ? attentionOf(shown) : null), [shown]);
+  const overspent = attention?.overspent ?? [];
+  const alerts = attention ? alertsOf(attention) : [];
+  const [alert] = alerts;
   const sections = useMemo(
     () => planSections(budget.data?.groups ?? [], filter),
     [budget.data, filter],
@@ -121,9 +148,11 @@ export function PlanScreen() {
     : sections.groups;
   const filterLabel = FILTER_VIEWS.find((v) => v.id === filter)?.label ?? "";
   const covering =
-    open?.sheet === "cover"
-      ? (categories.find((c) => c.id === open.categoryId) ?? null)
-      : null;
+    open?.sheet !== "cover"
+      ? null
+      : open.categoryId === null
+        ? READY_TO_ASSIGN_SHORT
+        : (categories.find((c) => c.id === open.categoryId) ?? null);
 
   return (
     <View
@@ -167,7 +196,7 @@ export function PlanScreen() {
           view={view}
           onChangeView={setView}
           onAssign={() => setOpen({ sheet: "assign" })}
-          onFilter={() => setOpen({ sheet: "filter" })}
+          onFilter={spotlight ? undefined : () => setOpen({ sheet: "filter" })}
         />
         <View style={styles.hero}>
           <ReadyToAssign
@@ -185,22 +214,72 @@ export function PlanScreen() {
               </Text>
             </View>
           )}
+          <SegmentedPill
+            options={MODES}
+            value={mode}
+            onChange={setMode}
+            accessibilityLabel="Show"
+            testID="plan-mode"
+            style={styles.mode}
+          />
         </View>
 
-        {shown && overspent.length > 0 ? (
-          <OverspentBanner
-            count={overspent.length}
-            onPress={() =>
-              setOpen(
-                overspent.length === 1
-                  ? { sheet: "cover", categoryId: overspent[0]!.id }
-                  : { sheet: "overspent" },
-              )
-            }
+        {spotlight ? (
+          budget.data ? (
+            <SpotlightView
+              budget={budget.data}
+              priorityIds={priorities.data?.category_ids}
+              nudges={planNudges.data ?? []}
+              currency={currency}
+              month={month}
+              view={view}
+              onOpenCategory={openCategory}
+              onEditPriorities={() => setOpen({ sheet: "priorities" })}
+              onCover={(categoryId) => setOpen({ sheet: "cover", categoryId })}
+              onAssign={() => setOpen({ sheet: "assign" })}
+              onShowSnoozed={() => {
+                setFilter("snoozed");
+                setMode("categories");
+              }}
+              onOpenNudge={(nudge) => {
+                openNudge.mutate(nudge);
+                const to = destinationOf(
+                  nudge.context?.screen,
+                  nudge.category_id,
+                );
+                if (to && stacks(to)) router.push(to);
+              }}
+            />
+          ) : (
+            <ActivityIndicator
+              accessibilityLabel="Loading your plan"
+              color={colors.text.secondary}
+              style={styles.loading}
+            />
+          )
+        ) : null}
+
+        {!spotlight && alert ? (
+          <AttentionBanner
+            alert={alert}
+            more={alerts.slice(1).reduce((sum, a) => sum + rowsOf(a), 0)}
+            currency={currency}
+            onPress={() => {
+              if (alert.kind === "overAssigned") {
+                setOpen({ sheet: "cover", categoryId: null });
+              } else if (alert.kind === "underfunded") {
+                setOpen({ sheet: "assign" });
+              } else if (overspent.length === 1) {
+                setOpen({ sheet: "cover", categoryId: overspent[0]!.id });
+              } else {
+                setOpen({ sheet: "overspent" });
+              }
+            }}
+            onMore={() => setMode("spotlight")}
           />
         ) : null}
 
-        {filter !== "all" ? (
+        {!spotlight && filter !== "all" ? (
           <View style={styles.filtered}>
             <Text variant="titleSmall" style={styles.filteredLabel}>
               {filterLabel}
@@ -215,7 +294,9 @@ export function PlanScreen() {
           </View>
         ) : null}
 
-        {budget.data && filter !== "all" && listed.length === 0 ? (
+        {spotlight ? null : budget.data &&
+          filter !== "all" &&
+          listed.length === 0 ? (
           <EmptyState
             title={`No ${filterLabel.toLowerCase()} categories`}
             body="Pick another view, or show them all."
@@ -240,6 +321,7 @@ export function PlanScreen() {
                   }
                   onToggle={() => toggle(group.id)}
                   view={view}
+                  onOpenCategory={openCategory}
                 />
               ))}
             </Animated.View>
@@ -287,6 +369,13 @@ export function PlanScreen() {
         categories={categories}
         readyToAssign={shown?.tbb ?? 0}
       />
+      <PrioritiesSheet
+        key={`priorities-${openings}`}
+        isPresented={open?.sheet === "priorities"}
+        onDismiss={() => setOpen(null)}
+        groups={budget.data?.groups ?? []}
+        chosen={priorities.data?.category_ids ?? []}
+      />
       <FilterSheet
         key={`filter-${openings}`}
         isPresented={open?.sheet === "filter"}
@@ -308,7 +397,7 @@ export function PlanScreen() {
         onDismiss={() => setOpen(null)}
         month={month}
         currency={currency}
-        category={covering}
+        covering={covering}
         categories={categories}
         readyToAssign={shown?.tbb ?? 0}
       />
@@ -330,6 +419,11 @@ export function PlanScreen() {
     </View>
   );
 }
+
+const MODES = [
+  { value: "categories", label: "Categories" },
+  { value: "spotlight", label: "Spotlight" },
+] as const;
 
 // The design's wash covers the top 400 points; it starts above the content
 // so pulling down past the top shows more of it, not a hard edge.
@@ -355,5 +449,6 @@ const styles = StyleSheet.create({
   filteredLabel: { flex: 1 },
   hero: { alignItems: "center", gap: space[3], paddingVertical: space[6] },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
+  mode: { alignSelf: "stretch", marginTop: space[3] },
   loading: { marginTop: space[10] },
 });

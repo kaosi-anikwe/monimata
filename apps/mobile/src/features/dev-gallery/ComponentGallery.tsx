@@ -27,6 +27,7 @@ import {
   Chip,
   ChipGroup,
   ChoiceMenu,
+  DateField,
   Emoji,
   EmptyState,
   FundingBar,
@@ -43,6 +44,7 @@ import {
   ReorderList,
   moved,
   SearchField,
+  SegmentGauge,
   SegmentedPill,
   SelectField,
   SettingRow,
@@ -453,6 +455,7 @@ function LoadingDemoButton() {
 const progressSteps = [0.38, 0.7, 1, 0, 0.12];
 
 function Progress() {
+  const { colors } = useTheme();
   const [step, setStep] = useState(0);
   const level = progressSteps[step];
   const at = (offset: number) => Math.min(1, Math.max(0, level + offset));
@@ -524,6 +527,19 @@ function Progress() {
           <Amount amount={1215500000} currency="NGN" variant="labelSmall" />
         </ProgressRing>
       </View>
+      <SegmentGauge
+        accessibilityLabel="Everyday Spendings, Available 92,300 naira"
+        segments={colors.chart.series.map((color, i) => ({
+          color,
+          value: i === 0 ? level * 10 : 5 - i,
+        }))}
+      >
+        <Text variant="labelMedium" tone="secondary">
+          Available
+        </Text>
+        <Amount amount={92_300_000} currency="NGN" variant="titleLarge" />
+      </SegmentGauge>
+      <SegmentGauge accessibilityLabel="Nothing spent yet" segments={[]} />
       <Button
         size="sm"
         variant="secondary"
@@ -540,6 +556,7 @@ function Fields() {
   const [search, setSearch] = useState("");
   // Validates as you type, so the error's entrance can be checked.
   const [draft, setDraft] = useState("adaeze@");
+  const [neededBy, setNeededBy] = useState<string | null>("2027-03-20");
   return (
     <>
       <TextField
@@ -579,6 +596,14 @@ function Fields() {
         label="Category"
         placeholder="Choose a category"
         onPress={() => {}}
+      />
+      <DateField
+        label="Needed by"
+        value={neededBy}
+        onChange={setNeededBy}
+        placeholder="End of the month"
+        minimumDate={new Date()}
+        optional
       />
       <SearchField
         value={search}
@@ -678,6 +703,14 @@ function Selection() {
         ]}
         value={fun}
         onChange={setFun}
+      />
+      <OptionRow
+        role="radio"
+        label="Refill up to ₦250,000"
+        description="Top up only what was spent"
+        leading={<Icon icon={PiggyBank01} size="md" tone="secondary" />}
+        selected={!heard}
+        onPress={() => setHeard(!heard)}
       />
       <OptionRow
         role="radio"

@@ -24,6 +24,8 @@ type Props = {
   collapsed: boolean;
   onToggle: () => void;
   view: CategoryView;
+  /** Opens a category's detail (Q117). */
+  onOpenCategory?: (categoryId: string) => void;
 };
 
 /**
@@ -37,6 +39,7 @@ export function CategoryGroupSection({
   collapsed,
   onToggle,
   view,
+  onOpenCategory,
 }: Props) {
   const hidden = useAmountsHidden((state) => state.hidden);
   // Only a group the user opens or closes fades; on first draw, and when the
@@ -97,6 +100,11 @@ export function CategoryGroupSection({
                   currency={currency}
                   month={month}
                   view={view}
+                  onPress={
+                    onOpenCategory
+                      ? () => onOpenCategory(category.id)
+                      : undefined
+                  }
                 />
               </Fragment>
             ))}

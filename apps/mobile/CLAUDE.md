@@ -29,29 +29,34 @@ Update this list as each step lands.
    - [x] 7f. Nudges: the Nudges page from the bell, Nudges and Updates, nudge settings, push notifications (Q88–Q97)
    - [x] 7g. Moving money: Assign, move money, cover overspending, the history of moves, undo and redo (Q100–Q105)
    - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
-   - [ ] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings
+   - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
 
 ## Waiting on later steps
 
 A control ships in the step that builds what it opens (Q80). Each step ticks off its own lines here, and isn't done while one is open.
 
 - [x] Bell in the Plan header, with an unread dot (7f)
-- [ ] Nudges inside the screens they're about (Q20): category Nudges on category detail and in Spotlight's Needs attention (7i), transaction Nudges on transaction detail (Transactions)
+- [x] Category Nudges inside the screens they're about (Q20): on category detail and in Spotlight's Needs attention (7i)
+- [ ] Transaction Nudges on transaction detail (Transactions, Q20)
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
+- [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
+- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review (Transactions) and a bank connection to sign in again (linked bank accounts) (Q130)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (multiple plans)
-- [ ] Add target in Edit plan's category sheet, and the Everyday Spendings gauge on Edit plan (7i, Q112)
-- [ ] Snooze on category detail, beside the one in Edit category (7i, Q116)
-- [ ] Categories / Spotlight pill on the Plan (7i)
-- [ ] Tapping a category row opens category detail (7i)
-- [ ] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
+- [ ] The loan payoff target, from a loan account's category (Accounts, Q120)
+- [ ] Category detail's transactions row, and Spotlight's "Review transactions" card (Transactions, Q117, Q123)
+- [x] Add target and Edit target on Edit plan's rows (7i, Q127); the Everyday Spendings gauge is in Spotlight, not Edit plan (Q124)
+- [x] Snooze from category detail, through its Edit category sheet (7i, Q116)
+- [x] Categories / Spotlight pill on the Plan (7i)
+- [x] Tapping a category row opens category detail (7i)
+- [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
 - [ ] The Plan's empty state "Start working with real numbers" with Add account and Watch how it works (Accounts)
 - [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (Transactions, Q77)
 - [ ] Accounts and Reflect tabs show only their title (Accounts, Reflect)
 - [ ] Avatar in the Plan header opens Profile (Profile)
 - [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (Transactions, Q96); today it only marks it read
-- [ ] Opening a target nudge opens its category's detail (7i, Q96); today it opens the Plan
+- [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [ ] The AI-key update (`ai_credential_invalid`) opens Settings, and Settings has a Notifications row opening the same screen as the Nudges gear (Profile / Settings, Q96)
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (multiple plans, Q88)
 

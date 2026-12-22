@@ -26,6 +26,11 @@ export { Emoji, type EmojiProps } from "./primitives/Emoji";
 export { FundingBar, type FundingBarProps } from "./primitives/FundingBar";
 export { ProgressBar, type ProgressBarProps } from "./primitives/ProgressBar";
 export {
+  SegmentGauge,
+  type GaugeSegment,
+  type SegmentGaugeProps,
+} from "./primitives/SegmentGauge";
+export {
   ProgressRing,
   type ProgressRingProps,
 } from "./primitives/ProgressRing";
@@ -39,6 +44,8 @@ export {
 export { Switch, type SwitchProps } from "./primitives/Switch";
 export { Text, type TextProps, type TextTone } from "./primitives/Text";
 export { TimeField, type TimeFieldProps } from "./primitives/TimeField";
+export { DateField, type DateFieldProps } from "./primitives/DateField";
+export { showDay } from "./primitives/DateField.types";
 export {
   SelectField,
   TextField,
@@ -85,6 +92,7 @@ export {
 
 // Theme and tokens
 export { useRolling } from "./hooks/useRolling";
+export { useStacked } from "./hooks/useStacked";
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
 

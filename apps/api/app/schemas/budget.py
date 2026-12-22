@@ -66,6 +66,9 @@ class BudgetCategoryResponse(BaseModel):
     # Its target's cost spread over a month, for Edit plan (Q109); None
     # without a target.
     cost_per_month: int | None = None
+    # Moves to or from it this month that aren't undone, for category
+    # detail's "N moves" (Q117).
+    moves: int = 0
 
 
 class BudgetGroupResponse(BaseModel):
@@ -77,6 +80,14 @@ class BudgetGroupResponse(BaseModel):
     categories: list[BudgetCategoryResponse]
 
 
+class EverydaySpending(BaseModel):
+    """Spotlight's Everyday Spendings (Q124): the month's most-spent
+    categories that aren't hidden, most first, and their Available together."""
+
+    category_ids: list[UUID] = []
+    available: int = 0
+
+
 class BudgetResponse(BaseModel):
     month: str  # "YYYY-MM"
     tbb: int  # minor units: Ready to Assign
@@ -85,6 +96,10 @@ class BudgetResponse(BaseModel):
     # every target's cost spread over a month, and what targets ask this month.
     cost_to_be_me: int = 0
     targets_this_month: int = 0
+    everyday: EverydaySpending = EverydaySpending()
+    # What targets still need this month, over categories that aren't
+    # hidden: Spotlight's "₦X needed this month" (Q123).
+    needed_this_month: int = 0
     total_debit: int = 0  # calculated on mobile
 
 

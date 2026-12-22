@@ -20,6 +20,13 @@ export function describeChange(change: BudgetChange, currency: string): string {
   if (change.kind === "cover") {
     return `Covered ${money} of ${nameOf(first.to_category)}'s overspending`;
   }
+  if (change.moves.every((m) => !m.to_category)) {
+    const from =
+      change.moves.length > 1
+        ? `${change.moves.length} categories`
+        : nameOf(first.from_category);
+    return `Moved ${money} from ${from} to ${READY_TO_ASSIGN}`;
+  }
   if (change.moves.length > 1) {
     return `Assigned ${money} to ${change.moves.length} categories`;
   }

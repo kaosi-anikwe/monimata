@@ -433,6 +433,15 @@ export interface paths {
      */
     put: operations["set_income_plans__plan_id__income_put"];
   };
+  "/plans/{plan_id}/top-priorities": {
+    /** Get Priorities */
+    get: operations["get_priorities_plans__plan_id__top_priorities_get"];
+    /**
+     * Set Priorities
+     * @description Replace the member's Top Priorities.
+     */
+    put: operations["set_priorities_plans__plan_id__top_priorities_put"];
+  };
   "/plans/{plan_id}/categories": {
     /**
      * List Categories
@@ -825,6 +834,11 @@ export interface components {
       overfunded?: boolean;
       /** Cost Per Month */
       cost_per_month?: number | null;
+      /**
+       * Moves
+       * @default 0
+       */
+      moves?: number;
       /** Change Id */
       change_id?: string | null;
     };
@@ -978,6 +992,11 @@ export interface components {
       overfunded?: boolean;
       /** Cost Per Month */
       cost_per_month?: number | null;
+      /**
+       * Moves
+       * @default 0
+       */
+      moves?: number;
     };
     /**
      * BudgetChangeRequest
@@ -1109,6 +1128,18 @@ export interface components {
        * @default 0
        */
       targets_this_month?: number;
+      /**
+       * @default {
+       *   "category_ids": [],
+       *   "available": 0
+       * }
+       */
+      everyday?: components["schemas"]["EverydaySpending"];
+      /**
+       * Needed This Month
+       * @default 0
+       */
+      needed_this_month?: number;
       /**
        * Total Debit
        * @default 0
@@ -1333,6 +1364,8 @@ export interface components {
       target_date: string | null;
       /** Repeats */
       repeats: boolean;
+      /** Reason */
+      reason: string | null;
       /**
        * Updated At
        * Format: date-time
@@ -1357,6 +1390,8 @@ export interface components {
        * @default false
        */
       repeats?: boolean;
+      /** Reason */
+      reason?: string | null;
     };
     /** CategoryTrendPoint */
     CategoryTrendPoint: {
@@ -1523,6 +1558,23 @@ export interface components {
     ErrorDetail: {
       /** Detail */
       detail: string;
+    };
+    /**
+     * EverydaySpending
+     * @description Spotlight's Everyday Spendings (Q124): the month's most-spent
+     * categories that aren't hidden, most first, and their Available together.
+     */
+    EverydaySpending: {
+      /**
+       * Category Ids
+       * @default []
+       */
+      category_ids?: string[];
+      /**
+       * Available
+       * @default 0
+       */
+      available?: number;
     };
     /**
      * Fun
@@ -2355,6 +2407,11 @@ export interface components {
       /** Merchants */
       merchants: components["schemas"]["MerchantSpend"][];
     };
+    /** TopPriorities */
+    TopPriorities: {
+      /** Category Ids */
+      category_ids: string[];
+    };
     /** TransactionListResponse */
     TransactionListResponse: {
       /** Items */
@@ -2894,6 +2951,12 @@ export interface operations {
         /** @description next_cursor from the previous page */
         cursor?: string | null;
         limit?: number;
+        /** @description Only those not opened yet */
+        unread?: boolean;
+        /** @description Only those about this category */
+        category_id?: string | null;
+        /** @description Only those about a category of this plan (Spotlight, Q123) */
+        plan_id?: string | null;
       };
     };
     responses: {
@@ -4172,6 +4235,60 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["IncomeResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Priorities */
+  get_priorities_plans__plan_id__top_priorities_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TopPriorities"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Set Priorities
+   * @description Replace the member's Top Priorities.
+   */
+  set_priorities_plans__plan_id__top_priorities_put: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TopPriorities"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TopPriorities"];
         };
       };
       /** @description Validation Error */

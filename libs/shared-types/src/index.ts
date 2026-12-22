@@ -83,6 +83,10 @@ export type CategoryTarget = components['schemas']['CategoryTargetResponse'];
 export type CategoryTargetUpsert = components['schemas']['CategoryTargetUpsert'];
 export type CategoryLayout = components['schemas']['CategoryLayout'];
 export type GroupLayout = components['schemas']['GroupLayout'];
+export type TopPriorities = components['schemas']['TopPriorities'];
+export type EverydaySpending = components['schemas']['EverydaySpending'];
+export type TargetFrequency = components['schemas']['TargetFrequency'];
+export type TargetBehavior = components['schemas']['TargetBehavior'];
 
 // ── Income ────────────────────────────────────────────────────────────────────
 export type Income = components['schemas']['IncomeResponse'];

@@ -1,0 +1,99 @@
+import { DatePickerDialog, Host } from "@expo/ui/jetpack-compose";
+import { Calendar } from "@untitledui/icons/Calendar";
+import { useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { useTheme } from "../theme/ThemeProvider";
+import { space } from "../tokens";
+import { ClearDate } from "./DateFieldClear";
+import {
+  formatDay,
+  parseDay,
+  showDay,
+  type DateFieldProps,
+} from "./DateField.types";
+import { SelectField } from "./TextField";
+
+export type { DateFieldProps } from "./DateField.types";
+
+/**
+ * Android: the field opens Material 3's date dialog through `@expo/ui`'s
+ * Compose layer, in our surfaces and greens rather than Material's palette.
+ */
+export function DateField({
+  label,
+  value,
+  onChange,
+  placeholder = "Pick a date",
+  minimumDate,
+  optional = false,
+  error,
+  testID,
+}: DateFieldProps) {
+  const { scheme, colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={styles.stack}>
+      <SelectField
+        label={label}
+        value={value ? showDay(value) : undefined}
+        placeholder={placeholder}
+        icon={Calendar}
+        error={error}
+        onPress={() => setOpen(true)}
+        testID={testID}
+      />
+      {optional && value ? (
+        <ClearDate
+          onPress={() => onChange(null)}
+          testID={testID ? `${testID}-clear` : undefined}
+        />
+      ) : null}
+      {open ? (
+        <Host colorScheme={scheme}>
+          <DatePickerDialog
+            // Compose reads the date in UTC: noon keeps it on the right day.
+            initialDate={value ? `${value}T12:00:00.000Z` : null}
+            selectableDates={minimumDate ? { start: minimumDate } : undefined}
+            color={colors.accent.brand}
+            elementColors={{
+              containerColor: colors.background.sheet,
+              titleContentColor: colors.text.secondary,
+              headlineContentColor: colors.text.primary,
+              weekdayContentColor: colors.text.secondary,
+              subheadContentColor: colors.text.secondary,
+              navigationContentColor: colors.text.primary,
+              yearContentColor: colors.text.primary,
+              currentYearContentColor: colors.text.brand,
+              selectedYearContentColor: colors.text.onAccent,
+              selectedYearContainerColor: colors.accent.lime,
+              dayContentColor: colors.text.primary,
+              disabledDayContentColor: colors.border.strong,
+              selectedDayContentColor: colors.text.onAccent,
+              selectedDayContainerColor: colors.accent.lime,
+              todayContentColor: colors.text.brand,
+              todayDateBorderColor: colors.accent.brand,
+              dividerColor: colors.border.default,
+            }}
+            onDateSelected={(date) => {
+              setOpen(false);
+              onChange(formatDay(utcDay(date)));
+            }}
+            onDismissRequest={() => setOpen(false)}
+          />
+        </Host>
+      ) : null}
+    </View>
+  );
+}
+
+/** Compose hands back midnight UTC of the picked day: that day, on the phone's clock. */
+function utcDay(date: Date): Date {
+  return parseDay(
+    `${date.getUTCFullYear()}-${date.getUTCMonth() + 1}-${date.getUTCDate()}`,
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space[2] },
+});

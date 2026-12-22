@@ -30,6 +30,7 @@ from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
 from app.models.subscription import Subscription
 from app.models.target import CategoryTarget
+from app.models.top_priority import TopPriority
 from app.models.transaction import Transaction, TransactionSplit
 from app.models.user import User
 from app.models.user_ai_credential import UserAiCredential
@@ -41,6 +42,7 @@ __all__ = [
     "BudgetMove",
     "CategorySnooze",
     "IncomeSource",
+    "TopPriority",
     "User",
     "Subscription",
     "Plan",

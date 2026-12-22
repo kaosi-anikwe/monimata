@@ -81,6 +81,8 @@ class CategoryTarget(Base):
     repeats: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False
     )  # custom frequency only; weekly/monthly/yearly always repeat
+    # Why the user wants it, shown on the target card (Q119).
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

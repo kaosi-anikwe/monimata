@@ -2,7 +2,7 @@ import type { BudgetMove } from "@monimata/shared-types";
 import { CoinsStacked01 } from "@untitledui/icons/CoinsStacked01";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { useQueryClient } from "@tanstack/react-query";
-import { Stack, useFocusEffect } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -27,8 +27,10 @@ import {
   useTheme,
 } from "@/ui";
 
+import { useBudget } from "../api/budget";
 import { refreshBudget, useMoves, type MovesFilter } from "../api/changes";
 import { stackHeader } from "../header";
+import { usePlanView } from "../store";
 import { moveLines } from "../moves";
 
 const FILTERS = [
@@ -62,7 +64,18 @@ export function RecentMovesScreen() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<MovesFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
-  const moves = useMoves(filter);
+  // From category detail: only that category's moves (Q125).
+  const { category: categoryId } = useLocalSearchParams<{
+    category?: string;
+  }>();
+  const month = usePlanView((state) => state.month);
+  const budget = useBudget(month);
+  const categoryName = categoryId
+    ? budget.data?.groups
+        .flatMap((g) => g.categories)
+        .find((c) => c.id === categoryId)?.name
+    : undefined;
+  const moves = useMoves(filter, categoryId);
 
   useFocusEffect(
     useCallback(() => {
@@ -103,7 +116,12 @@ export function RecentMovesScreen() {
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
-      <Stack.Screen options={stackHeader(colors, "Recent moves")} />
+      <Stack.Screen
+        options={stackHeader(
+          colors,
+          categoryName ? `${categoryName} moves` : "Recent moves",
+        )}
+      />
       <View style={styles.top}>
         <SegmentedPill
           options={FILTERS}

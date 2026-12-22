@@ -1,14 +1,9 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import type { ReactNode } from "react";
-import {
-  StyleSheet,
-  useWindowDimensions,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { useStacked } from "../hooks/useStacked";
 import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { Icon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
@@ -50,7 +45,7 @@ export function ListRow({
 }: ListRowProps) {
   // At large text the trailing value goes under the text, so neither the
   // title nor an amount breaks mid-word in a narrow column.
-  const stacked = useWindowDimensions().fontScale >= STACK_AT_FONT_SCALE;
+  const stacked = useStacked();
   const content = (
     <>
       {leading}
@@ -109,8 +104,6 @@ export function ListRow({
     </FeedbackPressable>
   );
 }
-
-const STACK_AT_FONT_SCALE = 1.5;
 
 const styles = StyleSheet.create({
   row: {
