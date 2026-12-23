@@ -317,7 +317,7 @@ function CategoryChoice({
                   ? `${formatMoney(c.progress.needed, currency)} needed`
                   : undefined
               }
-              leading={<Emoji emoji={c.emoji ?? "📁"} box={40} />}
+              leading={<IconTile icon={c.emoji ?? "📁"} />}
               trailing={
                 <Amount
                   amount={c.available}

@@ -1,24 +1,19 @@
-import { useState, type ReactNode } from "react";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type TextStyle,
-  type ViewStyle,
-} from "react-native";
-import Animated, {
-  type CSSTransitionProperties,
-} from "react-native-reanimated";
+import type { ReactNode } from "react";
+import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 
 import { useStacked } from "../hooks/useStacked";
-import { cssEasing } from "../internal/motion";
+import {
+  LEADING,
+  ListContainer,
+  ONE_LINE,
+  TWO_LINE,
+  type ListPosition,
+} from "../internal/ListContainer";
 import { useTheme } from "../theme/ThemeProvider";
 import { Emoji } from "../primitives/Emoji";
 import { Icon, type UntitledIcon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
-import { motion, radius, space } from "../tokens";
+import { radius, space } from "../tokens";
 
 export type ListItemProps = {
   /** An Untitled UI icon, or a category's emoji. */
@@ -42,50 +37,15 @@ export type ListItemProps = {
   testID?: string;
 };
 
-/** Where a row is in its group, which its corners follow. */
-export type ListPosition = "only" | "first" | "middle" | "last";
-
-export function positionOf(index: number, count: number): ListPosition {
-  if (count === 1) return "only";
-  if (index === 0) return "first";
-  return index === count - 1 ? "last" : "middle";
-}
-
-/** The space between a group's rows: the `gap` of whatever lays them out. */
-export const LIST_GAP = 2;
-
-/** Material's sizes: the leading container, and the least height per kind. */
-const LEADING = 40;
-const ONE_LINE = 56;
-const TWO_LINE = 72;
-/** How strongly the content's colour shows over a pressed row. */
-const PRESSED = 0.1;
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-/** A row's corners: wide at its group's ends, tight between rows. */
-export function listItemShape(position: ListPosition) {
-  const top =
-    position === "first" || position === "only" ? radius.lg : radius.xs;
-  const bottom =
-    position === "last" || position === "only" ? radius.lg : radius.xs;
-  return {
-    borderTopLeftRadius: top,
-    borderTopRightRadius: top,
-    borderBottomLeftRadius: bottom,
-    borderBottomRightRadius: bottom,
-  };
-}
-
 /**
  * A row of a list (transactions, nudges, what needs attention), as Material 3 lays out a
- * contained one: each row its own container, `LIST_GAP` from the next, with
- * wide corners at the ends of a group. A round 40 container leads it, it's at
- * least 72 high with a second line and 88 with a third, and pressing it
- * rounds all its corners.
+ * contained one (`ListContainer`). A round 40 container leads it, and it's at
+ * least 72 high with a second line and 88 with a third. Long text is cut
+ * short: a tap leads to all of it.
  *
- * A group is a day, or whatever else a `ListSubheader` names. A few rows of
- * settings or choices in a card are `ListRow`s in a `ListGroup` instead.
+ * A group is a day, or whatever else a `ListSubheader` names. Details,
+ * settings and choices, which show all their text, are `ListRow`s in a
+ * `ListGroup` instead.
  */
 export function ListItem({
   icon,
@@ -105,27 +65,15 @@ export function ListItem({
   // At large text sizes nothing is cut short, and what trails goes under.
   const stacked = useStacked();
   const top = stacked || supportingLines > 1;
-  const [pressed, setPressed] = useState(false);
   return (
-    <AnimatedPressable
-      accessible
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={accessibilityLabel}
-      disabled={!onPress}
+    <ListContainer
+      position={position}
       onPress={onPress}
-      onPressIn={() => setPressed(true)}
-      onPressOut={() => setPressed(false)}
-      android_ripple={{ color: fade(colors.text.primary), foreground: true }}
+      accessibilityLabel={accessibilityLabel}
       testID={testID}
       style={[
-        styles.row,
-        {
-          minHeight: supporting ? TWO_LINE : ONE_LINE,
-          backgroundColor: colors.background.container,
-        },
+        { minHeight: supporting ? TWO_LINE : ONE_LINE },
         top && styles.top,
-        listItemShape(pressed ? "only" : position),
-        shapeTransition,
       ]}
     >
       <View
@@ -159,24 +107,8 @@ export function ListItem({
         ) : null}
       </View>
       {stacked ? null : trailing}
-      {pressed && Platform.OS !== "android" ? (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            { backgroundColor: colors.text.primary, opacity: PRESSED },
-          ]}
-        />
-      ) : null}
-    </AnimatedPressable>
+    </ListContainer>
   );
-}
-
-/** A "#RRGGBB" colour at the pressed state's strength. */
-function fade(hex: string): string {
-  return `${hex}${Math.round(PRESSED * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
 }
 
 /** The heading over some of a list's rows: a day, "Waiting to send". */
@@ -199,28 +131,7 @@ export function ListSubheader({
   );
 }
 
-/** Also when a row beside it leaves, and it becomes its group's end. */
-const shapeTransition: CSSTransitionProperties<ViewStyle> = {
-  transitionProperty: [
-    "borderTopLeftRadius",
-    "borderTopRightRadius",
-    "borderBottomLeftRadius",
-    "borderBottomRightRadius",
-  ],
-  transitionDuration: motion.duration.fast,
-  transitionTimingFunction: cssEasing.out,
-};
-
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[2.5],
-    borderCurve: "continuous",
-    overflow: "hidden",
-  },
   top: { alignItems: "flex-start" },
   leading: {
     width: LEADING,

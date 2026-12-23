@@ -1,7 +1,7 @@
 import type { Account } from "@monimata/shared-types";
 import { StyleSheet, View } from "react-native";
 
-import { Amount, ListRow, Text, radius, space, useTheme } from "@/ui";
+import { Amount, ListRow, Text, radius, space } from "@/ui";
 
 import { accountLine, alertLine } from "../describe";
 import { BankLogo } from "./BankLogo";
@@ -26,7 +26,6 @@ export function AccountRow({
   quietOnly = false,
   onPress,
 }: Props) {
-  const { colors } = useTheme();
   // A problem with its alerts takes the second line.
   const alerts = alertLine(account);
   const problem =
@@ -69,12 +68,7 @@ export function AccountRow({
         </View>
       }
       onPress={onPress}
-      style={
-        highlighted && [
-          styles.highlight,
-          { backgroundColor: colors.background.subtle },
-        ]
-      }
+      selected={highlighted}
       testID={`account-${account.id}`}
     />
   );
@@ -83,5 +77,4 @@ export function AccountRow({
 const styles = StyleSheet.create({
   trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
   dot: { width: 8, height: 8, borderRadius: radius.full },
-  highlight: { borderRadius: radius.md },
 });

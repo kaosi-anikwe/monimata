@@ -14,7 +14,8 @@ const light = {
     card: p.white,
     subtle: p.grey50, // icon tiles, stat tiles, settings profile card
     track: p.grey100, // progress tracks
-    container: p.grey100, // rows of a long list, on the screen
+    container: p.grey100, // rows of a list, on the screen
+    containerOnSheet: p.grey100, // the same on a sheet
     brandTint: p.green100, // selected options, outflow field, success cards
     inverse: p.green900,
   },
@@ -159,6 +160,7 @@ const dark: ColorTokens = {
     subtle: p.night850,
     track: p.night800,
     container: p.night900,
+    containerOnSheet: p.night800,
     brandTint: "rgba(168, 224, 99, 0.12)",
     inverse: p.night100,
   },

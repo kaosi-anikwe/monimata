@@ -3,7 +3,8 @@ import { StyleSheet } from "react-native";
 
 import { ThemeProvider } from "../../theme/ThemeProvider";
 import { Text } from "../../primitives/Text";
-import { ListItem, listItemShape, positionOf } from "../ListItem";
+import { listItemShape, positionOf } from "../../internal/ListContainer";
+import { ListItem } from "../ListItem";
 
 const height = (id: string) =>
   StyleSheet.flatten(screen.getByTestId(id).props.style).minHeight;

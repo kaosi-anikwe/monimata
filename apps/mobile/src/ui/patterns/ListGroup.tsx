@@ -1,13 +1,16 @@
-import { Children, Fragment, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
-import { Card } from "../primitives/Card";
-import { Divider } from "../primitives/Divider";
+import {
+  LIST_GAP,
+  ListPositionContext,
+  positionOf,
+} from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
 import { space } from "../tokens";
 
 export type ListGroupProps = {
-  /** Section title above the card ("Cash", "Today"). */
+  /** Section title above the rows ("Details", "Quiet hours"). */
   title?: string;
   /** Trailing element beside the title ("View detail"). */
   titleAccessory?: ReactNode;
@@ -15,7 +18,12 @@ export type ListGroupProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-/** Outlined card of rows separated by dividers, with an optional section title. */
+/**
+ * A group of rows with an optional section title. Each row is its own
+ * container with a gap to the next, as Material 3 lays out a contained list;
+ * the rows (`ListRow`, `SettingRow`) learn their place here, which their
+ * corners follow.
+ */
 export function ListGroup({
   title,
   titleAccessory,
@@ -33,14 +41,16 @@ export function ListGroup({
           {titleAccessory}
         </View>
       ) : null}
-      <Card style={styles.card}>
+      <View style={styles.rows}>
         {rows.map((row, i) => (
-          <Fragment key={row.key ?? i}>
-            {i > 0 && <Divider style={styles.divider} />}
+          <ListPositionContext.Provider
+            key={row.key ?? i}
+            value={positionOf(i, rows.length)}
+          >
             {row}
-          </Fragment>
+          </ListPositionContext.Provider>
         ))}
-      </Card>
+      </View>
     </View>
   );
 }
@@ -53,6 +63,5 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space[3],
   },
-  card: { paddingVertical: space[2] },
-  divider: { marginVertical: space[1] },
+  rows: { gap: LIST_GAP },
 });

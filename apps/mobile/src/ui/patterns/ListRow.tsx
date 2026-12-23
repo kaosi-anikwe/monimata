@@ -1,10 +1,17 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useStacked } from "../hooks/useStacked";
 import { FeedbackPressable } from "../internal/FeedbackPressable";
+import {
+  ListContainer,
+  ListPositionContext,
+  ONE_LINE,
+  TWO_LINE,
+  type ListPosition,
+} from "../internal/ListContainer";
 import { Icon } from "../primitives/Icon";
 import { Text } from "../primitives/Text";
 import { sizes, space } from "../tokens";
@@ -19,6 +26,10 @@ export type ListRowProps = {
   trailing?: ReactNode;
   /** `chevron` for navigation rows, `check` for the selected row in a picker. */
   accessory?: "chevron" | "check";
+  /** Tinted, as the chosen or pointed-out one. A `check` row always is. */
+  selected?: boolean;
+  /** Its place in its group, where a FlatList lays the rows out. */
+  position?: ListPosition;
   onPress?: () => void;
   /** Defaults to the title and subtitle text. */
   accessibilityLabel?: string;
@@ -28,8 +39,10 @@ export type ListRowProps = {
 };
 
 /**
- * Row inside a ListGroup: leading tile, title and subtitle, trailing value.
- * Pressable when given `onPress`; it reads as one element to screen readers.
+ * A row of details, settings or choices: leading tile, title and subtitle,
+ * trailing value. In a ListGroup it's a contained row; elsewhere (a card
+ * with more than a list in it) it has no surface of its own. Pressable when
+ * given `onPress`; it reads as one element to screen readers.
  */
 export function ListRow({
   title,
@@ -37,12 +50,16 @@ export function ListRow({
   leading,
   trailing,
   accessory,
+  selected = accessory === "check",
+  position,
   onPress,
   accessibilityLabel,
   accessibilityHint,
   testID,
   style,
 }: ListRowProps) {
+  const inGroup = useContext(ListPositionContext);
+  const place = position ?? inGroup;
   // At large text the trailing value goes under the text, so neither the
   // title nor an amount breaks mid-word in a narrow column.
   const stacked = useStacked();
@@ -62,7 +79,7 @@ export function ListRow({
           <View style={styles.under}>{trailing}</View>
         ) : null}
       </View>
-      {stacked ? null : trailing}
+      {stacked || !trailing ? null : <View>{trailing}</View>}
       {accessory === "chevron" && (
         <Icon icon={ChevronRight} size="md" tone="secondary" />
       )}
@@ -74,6 +91,23 @@ export function ListRow({
     accessibilityLabel ??
     (typeof subtitle === "string" ? `${title}, ${subtitle}` : title);
 
+  if (place) {
+    return (
+      <ListPositionContext.Provider value={place}>
+        <ListContainer
+          position={place}
+          selected={selected}
+          onPress={onPress}
+          accessibilityLabel={onPress ? label : accessibilityLabel}
+          accessibilityHint={accessibilityHint}
+          testID={testID}
+          style={[{ minHeight: subtitle ? TWO_LINE : ONE_LINE }, style]}
+        >
+          {content}
+        </ListContainer>
+      </ListPositionContext.Provider>
+    );
+  }
   if (!onPress) {
     return (
       <View
@@ -91,9 +125,7 @@ export function ListRow({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityHint={accessibilityHint}
-      accessibilityState={
-        accessory === "check" ? { selected: true } : undefined
-      }
+      accessibilityState={selected ? { selected } : undefined}
       pressedScale={1}
       pressedOpacity={0.6}
       onPress={onPress}

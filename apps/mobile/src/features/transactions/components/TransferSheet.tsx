@@ -8,7 +8,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { dayLabel } from "@/lib/time/day";
-import { Amount, ListRow, Sheet, Text, space, useTheme } from "@/ui";
+import { Amount, ListGroup, ListRow, Sheet, Text, space, useTheme } from "@/ui";
 
 import { useTransactionActions } from "../api/transactions";
 import { NEW_CASH } from "../entry";
@@ -79,7 +79,7 @@ export function TransferSheet({ isPresented, onDismiss, tx, accounts }: Props) {
         style={[styles.body, busy && styles.busy]}
       >
         {choice ? (
-          <>
+          <ListGroup>
             {choice.matches.map((match) => (
               <ListRow
                 key={match.id}
@@ -107,7 +107,7 @@ export function TransferSheet({ isPresented, onDismiss, tx, accounts }: Props) {
               }
               testID="transfer-match-none"
             />
-          </>
+          </ListGroup>
         ) : (
           <AccountRows accounts={others} onPick={pick} offerCash={out} />
         )}

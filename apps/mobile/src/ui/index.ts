@@ -70,14 +70,17 @@ export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ChoiceMenu, type ChoiceMenuProps } from "./patterns/ChoiceMenu";
 export {
-  LIST_GAP,
   ListItem,
   ListSubheader,
+  type ListItemProps,
+} from "./patterns/ListItem";
+export {
+  LIST_GAP,
   listItemShape,
   positionOf,
-  type ListItemProps,
+  useLeadingTile,
   type ListPosition,
-} from "./patterns/ListItem";
+} from "./internal/ListContainer";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
 export {
   Menu,

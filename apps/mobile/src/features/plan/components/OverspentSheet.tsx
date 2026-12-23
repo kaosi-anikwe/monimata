@@ -1,6 +1,6 @@
 import type { BudgetCategory } from "@monimata/shared-types";
 
-import { Emoji, ListGroup, ListRow, Sheet } from "@/ui";
+import { IconTile, ListGroup, ListRow, Sheet } from "@/ui";
 
 import { OverspentPill } from "./OverspentPill";
 
@@ -33,7 +33,7 @@ export function OverspentSheet({
             key={c.id}
             title={c.name}
             subtitle="Overspent"
-            leading={<Emoji emoji={c.emoji ?? "📁"} box={40} />}
+            leading={<IconTile icon={c.emoji ?? "📁"} />}
             trailing={
               <OverspentPill amount={c.available} currency={currency} />
             }
