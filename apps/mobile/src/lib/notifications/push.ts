@@ -53,6 +53,7 @@ export type PushData = {
   category_id?: string | null;
   /** The account it's about: opens the account. */
   account_id?: string | null;
+  transaction_id?: string | null;
 };
 
 export function pushData(notification: Notifications.Notification): PushData {

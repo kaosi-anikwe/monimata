@@ -36,7 +36,8 @@ Update this list as each step lands.
    - [x] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth (Q182–Q189)
    - [x] 7k. Bank alerts: Set up bank alerts and the filter file, each account's alert status, alerts waiting for an account, tidied descriptions (Q190–Q206)
    - [x] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, adjustments that give way to a statement (Q207–Q220)
-   - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
+   - [x] 7l. Transactions: the + button, add, edit, split and transfers, transaction detail, All transactions, live updates (Q221–Q231)
+   - [ ] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
@@ -53,7 +54,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 
 - [x] Bell in the Plan header, with an unread dot (7f)
 - [x] Category Nudges inside the screens they're about (Q20): on category detail and in Spotlight's Needs attention (7i)
-- [ ] Transaction Nudges on transaction detail (7l, Q20)
+- [x] Transaction Nudges on transaction detail (7l, Q20)
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
@@ -61,7 +62,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] They add transactions to review, first of all (7m, Q141)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
-- [ ] Category detail's transactions row (7l, Q117), and Spotlight's "Review transactions" card (7m, Q123)
+- [x] Category detail's transactions row (7l, Q117)
+- [ ] Spotlight's "Review transactions" card (7m, Q123)
 - [x] Add target and Edit target on Edit plan's rows (7i, Q127); the Everyday Spendings gauge is in Spotlight, not Edit plan (Q124)
 - [x] Snooze from category detail, through its Edit category sheet (7i, Q116)
 - [x] Categories / Spotlight pill on the Plan (7i)
@@ -69,7 +71,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
 - [x] The Plan's "Start working with real numbers" card opens Add account (7j)
 - [ ] Its Watch how it works (7q)
-- [ ] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77)
+- [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77)
 - [x] The Accounts tab (7j)
 - [ ] The Reflect tab shows only its title (7p)
 - [ ] Avatar in the Plan header opens Profile (7q)
@@ -77,11 +79,11 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
 - [x] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
 - [ ] Review asks about possible duplicates a statement added (`possible_duplicate_of`) (7m, Q212)
-- [ ] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
-- [ ] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
-- [ ] Tapping a transaction on account detail opens it (7l)
+- [x] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
+- [x] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
+- [x] Tapping a transaction on account detail opens it (7l)
 - [ ] Net worth over time, from the Accounts tab (7p)
-- [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (7l, Q96); today it only marks it read
+- [x] Opening a transaction update (a row or its push) opens the transaction; a Nudge's row opens its sheet, with a button there (7l, Q96, Q138)
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [ ] The AI-key update (`ai_credential_invalid`) opens AI settings (7n), and Settings has a Notifications row opening the same screen as the Nudges gear (7q, Q96)
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
@@ -119,6 +121,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 ## Data and state
 
 - **Server data** lives in React Query. Features build their queries in `features/<x>/api/` on `apiQuery(path, init)` from `@/lib/api/client`, typed from `@monimata/shared-types`. The key is `["get", path, init]`, so pass every parameter the screen depends on in `init`; `apiKey(path)` invalidates every query on a route. Changes are `apiRequest(method, path, init)` as a `mutationFn`.
+- **Live updates:** while the app is open, `useLiveUpdates` (`@/lib/live`) listens on the API's WebSocket and invalidates the queries behind each name it sends (`transactions`, `budget`, `accounts`, `nudges`). A new query that such a change moves needs its key in `QUERIES` there; an API route that changes data calls `notify_plan`.
 - **Errors:** every failed request throws an `ApiError` (`@/lib/api/errors`). Branch on its `kind`; show `errorMessage(error)`.
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.

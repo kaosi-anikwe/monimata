@@ -48,8 +48,9 @@ import {
   useUnreadCounts,
 } from "../api/nudges";
 import { NudgeRow } from "../components/NudgeRow";
+import { NudgeSheet, useNudgeSheet } from "../components/NudgeSheet";
 import { byDay, type ListItem } from "../day";
-import { destinationOf, stacks } from "../destination";
+import { aboutOf, destinationOf, stacks } from "../destination";
 
 const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
   nudge: {
@@ -65,8 +66,8 @@ const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
 /**
  * The Nudges page, from the bell on the Plan: Nudges (about your money) and
  * Updates (bank alerts, statements, receipts), each newest first under its
- * day. Tapping one opens what it's about and marks it read; a full swipe
- * takes it away. The gear opens Notifications settings.
+ * day. Tapping one marks it read and opens it: a Nudge in its sheet, an
+ * update at what it's about. A full swipe takes it away. The gear opens Notifications settings.
  */
 export function NudgesScreen() {
   const { colors } = useTheme();
@@ -84,6 +85,7 @@ export function NudgesScreen() {
   const list = useNudgeList(kind);
   const unread = useUnreadCounts();
   const open = useOpenNudge();
+  const sheet = useNudgeSheet();
   const dismiss = useDismissNudge();
   const markAllRead = useMarkAllRead();
   const online = useOnline();
@@ -112,14 +114,12 @@ export function NudgesScreen() {
   ] as const;
 
   const press = (nudge: Nudge) => {
+    if (nudge.kind === "nudge") {
+      sheet.open(nudge);
+      return;
+    }
     open.mutate(nudge);
-    const destination = destinationOf(
-      nudge.context?.screen,
-      nudge.category_id,
-      nudge.context && "account_id" in nudge.context
-        ? nudge.context.account_id
-        : null,
-    );
+    const destination = destinationOf(nudge.context?.screen, aboutOf(nudge));
     if (!destination) return;
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);
@@ -272,6 +272,7 @@ export function NudgesScreen() {
           style={styles.more}
         />
       )}
+      <NudgeSheet {...sheet.props} />
     </View>
   );
 }

@@ -7,6 +7,8 @@ export type DateFieldProps = {
   placeholder?: string;
   /** The first date that can be picked. */
   minimumDate?: Date;
+  /** The last date that can be picked. */
+  maximumDate?: Date;
   /** Can be left without a date: shows "Clear date" once one is picked. */
   optional?: boolean;
   error?: string;

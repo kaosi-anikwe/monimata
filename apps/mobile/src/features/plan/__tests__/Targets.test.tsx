@@ -260,10 +260,7 @@ describe("Spotlight", () => {
     await spotlight();
     await fireEvent.press(await screen.findByText("Nudge n1"));
     await waitFor(() => expect(opened).toEqual(["n1"]));
-    expect(router.calls).toContainEqual([
-      "push",
-      { pathname: "/category/[id]", params: { id: "rent" } },
-    ]);
+    expect(await screen.findByTestId("nudge-sheet")).toBeTruthy();
   });
 
   test("a category row opens its detail", async () => {

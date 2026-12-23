@@ -107,3 +107,10 @@ export function openMonths(
     last: addMonths(today, 12),
   };
 }
+
+/** A month's first and last days, "YYYY-MM-DD". */
+export function daysOf(month: string): { from: string; to: string } {
+  const { year, index } = parseMonth(month);
+  const last = new Date(year, index + 1, 0).getDate();
+  return { from: `${month}-01`, to: `${month}-${last}` };
+}

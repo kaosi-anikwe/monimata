@@ -13,6 +13,7 @@ import {
 import Animated, { LinearTransition } from "react-native-reanimated";
 
 import { DevLinks } from "@/features/dev-gallery/DevLinks";
+import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
@@ -21,6 +22,7 @@ import {
   Button,
   Card,
   EmptyState,
+  FAB_CLEARANCE,
   Icon,
   ListGroup,
   ListRow,
@@ -85,7 +87,7 @@ export function AccountsScreen() {
   };
 
   return (
-    <>
+    <View style={styles.screen}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
@@ -190,6 +192,14 @@ export function AccountsScreen() {
                   })}
                 </ListGroup>
               </Animated.View>
+              <ListGroup>
+                <ListRow
+                  title="All transactions"
+                  accessory="chevron"
+                  onPress={() => router.push("/transactions")}
+                  testID="accounts-transactions"
+                />
+              </ListGroup>
             </>
           ) : (
             <EmptyState
@@ -272,7 +282,8 @@ export function AccountsScreen() {
         onDismiss={closeSheet}
         onPick={startAdding}
       />
-    </>
+      <AddTransactionButton />
+    </View>
   );
 }
 
@@ -308,10 +319,11 @@ export function paramsOf(choice: NewAccount): Record<string, string> {
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
     paddingTop: space[12],
-    paddingBottom: space[12],
+    paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
   },
   // At large text sizes the button drops under the title, not into it.

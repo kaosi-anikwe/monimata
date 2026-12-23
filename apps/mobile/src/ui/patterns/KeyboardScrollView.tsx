@@ -17,8 +17,8 @@ const MARGIN = space[4];
 
 /**
  * A ScrollView for forms: when one of its text fields gains focus, or the
- * view shrinks for the keyboard (a sheet resizing above it), it scrolls that
- * field fully into view. React Native leaves a field under the keyboard or
+ * view shrinks for the keyboard (a sheet resizing above it) or its content
+ * grows, it scrolls that field fully into view. React Native leaves a field under the keyboard or
  * a sheet's footer otherwise.
  */
 export function KeyboardScrollView({
@@ -26,6 +26,7 @@ export function KeyboardScrollView({
   contentContainerStyle,
   onLayout,
   onScroll,
+  onContentSizeChange,
   ...props
 }: ScrollViewProps & { children?: ReactNode }) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -63,6 +64,11 @@ export function KeyboardScrollView({
         // The sheet shrank for the keyboard: keep the field in view.
         reveal();
         onLayout?.(event);
+      }}
+      onContentSizeChange={(width, newHeight) => {
+        // Something above the field appeared and pushed it down.
+        reveal();
+        onContentSizeChange?.(width, newHeight);
       }}
       onScroll={(event: NativeSyntheticEvent<NativeScrollEvent>) => {
         offset.current = event.nativeEvent.contentOffset.y;

@@ -30,6 +30,7 @@ import {
   DateField,
   Emoji,
   EmptyState,
+  Fab,
   FundingBar,
   Icon,
   IconButton,
@@ -311,7 +312,8 @@ function SnackbarDemo() {
         variant="secondary"
         onPress={() => setShown({ key: Date.now(), undone: false })}
       />
-      <SnackbarSlot>
+      <Fab accessibilityLabel="Add" onPress={() => {}} />
+      <SnackbarSlot aboveFab>
         {shown ? (
           <Snackbar
             key={shown.key}

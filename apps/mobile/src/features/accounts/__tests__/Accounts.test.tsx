@@ -14,6 +14,7 @@ import { File } from "expo-file-system";
 import type { ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { kindOf } from "@/features/transactions/describe";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { queryClient } from "@/lib/query/queryClient";
@@ -29,7 +30,7 @@ import {
 } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
-import { AccountDetailScreen, kindOf } from "../screens/AccountDetailScreen";
+import { AccountDetailScreen } from "../screens/AccountDetailScreen";
 import { AccountFormScreen } from "../screens/AccountFormScreen";
 import { AccountsScreen } from "../screens/AccountsScreen";
 

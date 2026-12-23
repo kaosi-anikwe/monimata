@@ -44,6 +44,7 @@ export function routerMock() {
     // A link renders its contents; tests don't follow it.
     Link: ({ children }: { children?: ReactNode }) =>
       createElement(Fragment, null, children),
+    useIsFocused: () => true,
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(effect, [effect]);
     },

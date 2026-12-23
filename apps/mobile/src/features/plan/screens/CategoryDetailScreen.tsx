@@ -1,5 +1,6 @@
 import type { BudgetCategory, CategoryTarget } from "@monimata/shared-types";
 import { Plus } from "@untitledui/icons/Plus";
+import { Receipt } from "@untitledui/icons/Receipt";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { Target04 } from "@untitledui/icons/Target04";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -12,7 +13,14 @@ import {
   View,
 } from "react-native";
 
-import { NudgeRow, useCategoryNudges, useOpenNudge } from "@/features/nudges";
+import {
+  NudgeRow,
+  NudgeSheet,
+  useCategoryNudges,
+  useNudgeSheet,
+} from "@/features/nudges";
+import { useTransactions } from "@/features/transactions/api/transactions";
+import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
@@ -21,6 +29,7 @@ import {
   Button,
   Card,
   EmptyState,
+  FAB_CLEARANCE,
   Icon,
   IconTile,
   ListGroup,
@@ -46,7 +55,7 @@ import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
 import { stackHeader } from "@/ui";
-import { longMonthLabel, monthName, parseMonth } from "../month";
+import { daysOf, longMonthLabel, monthName, parseMonth } from "../month";
 import { categoryLook, type CategoryState } from "../status";
 import { usePlanView } from "../store";
 import { targetCadence } from "../target";
@@ -69,7 +78,9 @@ export function CategoryDetailScreen() {
   const budget = useBudget(month);
   const target = useTarget(id);
   const nudges = useCategoryNudges({ categoryId: id });
-  const openNudge = useOpenNudge();
+  const nudgeSheet = useNudgeSheet();
+  const spent = useTransactions({ categoryId: id, ...daysOf(month) });
+  const count = spent.data?.pages[0]?.total;
   const notice = useUndoStack((state) => state.notice);
   const { undo, redo } = useUndoRedo();
   const [open, setOpenState] = useState<Open>(null);
@@ -229,6 +240,23 @@ export function CategoryDetailScreen() {
           </Text>
           <ListGroup>
             <ListRow
+              leading={<IconTile icon={Receipt} />}
+              title={
+                count === undefined
+                  ? "Transactions"
+                  : `${count} ${count === 1 ? "transaction" : "transactions"}`
+              }
+              subtitle={`In ${longMonthLabel(month)}`}
+              accessory="chevron"
+              onPress={() =>
+                router.push({
+                  pathname: "/transactions",
+                  params: { category: id, month },
+                })
+              }
+              testID="category-transactions"
+            />
+            <ListRow
               leading={<IconTile icon={SwitchHorizontal01} />}
               title={`${category.moves ?? 0} ${category.moves === 1 ? "move" : "moves"}`}
               subtitle={`Moves in ${longMonthLabel(month)}`}
@@ -251,7 +279,7 @@ export function CategoryDetailScreen() {
                 <NudgeRow
                   key={nudge.id}
                   nudge={nudge}
-                  onPress={() => openNudge.mutate(nudge)}
+                  onPress={() => nudgeSheet.open(nudge)}
                 />
               ))}
             </Card>
@@ -289,7 +317,8 @@ export function CategoryDetailScreen() {
         to={open === "assign" ? id : undefined}
         from={open === "move" ? id : undefined}
       />
-      <SnackbarSlot>
+      <NudgeSheet {...nudgeSheet.props} here="category" />
+      <SnackbarSlot aboveFab>
         {notice ? (
           <Snackbar
             key={notice.key}
@@ -303,6 +332,7 @@ export function CategoryDetailScreen() {
           />
         ) : null}
       </SnackbarSlot>
+      <AddTransactionButton categoryId={id} />
     </View>
   );
 }
@@ -521,7 +551,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
-    paddingBottom: space[12],
+    paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },

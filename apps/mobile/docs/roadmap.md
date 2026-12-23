@@ -2,7 +2,7 @@
 
 The app is done when every Figma screen and the flows it implies are built, and every feature of the legacy app that still fits MoniMata is carried over. Figma shows the layout and the design system, not every flow: where a step departs from a frame, its section says so. Each step is one branch and one PR, and ships its API routes with its screens.
 
-Steps 7a–7i are done (onboarding, auth, paywall, the Plan, Nudges, moving money, categories, targets and Spotlight). Decisions up to Q181 are made and written into the steps they shape; new ones are numbered from Q182, and a step doesn't start while one of its decisions is open. Terms are the root `GLOSSARY.md`'s.
+Steps 7a–7i are done (onboarding, auth, paywall, the Plan, Nudges, moving money, categories, targets and Spotlight). Decisions up to Q234 are made and written into the steps they shape; new ones are numbered from Q235, and a step doesn't start while one of its decisions is open. Terms are the root `GLOSSARY.md`'s.
 
 ## How money behaves
 
@@ -61,28 +61,38 @@ Most statements arrive by themselves, as PDFs in the emails the user's bank alre
 - **Reading it (Q208):** in the background. Account detail says "Reading your statement…" under the balance until it's done, then one Update opens the account with what came in: "12 added, 85 already here, 40 from before this account started".
 - **A PDF that won't open (Q210):** no password is asked for. MoniMata tries the password the bank makes from the account number; when that fails it says so, on the screen for an upload and as an Update for an emailed one.
 - **Matching, locked values, the bank's balance and adjustments** from "How money behaves" (Q211–Q214, Q216–Q220). A statement's amount, date, direction and balance replace the alert's and lock; category, memo, splits, Transfer link and the first description stay (Q213).
-- **No correction log (Q215, Q218, dropped):** seeing what parsers get wrong would mean reading users' transactions. A reporting system takes its place, decided in 7l.
+- **No correction log (Q215, Q218, dropped):** seeing what parsers get wrong would mean reading users' transactions. Reports the user chooses to send take its place (7l2).
 - **OPay "Mobile Data" rows** were stored as money in, because the description's "Mobile" was taken for the channel column. They're money out; uploading the statement again corrects old ones.
 - **API:** `account_id` on `/uploads/statement`; `statement_reading`, `reads_statements` and `bank_balance_from` on accounts; `locked`, `counts` and `possible_duplicate_of` on transactions; a start moment in place of the start day.
 - **Departures:** no Figma frame covers these.
 
 ## 7l. Transactions
 
-Adding and editing a transaction, its detail, and transactions inside the screens they belong to.
+Adding and editing a transaction, its detail, and transactions inside the screens they belong to. Repeats, adding offline and reports are 7l2 (Q221).
 
-- **Screens:** the **+** button (a floating button on Android), Add transaction `127:36693` and Add details `127:38006` (amount, money in or out, account, category, date, description, memo), Choose account `127:39471`, Choose category `127:39577`, Transaction added `135:2505`, transaction detail `127:39688`, Delete transaction `127:40040`; split a transaction; repeat a transaction; mark a **Transfer**; Something's wrong.
-- **Money in and money out** are unmistakable while adding and editing: colour, sign and an arrow change together, animated as the user switches.
-- **Editing** follows "Correcting a Transaction" (Q156, Q175).
-- **Decision:** a reporting system for misread transactions, in place of a log. To consider: a report the user chooses to send from Something's wrong, showing exactly what's in it, and plain counts with no amounts, transactions or users.
-- **Transfers** (Q142): marked from transaction detail, including "Withdrawn to cash".
-- **How a Merchant is shown (Q162):** a row's title is the merchant list's display name when it knows the **Merchant**, otherwise the bank-cleaned **Description**; transaction detail shows the full **Description**. **Merchants** can't be renamed (that would bring Payees back); the user's own words go in the **Memo**.
-- **Repeating transactions (Q140, Q159):** "Repeats" on Add details, changed or stopped from the transaction's detail, listed in Reflect's recurring commitments; a matching **Bank Alert** takes a repeat's place.
+- **The + button (Q225):** on the three tabs, and on account and category detail, where that **Account** or **Category** is already filled in.
+- **Adding (Q222, Q223):** one screen in place of Figma's amount sheet `127:36693`, details page `127:38006` and pickers `127:39471`, `127:39577`: the amount at the top with the keypad open, then account, category, date, description and memo. A tap in a picker chooses and closes it. Only the amount and the account are required; the account starts as the last one used. MoniMata suggests a **Category** from the **Description**, and saving accepts it. Without a **Category**, money out waits in **Review**; without a **Description**, a row shows its **Category**'s name. Dates in the future are refused.
+- **Money in and money out** are unmistakable while adding and editing: colour, sign and an arrow change together, animated as the user switches. **Transfer** is the third choice (Q230): From and To in place of the **Category**.
+- **Added (Q224):** a snackbar, "₦10,000.00 spent. Groceries has ₦35,000.00 left", with Undo, in place of Figma's `135:2505`.
+- **Transaction detail (Q226), `127:39688`:** **Category** and **Memo** change in place; Edit holds the rest; ⋯ holds Split, Mark as transfer and Delete. One a **Statement** lists says "Confirmed by your OPay statement", and its amount, date, direction and **Account** can't be edited. Editing follows "Correcting a Transaction". Its Nudges show here.
+- **Something's wrong (Q227)** waits for 7o, when it has a **Receipt** to offer; until then Edit does its job.
+- **Splits (Q228):** money out only, from the top of the category picker (so while adding too) or from ⋯. Each line has a **Category** and an amount, with what's left to split until it reaches zero.
+- **Deleting (Q229), `127:40040`:** a sheet confirms it, without the illustration. For an **Account** whose **Statements** MoniMata reads it adds "If it's on your next statement, it will come back."
+- **Transfers (Q142, Q230, Q231):** marking one links the matching **Transaction** in the other **Account** (same amount, opposite direction, within a day), asks when there are several, and records that half when there's none. "Withdrawn to cash" creates a cash **Account** when there isn't one. A **Bank Alert** or **Statement** row takes a recorded half's place. Deleting or unmarking a **Transfer** removes a half MoniMata recorded; one from the bank stays as an ordinary **Transaction**.
+- **How a Merchant is shown (Q162):** a row's title is the merchant list's display name when it knows the **Merchant**, otherwise the bank-cleaned **Description**; transaction detail shows the full **Description**. **Merchants** can't be renamed (that would bring Payees back); the user's own words go in the **Memo**. The merchant list gains its display names here rather than in 7m.
 - **Every transaction in one list (Q137):** an "All transactions" screen from the Accounts tab (search, and All, To review, In, Out, by account), not a tab; account and category detail show their own.
 - **Nudge detail (Q138):** bring back legacy's detail sheet: tapping a nudge shows why it was sent and what to do, with a button to the screen it's about.
-- **Adding offline (Q164, ADR 0001):** a transaction the user adds while offline is queued: shown as "Waiting to send", counted in no figure until the API has it, and sent when the phone is back online. Every other change still needs a connection. Update `apps/mobile/CLAUDE.md`'s Data and state section when it lands.
-- **Legacy:** add transaction, transaction detail, split transaction, category transactions, live updates over the WebSocket (`useJobEvents`, Q97).
-- **Departures:** no Payees (`127:38541` is not built). The legacy rule that a bank's transaction is read-only except its category and memo is replaced by Q156.
+- **Live updates (Q97):** the API tells the app over a WebSocket what changed. The access token is the connection's first message, not part of its address, which servers log.
+- **Legacy:** add transaction, transaction detail, split transaction, category transactions, `useJobEvents`.
+- **Departures:** no Payees (`127:38541` is not built) and no Cleared switch. The legacy rule that a bank's transaction is read-only except its category and memo is replaced by Q156.
 - **Closes:** the + button, category detail's transactions row, transaction Nudges on detail, opening a transaction nudge or update.
+
+## 7l2. Repeats, adding offline and reports
+
+- **Repeating transactions (Q140, Q159, Q232):** "Repeats" on the add screen (every day, week, 2 weeks, month or year, with an optional end date), changed or stopped from the transaction's detail, listed in Reflect's recurring commitments. Each new one copies the latest, so a changed amount or **Category** carries on without asking which ones to change. A matching **Bank Alert** takes a repeat's place.
+- **Adding offline (Q164, Q233, ADR 0001):** a transaction the user adds while offline is queued: shown as "Waiting to send" at the top of its **Account** and of All transactions, counted in no figure until the API has it, and sent when the phone is back online. It can be edited or deleted while it waits. One the API refuses stays, with "Couldn't send" and the reason. Signing out warns that waiting ones would be lost. The app makes each one's id, so the API can ignore a second copy. Every other change still needs a connection. Update `apps/mobile/CLAUDE.md`'s Data and state section when it lands.
+- **Reports of misread alerts (Q234), in place of a log (Q215, Q218):** after the user corrects a **Bank Alert**'s amount, date or direction, the snackbar offers "Report". A sheet shows everything that would be sent: the bank, which detail was wrong, and the app version. No amount, **Description** or **Account**, and no link to the user. Nothing is sent unless they choose to, and nothing is counted automatically.
+- **Where reports go (Q234):** the admin console owns them. The app sends one with a POST to the console, which it already talks to for signing in, so the public API never sees or stores a report. The console keeps them in a table of its own, checks that the sender is signed in without recording who it was, and gets a page listing reports by bank and detail. The table, the route and the page are a PR in `monimata-admin`.
 
 ## 7m. Review
 
@@ -96,6 +106,7 @@ The core loop, and MoniMata's main departure from YNAB: **Transactions** arrive 
 - **The merchant list (Q162, Q167):** stays a hand-edited file grown by pull request, from what we notice ourselves and from support. Its entries move to **Category Kinds** and gain a display name. No report reads across users' **Descriptions**.
 - **Legacy:** `categorize-blitz` (grouped review), `cluster-detail`, `categorize-queue` (card deck), `CategorizationProgress`.
 - **API:** exists (`/transactions/clusters`, `/clusters/categorize`, `/review-queue`, `/{id}/confirm-category`, the categorisation tiers in `services/categorization`). New: the **Prediction** state and what enters **Review** (today only uncategorised debits do), the consistency check on the user's rules, bank charges, **Category Kinds**, the template's "Bank charges" **Category**, push actions and stacking, hide amounts per push device, and the **Streak** (`users.streak` exists, nothing updates it).
+- **Decision:** a **Transaction** added by hand, then reported by its bank. Today both stay, because only a recorded half of a **Transfer** gives way to a **Bank Alert**. Either the alert takes its place, or **Review** asks (`possible_duplicate_of`).
 
 ## 7n. AI categorisation
 
