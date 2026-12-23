@@ -286,6 +286,7 @@ def make_account(
     It starts long ago unless ``start_date`` says otherwise, so transactions
     dated in any month count (ADR 0008).
     """
+    from app.core import clock
     from app.models.bank_account import BankAccount
 
     account_id = str(uuid.uuid4())
@@ -300,8 +301,7 @@ def make_account(
         account_type="SAVINGS",
         currency="NGN",
         balance=balance,
-        starting_balance=0,
-        start_date=start_date or date(2000, 1, 1),
+        starts_at=clock.day_start(start_date or date(2000, 1, 1)),
     )
     db.add(acct)
     db.commit()

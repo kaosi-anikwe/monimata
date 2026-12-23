@@ -47,6 +47,7 @@ Public API
 from app.services.ingestion import banks as _banks  # noqa: F401
 from app.services.ingestion.base import (
     EmailBankParser,
+    ParsedStatement,
     ParsedTransaction,
     ReceiptBankParser,
     StatementBankParser,
@@ -79,6 +80,7 @@ from app.services.ingestion.registry import (
 __all__ = [
     "display_description",
     # Base types
+    "ParsedStatement",
     "ParsedTransaction",
     "EmailBankParser",
     "StatementBankParser",

@@ -226,8 +226,8 @@ Transactions enter MoniMata through three independent channels. All produce the 
 
 ```
 EmailBankParser       — parse(body: str) -> ParsedTransaction | None
-StatementBankParser   — identify(content, email_body) -> (account_number, bank_slug) | None
-                        parse(content, account_number) -> list[ParsedTransaction]
+StatementBankParser   — identify(content, email_body, password) -> (account_number, bank_slug) | None
+                        parse(content, filename, password) -> ParsedStatement
 ReceiptBankParser     — identify(image_bytes) -> (bank_slug, account_suffix) | None
                         parse(image_bytes, bank_slug, account_number) -> ParsedTransaction | None
 ```
@@ -259,17 +259,21 @@ The cleaned narration is stored once at insert time as `Transaction.cleaned_narr
 
 ### Deduplication
 
-Every bank-issued reference (`external_ref`) is unique per transaction. During ingestion the worker attempts an `INSERT … ON CONFLICT (external_ref) DO NOTHING` — duplicate alerts from the same bank event are silently discarded at the database level.
+A bank's own reference (`external_ref`) is unique per account, so the same alert twice adds one transaction. Statement rows also carry `statement_ref`: the bank's reference, or one made from the row when the bank prints none.
 
-### The "Clean Cut" onboarding protocol
+`app/services/statements.py` matches each statement row:
 
-When a user uploads their first statement, summing all historical credits to seed TBB would inject "ghost money" that has already been spent. MoniMata's **Clean Cut** approach instead:
+1. **By reference**, when both sides have the bank's.
+2. **By amount and direction within a day**, when either side has none. One transaction it can be is a match. As many rows as transactions pair up, nearest day and most alike description first.
+3. **Any of several:** the row is added with `possible_duplicate_of` set, for Review to ask about.
 
-1. Reads the **final row's `balance_after`** from the statement — the closing real-world balance.
-2. Inserts a single synthetic `MONIMATA_STARTING_BALANCE` credit transaction with `category_id = None` (feeding TBB directly) for that amount.
-3. Imports all historical statement rows normally for analytics, but marks them as categorised so they never feed TBB — they flow into category activity instead.
+A match takes the statement's amount, date, direction and balance and is locked; its category, memo, splits, transfer link and first description stay. An alert that arrives after a statement already listed its transaction is dropped. Nothing is remembered about deleted transactions, so a later statement can bring one back.
 
-This means a user starts with exactly the cash they actually have available, and their historical spending is immediately visible in reports.
+### What counts
+
+A transaction counts in the plan from the moment its account started (`starts_at`), whatever its source. Earlier ones are history: kept for reports and predictions, never counted and never in Review. A statement never moves the start or the starting balance. See [ADR 0008](../../docs/adr/0008-start-date-decides-what-counts.md).
+
+Reconciling records what was missing as one adjustment. When a statement brings in the transactions themselves, that adjustment shrinks by as much, or goes.
 
 ---
 
@@ -369,7 +373,7 @@ MoniMata implements a strict **YNAB-style Zero-Based Budget**: every Kobo that e
 
 $$\text{RTA}(M) = \text{Received} - \sum \text{Assigned (every month)} - \sum_{m < M} \text{Overspent}(m)$$
 
-  - **Received** is every uncategorised, unsplit, non-statement transaction (income, `MONIMATA_STARTING_BALANCE`, reconciliation adjustments) dated up to the end of M or of the current month, whichever is later.
+  - **Received** is every uncategorised, unsplit transaction that counts (income, starting balances, reconciliation adjustments) dated up to the end of M or of the current month, whichever is later.
   - Assignments in future months count now, as in YNAB.
   - **Overspent** is the cash overspending of a month: the sum of the negative Available figures. It does not carry into the category; it comes out of Ready to Assign the following month.
   - A negative Ready to Assign carries forward: it means more was assigned than the user has.
@@ -405,7 +409,7 @@ For **yearly / custom** sinking funds, the shortfall is spread evenly over the m
 
 `POST /plans/{plan_id}/accounts/{id}/reconcile` accepts a `true_actual_balance` (the user's verified real-world balance in milliunits). The endpoint:
 
-1. Computes the tracked balance: `account.starting_balance + SUM(transaction.amount)`.
+1. Computes the tracked balance: the sum of the account's transactions that count, its starting balance among them (`app/services/balances.py`).
 2. Calculates `delta = true_actual_balance − tracked_balance`.
 3. If `delta != 0`, inserts a `MONIMATA_RECONCILIATION` transaction with `category_id = None` and `source = system`.
 4. Returns the delta and the new balance.
@@ -423,7 +427,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | Task                               | Trigger                               | What it does                                                                                                               |
 | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `categorize_transactions`          | After any new transaction is inserted | Runs the five-tier categorisation pipeline; writes `UserCategoryRule` on success                                           |
-| `process_bank_statement`           | `POST /uploads/statement`             | Parses the PDF, bulk-upserts transactions, inserts `MONIMATA_STARTING_BALANCE` on first import, anchors `starting_balance` |
+| `process_bank_statement`           | `POST /uploads/statement`             | Reads the PDF into its account (`app/services/statements.py`), then sends one Update saying what came in or that it couldn't be read |
 | `process_receipt`                  | `POST /uploads/receipt`               | Identifies bank + account from OCR output, parses the receipt, upserts the transaction                                     |
 | `evaluate_nudges`                  | After categorisation completes        | Evaluates threshold / large-tx / pay-received triggers; creates `Nudge` rows                                               |
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |

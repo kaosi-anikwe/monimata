@@ -113,13 +113,17 @@ class AccountResponse(BaseModel):
     # Only the last four digits ever leave the server.
     account_number_last4: str | None = None
     currency: str
-    # Minor units: the starting balance plus every transaction.
+    # Every transaction that counts in the Plan, the starting balance among them.
     balance: int
-    # The balance the bank last stated in an alert, when it was, and how far
-    # MoniMata's balance at that moment was from it.
+    # The balance the bank last stated, in an alert or as a statement's closing
+    # balance, when it was, and how far MoniMata's balance then was from it.
     bank_balance: int | None = None
     bank_balance_at: datetime | None = None
+    bank_balance_from: Literal["alert", "statement"] | None = None
     bank_difference: int = 0
+    # Whether MoniMata reads this bank's statements, and is reading one now.
+    reads_statements: bool = False
+    statement_reading: bool = False
     start_date: date
     note: str | None = None
     reconciled_at: datetime | None = None

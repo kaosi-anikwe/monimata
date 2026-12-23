@@ -56,14 +56,14 @@ if TYPE_CHECKING:
     from app.models.nudge import Nudge
     from app.models.transaction import Transaction
     from app.models.user import User
+    from app.services.statements import ImportResult
 
 NUDGE = "nudge"
 
 # Where tapping an update takes the user. Nudges carry their rule's screen.
 PUSH_SCREEN: dict[str, str] = {
     "transaction_received": "transaction",
-    "statement_received": "accounts",
-    "statement_processed": "transactions",
+    "statement_processed": "accounts",
     "statement_failed": "accounts",
     "receipt_received": "transactions",
     "receipt_processed": "transaction",
@@ -333,51 +333,53 @@ def send_transaction_received_push(
     )
 
 
-def send_statement_received_push(
-    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
-) -> Nudge:
-    return _update(
-        db,
-        user,
-        "statement_received",
-        "statement_received",
-        {"bank_name": bank_name},
-        plan_id=plan_id,
-        bank_name=bank_name,
-    )
-
-
 def send_statement_processed_push(
     db: Session,
     user: User,
     bank_name: str,
-    imported: int,
-    updated: int,
+    result: ImportResult,
     *,
-    plan_id: str | None = None,
+    plan_id: str,
+    account_id: str,
 ) -> Nudge:
+    """Update: a statement was read. Says only the counts that aren't zero."""
+    parts = [
+        (result.added, "{n} added"),
+        (result.matched, "{n} already here"),
+        (result.history, "{n} from before this account started"),
+    ]
+    summary = ", ".join(text.format(n=n) for n, text in parts if n) or "nothing new"
     return _update(
         db,
         user,
+        "statement_processed_adjusted" if result.adjusted else "statement_processed",
         "statement_processed",
-        "statement_processed",
-        {"bank_name": bank_name, "imported": imported, "updated": updated},
+        {
+            "bank_name": bank_name,
+            "imported": result.added + result.history,
+            "updated": result.matched,
+            "account_id": account_id,
+        },
         plan_id=plan_id,
         bank_name=bank_name,
-        imported=imported,
-        updated=updated,
+        summary=summary,
     )
 
 
 def send_statement_failed_push(
-    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
+    db: Session,
+    user: User,
+    bank_name: str,
+    *,
+    plan_id: str | None = None,
+    account_id: str | None = None,
 ) -> Nudge:
     return _update(
         db,
         user,
         "statement_failed",
         "statement_failed",
-        {"bank_name": bank_name},
+        {"bank_name": bank_name, "account_id": account_id},
         plan_id=plan_id,
         bank_name=bank_name,
     )
@@ -671,6 +673,10 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
     # Nudges are personal: they go to the member the transaction came from.
     # Transactions MoniMata generates (recurring, system) have no such member.
     if not tx.created_by:
+        return
+    # A statement brings in days or weeks at once. Its one Update covers them;
+    # a nudge about each would be old news, and history isn't in the Plan.
+    if tx.source.value == "statement" or not tx.counts:
         return
     user: User | None = db.get(User, tx.created_by)
     if not user:

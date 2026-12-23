@@ -21,15 +21,15 @@ Only **Assigned** is stored (``budget_months``). Everything else is derived
 from it and from transactions, so no stored figure can drift (ADR 0002):
 
 - **Activity** (category, month): the category's transactions in the month,
-  plus split lines that name the category. Statement imports are excluded:
-  they are history, already reflected in the starting balance.
+  plus split lines that name the category. What came before an
+  account started is excluded: it's already in the starting balance.
 - **Available** (category, month): ``carried_over + assigned + activity``, where
   ``carried_over`` is ``max(0, Available of the previous month)``. A negative
   Available is cash overspending: it does not carry into the category, it comes
   out of Ready to Assign the following month instead.
 - **Ready to Assign** (month M): money received, minus everything assigned in
   any month (future months included), minus cash overspent in months before M.
-  "Money received" is every uncategorised, unsplit, non-statement transaction
+  "Money received" is every uncategorised, unsplit transaction that counts
   (income, starting balances, reconciliation adjustments) dated up to the end
   of M or of the current month, whichever is later. A negative figure carries
   forward: it means more was assigned than the user has.
@@ -49,10 +49,10 @@ from datetime import date
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from app.core.clock import current_month, local, sql_month
+from app.core.clock import current_month, sql_month
 from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
-from app.models.transaction import Transaction, TransactionSource, TransactionSplit
+from app.models.transaction import Transaction, TransactionSplit, counts_in_plan
 
 
 def month_start(d: date) -> date:
@@ -112,13 +112,12 @@ class Ledger:
         ):
             assigned[str(cat_id)][month] = int(amount)
 
-        # What counts (ADR 0008): transactions from their account's Start Date
-        # on. Statement rows stay out until statements count too (7k2).
+        # What counts (ADR 0008): transactions since their account started,
+        # whatever they came from.
         counted = (
             Transaction.plan_id == plan_id,
-            Transaction.source != TransactionSource.statement,
             Transaction.account_id == BankAccount.id,
-            local(Transaction.date) >= BankAccount.start_date,
+            counts_in_plan(),
         )
 
         activity: dict[str, dict[date, int]] = defaultdict(lambda: defaultdict(int))

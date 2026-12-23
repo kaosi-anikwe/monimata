@@ -74,7 +74,7 @@ class TestActivity:
         assert ledger.category(food, JAN).activity == -5_000
         assert ledger.category(food, FEB).activity == -9_000
 
-    def test_ignores_statement_imports_and_other_plans(self, db: Session):
+    def test_counts_statement_rows_but_not_other_plans(self, db: Session):
         account, food, _ = _setup(db)
         _spend(db, account, food, 3_000, JAN, source="statement")
         make_user(db, TEST_USER_ID_2)
@@ -83,7 +83,7 @@ class TestActivity:
             db, TEST_PLAN_ID_2, other_account, amount=-7_000, category_id=food, date=_on(JAN)
         )
 
-        assert _ledger(db).category(food, JAN).activity == 0
+        assert _ledger(db).category(food, JAN).activity == -3_000
 
     def test_split_lines_count_toward_their_categories(self, db: Session):
         account, food, rent = _setup(db)
@@ -181,7 +181,7 @@ class TestReadyToAssign:
 
         assert _ledger(db).ready_to_assign(APR) == 50_000
 
-    def test_statement_rows_are_not_income(self, db: Session):
+    def test_statement_rows_are_income(self, db: Session):
         account, _, _ = _setup(db)
         make_transaction(
             db,
@@ -192,7 +192,7 @@ class TestReadyToAssign:
             date=_on(JAN),
             source="statement",
         )
-        assert _ledger(db).ready_to_assign(JAN) == 0
+        assert _ledger(db).ready_to_assign(JAN) == 80_000
 
     def test_past_month_sees_income_received_since(self, db: Session):
         account, food, _ = _setup(db)

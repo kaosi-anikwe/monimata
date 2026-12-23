@@ -38,16 +38,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.core.limiter import limiter
-from app.services.upload import (
-    StatementAccountNotFound,
-    StatementValidationError,
-    detect_mime,
-    enqueue_receipt,
-    enqueue_statement,
-    resolve_statement_auto,
-    resolve_statement_directed,
-    validate_bank_slug,
-)
+from app.models.bank_account import BankAccount
+from app.services.held_alerts import account_number
+from app.services.statements import open_statement, start_reading
+from app.services.upload import detect_mime, enqueue_receipt
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -103,17 +97,18 @@ async def upload_receipt(
 async def upload_statement(
     request: Request,
     file: UploadFile = File(...),
-    bank_slug: str | None = Form(None),
+    account_id: str | None = Form(None),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> dict:
-    """Upload a bank statement PDF for background import.
+    """Upload a bank statement PDF (max 5 MB) for background import.
 
-    If *bank_slug* is provided the router routes directly to that bank's
-    parser.  If omitted the bank is auto-detected from the PDF content.
+    With *account_id* the statement must be that account's. Without it, the
+    account is found from the number the statement prints.
 
-    Accepted formats: PDF only (max 5 MB).
-    Returns ``{"status": "accepted"}`` immediately.
+    Returns ``{"status": "accepted"}`` immediately; the account's
+    ``statement_reading`` is true until it's done, and an Update says how it
+    went.
     """
     content = await file.read()
     if not content:
@@ -126,50 +121,58 @@ async def upload_statement(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail="File must be smaller than 5 MB.",
         )
-
     if content[:4] != b"%PDF":
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Only PDF bank statements are supported.",
+            detail="Choose the PDF your bank sent. Other files can't be read.",
         )
 
-    # ── Validate explicit bank_slug when provided ────────────────────────────
-    if bank_slug is not None:
-        try:
-            validate_bank_slug(bank_slug)
-        except StatementValidationError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.detail
-            )
+    accounts = db.query(BankAccount).filter(BankAccount.plan_id == plan.id).all()
+    chosen = None
+    if account_id is not None:
+        chosen = next((a for a in accounts if a.id == account_id), None)
+        if chosen is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
+        accounts = [chosen]
 
-    # ── Resolve account ──────────────────────────────────────────────────────
-    try:
-        if bank_slug is not None:
-            account, pdf_password = resolve_statement_directed(db, content, bank_slug, plan.id)
-            resolved_bank_slug = bank_slug
-        else:
-            account, resolved_bank_slug, pdf_password = resolve_statement_auto(db, content, plan.id)
-    except StatementValidationError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
-    except StatementAccountNotFound as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.detail)
-
-    # ── Enqueue background processing ────────────────────────────────────────
-    filename = file.filename or f"{resolved_bank_slug}_statement.pdf"
-    try:
-        enqueue_statement(
-            content,
-            filename,
-            resolved_bank_slug,
-            str(account.id),
-            plan.user_id,
-            pdf_password,
+    opened = open_statement(content, accounts)
+    if opened is None:
+        number = account_number(chosen) if chosen else None
+        whose = f" for the account ending {number[-4:]}" if number else ""
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=(
+                f"MoniMata couldn't open this file. Use the statement PDF your bank sent{whose}."
+            ),
         )
+    account = next(
+        (
+            a
+            for a in accounts
+            if a.bank_slug == opened.bank_slug and account_number(a) == opened.account_number
+        ),
+        None,
+    )
+    if account is None:
+        other = opened.account_number[-4:]
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT if chosen else status.HTTP_404_NOT_FOUND,
+            detail=f"This statement is for ••{other}, not this account."
+            if chosen
+            else f"This statement is for ••{other}. Add that account first.",
+        )
+    if account.closed_at is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This account is closed. Reopen it to add a statement.",
+        )
+
+    try:
+        start_reading(db, content, file.filename or "statement.pdf", opened, account, plan.user_id)
     except Exception:
-        logger.exception("uploads.statement: failed to enqueue process_bank_statement")
+        logger.exception("uploads.statement: failed to queue the statement")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to enqueue statement processing.",
+            detail="Something went wrong on our side. Try again.",
         )
-
     return {"status": "accepted"}

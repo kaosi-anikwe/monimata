@@ -33,13 +33,21 @@ import { createAuthFetch } from "./fetch";
 import { markSubscriptionRequired } from "./subscription";
 import { markUpgradeRequired } from "./upgrade";
 
-/** Sends the stored access token and refreshes it on a 401. */
-export const authFetch = createAuthFetch({
+const authOptions = {
   getAccessToken,
   refreshAccessToken,
   isOnline: () => onlineManager.isOnline(),
   onUpgradeRequired: markUpgradeRequired,
   onSubscriptionRequired: markSubscriptionRequired,
+};
+
+/** Sends the stored access token and refreshes it on a 401. */
+export const authFetch = createAuthFetch(authOptions);
+
+/** The same for sending a file, which a slow connection needs longer for. */
+export const uploadFetch = createAuthFetch({
+  ...authOptions,
+  timeoutMs: 120_000,
 });
 
 const client = createClient<paths>({ baseUrl: apiUrl ?? "", fetch: authFetch });

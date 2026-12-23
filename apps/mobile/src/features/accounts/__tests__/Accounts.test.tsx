@@ -10,7 +10,9 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { File } from "expo-file-system";
 import type { ReactElement } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
@@ -27,7 +29,7 @@ import {
 } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
-import { AccountDetailScreen } from "../screens/AccountDetailScreen";
+import { AccountDetailScreen, kindOf } from "../screens/AccountDetailScreen";
 import { AccountFormScreen } from "../screens/AccountFormScreen";
 import { AccountsScreen } from "../screens/AccountsScreen";
 
@@ -36,6 +38,10 @@ jest.mock("expo-router", () =>
     .requireActual<typeof import("@/test/router")>("@/test/router")
     .routerMock(),
 );
+jest.mock("expo-file-system", () => ({
+  File: { pickFileAsync: jest.fn() },
+  Paths: { cache: "cache" },
+}));
 
 startMswServer();
 
@@ -186,9 +192,11 @@ afterEach(() => settleQueries(queryClient));
 
 async function show(ui: ReactElement) {
   await render(
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>{ui}</ThemeProvider>
-    </QueryClientProvider>,
+    <GestureHandlerRootView>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>{ui}</ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>,
   );
 }
 
@@ -260,13 +268,115 @@ test("account detail shows the bank's word, and filters money in", async () => {
   });
   router.params = { id: "gt" };
   await show(<AccountDetailScreen />);
-  expect(await screen.findByTestId("account-off")).toBeTruthy();
+  expect(await screen.findByTestId("account-off")).toHaveTextContent(
+    "GTBank says ₦310,000.00. Some alerts haven’t arrived.Reconcile",
+  );
   expect(await screen.findByText("SHOPRITE LEKKI")).toBeTruthy();
   expect(screen.getByText("To review")).toBeTruthy();
   await fireEvent.press(screen.getByText("In"));
   await waitFor(() => expect(screen.queryByText("SHOPRITE LEKKI")).toBeNull());
   expect(screen.getByText("Salary December")).toBeTruthy();
   expect(types).toContain("credit");
+});
+
+const PDF = { name: "may.pdf" };
+
+/** A bank whose statements MoniMata reads, ₦10,000 away from its last alert. */
+function statementAccount(more: Partial<Account> = {}) {
+  accounts[0] = account("gt", "Salary", 300_000_000, {
+    institution: "OPay",
+    bank_slug: "opay",
+    reads_statements: true,
+    bank_balance: 310_000_000,
+    bank_balance_at: new Date().toISOString(),
+    bank_balance_from: "alert",
+    bank_difference: 10_000_000,
+    ...more,
+  });
+  router.params = { id: "gt" };
+}
+
+test("a statement is sent, read in the background, then what it added shows", async () => {
+  statementAccount();
+  jest
+    .mocked(File.pickFileAsync)
+    .mockResolvedValue({ canceled: false, result: PDF } as never);
+  let budgets = 0;
+  server.use(
+    api.post("/plans/{plan_id}/uploads/statement", ({ response }) => {
+      accounts[0] = { ...accounts[0]!, statement_reading: true };
+      return response(202).json({ status: "accepted" });
+    }),
+  );
+  queryClient.getQueryCache().subscribe((event) => {
+    if (event.type === "updated" && event.action.type === "invalidate")
+      budgets += 1;
+  });
+  await show(<AccountDetailScreen />);
+  expect(await screen.findByTestId("account-off")).toHaveTextContent(
+    /OPay says ₦310,000.00\. Some alerts haven’t arrived, and your next statement will add them\./,
+  );
+  await fireEvent.press(screen.getByTestId("account-off-upload"));
+  expect(await screen.findByText("Reading your statement…")).toBeTruthy();
+  expect(
+    screen.queryByRole("menuitem", { name: "Upload statement" }),
+  ).toBeNull();
+
+  const before = budgets;
+  accounts[0] = {
+    ...accounts[0]!,
+    statement_reading: false,
+    bank_difference: 0,
+    bank_balance_from: "statement",
+  };
+  // It looks again by itself.
+  await waitFor(
+    () => expect(screen.queryByText("Reading your statement…")).toBeNull(),
+    { timeout: 4500 },
+  );
+  expect(screen.getByText("Your last statement ended on")).toBeTruthy();
+  expect(budgets).toBeGreaterThan(before);
+}, 10_000);
+
+test("a statement for another account says whose it is", async () => {
+  statementAccount();
+  jest
+    .mocked(File.pickFileAsync)
+    .mockResolvedValue({ canceled: false, result: PDF } as never);
+  server.use(
+    api.post("/plans/{plan_id}/uploads/statement", ({ response }) =>
+      response.untyped(
+        Response.json(
+          { detail: "This statement is for ••1234, not this account." },
+          { status: 409 },
+        ),
+      ),
+    ),
+  );
+  await show(<AccountDetailScreen />);
+  await screen.findByTestId("account-balance");
+  await fireEvent.press(
+    screen.getByRole("menuitem", { name: "Upload statement" }),
+  );
+  expect(
+    await screen.findByText("This statement is for ••1234, not this account."),
+  ).toBeTruthy();
+});
+
+test("after a statement, only reconciling can settle a difference", async () => {
+  statementAccount({ bank_balance_from: "statement" });
+  await show(<AccountDetailScreen />);
+  expect(await screen.findByTestId("account-off")).toHaveTextContent(
+    /Your last statement ended on ₦310,000.00, and MoniMata had a different balance then\./,
+  );
+  expect(screen.queryByTestId("account-off-upload")).toBeNull();
+  expect(screen.getByTestId("account-off-reconcile")).toBeTruthy();
+});
+
+test("a transaction from before the account started says so", () => {
+  const old = tx("old", "Transfer from ADA", 10_000_000, { counts: false });
+  expect(kindOf(old, new Map())).toBe("From before this account started");
+  expect(kindOf({ ...old, counts: true }, new Map())).toBe("Ready to Assign");
 });
 
 test("reconciling with Yes records the balance as it is", async () => {

@@ -43,7 +43,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -55,7 +55,12 @@ from app.models.bank_account import BankAccount
 from app.models.bank_request import BankRequest
 from app.models.held_alert import HeldAlert
 from app.models.plan import PlanMember
-from app.models.transaction import Transaction, TransactionSource
+from app.models.transaction import (
+    RECONCILIATION,
+    STARTING_BALANCE,
+    Transaction,
+    TransactionSource,
+)
 from app.models.user import User
 from app.schemas.accounts import (
     AccountCreate,
@@ -67,6 +72,7 @@ from app.schemas.accounts import (
     ReconcileResponse,
     SupportedBankResponse,
 )
+from app.services.balances import balances, bank_word
 from app.services.categorization import clean_narration
 from app.services.held_alerts import (
     account_number,
@@ -78,6 +84,7 @@ from app.services.held_alerts import (
 from app.services.ingestion import get_bank, list_supported_banks
 from app.services.ingestion.registry import BankInfo
 from app.services.plans import member_plan_ids
+from app.services.statements import is_reading
 from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
@@ -210,52 +217,24 @@ def gmail_filter(
 # ── Plan-scoped accounts ─────────────────────────────────────────────────────
 
 
-def _balances(db: Session, account_ids: list[str]) -> dict[str, tuple[int, int]]:
-    """Each account's transactions: (their total, how many)."""
+def _counts(db: Session, account_ids: list[str]) -> dict[str, int]:
+    """How many transactions each account has, history too."""
     if not account_ids:
         return {}
-    rows = (
-        db.query(Transaction.account_id, func.sum(Transaction.amount), func.count())
+    return {
+        str(a): int(count)
+        for a, count in db.query(Transaction.account_id, func.count())
         .filter(Transaction.account_id.in_(account_ids))
         .group_by(Transaction.account_id)
         .all()
-    )
-    return {str(a): (int(total or 0), int(count)) for a, total, count in rows}
+    }
 
 
-def _bank_check(db: Session, account: BankAccount) -> tuple[int | None, datetime | None, int]:
-    """The bank's last stated balance, when, and MoniMata's gap from it then.
-
-    An alert states the balance after its own transaction, so it's compared
-    with the starting balance plus every transaction up to and including that
-    one.
-    """
-    last = (
-        db.query(Transaction)
-        .filter(Transaction.account_id == account.id, Transaction.balance_after.isnot(None))
-        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
-        .first()
-    )
-    if last is None or last.balance_after is None:
-        return None, None, 0
-    ours = account.starting_balance + int(
-        db.query(func.coalesce(func.sum(Transaction.amount), 0))
-        .filter(
-            Transaction.account_id == account.id,
-            or_(
-                Transaction.date < last.date,
-                (Transaction.date == last.date) & (Transaction.created_at <= last.created_at),
-            ),
-        )
-        .scalar()
-    )
-    return last.balance_after, last.date, last.balance_after - ours
-
-
-def _response(db: Session, account: BankAccount, totals: tuple[int, int]) -> AccountResponse:
+def _response(db: Session, account: BankAccount, balance: int, count: int) -> AccountResponse:
     number = account_number(account)
     last4 = number[-4:] if number else None
-    bank_balance, bank_balance_at, difference = _bank_check(db, account)
+    word = bank_word(db, account)
+    bank = get_bank(account.bank_slug) if account.bank_slug else None
     return AccountResponse(
         id=account.id,
         name=account.alias or account.account_name,
@@ -265,16 +244,19 @@ def _response(db: Session, account: BankAccount, totals: tuple[int, int]) -> Acc
         logo_url=logo_url(account.bank_slug),
         account_number_last4=last4,
         currency=account.currency,
-        balance=account.starting_balance + totals[0],
-        bank_balance=bank_balance,
-        bank_balance_at=bank_balance_at,
-        bank_difference=difference,
+        balance=balance,
+        bank_balance=word.balance if word else None,
+        bank_balance_at=word.at if word else None,
+        bank_balance_from=word.source if word else None,
+        bank_difference=word.difference if word else 0,
+        reads_statements=bank is not None and "statement" in bank.channels,
+        statement_reading=is_reading(account),
         start_date=account.start_date,
         note=account.note,
         reconciled_at=account.reconciled_at,
         closed_at=account.closed_at,
         exclude_from_net_worth=account.exclude_from_net_worth,
-        transaction_count=totals[1],
+        transaction_count=count,
         created_at=account.created_at,
         alerts=_alerts(db, account),
     )
@@ -297,7 +279,9 @@ def _alerts(db: Session, account: BankAccount) -> AlertStatusResponse | None:
 
 
 def _one(db: Session, account: BankAccount) -> AccountResponse:
-    return _response(db, account, _balances(db, [account.id]).get(account.id, (0, 0)))
+    return _response(
+        db, account, _balance(db, account), _counts(db, [account.id]).get(account.id, 0)
+    )
 
 
 def _get_or_404(db: Session, account_id: str, plan_id: str) -> BankAccount:
@@ -312,7 +296,7 @@ def _get_or_404(db: Session, account_id: str, plan_id: str) -> BankAccount:
 
 
 def _balance(db: Session, account: BankAccount) -> int:
-    return account.starting_balance + _balances(db, [account.id]).get(account.id, (0, 0))[0]
+    return balances(db, [account.id]).get(account.id, 0)
 
 
 def _record(
@@ -382,8 +366,9 @@ def list_accounts(
         .order_by(BankAccount.created_at)
         .all()
     )
-    totals = _balances(db, [a.id for a in accounts])
-    return [_response(db, a, totals.get(a.id, (0, 0))) for a in accounts]
+    ids = [a.id for a in accounts]
+    held, counts = balances(db, ids), _counts(db, ids)
+    return [_response(db, a, held.get(a.id, 0), counts.get(a.id, 0)) for a in accounts]
 
 
 @router.post("", response_model=AccountResponse, status_code=status.HTTP_201_CREATED)
@@ -448,6 +433,7 @@ def create_account(
         _count_request(db, institution)
 
     name = payload.name.strip()
+    now = clock.now()
     account = BankAccount(
         plan_id=plan.id,
         institution=institution,
@@ -458,8 +444,7 @@ def create_account(
         account_type=payload.account_type.upper(),
         currency=plan.currency,
         balance=0,
-        starting_balance=0,
-        start_date=clock.today(),
+        starts_at=now,
         note=(payload.note or "").strip() or None,
     )
     db.add(account)
@@ -469,19 +454,21 @@ def create_account(
     start = _start_from(waiting) if payload.from_alerts else None
     if start is not None:
         first, before = start
-        account.start_date = clock.local_date(first.date)
+        account.starts_at = first.date - timedelta(seconds=1)
         if before != 0:
             _record(
                 db,
                 plan,
                 account,
                 before,
-                "Starting balance",
+                STARTING_BALANCE,
                 TransactionSource.manual,
-                date=first.date - timedelta(seconds=1),
+                date=account.starts_at,
             )
     elif payload.balance != 0:
-        _record(db, plan, account, payload.balance, "Starting balance", TransactionSource.manual)
+        _record(
+            db, plan, account, payload.balance, STARTING_BALANCE, TransactionSource.manual, date=now
+        )
     db.commit()
     db.refresh(account)
     if waiting:
@@ -544,9 +531,7 @@ def reconcile_account(
     delta = payload.balance - _balance(db, account)
     tx = None
     if delta != 0:
-        tx = _record(
-            db, plan, account, delta, "Reconciliation adjustment", TransactionSource.system
-        )
+        tx = _record(db, plan, account, delta, RECONCILIATION, TransactionSource.system)
     account.reconciled_at = clock.now()
     db.commit()
     notify_plan(db, plan.id, ["accounts", "transactions", "budget"])

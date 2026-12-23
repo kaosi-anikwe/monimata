@@ -21,17 +21,37 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    ColumnElement,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    and_,
+    func,
+    or_,
+    text,
+)
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core import clock
 from app.core.database import Base
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 
 if TYPE_CHECKING:
     from app.models.recurring_rule import RecurringRule
+
+
+# What MoniMata calls the transactions it writes for a balance.
+STARTING_BALANCE = "Starting balance"
+RECONCILIATION = "Reconciliation adjustment"
 
 
 class TransactionSource(StrEnum):
@@ -44,6 +64,15 @@ class TransactionSource(StrEnum):
 
 class Transaction(Base):
     __tablename__ = "transactions"
+    __table_args__ = (
+        Index(
+            "uq_transactions_account_statement_ref",
+            "account_id",
+            "statement_ref",
+            unique=True,
+            postgresql_where=text("statement_ref IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
@@ -74,7 +103,8 @@ class Transaction(Base):
     )
     memo: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_split: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    # All transactions are editable regardless of source.
+    # Where it first came from. A bank alert a statement later covers stays a
+    # bank alert; ``statement_ref`` says the statement has it.
     source: Mapped[TransactionSource] = mapped_column(
         SAEnum(
             TransactionSource,
@@ -89,14 +119,22 @@ class Transaction(Base):
         ForeignKey("recurring_rules.id", ondelete="SET NULL"),
         nullable=True,
     )
-    # Shared by the two halves of a Transfer between accounts in the Plan
-    # . A Transfer has no category and counts as neither income
-    # nor activity.
+    # Shared by the two halves of a Transfer between accounts in the Plan. A
+    # Transfer has no category and counts as neither income nor activity.
     transfer_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True, index=True)
     # Bank-issued reference / transaction number stored for idempotent dedup.
     # A partial unique index on (account_id, external_ref) WHERE external_ref
     # IS NOT NULL prevents duplicate ingestion of the same bank alert.
     external_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The row's reference on a statement: the bank's, or one made from the row
+    # when the bank prints none. Set once a statement has listed the
+    # transaction, which locks its amount, date, direction and account.
+    statement_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The transaction this one may repeat: a statement's row that could have
+    # been any of several. Review asks.
+    possible_duplicate_of: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True
+    )
     # Categorisation pipeline fields — populated at ingestion time.
     # cleaned_narration: protocol-stripped, lowercase, max-255-char version of
     #   narration used for O(1) cache lookups and Levenshtein clustering.
@@ -127,6 +165,20 @@ class Transaction(Base):
     recurring_rule: Mapped[RecurringRule | None] = relationship(back_populates="transactions")
 
     @property
+    def locked(self) -> bool:
+        """Whether a statement has settled its amount, date, direction and account."""
+        return self.statement_ref is not None
+
+    @property
+    def counts(self) -> bool:
+        """Whether it counts in the Plan, rather than being history (see
+        ``counts_in_plan``)."""
+        account = self.account
+        if self.source == TransactionSource.manual:
+            return clock.local_date(self.date) >= account.start_date
+        return self.date >= account.starts_at
+
+    @property
     def display_name(self) -> str:
         """What a row shows: the bank's Description as its cleaner tidies it
         . Text the user or MoniMata wrote is shown as written."""
@@ -135,6 +187,24 @@ class Transaction(Base):
         from app.services.ingestion import display_description
 
         return display_description(self.account.bank_slug, self.narration)
+
+
+def counts_in_plan() -> ColumnElement[bool]:
+    """SQL: whether a transaction counts in the Plan (ADR 0008). The query must
+    join ``BankAccount``.
+
+    It counts from the moment the account's starting balance was true. What the
+    user adds by hand has a day rather than a time, so the whole Start Date
+    counts for it.
+    """
+    return or_(
+        Transaction.date >= BankAccount.starts_at,
+        and_(
+            Transaction.source == TransactionSource.manual,
+            func.date(clock.local(Transaction.date))
+            >= func.date(clock.local(BankAccount.starts_at)),
+        ),
+    )
 
 
 class TransactionSplit(Base):

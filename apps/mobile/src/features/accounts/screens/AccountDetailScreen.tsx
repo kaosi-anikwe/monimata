@@ -1,9 +1,12 @@
 import type { Account, Transaction } from "@monimata/shared-types";
-import { AlertCircle } from "@untitledui/icons/AlertCircle";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  FadeOut,
+  LinearTransition,
+} from "react-native-reanimated";
 
 import { useCategoryNames } from "@/features/plan";
 import { errorMessage } from "@/lib/api/errors";
@@ -12,18 +15,17 @@ import {
   Amount,
   Button,
   Card,
-  Divider,
   EmptyState,
-  Icon,
   ListGroup,
   ListRow,
   Menu,
   SearchField,
   SegmentedPill,
+  Snackbar,
+  SnackbarSlot,
   Text,
   layout,
   motion,
-  radius,
   space,
   stackHeader,
   useTheme,
@@ -35,6 +37,8 @@ import {
   useAccountTransactions,
   type Direction,
 } from "../api/accounts";
+import { useStatementRead, useUploadStatement } from "../api/statements";
+import { BankWord } from "../components/BankWord";
 import { CloseAccountSheet } from "../components/CloseAccountSheet";
 import { DeleteAccountSheet } from "../components/DeleteAccountSheet";
 import { EditAccountSheet } from "../components/EditAccountSheet";
@@ -65,6 +69,16 @@ export function AccountDetailScreen() {
     if (next) setOpenings((n) => n + 1);
     setOpenState(next);
   };
+  const statement = useUploadStatement(id);
+  useStatementRead(account);
+  const [problem, setProblem] = useState<{ key: number; text: string }>();
+  const uploadStatement = () => {
+    setProblem(undefined);
+    statement.pickAndSend().catch((e: unknown) => {
+      setProblem({ key: Date.now(), text: errorMessage(e) });
+    });
+  };
+  const busy = statement.isSending || !!account?.statement_reading;
 
   const header = (
     <Stack.Screen
@@ -77,6 +91,11 @@ export function AccountDetailScreen() {
                 sections={[
                   {
                     items: [
+                      ...(account.reads_statements &&
+                      !account.closed_at &&
+                      !busy
+                        ? [{ id: "statement", title: "Upload statement" }]
+                        : []),
                       { id: "reconcile", title: "Reconcile" },
                       ...(account.alerts
                         ? [{ id: "alerts", title: "Set up alerts" }]
@@ -85,11 +104,11 @@ export function AccountDetailScreen() {
                     ],
                   },
                 ]}
-                onSelect={(item) =>
-                  item === "alerts"
-                    ? router.push("/bank-alerts")
-                    : setOpen(item as Open)
-                }
+                onSelect={(item) => {
+                  if (item === "alerts") router.push("/bank-alerts");
+                  else if (item === "statement") uploadStatement();
+                  else setOpen(item as Open);
+                }}
                 testID="account-menu"
               />
             )
@@ -153,6 +172,8 @@ export function AccountDetailScreen() {
         ) : null}
         <BalanceCard
           account={account}
+          sending={statement.isSending}
+          onUploadStatement={uploadStatement}
           onReconcile={() => setOpen("reconcile")}
         />
         <Transactions account={account} />
@@ -185,6 +206,17 @@ export function AccountDetailScreen() {
         account={account}
         onDeleted={() => router.back()}
       />
+      <SnackbarSlot>
+        {problem ? (
+          <Snackbar
+            key={problem.key}
+            message={problem.text}
+            onHide={() => setProblem(undefined)}
+            duration={8000}
+            testID="statement-problem"
+          />
+        ) : null}
+      </SnackbarSlot>
     </View>
   );
 }
@@ -192,14 +224,17 @@ export function AccountDetailScreen() {
 /** The balance, and what the bank last said it was. */
 function BalanceCard({
   account,
+  sending,
+  onUploadStatement,
   onReconcile,
 }: {
   account: Account;
+  /** A statement is on its way to MoniMata. */
+  sending: boolean;
+  onUploadStatement: () => void;
   onReconcile: () => void;
 }) {
   const { colors } = useTheme();
-  const diff = account.bank_difference ?? 0;
-  const off = diff !== 0;
   return (
     <Card padded style={styles.balance} testID="account-balance">
       <View style={styles.figure}>
@@ -216,48 +251,26 @@ function BalanceCard({
             : ""}
         </Text>
       </View>
-      {account.note ? <Text>{account.note}</Text> : null}
-      {account.bank_balance != null && account.bank_balance_at ? (
-        <>
-          <Divider />
-          <ListRow
-            title={`${account.institution} said`}
-            subtitle={agoLabel(new Date(account.bank_balance_at))}
-            trailing={
-              <Amount
-                amount={account.bank_balance}
-                currency={account.currency}
-                variant="bodyLarge"
-              />
-            }
-          />
-        </>
-      ) : null}
-      {off ? (
+      {sending || account.statement_reading ? (
         <Animated.View
           entering={FadeIn.duration(motion.duration.base)}
-          style={[styles.off, { backgroundColor: colors.status.warningTint }]}
-          testID="account-off"
+          exiting={FadeOut.duration(motion.duration.fast)}
+          accessibilityLiveRegion="polite"
+          style={styles.reading}
+          testID="account-statement"
         >
-          <Icon icon={AlertCircle} size="md" color={colors.text.warning} />
-          <Text variant="bodyMedium" style={styles.flex}>
-            MoniMata was{" "}
-            <Amount
-              amount={Math.abs(diff)}
-              currency={account.currency}
-              variant="bodyMedium"
-            />{" "}
-            {diff > 0 ? "under" : "over"} your bank’s balance then. An alert may
-            be missing.
+          <ActivityIndicator size="small" color={colors.text.secondary} />
+          <Text variant="bodyMedium" tone="secondary" style={styles.flex}>
+            {sending ? "Sending your statement…" : "Reading your statement…"}
           </Text>
-          <Button
-            label="Reconcile"
-            size="sm"
-            variant="secondary"
-            onPress={onReconcile}
-          />
         </Animated.View>
       ) : null}
+      {account.note ? <Text>{account.note}</Text> : null}
+      <BankWord
+        account={account}
+        onUploadStatement={onUploadStatement}
+        onReconcile={onReconcile}
+      />
       {account.reconciled_at ? (
         <Text variant="bodySmall" tone="secondary">
           Checked against your bank {agoLabel(new Date(account.reconciled_at))}
@@ -400,6 +413,7 @@ function Transactions({ account }: { account: Account }) {
 
 /** A transaction's second line: where its money went or came from. */
 export function kindOf(tx: Transaction, names: Map<string, string>): string {
+  if (tx.counts === false) return "From before this account started";
   if (tx.transfer_id) return "Transfer";
   if (tx.is_split) return "Split";
   if (tx.category_id) return names.get(tx.category_id) ?? "Category";
@@ -422,13 +436,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   balance: { gap: space[3] },
   figure: { gap: space[1] },
-  off: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[3],
-    padding: space[3],
-    borderRadius: radius.md,
-  },
+  reading: { flexDirection: "row", alignItems: "center", gap: space[2] },
   section: { gap: space[3] },
   alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
   days: { gap: space[4] },

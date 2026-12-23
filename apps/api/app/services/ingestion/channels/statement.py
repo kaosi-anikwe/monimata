@@ -26,7 +26,7 @@ Flow
 ----
 1. Look up the registered ``StatementBankParser`` for *bank_slug*.
 2. Delegate to ``parser.parse(content, filename, password)``.
-3. Return the list of ``ParsedTransaction`` objects.
+3. Return its ``ParsedStatement``.
 
 Password-protected statements
 ------------------------------
@@ -52,7 +52,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from app.services.ingestion.base import ParsedTransaction
+from app.services.ingestion.base import ParsedStatement
 from app.services.ingestion.channels.email import UnsupportedBankError
 from app.services.ingestion.registry import _BANKS, _STATEMENT_PARSERS, iter_statement_parsers
 
@@ -95,7 +95,7 @@ def parse_statement(
     filename: str,
     bank_slug: str,
     password: str = "",
-) -> list[ParsedTransaction]:
+) -> ParsedStatement:
     """Parse an uploaded or forwarded bank statement.
 
     Parameters
@@ -111,7 +111,7 @@ def parse_statement(
         ``derive_statement_password()`` and passed through from the Celery
         task.  Pass ``""`` (default) for unencrypted statements.
 
-    Returns a list of ``ParsedTransaction`` objects ordered oldest-first.
+    Returns the statement's transactions, oldest first, and its closing balance.
     """
     if bank_slug not in _BANKS:
         raise UnsupportedBankError(f"No bank registered with slug: {bank_slug!r}")

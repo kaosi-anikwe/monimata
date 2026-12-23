@@ -70,6 +70,26 @@ class ParsedTransaction:
         return from_kobo(self.balance_kobo) if self.balance_kobo is not None else None
 
 
+@dataclass
+class ParsedStatement:
+    """What a statement says: its transactions, oldest first, and how it closes."""
+
+    transactions: list[ParsedTransaction]
+    closing_balance_kobo: int | None = None
+    # The moment the closing balance was true.
+    closing_at: datetime | None = None
+    # The bank prints a transaction's day but not its time.
+    day_only: bool = False
+    # The bank prints no reference, so the parser made each row's from the row.
+    # It can't match a reference on an alert.
+    made_refs: bool = False
+
+    @property
+    def closing_balance(self) -> int | None:
+        kobo = self.closing_balance_kobo
+        return from_kobo(kobo) if kobo is not None else None
+
+
 class EmailBankParser(Protocol):
     """
     Protocol that every bank-specific email parser must satisfy.
@@ -100,18 +120,15 @@ class StatementBankParser(Protocol):
 
     ``parse(content, filename)`` — receives the raw file bytes and the
         original filename (used to distinguish PDF from CSV).  Returns a
-        list of ``ParsedTransaction`` objects extracted from the statement,
-        ordered oldest-first.  Returns an empty list if the file is
-        structurally valid but contains no transactions.  Raises
+        ``ParsedStatement``, with no transactions if the file is
+        structurally valid but contains none.  Raises
         ``ValueError`` if the file format is unrecognised or corrupt.
     """
 
     def identify(
         self, content: bytes, email_body: str, password: str = ""
     ) -> tuple[str, str] | None: ...
-    def parse(
-        self, content: bytes, filename: str, password: str = ""
-    ) -> list[ParsedTransaction]: ...
+    def parse(self, content: bytes, filename: str, password: str = "") -> ParsedStatement: ...
 
 
 class ReceiptBankParser(Protocol):

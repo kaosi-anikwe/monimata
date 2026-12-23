@@ -295,8 +295,8 @@ export interface paths {
      * Get Review Queue
      * @description Return the next uncategorised transaction with top-3 category suggestions.
      *
-     * Transactions are served oldest-first so the user works through history in
-     * chronological order.  Returns null when the queue is empty.
+     * Oldest first. History, from before an account started, isn't in it.
+     * Returns null when the queue is empty.
      */
     get: operations["get_review_queue_plans__plan_id__transactions_review_queue_get"];
   };
@@ -310,8 +310,9 @@ export interface paths {
     delete: operations["delete_transaction_plans__plan_id__transactions__tx_id__delete"];
     /**
      * Patch Transaction
-     * @description Patch a transaction. All fields are editable by the owner. Budget
-     * figures follow from the saved transaction (app.services.budget_engine).
+     * @description Patch a transaction. Budget figures follow from the saved transaction
+     * (app.services.budget_engine). A statement settles a transaction's amount,
+     * date, direction and account, so those can't change once one lists it.
      */
     patch: operations["patch_transaction_plans__plan_id__transactions__tx_id__patch"];
   };
@@ -648,13 +649,14 @@ export interface paths {
   "/plans/{plan_id}/uploads/statement": {
     /**
      * Upload Statement
-     * @description Upload a bank statement PDF for background import.
+     * @description Upload a bank statement PDF (max 5 MB) for background import.
      *
-     * If *bank_slug* is provided the router routes directly to that bank's
-     * parser.  If omitted the bank is auto-detected from the PDF content.
+     * With *account_id* the statement must be that account's. Without it, the
+     * account is found from the number the statement prints.
      *
-     * Accepted formats: PDF only (max 5 MB).
-     * Returns ``{"status": "accepted"}`` immediately.
+     * Returns ``{"status": "accepted"}`` immediately; the account's
+     * ``statement_reading`` is true until it's done, and an Update says how it
+     * went.
      */
     post: operations["upload_statement_plans__plan_id__uploads_statement_post"];
   };
@@ -758,11 +760,23 @@ export interface components {
       bank_balance?: number | null;
       /** Bank Balance At */
       bank_balance_at?: string | null;
+      /** Bank Balance From */
+      bank_balance_from?: ("alert" | "statement") | null;
       /**
        * Bank Difference
        * @default 0
        */
       bank_difference?: number;
+      /**
+       * Reads Statements
+       * @default false
+       */
+      reads_statements?: boolean;
+      /**
+       * Statement Reading
+       * @default false
+       */
+      statement_reading?: boolean;
       /**
        * Start Date
        * Format: date
@@ -1009,8 +1023,8 @@ export interface components {
     Body_upload_statement_plans__plan_id__uploads_statement_post: {
       /** File */
       file: string;
-      /** Bank Slug */
-      bank_slug?: string | null;
+      /** Account Id */
+      account_id?: string | null;
     };
     /** BudgetCategoryPerformance */
     BudgetCategoryPerformance: {
@@ -2554,7 +2568,8 @@ export interface components {
     };
     /**
      * TransactionPatchRequest
-     * @description Patch a transaction.  All fields are editable regardless of source.
+     * @description Patch a transaction. One a statement lists keeps its amount, date,
+     * direction and account.
      */
     TransactionPatchRequest: {
       /** Category Id */
@@ -2609,6 +2624,18 @@ export interface components {
       /** Is Split */
       is_split: boolean;
       source: components["schemas"]["TransactionSource"];
+      /**
+       * Locked
+       * @default false
+       */
+      locked?: boolean;
+      /**
+       * Counts
+       * @default true
+       */
+      counts?: boolean;
+      /** Possible Duplicate Of */
+      possible_duplicate_of?: string | null;
       /** Created By */
       created_by?: string | null;
       /** Recurrence Id */
@@ -3831,8 +3858,8 @@ export interface operations {
    * Get Review Queue
    * @description Return the next uncategorised transaction with top-3 category suggestions.
    *
-   * Transactions are served oldest-first so the user works through history in
-   * chronological order.  Returns null when the queue is empty.
+   * Oldest first. History, from before an account started, isn't in it.
+   * Returns null when the queue is empty.
    */
   get_review_queue_plans__plan_id__transactions_review_queue_get: {
     parameters: {
@@ -3911,8 +3938,9 @@ export interface operations {
   };
   /**
    * Patch Transaction
-   * @description Patch a transaction. All fields are editable by the owner. Budget
-   * figures follow from the saved transaction (app.services.budget_engine).
+   * @description Patch a transaction. Budget figures follow from the saved transaction
+   * (app.services.budget_engine). A statement settles a transaction's amount,
+   * date, direction and account, so those can't change once one lists it.
    */
   patch_transaction_plans__plan_id__transactions__tx_id__patch: {
     parameters: {
@@ -5435,13 +5463,14 @@ export interface operations {
   };
   /**
    * Upload Statement
-   * @description Upload a bank statement PDF for background import.
+   * @description Upload a bank statement PDF (max 5 MB) for background import.
    *
-   * If *bank_slug* is provided the router routes directly to that bank's
-   * parser.  If omitted the bank is auto-detected from the PDF content.
+   * With *account_id* the statement must be that account's. Without it, the
+   * account is found from the number the statement prints.
    *
-   * Accepted formats: PDF only (max 5 MB).
-   * Returns ``{"status": "accepted"}`` immediately.
+   * Returns ``{"status": "accepted"}`` immediately; the account's
+   * ``statement_reading`` is true until it's done, and an Update says how it
+   * went.
    */
   upload_statement_plans__plan_id__uploads_statement_post: {
     parameters: {

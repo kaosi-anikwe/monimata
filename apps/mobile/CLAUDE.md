@@ -35,7 +35,7 @@ Update this list as each step lands.
    - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
    - [x] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth (Q182–Q189)
    - [x] 7k. Bank alerts: Set up bank alerts and the filter file, each account's alert status, alerts waiting for an account, tidied descriptions (Q190–Q206)
-   - [ ] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, the correction log, the balance check
+   - [x] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, adjustments that give way to a statement (Q207–Q220)
    - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
@@ -75,7 +75,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Avatar in the Plan header opens Profile (7q)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
-- [ ] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
+- [x] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
+- [ ] Review asks about possible duplicates a statement added (`possible_duplicate_of`) (7m, Q212)
+- [ ] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
+- [ ] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
 - [ ] Tapping a transaction on account detail opens it (7l)
 - [ ] Net worth over time, from the Accounts tab (7p)
 - [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (7l, Q96); today it only marks it read
