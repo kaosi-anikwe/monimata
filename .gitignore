@@ -10,6 +10,8 @@ env/
 *.egg-info/
 dist/
 build/
+# EAS custom build steps, not build output
+!apps/mobile/.eas/build/
 *.egg
 .eggs/
 

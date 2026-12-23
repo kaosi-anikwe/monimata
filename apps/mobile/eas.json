@@ -14,6 +14,13 @@
         "simulator": true
       }
     },
+    "development-unsigned": {
+      "extends": "development",
+      "ios": {
+        "withoutCredentials": true,
+        "config": "ios-unsigned.yml"
+      }
+    },
     "preview": {
       "distribution": "internal"
     },
