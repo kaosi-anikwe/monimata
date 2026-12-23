@@ -87,7 +87,6 @@ from app.routers import (  # noqa: E402
     nudges,
     plans,
     priorities,
-    recurring,
     reports,
     transactions,
     uploads,
@@ -189,7 +188,6 @@ app.include_router(priorities.router, prefix=f"{PLAN}/top-priorities", tags=["pl
 app.include_router(categories.router, prefix=f"{PLAN}/categories", tags=["categories"])
 app.include_router(categories.groups_router, prefix=f"{PLAN}/category-groups", tags=["categories"])
 app.include_router(reports.router, prefix=f"{PLAN}/reports", tags=["reports"])
-app.include_router(recurring.router, prefix=f"{PLAN}/recurring-rules", tags=["recurring"])
 app.include_router(uploads.router, prefix=f"{PLAN}/uploads", tags=["uploads"])
 app.include_router(ws.router, tags=["websocket"])
 

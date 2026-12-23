@@ -66,6 +66,7 @@ from app.schemas.reports import (
 )
 from app.services.balances import balances
 from app.services.budget_engine import Ledger
+from app.services.recurring import latest
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -662,15 +663,11 @@ def recurring_commitments(
     db: Session = Depends(get_db),
     plan: CurrentPlan = Depends(get_current_plan),
 ):
-    """
-    Active recurring rules with estimated monthly impact.
-    """
+    """What repeats, soonest first, with the money in and out it comes to in a
+    month. A Transfer moves money within the Plan, so it's in neither."""
     rules = (
         db.query(RecurringRule)
-        .filter(
-            RecurringRule.plan_id == plan.id,
-            RecurringRule.is_active.is_(True),
-        )
+        .filter(RecurringRule.plan_id == plan.id)
         .order_by(RecurringRule.next_due)
         .all()
     )
@@ -679,51 +676,29 @@ def recurring_commitments(
     total_monthly_out = 0
     total_monthly_in = 0
 
-    for r in rules:
-        tmpl = r.template or {}
-        amount = abs(int(tmpl.get("amount", 0)))
-        tx_type = tmpl.get("type", "debit")
-        narration = tmpl.get("narration", "")
-
-        # Resolve category name
-        cat_name: str | None = None
-        cat_id = tmpl.get("category_id")
-        if cat_id:
-            cat = db.query(Category.name).filter(Category.id == cat_id).first()
-            cat_name = cat.name if cat else None
-
-        # Resolve account name
-        acct_name: str | None = None
-        acct_id = tmpl.get("account_id")
-        if acct_id:
-            acct = (
-                db.query(BankAccount.account_name, BankAccount.alias)
-                .filter(BankAccount.id == acct_id)
-                .first()
-            )
-            acct_name = (acct.alias or acct.account_name) if acct else None
-
-        # Estimate monthly amount
-        multiplier = _MONTHLY_MULTIPLIERS.get(r.frequency, 1.0)
-        if r.frequency == "custom" and r.interval:
-            multiplier = 30.0 / r.interval
-        monthly_amount = int(amount * multiplier / (r.interval if r.frequency != "custom" else 1))
-
-        if tx_type == "debit":
+    for rule in rules:
+        # The next one copies the latest.
+        last = latest(db, rule)
+        if last is None:
+            continue
+        monthly_amount = int(abs(last.amount) * _MONTHLY_MULTIPLIERS[rule.frequency])
+        if last.transfer_id is not None:
+            pass
+        elif last.type == "debit":
             total_monthly_out += monthly_amount
         else:
             total_monthly_in += monthly_amount
-
         commitments.append(
             RecurringCommitment(
-                rule_id=r.id,
-                narration=narration,
-                amount=amount,
-                type=tx_type,
-                frequency=r.frequency,
-                next_due=r.next_due,
-                category_name=cat_name,
-                account_name=acct_name,
+                transaction_id=last.id,
+                narration=last.display_name,
+                amount=abs(last.amount),
+                type="transfer" if last.transfer_id is not None else last.type,
+                frequency=rule.frequency,
+                next_due=rule.next_due,
+                ends_on=rule.ends_on,
+                category_name=last.category.name if last.category else None,
+                account_name=last.account.alias or last.account.account_name,
             )
         )
 

@@ -114,9 +114,7 @@ export type DSLNudgeContext = components['schemas']['DSLNudgeContext'];
 export type OperationalNudgeContext = components['schemas']['OperationalNudgeContext'];
 export type RegisterDevicePayload = components['schemas']['RegisterDeviceRequest'];
 
-// ── Recurring rules ───────────────────────────────────────────────────────────
-export type RecurringRule = components['schemas']['RecurringRuleResponse'];
-export type RecurringRuleCreate = components['schemas']['RecurringRuleCreate'];
-export type RecurringRuleUpdate = components['schemas']['RecurringRuleUpdate'];
-export type RecurringFrequency = components['schemas']['RecurringRuleCreate']['frequency'];
-export type RecurringTemplate = components['schemas']['RecurringTemplate'];
+// ── Repeats ───────────────────────────────────────────────────────────────────
+export type Repeat = components['schemas']['RepeatResponse'];
+export type RepeatPayload = components['schemas']['RepeatRequest'];
+export type RepeatFrequency = RepeatPayload['frequency'];

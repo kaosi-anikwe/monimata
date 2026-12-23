@@ -209,8 +209,8 @@ def hold(
 def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id: str) -> int:
     """Bring held alerts in as the account's transactions. Returns how many."""
     from app.services.categorization import clean_narration
+    from app.services.expected import expected_for, give_way
     from app.services.statements import already_on_statement
-    from app.services.transfers import recorded_half_for
 
     added: list[Transaction] = []
     placed = 0
@@ -227,8 +227,8 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
         if not duplicate and not already_on_statement(
             db, account, amount=signed, when=alert.date, ref=alert.external_ref
         ):
-            # A Transfer's half MoniMata recorded gives way to the bank's alert.
-            tx = recorded_half_for(db, account, amount=signed, when=alert.date)
+            # What MoniMata wrote down ahead of the bank gives way to its alert.
+            tx = expected_for(db, account, amount=signed, when=alert.date)
             if tx is None:
                 tx = Transaction(
                     plan_id=account.plan_id,
@@ -236,16 +236,18 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
                     account_id=account.id,
                     amount=signed,
                     type=alert.type,
+                    narration=alert.narration,
+                    cleaned_narration=clean_narration(alert.narration),
+                    source=TransactionSource.bank_alert,
                 )
                 db.add(tx)
-                added.append(tx)
+            else:
+                give_way(tx, TransactionSource.bank_alert, alert.narration)
+                tx.created_by = tx.created_by or user_id
+            added.append(tx)
             tx.date = alert.date
-            tx.narration = alert.narration
-            tx.cleaned_narration = clean_narration(alert.narration)
             tx.balance_after = alert.balance_after
-            tx.source = TransactionSource.bank_alert
             tx.external_ref = alert.external_ref
-            tx.recorded_half = False
             # When the alert reached MoniMata, not when it was placed, so
             # the account's alert status and usual gap stay true.
             tx.created_at = alert.created_at

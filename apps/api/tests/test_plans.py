@@ -321,9 +321,8 @@ class TestDeletePlan:
                 RecurringRule(
                     plan_id=TEST_PLAN_ID,
                     frequency="monthly",
-                    interval=1,
+                    starts_on=date(2026, 12, 1),
                     next_due=date(2027, 1, 1),
-                    template={"account_id": account, "amount": -1, "type": "debit"},
                 ),
                 Nudge(user_id=TEST_USER_ID, trigger_type="x", message="m", category_id=cid),
             ]

@@ -265,7 +265,7 @@ def resize_splits(tx: Transaction, change: int) -> None:
 
 def _settle(tx: Transaction, row: _Row, day_only: bool, bank_ref: str | None) -> None:
     """Give the transaction the statement's values, and lock them."""
-    from app.services.categorization import clean_narration
+    from app.services.expected import give_way
 
     if day_only:
         # Keep the time MoniMata knows, on the day the bank says.
@@ -279,13 +279,8 @@ def _settle(tx: Transaction, row: _Row, day_only: bool, bank_ref: str | None) ->
     if row.parsed.balance is not None:
         tx.balance_after = row.parsed.balance
     tx.statement_ref = row.ref
-    if tx.recorded_half:
-        # MoniMata's own words stood in for the bank's.
-        tx.recorded_half = False
-        tx.source = TransactionSource.statement
-        if row.parsed.narration:
-            tx.narration = row.parsed.narration
-            tx.cleaned_narration = clean_narration(row.parsed.narration)
+    if tx.recorded_half or tx.from_repeat:
+        give_way(tx, TransactionSource.statement, row.parsed.narration)
     # So the bank's alert is known for the same one if it comes later.
     tx.external_ref = tx.external_ref or bank_ref
 
@@ -361,6 +356,7 @@ def import_statement(
 ) -> ImportResult:
     """Bring a statement's transactions into the account. The caller commits."""
     from app.services.categorization import clean_narration
+    from app.services.expected import REPEAT_DAYS_APART
 
     result = ImportResult()
     rows: list[_Row] = []
@@ -406,6 +402,24 @@ def import_statement(
         certain, maybe = _pair([rows[i] for i in places], waiting[amount])
         matches.update({places[n]: tx for n, tx in certain.items()})
         unsure.update({places[n]: tx for n, tx in maybe.items()})
+
+    # A repeat can be paid some days off its date.
+    taken = {tx.id for tx in matches.values()} | {tx.id for tx in unsure.values()}
+    for i, row in enumerate(rows):
+        if i in matches or i in unsure:
+            continue
+        repeats = [
+            tx
+            for tx in waiting.get(_signed(row.parsed), [])
+            if tx.from_repeat
+            and tx.id not in taken
+            and abs((clock.local_date(tx.date) - row.day).days) <= REPEAT_DAYS_APART
+        ]
+        if repeats:
+            matches[i] = min(
+                repeats, key=lambda tx: abs((clock.local_date(tx.date) - rows[i].day).days)
+            )
+            taken.add(matches[i].id)
 
     # What moved the balance, and when, for the adjustments.
     changes: list[tuple[datetime, int]] = []

@@ -18,17 +18,10 @@ from __future__ import annotations
 
 import uuid
 from datetime import UTC, date, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from sqlalchemy import (
-    Boolean,
-    Date,
-    DateTime,
-    ForeignKey,
-    Integer,
-    String,
-)
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy import Date, DateTime, ForeignKey, String
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -38,35 +31,11 @@ if TYPE_CHECKING:
 
 
 class RecurringRule(Base):
-    """
-    Template for auto-generating transactions on a schedule.
+    """How often a transaction repeats (``app.services.recurring``).
 
-    Generation (``app.services.recurring``): a daily Celery beat job, and the
-    create / edit routes for their own rule, create a transaction for each
-    occurrence where ``next_due <= today``, then advance ``next_due`` until it
-    is in the future. A rule that missed runs catches up in one go.
-
-    ``frequency`` options:
-      - "daily"     — every day
-      - "weekly"    — every N weeks on ``day_of_week``
-      - "biweekly"  — every 2 weeks on ``day_of_week``
-      - "monthly"   — every N months on ``day_of_month`` (0 = last day)
-      - "yearly"    — every N years on the calendar date of ``next_due``
-      - "custom"    — every ``interval`` days
-
-    ``template`` (JSONB) contains the fields used to create each transaction
-    instance:
-      {
-        "account_id": "<uuid>",
-        "amount":     <minor units>,          # negative=debit, positive=credit
-        "narration":  "<string>",
-        "type":       "debit"|"credit",
-        "category_id": "<uuid>"|null,
-        "memo":       "<string>"|null
-      }
-
-    ``ends_on`` — optional hard stop date; null = repeats indefinitely.
-    ``is_active`` — soft-pause without deleting the rule.
+    It holds only the schedule. What each new transaction looks like comes from
+    the latest one of the repeat, so a changed amount or category carries on.
+    A repeat that's stopped, or past its end, is deleted; its transactions stay.
     """
 
     __tablename__ = "recurring_rules"
@@ -80,24 +49,14 @@ class RecurringRule(Base):
         nullable=False,
         index=True,
     )
-    frequency: Mapped[str] = mapped_column(
-        String(20), nullable=False
-    )  # daily | weekly | biweekly | monthly | yearly | custom
-    interval: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=1
-    )  # every N units of frequency; 1 for most
-    day_of_week: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
-    )  # 0=Mon … 6=Sun; weekly / biweekly only
-    day_of_month: Mapped[int | None] = mapped_column(
-        Integer, nullable=True
-    )  # 1-31; 0 = last day; monthly only
-    next_due: Mapped[date] = mapped_column(
-        Date, nullable=False
-    )  # date of the next transaction to generate
+    # daily | weekly | biweekly | monthly | yearly
+    frequency: Mapped[str] = mapped_column(String(20), nullable=False)
+    # Every date is counted from this one, so one that starts on the 31st is due
+    # on the last day of shorter months and on the 31st again after them.
+    starts_on: Mapped[date] = mapped_column(Date, nullable=False)
+    next_due: Mapped[date] = mapped_column(Date, nullable=False)
+    # The last day one can be due. Null: until it's stopped.
     ends_on: Mapped[date | None] = mapped_column(Date, nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
-    template: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

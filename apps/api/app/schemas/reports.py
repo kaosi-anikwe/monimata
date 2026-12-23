@@ -188,12 +188,13 @@ class AccountBalancesResponse(BaseModel):
 
 
 class RecurringCommitment(BaseModel):
-    rule_id: str
+    transaction_id: str  # the latest one, which the next copies
     narration: str
     amount: int  # minor units
-    type: str  # "debit" | "credit"
+    type: str  # "debit" | "credit" | "transfer"
     frequency: str
     next_due: date
+    ends_on: date | None
     category_name: str | None
     account_name: str | None
 

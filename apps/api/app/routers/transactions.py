@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -49,6 +49,8 @@ from app.schemas.transactions import (
     ConfirmCategoryRequest,
     ManualTransactionRequest,
     OtherHalf,
+    RepeatRequest,
+    RepeatResponse,
     ReviewQueueItem,
     TransactionDetailResponse,
     TransactionListResponse,
@@ -60,7 +62,7 @@ from app.schemas.transactions import (
     TransferCreateRequest,
     TransferMarkRequest,
 )
-from app.services import transfers
+from app.services import recurring, transfers
 from app.services.categorization import clean_narration, get_category_suggestions
 from app.services.statements import resize_splits
 from app.ws_manager import notify_plan
@@ -158,7 +160,51 @@ def _detail(db: Session, tx: Transaction) -> TransactionDetailResponse:
     other = transfers.other_half(db, tx)
     if other is not None:
         response.other_half = OtherHalf.model_validate(other)
+    if tx.recurring_rule is not None:
+        response.repeat = RepeatResponse.model_validate(tx.recurring_rule)
+        response.repeat.only_one = recurring.is_only_one(db, tx)
     return response
+
+
+def _sent_before(db: Session, plan: CurrentPlan, sent_id: UUID | None) -> Transaction | None:
+    """The transaction an earlier copy of this request added. The app sends one
+    again when it never heard back, so copies that overlap wait for each other."""
+    if sent_id is None:
+        return None
+    db.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(sent_id), 0))))
+    found = (
+        db.query(Transaction)
+        .filter(or_(Transaction.id == str(sent_id), Transaction.transfer_id == str(sent_id)))
+        .order_by(Transaction.amount)
+        .first()
+    )
+    if found is not None and str(found.plan_id) != plan.id:
+        raise _refuse("That id is taken.", status.HTTP_409_CONFLICT)
+    return found
+
+
+def _take_back(db: Session, plan: CurrentPlan, sent_ids: list[UUID]) -> None:
+    """Undo earlier copies the user has changed since. What the bank reported
+    stays, as an ordinary transaction."""
+    for sent_id in sent_ids:
+        tx = _sent_before(db, plan, sent_id)
+        if tx is None:
+            continue
+        recurring.stop(db, tx)
+        if tx.transfer_id is not None and not tx.recorded_half:
+            transfers.unmark(db, tx)
+        else:
+            transfers.let_go(db, tx)
+            db.delete(tx)
+        db.flush()
+
+
+def _set_repeat(db: Session, tx: Transaction, repeat: RepeatRequest) -> None:
+    try:
+        recurring.set_repeat(db, tx, repeat.frequency, repeat.ends_on, clock.today())
+    except recurring.EndsTooSoon as e:
+        due = f"{e.next_due.day} {e.next_due:%B %Y}"
+        raise _refuse(f"It would end before the next one, on {due}.") from e
 
 
 def _enqueue_embed(rule_id: str) -> None:
@@ -790,6 +836,9 @@ def create_transfer(
 ) -> TransactionDetailResponse:
     """Record money the user moved between two accounts. Returns the half that
     left. With no ``to_account_id`` it was withdrawn to cash."""
+    if (sent := _sent_before(db, plan, body.id)) is not None:
+        return _detail(db, sent)
+    _take_back(db, plan, body.replaces)
     _not_in_the_future(body.date)
     source = _open_account(db, plan, body.from_account_id)
     target = (
@@ -807,7 +856,10 @@ def create_transfer(
         when=body.date,
         memo=(body.memo or "").strip() or None,
         user_id=plan.user_id,
+        transfer_id=str(body.id) if body.id else None,
     )
+    if body.repeat:
+        _set_repeat(db, tx, body.repeat)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -914,6 +966,9 @@ def create_manual_transaction(
 ) -> TransactionDetailResponse:
     """Add a transaction the user entered. Only the account and amount are
     needed: money out without a category waits in Review."""
+    if (sent := _sent_before(db, plan, body.id)) is not None:
+        return _detail(db, sent)
+    _take_back(db, plan, body.replaces)
     _not_in_the_future(body.date)
     account = _open_account(db, plan, body.account_id)
     category = _category(db, plan, body.category_id) if body.category_id else None
@@ -934,16 +989,60 @@ def create_manual_transaction(
         memo=(body.memo or "").strip() or None,
         source=TransactionSource.manual,
     )
+    if body.id:
+        tx.id = str(body.id)
     db.add(tx)
     if body.splits:
         _set_splits(db, plan, tx, body.splits)
     elif category is not None:
         _upsert_narration_map(db, plan.id, narration, category.id, backfill=False)
+    if body.repeat:
+        db.flush()
+        _set_repeat(db, tx, body.repeat)
     db.commit()
     db.refresh(tx)
 
     if tx.category_id:
         _evaluate_nudges(db, tx)
+    _changed(db, plan)
+    return _detail(db, tx)
+
+
+# ── Repeats ───────────────────────────────────────────────────────────────────
+
+
+@router.put("/{tx_id}/repeat", response_model=TransactionDetailResponse)
+def set_repeat(
+    tx_id: UUID,
+    body: RepeatRequest,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> TransactionDetailResponse:
+    """Make a transaction repeat, or change how often its repeat comes and when
+    it ends. One due today is added at once."""
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    if tx.source == TransactionSource.system or tx.narration == STARTING_BALANCE:
+        raise _refuse("MoniMata made this one, so it can't repeat.")
+    if tx.account.closed_at is not None:
+        raise _refuse("That account is closed. Reopen it first.")
+    _set_repeat(db, tx, body)
+    db.commit()
+    db.refresh(tx)
+    _changed(db, plan)
+    return _detail(db, tx)
+
+
+@router.delete("/{tx_id}/repeat", response_model=TransactionDetailResponse)
+def stop_repeat(
+    tx_id: UUID,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> TransactionDetailResponse:
+    """Stop a repeat. The transactions it added stay."""
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    recurring.stop(db, tx)
+    db.commit()
+    db.refresh(tx)
     _changed(db, plan)
     return _detail(db, tx)
 
@@ -954,31 +1053,16 @@ def create_manual_transaction(
 @router.delete("/{tx_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_transaction(
     tx_id: UUID,
-    cancel_rule: bool = Query(
-        False,
-        description=(
-            "When true and the transaction has a recurrence_id, "
-            "also deactivate the recurring rule so no further instances are generated."
-        ),
-    ),
+    stop_repeat: bool = Query(False, description="Also stop the repeat it's part of"),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Delete a transaction. Pass cancel_rule=true to also stop the associated
-    recurring rule. A Transfer's other half goes too when MoniMata recorded it;
-    one from the bank stays."""
-    from app.models.recurring_rule import RecurringRule
-
+    """Delete a transaction. A repeat it's part of goes on unless ``stop_repeat``,
+    while it has another transaction to copy. A Transfer's other half goes too
+    when MoniMata recorded it; one from the bank stays."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
-    if cancel_rule and tx.recurrence_id:
-        rule = (
-            db.query(RecurringRule)
-            .filter(RecurringRule.id == tx.recurrence_id, RecurringRule.plan_id == plan.id)
-            .first()
-        )
-        if rule:
-            rule.is_active = False
-
+    if stop_repeat:
+        recurring.stop(db, tx)
     transfers.let_go(db, tx)
     db.delete(tx)
     db.commit()
