@@ -15,10 +15,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-WebSocket endpoint  WS /ws/events?token=<jwt_access_token>
+WebSocket endpoint  WS /ws/events
 
-Authentication is via query-param token because the browser/native WebSocket
-API does not support custom headers during the HTTP upgrade handshake.
+The first message signs the connection in: {"type": "auth", "token": "<access
+token>"}. The token isn't in the address, because servers and proxies log
+addresses. The server answers {"type": "ready"}.
 
 Architecture (Redis pub/sub):
   Each connected client gets its own async Redis pubsub subscription to the
@@ -27,9 +28,10 @@ Architecture (Redis pub/sub):
   with multiple FastAPI/Celery workers because Redis is the shared message bus.
 
 Lifecycle:
-  1. Validate JWT token → resolve user_id.
-  2. Verify the user exists in the DB.
-  3. Accept the WebSocket.
+  1. Accept the WebSocket and wait a few seconds for the auth message.
+  2. Validate its token → resolve user_id.
+  3. Verify the user exists and has access, then give the DB connection back:
+     a socket stays open for hours.
   4. Subscribe to user:{user_id}:events in Redis.
   5. Concurrently:
        - Forward every Redis "message" frame to the WebSocket client.
@@ -39,7 +41,7 @@ Lifecycle:
 
 Event shape (server → client):
     { "type": "invalidate", "keys": ["transactions", "nudges"] }
-    { "type": "sync_complete", "account_id": "..." }
+    { "type": "invalidate", "keys": ["budget"], "plan_id": "..." }
 """
 
 from __future__ import annotations
@@ -48,7 +50,7 @@ import asyncio
 import logging
 
 import redis.asyncio as aioredis
-from fastapi import APIRouter, Depends, Query, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, WebSocket, WebSocketDisconnect
 from jose import JWTError
 from sqlalchemy.orm import Session
 
@@ -64,37 +66,51 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+# How long a new connection has to say who it is.
+_AUTH_SECONDS = 10
+
+
+async def _token_from(websocket: WebSocket) -> str | None:
+    """The access token in the connection's first message, or None."""
+    try:
+        first = await asyncio.wait_for(websocket.receive_json(), _AUTH_SECONDS)
+    except (TimeoutError, ValueError, KeyError):
+        return None
+    if not isinstance(first, dict) or first.get("type") != "auth":
+        return None
+    token = first.get("token")
+    return token if isinstance(token, str) else None
+
+
 @router.websocket("/ws/events")
-async def events_ws(
-    websocket: WebSocket,
-    token: str = Query(..., description="JWT access token"),
-    db: Session = Depends(get_db),
-) -> None:
+async def events_ws(websocket: WebSocket, db: Session = Depends(get_db)) -> None:
     """
     Authenticated WebSocket endpoint.
 
-    Accepts a JWT in the `token` query parameter.
     Streams server-side invalidation events to the connected client.
     The client may send plain-text "ping" frames to keep the connection alive;
     the server responds with "pong".
     """
-    # ── Authenticate ─────────────────────────────────────────────────────────
+    await websocket.accept()
     try:
-        payload = decode_access_token(token)
-        user_id: str = payload["sub"]
+        token = await _token_from(websocket)
+    except WebSocketDisconnect:
+        return
+    try:
+        user_id: str = decode_access_token(token or "")["sub"]
     except (JWTError, KeyError):
         await websocket.close(code=4001)  # 4001 = unauthorized (WS close code)
         return
 
     user: User | None = db.get(User, user_id)
+    allowed = user is not None and has_access(db, user_id)
+    db.close()
     if user is None:
         await websocket.close(code=4001)
         return
-    if not has_access(db, user_id):
+    if not allowed:
         await websocket.close(code=4002)  # 4002 = subscription required
         return
-
-    await websocket.accept()
     logger.info("WS connected: user=%s", user_id)
 
     # ── Redis pub/sub ─────────────────────────────────────────────────────────
@@ -102,6 +118,7 @@ async def events_ws(
     pubsub = r.pubsub()
     channel = ws_channel(user_id)
     await pubsub.subscribe(channel)
+    await websocket.send_json({"type": "ready"})
 
     # ── Concurrent tasks ──────────────────────────────────────────────────────
 

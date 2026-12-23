@@ -447,7 +447,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 
 ## 9. Real-Time Events
 
-`GET /ws/events` upgrades to a WebSocket connection. After authentication, the server pushes JSON events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches without polling.
+`GET /ws/events` upgrades to a WebSocket connection. The client's first message signs it in, `{"type": "auth", "token": "<access token>"}`, and the server answers `{"type": "ready"}`; the token stays out of the address, which servers log. It closes with 4001 when the token isn't valid and 4002 without a subscription. The server then pushes JSON events whenever data changes for the connected user. The mobile client uses these events to invalidate its TanStack Query caches without polling.
 
 Event payload (`plan_id` is present when the change is to a plan's data):
 

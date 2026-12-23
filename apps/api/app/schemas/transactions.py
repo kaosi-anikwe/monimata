@@ -21,7 +21,7 @@ from enum import StrEnum
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from app.models.transaction import TransactionSource
 
@@ -65,6 +65,8 @@ class TransactionResponse(BaseModel):
     recurrence_id: UUID | None
     # Shared by a Transfer's two halves; None otherwise.
     transfer_id: UUID | None = None
+    # A Transfer's half MoniMata wrote down before the bank reported it.
+    recorded_half: bool = False
     splits: list[TransactionSplitResponse]
     created_at: datetime
     updated_at: datetime
@@ -79,6 +81,20 @@ class TransactionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class OtherHalf(BaseModel):
+    """The other half of a Transfer."""
+
+    id: UUID
+    account_id: UUID
+    recorded_half: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TransactionDetailResponse(TransactionResponse):
+    other_half: OtherHalf | None = None
+
+
 class TransactionListResponse(BaseModel):
     items: list[TransactionResponse]
     total: int
@@ -86,21 +102,6 @@ class TransactionListResponse(BaseModel):
     limit: int
 
     model_config = ConfigDict(from_attributes=True)
-
-
-class TransactionPatchRequest(BaseModel):
-    """
-    Patch a transaction. One a statement lists keeps its amount, date,
-    direction and account.
-    """
-
-    category_id: UUID | None = None
-    memo: str | None = None
-    type: Literal["debit", "credit"] | None = None
-    amount: int | None = None  # minor units, positive — sign derived from type
-    narration: str | None = None
-    date: datetime | None = None
-    account_id: UUID | None = None
 
 
 class TransactionSplitItem(BaseModel):
@@ -116,6 +117,23 @@ class TransactionSplitItem(BaseModel):
         return v
 
 
+class TransactionPatchRequest(BaseModel):
+    """
+    Patch a transaction: only what's sent changes. One a statement lists keeps
+    its amount, date, direction and account.
+    """
+
+    category_id: UUID | None = None
+    memo: str | None = None
+    type: Literal["debit", "credit"] | None = None
+    amount: int | None = None  # minor units, positive — sign derived from type
+    narration: str | None = None
+    date: AwareDatetime | None = None
+    account_id: UUID | None = None
+    # In place of a category: the lines a split one now has.
+    splits: list[TransactionSplitItem] | None = Field(None, min_length=2)
+
+
 class TransactionSplitRequest(BaseModel):
     splits: list[TransactionSplitItem]
 
@@ -129,12 +147,14 @@ class TransactionSplitRequest(BaseModel):
 
 class ManualTransactionRequest(BaseModel):
     account_id: UUID
-    date: datetime
+    date: AwareDatetime
     amount: int  # milliunits (ADR 0006); negative = debit, positive = credit
-    narration: str
+    narration: str = ""
     type: Literal["debit", "credit"]
     category_id: UUID | None = None
     memo: str | None = None
+    # In place of a category: money out filed under several.
+    splits: list[TransactionSplitItem] | None = Field(None, min_length=2)
 
     @field_validator("amount")
     @classmethod
@@ -145,6 +165,22 @@ class ManualTransactionRequest(BaseModel):
 
 
 # ── Phase 6 — clustering & review queue ──────────────────────────────────────
+
+
+class TransferCreateRequest(BaseModel):
+    from_account_id: UUID
+    to_account_id: UUID | None = None  # None: withdrawn to cash
+    amount: int = Field(gt=0)  # milliunits
+    date: AwareDatetime
+    memo: str | None = None
+
+
+class TransferMarkRequest(BaseModel):
+    account_id: UUID | None = None  # None: the cash account
+    # Which transaction there is the other half, when several could be.
+    match_id: UUID | None = None
+    # None of them: record the other half.
+    record: bool = False
 
 
 class ClusterItem(BaseModel):

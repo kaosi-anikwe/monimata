@@ -31,7 +31,10 @@ from it and from transactions, so no stored figure can drift (ADR 0002):
   any month (future months included), minus cash overspent in months before M.
   "Money received" is every uncategorised, unsplit transaction that counts
   (income, starting balances, reconciliation adjustments) dated up to the end
-  of M or of the current month, whichever is later. A negative figure carries
+  of M or of the current month, whichever is later. A Transfer's two halves are
+  in it and cancel out. When only one half counts, because the other is from
+  before its account started, that half is the difference between what the
+  starting balances say and what the user has, so it stays in. A negative figure carries
   forward: it means more was assigned than the user has.
 
 Months are calendar months in Lagos time (``app/core/clock.py``).
@@ -154,7 +157,6 @@ class Ledger:
             .filter(
                 *counted,
                 Transaction.category_id.is_(None),
-                Transaction.transfer_id.is_(None),
                 Transaction.is_split.is_(False),
             )
             .group_by(tx_month)

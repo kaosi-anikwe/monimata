@@ -18,7 +18,7 @@
 
 Tier execution order (fastest / cheapest first):
   1. UserCategoryRule exact match on cleaned_narration  -> source: exact_match     (100)
-  2a. Global merchant JSON substring match              -> source: global_merchant   (90)
+  2a. The merchant list, by whole words                  -> source: global_merchant   (90)
   2b. Regex keyword rules                               -> source: keyword           (75)
   2c. Vector similarity search (all-MiniLM-L6-v2)      -> source: vector         (70-95)
   3. Heuristic scoring engine (rapidfuzz + rules)       -> source: heuristic
@@ -31,7 +31,9 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -91,17 +93,53 @@ def clean_narration(narration: str) -> str:
 # -- Global merchant registry (loaded once at import time) -------------------
 
 
-def _load_merchant_tokens() -> dict[str, str]:
+@dataclass(frozen=True)
+class Merchant:
+    """An entry of the merchant list. ``name`` is what a row shows, when the
+    entry stands for one merchant."""
+
+    category: str
+    name: str | None = None
+
+
+def _load_merchants() -> list[tuple[re.Pattern[str], Merchant]]:
+    """The merchant list, longest key first so "jumia food" is tried before
+    "jumia". Keys match whole words, with a plural or number after longer ones
+    ("tantalizer" finds "tantalizers"; "glo" doesn't find "gloria")."""
     path = Path(__file__).parent / "global_merchants.json"
     try:
-        raw: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
-        return {k.lower(): v for k, v in raw.items() if not k.startswith("_")}
+        raw: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        entries = [(k.lower(), Merchant(**v)) for k, v in raw.items() if not k.startswith("_")]
     except Exception:
         logger.exception("Failed to load global_merchants.json -- merchant tier disabled")
-        return {}
+        return []
+    entries.sort(key=lambda e: len(e[0]), reverse=True)
+    return [
+        (
+            # "_" and "+" are lost in cleaning, so a key's are matched as spaces.
+            re.compile(
+                rf"(?<![a-z0-9]){re.escape(re.sub(r'[_+]+', ' ', key).strip())}"
+                rf"(?:s|\d+)?(?![a-z0-9])"
+            ),
+            merchant,
+        )
+        for key, merchant in entries
+    ]
 
 
-_MERCHANT_TOKENS: dict[str, str] = _load_merchant_tokens()
+_MERCHANTS: list[tuple[re.Pattern[str], Merchant]] = _load_merchants()
+
+
+def merchants_in(text: str) -> list[Merchant]:
+    """The merchant list's entries found in ``text``, most specific first."""
+    text = text.lower()
+    return [merchant for pattern, merchant in _MERCHANTS if pattern.search(text)]
+
+
+@lru_cache(maxsize=4096)
+def merchant_name(text: str) -> str | None:
+    """The display name of the merchant ``text`` names, when the list knows it."""
+    return next((m.name for m in merchants_in(text) if m.name), None)
 
 
 # -- Keyword / regex rules (Tier 2b) -----------------------------------------
@@ -280,14 +318,13 @@ def categorize_transaction(db: Session, tx: Any) -> str | None:
         tx.category_confidence = 100
         return str(rule.category_id)
 
-    # Tier 2a: global merchant JSON substring match
-    for token, category_name in _MERCHANT_TOKENS.items():
-        if token in key:
-            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
-            if cat_id:
-                tx.categorization_source = "global_merchant"
-                tx.category_confidence = 90
-                return cat_id
+    # Tier 2a: the merchant list
+    for merchant in merchants_in(key):
+        cat_id = _find_category_by_name(db, tx.plan_id, merchant.category)
+        if cat_id:
+            tx.categorization_source = "global_merchant"
+            tx.category_confidence = 90
+            return cat_id
 
     # Tier 2b: regex keyword rules
     for pattern, category_name in KEYWORD_RULES:
@@ -379,13 +416,12 @@ def get_category_suggestions(
         _add(str(rule.category_id), 100, "exact_match")
 
     # Tier 2a: global merchant
-    for token, category_name in _MERCHANT_TOKENS.items():
+    for merchant in merchants_in(key):
         if len(suggestions) >= limit:
             break
-        if token in key:
-            cat_id = _find_category_by_name(db, tx.plan_id, category_name)
-            if cat_id:
-                _add(cat_id, 90, "global_merchant")
+        cat_id = _find_category_by_name(db, tx.plan_id, merchant.category)
+        if cat_id:
+            _add(cat_id, 90, "global_merchant")
 
     # Tier 2b: keyword rules
     for pattern, category_name in KEYWORD_RULES:

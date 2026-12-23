@@ -9,9 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction
+from app.services.balances import balances
 from app.services.budget_engine import Ledger
 from app.services.recurring import generate_due_transactions, generate_for_rule
 from tests.conftest import (
@@ -81,11 +81,10 @@ class TestGenerateForRule:
 
     def test_moves_the_account_balance(self, db: Session):
         make_user(db)
-        account_id = make_account(db, balance=100000)
-        rule = _rule(db, account_id, amount=-5000)
-        generate_for_rule(db, rule, date(2026, 7, 1))
+        account_id = make_account(db)
+        generate_for_rule(db, _rule(db, account_id, amount=-5000), date(2026, 7, 1))
         db.commit()
-        assert db.get(BankAccount, account_id).balance == 90000
+        assert balances(db, [account_id]) == {account_id: -10_000}
 
     def test_categorised_occurrence_counts_toward_activity_once(self, db: Session):
         make_user(db)

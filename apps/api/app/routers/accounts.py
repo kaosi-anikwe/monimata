@@ -308,6 +308,7 @@ def _record(
     source: TransactionSource,
     transfer_id: str | None = None,
     date: datetime | None = None,
+    recorded_half: bool = False,
 ) -> Transaction:
     """A transaction MoniMata writes itself: no category, so it counts in
     Ready to Assign unless it's half of a Transfer."""
@@ -323,6 +324,7 @@ def _record(
         category_id=None,
         source=source,
         transfer_id=transfer_id,
+        recorded_half=recorded_half,
     )
     db.add(tx)
     return tx
@@ -572,6 +574,7 @@ def close_account(
                 f"Transfer to {other}",
                 TransactionSource.manual,
                 transfer_id,
+                recorded_half=True,
             )
             _record(
                 db,
@@ -581,6 +584,7 @@ def close_account(
                 f"Transfer from {name}",
                 TransactionSource.manual,
                 transfer_id,
+                recorded_half=True,
             )
         elif payload.adjust:
             _record(db, plan, account, -left, "Closing adjustment", TransactionSource.system)

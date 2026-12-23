@@ -56,6 +56,10 @@ export type TransactionSplitPayload = components['schemas']['TransactionSplitReq
 export type ManualTransactionPayload = components['schemas']['ManualTransactionRequest'];
 export type TransactionPatchPayload = components['schemas']['TransactionPatchRequest'];
 export type TransactionListResponse = components['schemas']['TransactionListResponse'];
+export type TransactionDetail = components['schemas']['TransactionDetailResponse'];
+export type TransferCreatePayload = components['schemas']['TransferCreateRequest'];
+export type TransferMarkPayload = components['schemas']['TransferMarkRequest'];
+export type CategorySuggestion = components['schemas']['CategorySuggestion'];
 export type TransactionSource = components['schemas']['TransactionSource'];
 
 // ── Budget ────────────────────────────────────────────────────────────────────

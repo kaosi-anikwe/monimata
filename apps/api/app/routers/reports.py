@@ -64,6 +64,7 @@ from app.schemas.reports import (
     TopCategorySpend,
     TopMerchantsResponse,
 )
+from app.services.balances import balances
 from app.services.budget_engine import Ledger
 
 logger = logging.getLogger(__name__)
@@ -787,14 +788,14 @@ def age_of_money(
     avg_daily = total_expenses // max(lookback_days, 1)
 
     # Total balance across active accounts
-    bal_q = db.query(func.coalesce(func.sum(BankAccount.balance), 0)).filter(
+    open_accounts = db.query(BankAccount.id).filter(
         BankAccount.plan_id == plan.id,
         BankAccount.is_active.is_(True),
         BankAccount.closed_at.is_(None),
     )
     if aids:
-        bal_q = bal_q.filter(BankAccount.id.in_(aids))
-    total_balance = int(bal_q.scalar())
+        open_accounts = open_accounts.filter(BankAccount.id.in_(aids))
+    total_balance = sum(balances(db, [str(i) for (i,) in open_accounts]).values())
 
     age_days = round(total_balance / avg_daily, 1) if avg_daily > 0 else 0.0
 

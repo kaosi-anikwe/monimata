@@ -210,8 +210,10 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
     """Bring held alerts in as the account's transactions. Returns how many."""
     from app.services.categorization import clean_narration
     from app.services.statements import already_on_statement
+    from app.services.transfers import recorded_half_for
 
     added: list[Transaction] = []
+    placed = 0
     for alert in sorted(alerts, key=lambda a: a.date):
         duplicate = alert.external_ref and (
             db.query(Transaction)
@@ -225,26 +227,32 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
         if not duplicate and not already_on_statement(
             db, account, amount=signed, when=alert.date, ref=alert.external_ref
         ):
-            tx = Transaction(
-                plan_id=account.plan_id,
-                created_by=user_id,
-                account_id=account.id,
-                date=alert.date,
-                amount=signed,
-                narration=alert.narration,
-                cleaned_narration=clean_narration(alert.narration),
-                type=alert.type,
-                balance_after=alert.balance_after,
-                source=TransactionSource.bank_alert,
-                external_ref=alert.external_ref,
-                # When the alert reached MoniMata, not when it was placed, so
-                # the account's alert status and usual gap stay true.
-                created_at=alert.created_at,
-            )
-            db.add(tx)
-            added.append(tx)
+            # A Transfer's half MoniMata recorded gives way to the bank's alert.
+            tx = recorded_half_for(db, account, amount=signed, when=alert.date)
+            if tx is None:
+                tx = Transaction(
+                    plan_id=account.plan_id,
+                    created_by=user_id,
+                    account_id=account.id,
+                    amount=signed,
+                    type=alert.type,
+                )
+                db.add(tx)
+                added.append(tx)
+            tx.date = alert.date
+            tx.narration = alert.narration
+            tx.cleaned_narration = clean_narration(alert.narration)
+            tx.balance_after = alert.balance_after
+            tx.source = TransactionSource.bank_alert
+            tx.external_ref = alert.external_ref
+            tx.recorded_half = False
+            # When the alert reached MoniMata, not when it was placed, so
+            # the account's alert status and usual gap stay true.
+            tx.created_at = alert.created_at
+            db.flush()
+            placed += 1
         db.delete(alert)
-    if added:
+    if placed:
         account.last_synced_at = datetime.now(UTC)
     db.commit()
     if added:
@@ -254,10 +262,11 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
             categorize_transactions.delay([tx.id for tx in added])  # type: ignore[attr-defined]
         except Exception:
             logger.exception("release: failed to enqueue categorize_transactions")
+    if placed:
         from app.ws_manager import notify_plan
 
         notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
-    return len(added)
+    return placed
 
 
 def held_for_new_account(db: Session, user_id: str, account: BankAccount) -> list[HeldAlert]:

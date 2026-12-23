@@ -251,7 +251,7 @@ def _pair(
     return certain, unsure
 
 
-def _resize_splits(tx: Transaction, change: int) -> None:
+def resize_splits(tx: Transaction, change: int) -> None:
     """Keep the split lines adding up to the transaction's new amount."""
     if not tx.is_split or not change:
         return
@@ -265,18 +265,27 @@ def _resize_splits(tx: Transaction, change: int) -> None:
 
 def _settle(tx: Transaction, row: _Row, day_only: bool, bank_ref: str | None) -> None:
     """Give the transaction the statement's values, and lock them."""
+    from app.services.categorization import clean_narration
+
     if day_only:
         # Keep the time MoniMata knows, on the day the bank says.
         day = row.day - clock.local_date(tx.date)
         tx.date = tx.date + day
     else:
         tx.date = row.when
-    _resize_splits(tx, row.parsed.amount - abs(tx.amount))
+    resize_splits(tx, row.parsed.amount - abs(tx.amount))
     tx.amount = _signed(row.parsed)
     tx.type = row.parsed.transaction_type
     if row.parsed.balance is not None:
         tx.balance_after = row.parsed.balance
     tx.statement_ref = row.ref
+    if tx.recorded_half:
+        # MoniMata's own words stood in for the bank's.
+        tx.recorded_half = False
+        tx.source = TransactionSource.statement
+        if row.parsed.narration:
+            tx.narration = row.parsed.narration
+            tx.cleaned_narration = clean_narration(row.parsed.narration)
     # So the bank's alert is known for the same one if it comes later.
     tx.external_ref = tx.external_ref or bank_ref
 
