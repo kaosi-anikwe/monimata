@@ -1,17 +1,19 @@
 import { useRouter } from "expo-router";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
 import { useCategoryLabels } from "@/features/plan";
 import { useSession } from "@/lib/auth/session";
 import {
   Amount,
+  LIST_GAP,
   ListItem,
   ListSubheader,
   Text,
-  layout,
   motion,
+  positionOf,
   space,
+  type ListPosition,
 } from "@/ui";
 
 import { usePlanAccounts } from "../api/transactions";
@@ -24,15 +26,13 @@ import { kindIcon } from "./TransactionRow";
 type Props = {
   /** Only what's in this account. */
   accountId?: string;
-  style?: StyleProp<ViewStyle>;
 };
 
 /**
  * What was added without a connection and hasn't reached MoniMata, above the
- * transactions it will join, edge to edge like them. A tap changes or
- * deletes it.
+ * transactions it will join. A tap changes or deletes it.
  */
-export function WaitingList({ accountId, style }: Props) {
+export function WaitingList({ accountId }: Props) {
   const planId = useSession((state) => state.planId);
   const items = useWaiting((state) => state.items).filter(
     ({ entry, planId: its }) =>
@@ -46,17 +46,22 @@ export function WaitingList({ accountId, style }: Props) {
     <Animated.View
       entering={FadeIn.duration(motion.duration.base)}
       exiting={FadeOut.duration(motion.duration.fast)}
-      style={style}
+      style={styles.list}
       testID="waiting"
     >
       <View style={styles.heading}>
         <ListSubheader style={styles.title}>Waiting to send</ListSubheader>
-        <Text variant="bodySmall" tone="secondary" style={styles.note}>
+        <Text variant="bodySmall" tone="secondary">
           Not counted until they&apos;re sent.
         </Text>
       </View>
-      {items.map((item) => (
-        <WaitingRow key={item.id} item={item} accountId={accountId} />
+      {items.map((item, i) => (
+        <WaitingRow
+          key={item.id}
+          item={item}
+          position={positionOf(i, items.length)}
+          accountId={accountId}
+        />
       ))}
     </Animated.View>
   );
@@ -64,9 +69,11 @@ export function WaitingList({ accountId, style }: Props) {
 
 function WaitingRow({
   item,
+  position,
   accountId,
 }: {
   item: Waiting;
+  position: ListPosition;
   accountId?: string;
 }) {
   const router = useRouter();
@@ -115,6 +122,7 @@ function WaitingRow({
   return (
     <ListItem
       icon={kindIcon(kind, category)}
+      position={position}
       title={title}
       supporting={line}
       supportingTone={item.problem && !sending ? "danger" : "secondary"}
@@ -154,7 +162,7 @@ const LABELS: Record<Kind, string> = {
 };
 
 const styles = StyleSheet.create({
+  list: { gap: LIST_GAP },
   heading: { paddingBottom: space[2] },
   title: { paddingBottom: 0 },
-  note: { paddingHorizontal: layout.screenPadding },
 });

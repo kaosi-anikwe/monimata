@@ -19,6 +19,8 @@ import { NudgeRow } from "@/features/nudges";
 import { useAmountsHidden } from "@/lib/preferences/amounts";
 import { spokenMoney } from "@/lib/money/format";
 import {
+  LIST_GAP,
+  positionOf,
   Amount,
   Button,
   Card,
@@ -248,15 +250,16 @@ export function SpotlightView({
           </Text>
         )}
         {nudges.length > 0 ? (
-          <Card padded={false}>
-            {nudges.map((nudge) => (
+          <View style={styles.nudges}>
+            {nudges.map((nudge, i, all) => (
               <NudgeRow
                 key={nudge.id}
                 nudge={nudge}
+                position={positionOf(i, all.length)}
                 onPress={() => onOpenNudge(nudge)}
               />
             ))}
-          </Card>
+          </View>
         ) : null}
       </View>
 
@@ -434,6 +437,7 @@ function SpendingBar({
 }
 
 const styles = StyleSheet.create({
+  nudges: { gap: LIST_GAP },
   stack: { gap: space[6] },
   section: { gap: space[3] },
   heading: { flexDirection: "row", alignItems: "center", gap: space[3] },

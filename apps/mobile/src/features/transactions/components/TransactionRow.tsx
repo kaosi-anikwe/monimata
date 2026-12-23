@@ -8,13 +8,14 @@ import { Tag01 } from "@untitledui/icons/Tag01";
 import { useRouter } from "expo-router";
 
 import type { CategoryLabel } from "@/features/plan";
-import { Amount, ListItem, type UntitledIcon } from "@/ui";
+import { Amount, ListItem, type ListPosition, type UntitledIcon } from "@/ui";
 
 import { kindOf, type Kind } from "../describe";
 import { useSpokenAmount } from "../hooks/useSpokenAmount";
 
 type Props = {
   tx: Transaction;
+  position: ListPosition;
   currency: string;
   /** Every category by id (`useCategoryLabels`). */
   categories: Map<string, CategoryLabel>;
@@ -42,6 +43,7 @@ export function kindIcon(
 /** A transaction in a list: what it was, its category, and its amount. */
 export function TransactionRow({
   tx,
+  position,
   currency,
   categories,
   account,
@@ -56,6 +58,7 @@ export function TransactionRow({
   return (
     <ListItem
       icon={kindIcon(kind, category)}
+      position={position}
       title={title}
       supporting={line}
       accessibilityLabel={`${title}, ${spoken(tx.amount, currency)}, ${line}`}

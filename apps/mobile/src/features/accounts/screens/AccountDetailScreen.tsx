@@ -22,6 +22,7 @@ import {
   Button,
   Card,
   EmptyState,
+  LIST_GAP,
   ListSubheader,
   Menu,
   SearchField,
@@ -31,6 +32,7 @@ import {
   Text,
   layout,
   motion,
+  positionOf,
   space,
   stackHeader,
   useTheme,
@@ -356,7 +358,7 @@ function Transactions({ account }: { account: Account }) {
         testID="account-direction"
       />
       {direction === "all" && !search.trim() ? (
-        <WaitingList accountId={account.id} style={styles.edges} />
+        <WaitingList accountId={account.id} />
       ) : null}
       {list.isPending && list.fetchStatus === "paused" ? (
         <EmptyState
@@ -386,17 +388,15 @@ function Transactions({ account }: { account: Account }) {
           framed={false}
         />
       ) : (
-        <Animated.View
-          layout={LinearTransition.duration(motion.duration.base)}
-          style={styles.edges}
-        >
+        <Animated.View layout={LinearTransition.duration(motion.duration.base)}>
           {days.map((day) => (
-            <View key={day.label}>
+            <View key={day.label} style={styles.day}>
               <ListSubheader>{day.label}</ListSubheader>
-              {day.items.map((tx) => (
+              {day.items.map((tx, i) => (
                 <TransactionRow
                   key={tx.id}
                   tx={tx}
+                  position={positionOf(i, day.items.length)}
                   currency={account.currency}
                   categories={categories}
                   testID={`account-tx-${tx.id}`}
@@ -436,7 +436,6 @@ const styles = StyleSheet.create({
   section: { gap: space[3] },
   alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
-  // The list's rows run to the screen's edges and pad themselves.
-  edges: { marginHorizontal: -layout.screenPadding },
-  more: { marginTop: space[4], marginHorizontal: layout.screenPadding },
+  day: { gap: LIST_GAP },
+  more: { marginTop: space[4] },
 });

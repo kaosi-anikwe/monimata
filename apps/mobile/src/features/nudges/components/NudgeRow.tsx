@@ -7,13 +7,21 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { ListItem, Text, motion, space, useTheme } from "@/ui";
+import {
+  ListItem,
+  Text,
+  motion,
+  space,
+  useTheme,
+  type ListPosition,
+} from "@/ui";
 
 import { timeLabel } from "../day";
 import { nudgeIcon } from "../icons";
 
 type Props = {
   nudge: Nudge;
+  position: ListPosition;
   onPress: () => void;
 };
 
@@ -23,7 +31,7 @@ type Props = {
  * read, here or by Mark all as read. A message longer than two lines is read
  * in full where a tap leads.
  */
-export function NudgeRow({ nudge, onPress }: Props) {
+export function NudgeRow({ nudge, position, onPress }: Props) {
   const unread = !nudge.is_opened;
   const time = timeLabel(new Date(nudge.created_at));
   const title = nudge.title ?? nudge.message;
@@ -31,6 +39,7 @@ export function NudgeRow({ nudge, onPress }: Props) {
   return (
     <ListItem
       icon={nudgeIcon(nudge)}
+      position={position}
       title={title}
       emphasized={unread}
       titleLines={message ? 1 : 3}

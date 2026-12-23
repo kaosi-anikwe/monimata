@@ -24,8 +24,8 @@ export type SegmentGaugeProps = {
 };
 
 const STROKE = 14;
-/** The visible gap between segments, in degrees of the arc. */
-const GAP = 6;
+/** The visible gap between segments, along the arc: Material's, between arcs. */
+const GAP = 4;
 
 /**
  * A half-circle split into rounded segments, one per share (Figma
@@ -45,20 +45,21 @@ export function SegmentGauge({
   const radius = (width - STROKE) / 2;
   // A round cap reaches half the stroke past its arc's end, so each arc
   // stops that far short: the gaps and the ends show as drawn.
-  const cap = (STROKE / 2 / radius) * (180 / Math.PI);
+  const cap = degrees(STROKE / 2, radius);
+  const gap = degrees(GAP, radius);
   const centre = { x: width / 2, y: width / 2 };
   const height = width / 2 + STROKE / 2;
   const shown = segments.filter((s) => s.value > 0);
   const sweeps = sweepsOf(
     shown.map((s) => s.value),
-    180 - Math.max(0, shown.length - 1) * GAP,
+    180 - Math.max(0, shown.length - 1) * gap,
     cap * 2,
   );
 
   // Each segment starts where the last ended, less a gap.
   const arcs = shown.reduce<{ from: number; to: number; color: string }[]>(
     (done, segment, i) => {
-      const from = done.length ? done[done.length - 1]!.to - GAP : 180;
+      const from = done.length ? done[done.length - 1]!.to - gap : 180;
       return [...done, { from, to: from - sweeps[i]!, color: segment.color }];
     },
     [],
@@ -99,6 +100,11 @@ export function SegmentGauge({
       <View style={[styles.inside, { paddingTop: width / 4 }]}>{children}</View>
     </View>
   );
+}
+
+/** A length along the arc, in degrees of it. */
+function degrees(length: number, radius: number): number {
+  return (length / radius) * (180 / Math.PI);
 }
 
 /**

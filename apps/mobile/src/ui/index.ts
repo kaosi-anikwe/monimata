@@ -70,9 +70,13 @@ export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ChoiceMenu, type ChoiceMenuProps } from "./patterns/ChoiceMenu";
 export {
+  LIST_GAP,
   ListItem,
   ListSubheader,
+  listItemShape,
+  positionOf,
   type ListItemProps,
+  type ListPosition,
 } from "./patterns/ListItem";
 export { ListRow, type ListRowProps } from "./patterns/ListRow";
 export {

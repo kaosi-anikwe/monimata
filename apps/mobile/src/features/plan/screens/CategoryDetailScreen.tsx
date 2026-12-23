@@ -27,6 +27,8 @@ import {
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
+  LIST_GAP,
+  positionOf,
   Amount,
   Badge,
   Button,
@@ -279,15 +281,16 @@ export function CategoryDetailScreen() {
             <Text variant="titleMedium" accessibilityRole="header">
               Nudges
             </Text>
-            <Card padded={false}>
-              {nudges.data.map((nudge) => (
+            <View style={styles.nudges}>
+              {nudges.data.map((nudge, i, all) => (
                 <NudgeRow
                   key={nudge.id}
                   nudge={nudge}
+                  position={positionOf(i, all.length)}
                   onPress={() => nudgeSheet.open(nudge)}
                 />
               ))}
-            </Card>
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -553,6 +556,7 @@ function TargetLine({
 }
 
 const styles = StyleSheet.create({
+  nudges: { gap: LIST_GAP },
   headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   screen: { flex: 1 },
   content: {

@@ -28,11 +28,13 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  LIST_GAP,
   ListSubheader,
   SegmentedPill,
   SwipeToDismiss,
   Text,
   layout,
+  listItemShape,
   motion,
   selectionFeedback,
   space,
@@ -135,9 +137,14 @@ export function NudgesScreen() {
     ) : (
       <SwipeToDismiss
         onDismiss={() => dismiss.mutate(item.nudge)}
+        shape={listItemShape(item.position)}
         testID={`swipe-${item.nudge.id}`}
       >
-        <NudgeRow nudge={item.nudge} onPress={() => press(item.nudge)} />
+        <NudgeRow
+          nudge={item.nudge}
+          position={item.position}
+          onPress={() => press(item.nudge)}
+        />
       </SwipeToDismiss>
     );
 
@@ -227,7 +234,7 @@ export function NudgesScreen() {
           }}
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
-            <EmptyState {...EMPTY[kind]} framed={false} style={styles.empty} />
+            <EmptyState {...EMPTY[kind]} framed={false} style={styles.none} />
           }
           ListFooterComponent={
             list.isFetchingNextPage ? (
@@ -290,9 +297,12 @@ const styles = StyleSheet.create({
   },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   pressed: { opacity: 0.6 },
-  // Rows run edge to edge, so a swipe's red fills the width; each row pads
-  // its own content.
-  list: { paddingBottom: space[12] },
+  list: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: space[12],
+    gap: LIST_GAP,
+  },
+  none: { marginTop: space[12] },
   empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
   more: { marginVertical: space[6] },
 });

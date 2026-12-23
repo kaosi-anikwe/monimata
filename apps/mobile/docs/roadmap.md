@@ -100,10 +100,10 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 
 ## UI fixes after 7l2
 
-- **Lists (Q238):** **Transactions**, what's waiting to be sent, and Nudges and Updates follow Material 3's list: `ListItem`, edge to edge with 16 at the sides, a round 40 container leading each row (the **Category**'s emoji, or an icon for a **Transfer**, a split, Ready to Assign and what's to review), 72 high with two lines and 88 with three, no dividers, and the whole row showing a press. Text is cut to those lines; a tap shows all of it. Amounts stay at body size, where Material's trailing text is 11.
+- **Lists (Q238):** **Transactions**, what's waiting to be sent, and Nudges and Updates follow Material 3's contained list (`ListItem`), since its guideline is "use gaps for contained lists" and dividers only for uncontained ones: each row is its own container, 2 from the next, with 16 corners at the ends of a day and 4 between its rows, all rounding to 16 while pressed. A round 40 container leads each (the **Category**'s emoji, or an icon for a **Transfer**, a split, Ready to Assign and what's to review), and rows are at least 72 high with two lines and 88 with three. Text is cut to those lines; a tap shows all of it. Amounts stay at body size, where Material's trailing text is 11.
 - **Date and time (Q237):** side by side when adding and editing, starting at now. A later time today is refused, as a later day already was. A **Transaction** added by hand shows its time.
 - **iOS's + (Q239):** a tab of its own with the search role, which iOS 26 sets apart from the others, as in Figma. It opens the add screen instead of switching tabs. To check once iOS builds work.
-- **Fixed (Q235):** the Everyday Spendings gauge has equal gaps, with a share too small to show drawn as a dot; the amount card fades straight to its new colour; its empty "0" sits level with the currency sign.
+- **Fixed (Q235):** the Everyday Spendings gauge has equal gaps of 4, with a share too small to show drawn as a dot; the amount card fades straight to its new colour; its empty "0" sits level with the currency sign.
 
 ## 7m. Review
 

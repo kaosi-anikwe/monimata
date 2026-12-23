@@ -18,13 +18,16 @@ import {
   ChipGroup,
   ChoiceMenu,
   EmptyState,
+  LIST_GAP,
   ListSubheader,
   SearchField,
   Text,
   layout,
+  positionOf,
   space,
   stackHeader,
   useTheme,
+  type ListPosition,
 } from "@/ui";
 
 import {
@@ -48,7 +51,9 @@ const SHOWS = [
 
 const EVERY = "every";
 
-type Item = { key: string; day: string } | { key: string; tx: Transaction };
+type Item =
+  | { key: string; day: string }
+  | { key: string; tx: Transaction; position: ListPosition };
 
 /**
  * Every transaction in the Plan, or one category's in a month (from category
@@ -86,7 +91,11 @@ export function AllTransactionsScreen() {
         (t) => t.date,
       ).flatMap((day): Item[] => [
         { key: `day-${day.items[0]?.id}`, day: day.label },
-        ...day.items.map((tx) => ({ key: tx.id, tx })),
+        ...day.items.map((tx, i) => ({
+          key: tx.id,
+          tx,
+          position: positionOf(i, day.items.length),
+        })),
       ]),
     [list.data],
   );
@@ -166,6 +175,7 @@ export function AllTransactionsScreen() {
             ) : (
               <TransactionRow
                 tx={item.tx}
+                position={item.position}
                 currency={currency}
                 categories={categories}
                 account={
@@ -264,7 +274,10 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   account: { flexDirection: "row" },
-  // Rows run edge to edge and pad themselves.
-  list: { paddingBottom: space[12] },
-  empty: { marginTop: space[10], marginHorizontal: layout.screenPadding },
+  list: {
+    paddingHorizontal: layout.screenPadding,
+    paddingBottom: space[12],
+    gap: LIST_GAP,
+  },
+  empty: { marginTop: space[10] },
 });

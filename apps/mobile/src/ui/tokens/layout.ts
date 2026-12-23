@@ -30,6 +30,7 @@ export const layout = {
 } as const;
 
 export const radius = {
+  xs: 4, // between the rows of a long list
   sm: 8, // icon tiles, chart segments
   md: 12, // stat tiles, inputs, category rows
   lg: 16, // cards, list groups, menus, tab bar

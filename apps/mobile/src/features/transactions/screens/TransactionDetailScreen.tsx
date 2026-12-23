@@ -15,6 +15,8 @@ import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import { dayLabel, timeLabel } from "@/lib/time/day";
 import {
+  LIST_GAP,
+  positionOf,
   Amount,
   Card,
   EmptyState,
@@ -484,21 +486,23 @@ function Nudges({ id }: { id: string }) {
       <Text variant="titleMedium" accessibilityRole="header">
         Nudges
       </Text>
-      <Card padded={false}>
-        {nudges.data.map((nudge) => (
+      <View style={styles.nudges}>
+        {nudges.data.map((nudge, i, all) => (
           <NudgeRow
             key={nudge.id}
             nudge={nudge}
+            position={positionOf(i, all.length)}
             onPress={() => sheet.open(nudge)}
           />
         ))}
-      </Card>
+      </View>
       <NudgeSheet {...sheet.props} here="transaction" />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  nudges: { gap: LIST_GAP },
   screen: { flex: 1 },
   empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
   actions: { flexDirection: "row", alignItems: "center", gap: space[4] },
