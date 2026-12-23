@@ -334,7 +334,6 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `/budget`               | Budget month management                                                       |
 | `/categories`           | Category CRUD                                                                 |
 | `/category-groups`      | Category group CRUD                                                           |
-| `/recurring-rules`      | Recurring transaction rules                                                   |
 | `/uploads/receipt`      | Upload a receipt image or PDF — bank auto-identified                          |
 | `/uploads/statement`    | Upload a bank statement PDF — transactions bulk-imported                      |
 | `/ws/events`            | WebSocket real-time events                                                    |

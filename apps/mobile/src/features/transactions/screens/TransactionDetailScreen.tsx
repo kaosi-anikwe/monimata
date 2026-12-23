@@ -42,12 +42,14 @@ import {
 import { TransactionSnackbar } from "../components/AddTransactionButton";
 import { CategoryPicker } from "../components/CategoryPicker";
 import { DeleteTransactionSheet } from "../components/DeleteTransactionSheet";
+import { RepeatSheet } from "../components/RepeatSheet";
 import { canEdit } from "../components/TransactionForm";
 import { TransferSheet } from "../components/TransferSheet";
-import { isOurs, sourceLine } from "../describe";
+import { dayOf, isOurs, sourceLine } from "../describe";
 import { say } from "../notice";
+import { repeatLabel, shortDay } from "../repeats";
 
-type Open = "category" | "transfer" | "delete" | null;
+type Open = "category" | "repeat" | "transfer" | "delete" | null;
 
 /**
  * One transaction (Figma 127:39688). Its category and memo change here;
@@ -60,7 +62,7 @@ export function TransactionDetailScreen() {
   const { id = "" } = useLocalSearchParams<{ id: string }>();
   const { data: tx, isError, error, refetch } = useTransaction(id);
   const accounts = usePlanAccounts();
-  const { edit, unmarkTransfer } = useTransactionActions(id);
+  const { edit, setRepeat, unmarkTransfer } = useTransactionActions(id);
   const [open, setOpenState] = useState<Open>(null);
   const [openings, setOpenings] = useState(0);
   const setOpen = (next: Open) => {
@@ -195,6 +197,24 @@ export function TransactionDetailScreen() {
             onSave={(memo) => edit.mutate({ memo: memo || null })}
           />
         )}
+        {ours || account?.closed_at ? null : (
+          <View style={styles.repeat}>
+            <SelectField
+              label="Repeats"
+              value={repeatLabel(tx.repeat)}
+              onPress={() => {
+                setRepeat.reset();
+                setOpen("repeat");
+              }}
+              testID="transaction-repeat"
+            />
+            {tx.repeat ? (
+              <Text variant="bodySmall" tone="secondary">
+                Next on {shortDay(tx.repeat.next_due)}
+              </Text>
+            ) : null}
+          </View>
+        )}
         <Facts tx={tx} account={account} />
         <Nudges id={id} />
       </KeyboardScrollView>
@@ -212,6 +232,21 @@ export function TransactionDetailScreen() {
         }}
         none={tx.type === "credit" ? "income" : undefined}
         onSplit={tx.type === "debit" ? splitIt : undefined}
+      />
+      <RepeatSheet
+        key={`repeat-${openings}`}
+        isPresented={open === "repeat"}
+        onDismiss={() => setOpen(null)}
+        repeat={tx.repeat ?? null}
+        day={dayOf(new Date(tx.date))}
+        due={tx.repeat?.next_due}
+        action="Save"
+        saving={setRepeat.isPending}
+        error={setRepeat.isError ? errorMessage(setRepeat.error) : null}
+        onSave={(repeat) => {
+          if (!repeat && !tx.repeat) setOpen(null);
+          else setRepeat.mutate(repeat, { onSuccess: () => setOpen(null) });
+        }}
       />
       <TransferSheet
         key={`transfer-${openings}`}
@@ -476,5 +511,6 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   summary: { gap: space[1] },
+  repeat: { gap: space[1.5] },
   section: { gap: space[3] },
 });

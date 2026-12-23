@@ -101,24 +101,6 @@ class TestCategorySchemas:
         assert t.target_amount == 50000
 
 
-class TestRecurringSchemas:
-    def test_invalid_interval(self):
-        from app.schemas.recurring import RecurringRuleCreate
-
-        with pytest.raises(ValidationError, match="interval"):
-            RecurringRuleCreate(
-                frequency="monthly",
-                interval=0,
-                next_due="2026-06-01",
-                template={
-                    "account_id": "x",
-                    "amount": -5000,
-                    "narration": "Test",
-                    "type": "debit",
-                },
-            )
-
-
 class TestNudgeSchemas:
     def test_register_device_empty_token(self):
         from app.schemas.nudges import RegisterDeviceRequest

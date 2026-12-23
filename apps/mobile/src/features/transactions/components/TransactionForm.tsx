@@ -22,31 +22,20 @@ import {
 
 import { usePlanAccounts, useSuggestedCategory } from "../api/transactions";
 import { dayOf, isOurs, typed } from "../describe";
+import { NEW_CASH, type Entry } from "../entry";
 import { useSettled } from "../hooks/useSettled";
-import { AccountPicker, NEW_CASH } from "./AccountPicker";
+import { repeatLabel } from "../repeats";
+import { AccountPicker } from "./AccountPicker";
 import { AmountHero, type Way } from "./AmountHero";
 import { CategoryPicker } from "./CategoryPicker";
+import { RepeatSheet } from "./RepeatSheet";
 import { SplitLines, linesReady, newLine, type Line } from "./SplitLines";
-
-/** What the user entered, checked and ready to send. */
-export type Entry = {
-  way: Way;
-  /** Milliunits, positive. */
-  amount: number;
-  accountId: string;
-  /** A Transfer's other account; NEW_CASH for one to be made. */
-  toAccountId: string | null;
-  categoryId: string | null;
-  splits: { category_id: string; amount: number; memo?: string }[] | null;
-  /** "YYYY-MM-DD". */
-  day: string;
-  description: string;
-  memo: string;
-};
 
 type Props = {
   /** The transaction being edited; left out when adding one. */
   tx?: TransactionDetail;
+  /** What one that's still waiting to be sent holds. */
+  waiting?: Entry;
   accountId?: string | null;
   categoryId?: string | null;
   /** Opens with the category already being split. */
@@ -64,7 +53,7 @@ const WAYS = [
   { value: "transfer", label: "Transfer" },
 ] as const satisfies readonly { value: Way; label: string }[];
 
-type Picking = "account" | "to" | "category" | Line | null;
+type Picking = "account" | "to" | "category" | "repeat" | Line | null;
 
 /**
  * Adding or editing a transaction on one screen (Figma 127:36693 and
@@ -73,6 +62,7 @@ type Picking = "account" | "to" | "category" | Line | null;
  */
 export function TransactionForm({
   tx,
+  waiting,
   accountId: startAccount = null,
   categoryId: startCategory,
   splitting = false,
@@ -89,29 +79,36 @@ export function TransactionForm({
     [accounts.data],
   );
   const [way, setWay] = useState<Way>(
-    tx ? (tx.type === "credit" ? "in" : "out") : "out",
+    tx ? (tx.type === "credit" ? "in" : "out") : (waiting?.way ?? "out"),
   );
-  const [text, setText] = useState(tx ? typed(tx.amount) : "");
+  const held = tx?.amount ?? waiting?.amount;
+  const [text, setText] = useState(held ? typed(held) : "");
   const [accountId, setAccountId] = useState<string | null>(
-    tx?.account_id ?? startAccount,
+    tx?.account_id ?? waiting?.accountId ?? startAccount,
   );
-  const [toAccountId, setToAccountId] = useState<string | null>(null);
+  const [toAccountId, setToAccountId] = useState(waiting?.toAccountId ?? null);
   // Undefined until the user chooses: until then the suggestion stands in.
   const [categoryId, setCategoryId] = useState<string | null | undefined>(
-    tx ? tx.category_id : startCategory,
+    tx ? tx.category_id : waiting ? waiting.categoryId : startCategory,
   );
   const [lines, setLines] = useState<Line[] | null>(() => {
-    if (tx?.is_split) {
-      return tx.splits.map((s) => ({
+    const splits = tx?.is_split ? tx.splits : waiting?.splits;
+    if (splits) {
+      return splits.map((s) => ({
         ...newLine(s.category_id, s.amount),
         memo: s.memo ?? undefined,
       }));
     }
     return splitting ? [newLine(tx?.category_id), newLine()] : null;
   });
-  const [day, setDay] = useState(dayOf(tx ? new Date(tx.date) : new Date()));
-  const [description, setDescription] = useState(tx?.narration ?? "");
-  const [memo, setMemo] = useState(tx?.memo ?? "");
+  const [day, setDay] = useState(
+    waiting?.day ?? dayOf(tx ? new Date(tx.date) : new Date()),
+  );
+  const [description, setDescription] = useState(
+    tx?.narration ?? waiting?.description ?? "",
+  );
+  const [memo, setMemo] = useState(tx?.memo ?? waiting?.memo ?? "");
+  const [repeat, setRepeat] = useState(waiting?.repeat ?? null);
   const [picking, setPickingState] = useState<Picking>(null);
   const [openings, setOpenings] = useState(0);
   const setPicking = (next: Picking) => {
@@ -177,6 +174,7 @@ export function TransactionForm({
       day,
       description: description.trim(),
       memo: memo.trim(),
+      repeat,
     });
   };
 
@@ -206,7 +204,7 @@ export function TransactionForm({
             value={text}
             onChange={setText}
             settled={settled}
-            autoFocus={!tx}
+            autoFocus={!tx && !waiting}
           />
           {tx?.locked || isTransferHalf ? null : (
             <SegmentedPill
@@ -292,6 +290,14 @@ export function TransactionForm({
               testID="transaction-date"
             />
           )}
+          {tx ? null : (
+            <SelectField
+              label="Repeats"
+              value={repeatLabel(repeat)}
+              onPress={() => setPicking("repeat")}
+              testID="transaction-repeat"
+            />
+          )}
           {writesDescription && !transfer ? (
             <TextField
               label="Description"
@@ -346,6 +352,18 @@ export function TransactionForm({
         selected={picking === "to" ? toAccountId : (account?.id ?? null)}
         onPick={picking === "to" ? setToAccountId : setAccountId}
         offerCash={picking === "to"}
+      />
+      <RepeatSheet
+        key={`repeat-${openings}`}
+        isPresented={picking === "repeat"}
+        onDismiss={() => setPicking(null)}
+        repeat={repeat}
+        day={day}
+        action="Done"
+        onSave={(next) => {
+          setRepeat(next);
+          setPicking(null);
+        }}
       />
       <CategoryPicker
         key={`category-${openings}`}

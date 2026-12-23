@@ -33,6 +33,9 @@ export function DateField({
 }: DateFieldProps) {
   const { scheme, colors } = useTheme();
   const [open, setOpen] = useState(false);
+  const start =
+    value ??
+    (minimumDate && minimumDate > new Date() ? formatDay(minimumDate) : null);
   return (
     <View style={styles.stack}>
       <SelectField
@@ -54,7 +57,8 @@ export function DateField({
         <Host colorScheme={scheme}>
           <DatePickerDialog
             // Compose reads the date in UTC: noon keeps it on the right day.
-            initialDate={value ? `${value}T12:00:00.000Z` : null}
+            // With none picked, it opens on the first day that can be.
+            initialDate={start ? `${start}T12:00:00.000Z` : null}
             selectableDates={
               minimumDate || maximumDate
                 ? { start: minimumDate, end: maximumDate }

@@ -128,6 +128,11 @@ class Transaction(Base):
     recorded_half: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
+    # One MoniMata added from a repeat, before the bank reported it. The bank's
+    # alert or statement takes its place.
+    from_repeat: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Bank-issued reference / transaction number stored for idempotent dedup.
     # A partial unique index on (account_id, external_ref) WHERE external_ref
     # IS NOT NULL prevents duplicate ingestion of the same bank alert.

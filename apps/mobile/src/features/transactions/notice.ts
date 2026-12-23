@@ -1,18 +1,23 @@
 /**
- * What the snackbar says after a transaction is added or deleted. Adding
- * closes its screen, so the message waits here for the one behind it.
+ * What the snackbar says after a transaction is added, changed or deleted.
+ * Adding closes its screen, so the message waits here for the one behind it.
  */
 import type { TransactionDetail } from "@monimata/shared-types";
 import { create } from "zustand";
 
 import { apiRequest } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
+import { queryClient } from "@/lib/query/queryClient";
+
+import { refreshTransactions } from "./api/transactions";
+
+export type NoticeAction = { label: string; run: () => void };
 
 export type TransactionNotice = {
   key: number;
   message: string;
-  /** The transaction that was added, for Undo. */
-  added?: TransactionDetail;
+  action?: NoticeAction;
 };
 
 let key = 0;
@@ -21,8 +26,8 @@ export const useTransactionNotice = create<{
   notice: TransactionNotice | null;
 }>()(() => ({ notice: null }));
 
-export function say(message: string, added?: TransactionDetail): void {
-  useTransactionNotice.setState({ notice: { key: ++key, message, added } });
+export function say(message: string, action?: NoticeAction): void {
+  useTransactionNotice.setState({ notice: { key: ++key, message, action } });
 }
 
 export function hush(shown: number): void {
@@ -31,23 +36,44 @@ export function hush(shown: number): void {
   );
 }
 
+/** Undo for a transaction that was just added. */
+export function undoAdding(planId: string, tx: TransactionDetail) {
+  const run = async () => {
+    try {
+      await takeBack(planId, tx);
+      say("Undone");
+    } catch (error) {
+      say(errorMessage(error));
+    }
+    void refreshTransactions(queryClient);
+  };
+  return { label: "Undo", run: () => void run() } satisfies NoticeAction;
+}
+
 /**
- * Takes back what was just added. A Transfer may have used a transaction the
- * bank had already reported: that one stays, and only the Transfer goes.
+ * Takes back what was just added, with its repeat. A Transfer may have used a
+ * transaction the bank had already reported: that one stays, and only the
+ * Transfer goes.
  */
-export async function undoAdded(
-  planId: string,
-  tx: TransactionDetail,
-): Promise<void> {
-  const path = { params: { path: { plan_id: planId, tx_id: tx.id } } };
+async function takeBack(planId: string, tx: TransactionDetail): Promise<void> {
+  const path = { path: { plan_id: planId, tx_id: tx.id } };
   if (tx.transfer_id && !tx.recorded_half) {
+    if (tx.repeat) {
+      await apiRequest(
+        "delete",
+        "/plans/{plan_id}/transactions/{tx_id}/repeat",
+        { params: path },
+      );
+    }
     await apiRequest(
       "delete",
       "/plans/{plan_id}/transactions/{tx_id}/transfer",
-      path,
+      { params: path },
     );
   } else {
-    await apiRequest("delete", "/plans/{plan_id}/transactions/{tx_id}", path);
+    await apiRequest("delete", "/plans/{plan_id}/transactions/{tx_id}", {
+      params: { ...path, query: { stop_repeat: true } },
+    });
   }
 }
 

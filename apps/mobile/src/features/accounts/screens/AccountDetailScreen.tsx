@@ -11,6 +11,7 @@ import Animated, {
 import { useCategoryNames } from "@/features/plan";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { TransactionRow } from "@/features/transactions/components/TransactionRow";
+import { WaitingList } from "@/features/transactions/components/WaitingList";
 import { errorMessage } from "@/lib/api/errors";
 import { agoLabel, groupByDate } from "@/lib/time/day";
 import {
@@ -349,7 +350,16 @@ function Transactions({ account }: { account: Account }) {
         accessibilityLabel="Show"
         testID="account-direction"
       />
-      {list.isPending ? (
+      {direction === "all" && !search.trim() ? (
+        <WaitingList accountId={account.id} framed />
+      ) : null}
+      {list.isPending && list.fetchStatus === "paused" ? (
+        <EmptyState
+          title="Transactions didn't load"
+          body="They'll load once you're back online."
+          framed={false}
+        />
+      ) : list.isPending ? (
         <ActivityIndicator
           accessibilityLabel="Loading transactions"
           color={colors.text.secondary}

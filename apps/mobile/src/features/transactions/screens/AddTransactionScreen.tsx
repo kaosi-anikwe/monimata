@@ -1,14 +1,16 @@
 import type { TransactionDetail } from "@monimata/shared-types";
 import { useQueryClient } from "@tanstack/react-query";
+import * as Crypto from "expo-crypto";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
   EmptyState,
+  Text,
   layout,
   space,
   stackHeader,
@@ -17,18 +19,25 @@ import {
 } from "@/ui";
 
 import { addedMessage, categoryNow } from "../announce";
-import {
-  useAddTransaction,
-  useAddTransfer,
-  usePlanAccounts,
-} from "../api/transactions";
-import { NEW_CASH } from "../components/AccountPicker";
-import { TransactionForm, type Entry } from "../components/TransactionForm";
+import { useAddTransaction, usePlanAccounts } from "../api/transactions";
+import { TransactionForm } from "../components/TransactionForm";
 import { momentOn } from "../describe";
+import { NEW_CASH, type Entry } from "../entry";
 import { lastAccount, rememberAccount } from "../lastAccount";
-import { say } from "../notice";
+import { say, undoAdding } from "../notice";
+import {
+  changeWaiting,
+  dropWaiting,
+  shouldWait,
+  useWaiting,
+  wait,
+  type Waiting,
+} from "../waiting";
 
-/** Adding a transaction, from the + button. */
+/**
+ * Adding a transaction, from the + button. Without a connection it waits on
+ * the phone instead, and `waiting` opens one that does, to change or delete.
+ */
 export function AddTransactionScreen() {
   const { colors } = useTheme();
   const router = useRouter();
@@ -38,72 +47,125 @@ export function AddTransactionScreen() {
   const params = useLocalSearchParams<{
     account?: string;
     category?: string;
+    waiting?: string;
   }>();
   const accounts = usePlanAccounts();
   const add = useAddTransaction();
-  const move = useAddTransfer();
   const [last] = useState(lastAccount);
+  // The same for every try, so one that arrived unheard isn't added twice.
+  const [id] = useState(() => Crypto.randomUUID());
+  // As it was when the form opened: it isn't sent while the form is open.
+  const [waiting] = useState(() =>
+    useWaiting.getState().items.find((item) => item.id === params.waiting),
+  );
+  const held = waiting?.id ?? null;
+  useEffect(() => {
+    if (!held) return;
+    useWaiting.setState({ held });
+    return () => useWaiting.setState({ held: null });
+  }, [held]);
 
   const open = (accounts.data ?? []).filter((a) => !a.closed_at);
 
-  const done = async (tx: TransactionDetail, to?: string) => {
+  const added = async (tx: TransactionDetail, to?: string) => {
     successFeedback();
     rememberAccount(tx.account_id);
     router.back();
     const category = tx.category_id
       ? await categoryNow(queryClient, planId, tx.category_id)
       : null;
-    say(addedMessage(tx, currency, { category, to }), tx);
+    say(addedMessage(tx, currency, { category, to }), undoAdding(planId, tx));
   };
 
   const save = (entry: Entry) => {
-    const date = momentOn(entry.day);
-    if (entry.way === "transfer") {
-      const toCash = entry.toAccountId === NEW_CASH;
-      const to = toCash
-        ? "Cash"
-        : open.find((a) => a.id === entry.toAccountId)?.name;
-      move.mutate(
-        {
-          from_account_id: entry.accountId,
-          to_account_id: toCash ? null : entry.toAccountId,
-          amount: entry.amount,
-          date,
-          memo: entry.memo || null,
-        },
-        { onSuccess: (tx) => void done(tx, to) },
-      );
+    if (waiting) {
+      const at = entry.day === waiting.entry.day ? waiting.at : null;
+      changeWaiting(waiting.id, entry, at ?? momentOn(entry.day));
+      router.back();
       return;
     }
+    const at = momentOn(entry.day);
+    const to =
+      entry.toAccountId === NEW_CASH
+        ? "Cash"
+        : open.find((a) => a.id === entry.toAccountId)?.name;
     add.mutate(
+      { id, entry, at },
       {
-        account_id: entry.accountId,
-        type: entry.way === "out" ? "debit" : "credit",
-        amount: entry.amount,
-        date,
-        narration: entry.description,
-        category_id: entry.categoryId,
-        memo: entry.memo || null,
-        splits: entry.splits,
+        onSuccess: (tx) => void added(tx, to),
+        onError: (error) => {
+          if (!shouldWait(error)) return;
+          wait({
+            id,
+            entry,
+            at,
+            planId,
+            currency,
+            replaces: [],
+            tried: true,
+            problem: null,
+          });
+          successFeedback();
+          rememberAccount(entry.accountId);
+          router.back();
+          say("Waiting to send. It goes once you're back online.", {
+            label: "Undo",
+            run: () => dropWaiting(id),
+          });
+        },
       },
-      { onSuccess: (tx) => void done(tx) },
     );
   };
 
-  const failed = add.error ?? move.error;
+  const remove = (item: Waiting) => {
+    dropWaiting(item.id);
+    router.back();
+    say("Transaction deleted", { label: "Undo", run: () => wait(item) });
+  };
+
+  const failed = add.isError && !shouldWait(add.error) ? add.error : null;
   return (
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
-      <Stack.Screen options={stackHeader(colors, "Add transaction")} />
+      <Stack.Screen
+        options={{
+          ...stackHeader(
+            colors,
+            waiting ? "Edit transaction" : "Add transaction",
+          ),
+          headerRight: waiting
+            ? () => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete transaction"
+                  onPress={() => remove(waiting)}
+                  hitSlop={space[3]}
+                  testID="waiting-delete"
+                >
+                  <Text variant="labelLarge" tone="danger">
+                    Delete
+                  </Text>
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
       {accounts.data ? (
         open.length > 0 ? (
           <TransactionForm
             accountId={params.account ?? last}
             categoryId={params.category}
             onSave={save}
-            saving={add.isPending || move.isPending}
-            error={failed ? errorMessage(failed) : null}
+            waiting={waiting?.entry}
+            saving={add.isPending}
+            error={
+              failed
+                ? errorMessage(failed)
+                : waiting?.problem
+                  ? `Couldn't send. ${waiting.problem}`
+                  : null
+            }
           />
         ) : (
           <EmptyState

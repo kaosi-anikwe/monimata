@@ -79,7 +79,6 @@ _PROTECTED_PREFIXES = (
     "/nudges",
     "/reports",
     "/content",
-    "/recurring-rules",
     "/uploads",
     "/ai",
     "/ws",

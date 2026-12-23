@@ -84,6 +84,7 @@ from app.services.held_alerts import (
 from app.services.ingestion import get_bank, list_supported_banks
 from app.services.ingestion.registry import BankInfo
 from app.services.plans import member_plan_ids
+from app.services.recurring import stop_in_account
 from app.services.statements import is_reading
 from app.ws_manager import notify_plan
 
@@ -550,7 +551,7 @@ def close_account(
     """Close an account, keeping its transactions.
 
     What's left moves to another account as a Transfer, or is
-    recorded as an adjustment that leaves Ready to Assign.
+    recorded as an adjustment that leaves Ready to Assign. What repeats in it stops.
     """
     account = _get_or_404(db, account_id, plan.id)
     if account.closed_at is not None:
@@ -593,6 +594,7 @@ def close_account(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Move what's left to another account, or record it as an adjustment.",
             )
+    stop_in_account(db, account)
     account.closed_at = clock.now()
     db.commit()
     db.refresh(account)
@@ -630,6 +632,7 @@ def delete_account(
     left looking like money that came from nowhere.
     """
     account = _get_or_404(db, account_id, plan.id)
+    stop_in_account(db, account)
     transfer_ids = select(Transaction.transfer_id).where(
         Transaction.account_id == account.id, Transaction.transfer_id.isnot(None)
     )

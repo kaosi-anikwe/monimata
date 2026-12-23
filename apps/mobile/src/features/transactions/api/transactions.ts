@@ -3,11 +3,10 @@
  * moves balances and the budget, so each refreshes those too.
  */
 import type {
-  ManualTransactionPayload,
+  RepeatPayload,
   Transaction,
   TransactionDetail,
   TransactionPatchPayload,
-  TransferCreatePayload,
   TransferMarkPayload,
 } from "@monimata/shared-types";
 import {
@@ -20,6 +19,8 @@ import {
 
 import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
+
+import { sendEntry, type Sending } from "../entry";
 
 const PAGE = 30;
 
@@ -136,24 +137,7 @@ export function useAddTransaction() {
   const queryClient = useQueryClient();
   const planId = usePlanId();
   return useMutation({
-    mutationFn: (body: ManualTransactionPayload) =>
-      apiRequest("post", "/plans/{plan_id}/transactions/manual", {
-        params: { path: { plan_id: planId } },
-        body,
-      }),
-    onSuccess: () => void refreshTransactions(queryClient),
-  });
-}
-
-export function useAddTransfer() {
-  const queryClient = useQueryClient();
-  const planId = usePlanId();
-  return useMutation({
-    mutationFn: (body: TransferCreatePayload) =>
-      apiRequest("post", "/plans/{plan_id}/transactions/transfers", {
-        params: { path: { plan_id: planId } },
-        body,
-      }),
+    mutationFn: (sending: Sending) => sendEntry(planId, sending),
     onSuccess: () => void refreshTransactions(queryClient),
   });
 }
@@ -201,9 +185,21 @@ export function useTransactionActions(id: string) {
         ),
       onSuccess: saved,
     }),
+    /** Null stops it. */
+    setRepeat: useMutation({
+      mutationFn: (repeat: RepeatPayload | null) => {
+        const route = "/plans/{plan_id}/transactions/{tx_id}/repeat";
+        return repeat
+          ? apiRequest("put", route, { ...path, body: repeat })
+          : apiRequest("delete", route, path);
+      },
+      onSuccess: saved,
+    }),
     remove: useMutation({
-      mutationFn: () =>
-        apiRequest("delete", "/plans/{plan_id}/transactions/{tx_id}", path),
+      mutationFn: (stopRepeat: boolean) =>
+        apiRequest("delete", "/plans/{plan_id}/transactions/{tx_id}", {
+          params: { ...path.params, query: { stop_repeat: stopRepeat } },
+        }),
       onSuccess: () => {
         // Not refreshed with the rest: it's gone, and would only come back 404.
         queryClient.removeQueries({ queryKey: oneQuery(planId, id).queryKey });

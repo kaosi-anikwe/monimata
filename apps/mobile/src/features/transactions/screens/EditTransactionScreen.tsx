@@ -5,9 +5,16 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { errorMessage } from "@/lib/api/errors";
 import { EmptyState, layout, space, stackHeader, useTheme } from "@/ui";
 
-import { useTransaction, useTransactionActions } from "../api/transactions";
-import { TransactionForm, type Entry } from "../components/TransactionForm";
+import {
+  usePlanAccounts,
+  useTransaction,
+  useTransactionActions,
+} from "../api/transactions";
+import { TransactionForm } from "../components/TransactionForm";
 import { dayOf, momentOn } from "../describe";
+import type { Entry } from "../entry";
+import { say } from "../notice";
+import { misread, useReport } from "../report";
 
 /** Editing a transaction, from its detail: only what changed is sent. */
 export function EditTransactionScreen() {
@@ -19,6 +26,7 @@ export function EditTransactionScreen() {
   }>();
   const { data: tx, isError, error, refetch } = useTransaction(id);
   const { edit } = useTransactionActions(id);
+  const accounts = usePlanAccounts();
 
   const save = (entry: Entry) => {
     if (!tx) return;
@@ -45,7 +53,23 @@ export function EditTransactionScreen() {
       changes.category_id = entry.categoryId;
     }
     if (Object.keys(changes).length === 0) router.back();
-    else edit.mutate(changes, { onSuccess: () => router.back() });
+    else edit.mutate(changes, { onSuccess: () => saved(changes) });
+  };
+
+  const saved = (changes: TransactionPatchPayload) => {
+    router.back();
+    const details = tx ? misread(tx, changes) : [];
+    const account = accounts.data?.find((a) => a.id === tx?.account_id);
+    if (details.length === 0 || !account?.bank_slug) return;
+    const report = {
+      bank: account.bank_slug,
+      bankName: account.institution,
+      details,
+    };
+    say("Changed. Did MoniMata misread the alert?", {
+      label: "Report",
+      run: () => useReport.setState({ report }),
+    });
   };
 
   return (

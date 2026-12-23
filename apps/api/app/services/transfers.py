@@ -28,7 +28,7 @@ from the bank is always kept; a recorded one exists only for its Transfer.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
@@ -36,21 +36,17 @@ from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
 from app.services.categorization import clean_narration
-
-# Banks can report the two halves a day apart.
-_DAYS_APART = 1
+from app.services.expected import HALF_DAYS_APART, REPEAT_DAYS_APART, near
 
 
 def _name(account: BankAccount) -> str:
     return account.alias or account.account_name
 
 
-def _near(when: datetime) -> tuple[datetime, datetime]:
-    """The moments a transaction within a day of ``when`` falls between."""
-    day = clock.local_date(when)
-    return (
-        clock.day_start(day - timedelta(days=_DAYS_APART)),
-        clock.day_bounds(day + timedelta(days=_DAYS_APART))[1],
+def filed_by_user(tx: Transaction) -> bool:
+    """Whether the user chose its category, here or for others like it."""
+    return tx.is_split or (
+        tx.category_id is not None and tx.categorization_source in (None, "manual", "exact_match")
     )
 
 
@@ -80,10 +76,11 @@ def matches(
     when: datetime,
     account_id: str | None = None,
     not_account_id: str | None = None,
+    days: int = HALF_DAYS_APART,
 ) -> list[Transaction]:
     """Transactions that could be a Transfer's half of ``amount`` (signed) at
-    ``when``: within a day and not in a Transfer yet, nearest first."""
-    start, end = _near(when)
+    ``when``: within ``days`` and not in a Transfer yet, nearest first."""
+    start, end = near(when, days)
     query = db.query(Transaction).filter(
         Transaction.plan_id == plan_id,
         Transaction.amount == amount,
@@ -98,25 +95,6 @@ def matches(
     if not_account_id is not None:
         query = query.filter(Transaction.account_id != not_account_id)
     return sorted(query.all(), key=lambda t: abs(t.date - when))
-
-
-def recorded_half_for(
-    db: Session, account: BankAccount, *, amount: int, when: datetime
-) -> Transaction | None:
-    """The recorded half the bank is now reporting, if there is one."""
-    start, end = _near(when)
-    found = (
-        db.query(Transaction)
-        .filter(
-            Transaction.account_id == account.id,
-            Transaction.recorded_half.is_(True),
-            Transaction.amount == amount,
-            Transaction.date >= start,
-            Transaction.date < end,
-        )
-        .all()
-    )
-    return min(found, key=lambda t: abs(t.date - when), default=None)
 
 
 def cash_account(db: Session, plan_id: str, currency: str, since: datetime) -> BankAccount:
@@ -155,9 +133,11 @@ def _record_half(
     *,
     amount: int,
     when: datetime,
-    user_id: str,
+    user_id: str | None,
     transfer_id: str,
     memo: str | None = None,
+    repeat_id: str | None = None,
+    from_repeat: bool = False,
 ) -> Transaction:
     words = f"Transfer from {_name(other)}" if amount > 0 else f"Transfer to {_name(other)}"
     tx = Transaction(
@@ -173,6 +153,8 @@ def _record_half(
         source=TransactionSource.manual,
         transfer_id=transfer_id,
         recorded_half=True,
+        recurrence_id=repeat_id,
+        from_repeat=from_repeat,
     )
     db.add(tx)
     return tx
@@ -186,6 +168,9 @@ def mark(
     transfer_id = str(uuid.uuid4())
     _clear_category(tx)
     tx.transfer_id = transfer_id
+    # A repeat goes on as the whole Transfer.
+    if match is not None:
+        tx.recurrence_id = match.recurrence_id = tx.recurrence_id or match.recurrence_id
     if match is not None:
         _clear_category(match)
         match.transfer_id = transfer_id
@@ -198,6 +183,7 @@ def mark(
             when=tx.date,
             user_id=user_id,
             transfer_id=transfer_id,
+            repeat_id=tx.recurrence_id,
         )
     db.flush()
 
@@ -210,28 +196,29 @@ def add(
     amount: int,
     when: datetime,
     memo: str | None,
-    user_id: str,
+    user_id: str | None,
+    transfer_id: str | None = None,
+    repeat_id: str | None = None,
 ) -> Transaction:
-    """Record a Transfer the user entered. Returns the half that left.
+    """Record a Transfer the user entered, or the next of one that repeats
+    (``repeat_id``). Returns the half that left.
 
     The bank may have reported either half already. One it did, that the user
     hasn't categorised themselves, is used instead of recording it again.
     """
-    transfer_id = str(uuid.uuid4())
+    transfer_id = transfer_id or str(uuid.uuid4())
+    days = REPEAT_DAYS_APART if repeat_id else HALF_DAYS_APART
     halves: list[Transaction] = []
     for account, other, signed in ((source, target, -amount), (target, source, amount)):
         reported = next(
             (
                 t
                 for t in matches(
-                    db, account.plan_id, amount=signed, when=when, account_id=account.id
+                    db, account.plan_id, amount=signed, when=when, account_id=account.id, days=days
                 )
                 if t.source != TransactionSource.manual
-                and not t.is_split
-                and (
-                    t.category_id is None
-                    or t.categorization_source not in (None, "manual", "exact_match")
-                )
+                and not filed_by_user(t)
+                and (repeat_id is None or t.recurrence_id is None)
             ),
             None,
         )
@@ -239,6 +226,7 @@ def add(
             _clear_category(reported)
             reported.transfer_id = transfer_id
             reported.memo = memo or reported.memo
+            reported.recurrence_id = repeat_id or reported.recurrence_id
             halves.append(reported)
         else:
             halves.append(
@@ -251,6 +239,8 @@ def add(
                     user_id=user_id,
                     transfer_id=transfer_id,
                     memo=memo,
+                    repeat_id=repeat_id,
+                    from_repeat=repeat_id is not None,
                 )
             )
     db.flush()
@@ -269,6 +259,7 @@ def unmark(db: Session, tx: Transaction) -> Transaction:
         db.delete(drop)
     elif drop is not None:
         drop.transfer_id = None
+        drop.recurrence_id = None
     keep.transfer_id = None
     keep.recorded_half = False
     db.flush()
@@ -285,3 +276,4 @@ def let_go(db: Session, tx: Transaction) -> None:
         db.delete(other)
     else:
         other.transfer_id = None
+        other.recurrence_id = None

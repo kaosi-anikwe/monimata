@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from datetime import datetime
 from enum import StrEnum
 from typing import Literal
@@ -67,6 +68,8 @@ class TransactionResponse(BaseModel):
     transfer_id: UUID | None = None
     # A Transfer's half MoniMata wrote down before the bank reported it.
     recorded_half: bool = False
+    # Added from a repeat, before the bank reported it.
+    from_repeat: bool = False
     splits: list[TransactionSplitResponse]
     created_at: datetime
     updated_at: datetime
@@ -91,8 +94,29 @@ class OtherHalf(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+RepeatFrequency = Literal["daily", "weekly", "biweekly", "monthly", "yearly"]
+
+
+class RepeatRequest(BaseModel):
+    frequency: RepeatFrequency
+    # The last day one can be due. None: until it's stopped.
+    ends_on: dt.date | None = None
+
+
+class RepeatResponse(BaseModel):
+    frequency: RepeatFrequency
+    next_due: dt.date
+    ends_on: dt.date | None
+    # Nothing else in the repeat is left to copy, so deleting this one ends it.
+    only_one: bool = False
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TransactionDetailResponse(TransactionResponse):
     other_half: OtherHalf | None = None
+    # How it repeats, when it does.
+    repeat: RepeatResponse | None = None
 
 
 class TransactionListResponse(BaseModel):
@@ -146,6 +170,11 @@ class TransactionSplitRequest(BaseModel):
 
 
 class ManualTransactionRequest(BaseModel):
+    # Made by the app, so one it sends twice is only added once.
+    id: UUID | None = None
+    # Copies the user has changed since the app sent them, not knowing if they
+    # arrived. Any that did is taken back.
+    replaces: list[UUID] = Field(default_factory=list, max_length=20)
     account_id: UUID
     date: AwareDatetime
     amount: int  # milliunits (ADR 0006); negative = debit, positive = credit
@@ -155,6 +184,7 @@ class ManualTransactionRequest(BaseModel):
     memo: str | None = None
     # In place of a category: money out filed under several.
     splits: list[TransactionSplitItem] | None = Field(None, min_length=2)
+    repeat: RepeatRequest | None = None
 
     @field_validator("amount")
     @classmethod
@@ -168,11 +198,16 @@ class ManualTransactionRequest(BaseModel):
 
 
 class TransferCreateRequest(BaseModel):
+    # Made by the app, so one it sends twice is only added once. It becomes the
+    # Transfer's ``transfer_id``.
+    id: UUID | None = None
+    replaces: list[UUID] = Field(default_factory=list, max_length=20)
     from_account_id: UUID
     to_account_id: UUID | None = None  # None: withdrawn to cash
     amount: int = Field(gt=0)  # milliunits
     date: AwareDatetime
     memo: str | None = None
+    repeat: RepeatRequest | None = None
 
 
 class TransferMarkRequest(BaseModel):

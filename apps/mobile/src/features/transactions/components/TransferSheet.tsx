@@ -11,7 +11,8 @@ import { dayLabel } from "@/lib/time/day";
 import { Amount, ListRow, Sheet, Text, space, useTheme } from "@/ui";
 
 import { useTransactionActions } from "../api/transactions";
-import { AccountRows, NEW_CASH } from "./AccountPicker";
+import { NEW_CASH } from "../entry";
+import { AccountRows } from "./AccountPicker";
 
 type Props = {
   isPresented: boolean;

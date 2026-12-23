@@ -35,13 +35,18 @@ export function sourceLine(
       ? `Added by MoniMata until ${bank} reports it`
       : "The other half of a transfer";
   }
+  if (tx.from_repeat) {
+    return account?.bank_slug
+      ? `Added from a repeat until ${bank} reports it`
+      : "Added from a repeat";
+  }
   switch (tx.source) {
     case "bank_alert":
       return `From your ${bank} alert`;
     case "receipt":
       return "From a receipt";
     default:
-      return tx.recurrence_id ? "Repeats" : "Added by hand";
+      return "Added by hand";
   }
 }
 
