@@ -55,6 +55,12 @@ class TransactionResponse(BaseModel):
     memo: str | None
     is_split: bool
     source: TransactionSource
+    # A statement lists it, so its amount, date, direction and account are settled.
+    locked: bool = False
+    # Whether it counts in the Plan; False for history from before its account started.
+    counts: bool = True
+    # The transaction it may repeat, for Review to ask about.
+    possible_duplicate_of: UUID | None = None
     created_by: UUID | None = None  # the member it came from; None when MoniMata made it
     recurrence_id: UUID | None
     # Shared by a Transfer's two halves; None otherwise.
@@ -84,7 +90,8 @@ class TransactionListResponse(BaseModel):
 
 class TransactionPatchRequest(BaseModel):
     """
-    Patch a transaction.  All fields are editable regardless of source.
+    Patch a transaction. One a statement lists keeps its amount, date,
+    direction and account.
     """
 
     category_id: UUID | None = None

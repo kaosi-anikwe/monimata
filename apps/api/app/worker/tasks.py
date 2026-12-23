@@ -28,12 +28,11 @@ from the request path or needs a scheduled trigger.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import cast
 
 import app.worker.beat_schedule as _beat_schedule  # noqa: F401 — registers beat schedule
 from app.core.database import SessionLocal
-from app.models.transaction import Transaction
 from app.worker.celery_app import CeleryTask, celery_app
 
 logger = logging.getLogger(__name__)
@@ -453,393 +452,69 @@ def process_bank_statement(
     user_id: str,
     password: str = "",
 ) -> None:
-    """Parse a bank statement PDF and upsert its transactions.
-
-    Offloaded from the webhook after account ownership is verified.  Sends
-    push notifications when complete (success or empty statement).
-    """
+    """Read a bank statement into its account, then tell the user how it went."""
     import base64 as _base64
 
-    from sqlalchemy.exc import IntegrityError
-
     from app.models.bank_account import BankAccount
-    from app.models.transaction import Transaction, TransactionSource
     from app.models.user import User
-    from app.services.ingestion import (
-        UnsupportedBankError,
-        UnsupportedChannelError,
-        parse_statement,
-    )
+    from app.services.ingestion import parse_statement
+    from app.services.ingestion.registry import get_bank
     from app.services.nudge_engine import send_statement_failed_push, send_statement_processed_push
+    from app.services.statements import import_statement
     from app.ws_manager import notify_plan
-
-    bank_display = bank_slug.replace("_", " ").title()
 
     db = SessionLocal()
     try:
-        pdf_bytes = _base64.b64decode(pdf_b64)
-
-        # Load user early so we can send a failure push if parsing blows up.
-        user: User | None = db.get(User, user_id)
-        account: BankAccount | None = db.get(BankAccount, account_id)
+        user = db.get(User, user_id)
+        account = db.get(BankAccount, account_id)
         if account is None or user is None:
             logger.warning(
-                "process_bank_statement: account or user not found account=%s user=%s",
+                "process_bank_statement: account or user gone account=%s user=%s",
                 account_id,
                 user_id,
             )
             return
+        bank = get_bank(bank_slug)
+        bank_name = bank.display_name if bank else bank_slug
 
+        result = None
         try:
-            parsed_txns = parse_statement(pdf_bytes, filename, bank_slug, password)
-        except (UnsupportedBankError, UnsupportedChannelError, ValueError) as exc:
-            logger.warning(
-                "process_bank_statement: parse failed bank=%s account=%s: %s",
-                bank_slug,
-                account_id,
-                exc,
+            statement = parse_statement(_base64.b64decode(pdf_b64), filename, bank_slug, password)
+            result = import_statement(db, account, statement, user_id)
+        except Exception:
+            logger.exception(
+                "process_bank_statement: failed bank=%s account=%s", bank_slug, account_id
             )
-            try:
-                send_statement_failed_push(
-                    db, user=user, bank_name=bank_display, plan_id=str(account.plan_id)
-                )
-            except Exception:
-                logger.exception("process_bank_statement: send_statement_failed_push failed")
-            return
-
-        if not parsed_txns:
-            logger.info(
-                "process_bank_statement: no transactions bank=%s account=%s",
-                bank_slug,
-                account_id,
-            )
-            send_statement_processed_push(
-                db,
-                user=user,
-                bank_name=bank_display,
-                imported=0,
-                updated=0,
-                plan_id=str(account.plan_id),
-            )
-            return
-
-        # Build ref → transaction lookup for O(1) dedup.
-        existing_by_ref: dict[str, Transaction] = {
-            tx.external_ref: tx
-            for tx in db.query(Transaction)
-            .filter(
-                Transaction.account_id == account_id,
-                Transaction.external_ref.isnot(None),
-            )
-            .all()
-            if tx.external_ref is not None
-        }
-
-        # Determine whether this is the account's first statement upload.
-        # Checked before the import loop so the flag reflects the pre-import
-        # state even though rows are about to be added.
-        from sqlalchemy import exists as _sa_exists
-
-        is_fresh_account: bool = not db.query(
-            _sa_exists().where(Transaction.account_id == account_id)
-        ).scalar()
-
-        inserted_txs: list[Transaction] = []
-        updated_ids: list[str] = []
-
-        from app.services.categorization import clean_narration
-
-        for txn in parsed_txns:
-            signed_amount = -txn.amount if txn.transaction_type == "debit" else txn.amount
-            narration = txn.narration or f"{bank_display} {txn.transaction_type.capitalize()}"
-            tx_date = txn.transaction_date or datetime.now(UTC)
-
-            # Case 1: ref already in DB → update in place (preserve category/memo/is_split)
-            if txn.transaction_ref and txn.transaction_ref in existing_by_ref:
-                existing = existing_by_ref[txn.transaction_ref]
-                existing.date = tx_date
-                existing.amount = signed_amount
-                existing.narration = narration
-                existing.cleaned_narration = clean_narration(narration)
-                existing.type = txn.transaction_type
-                existing.balance_after = txn.balance
-                existing.source = TransactionSource.statement
-                updated_ids.append(str(existing.id))
-                continue
-
-            # Case 2: matching unlinked manual entry → upgrade to statement
-            manual_match = _find_manual_match(
-                db, account_id, txn.transaction_type, signed_amount, tx_date
-            )
-            if manual_match is not None:
-                manual_match.date = tx_date
-                manual_match.narration = narration
-                manual_match.cleaned_narration = clean_narration(narration)
-                manual_match.balance_after = txn.balance
-                manual_match.source = TransactionSource.statement
-                manual_match.external_ref = txn.transaction_ref
-                updated_ids.append(str(manual_match.id))
-                if txn.transaction_ref:
-                    existing_by_ref[txn.transaction_ref] = manual_match
-                continue
-
-            # Case 3: new transaction
-            tx = Transaction(
-                plan_id=account.plan_id,
-                created_by=user_id,
-                account_id=account_id,
-                date=tx_date,
-                amount=signed_amount,
-                narration=narration,
-                cleaned_narration=clean_narration(narration),
-                type=txn.transaction_type,
-                balance_after=txn.balance,
-                source=TransactionSource.statement,
-                external_ref=txn.transaction_ref,
-            )
-            db.add(tx)
-            if txn.transaction_ref:
-                existing_by_ref[txn.transaction_ref] = tx
-            inserted_txs.append(tx)
-
-        account.last_synced_at = datetime.now(UTC)
-
-        try:
-            db.commit()
-        except IntegrityError:
             db.rollback()
-            logger.warning(
-                "process_bank_statement: integrity error bank=%s account=%s",
-                bank_slug,
-                account_id,
-            )
-            return
+        account.statement_reading_at = None
+        db.commit()
 
-        # IDs are available after commit.
-        inserted_ids = [str(tx.id) for tx in inserted_txs]
+        if result is None:
+            send_statement_failed_push(
+                db, user, bank_name, plan_id=str(account.plan_id), account_id=account_id
+            )
+            notify_plan(db, account.plan_id, ["accounts", "nudges"])
+            return
 
         logger.info(
-            "process_bank_statement: bank=%s account=%s inserted=%d updated=%d",
+            "process_bank_statement: bank=%s account=%s added=%d matched=%d history=%d",
             bank_slug,
             account_id,
-            len(inserted_ids),
-            len(updated_ids),
+            result.added,
+            result.matched,
+            result.history,
         )
-
-        # ── Reconciliation for subsequent uploads ─────────────────────────
-        # On subsequent uploads the closing balance is the user’s actual cash
-        # but individual statement rows are excluded from TBB.  We compute
-        # the pre-closing TBB contribution (system txs always, other non-
-        # statement null-cat txs only if dated <= closing) and insert a
-        # reconciliation system transaction for the shortfall.  Post-closing
-        # transactions (manual debits, bank alerts) stack on top naturally.
-        #
-        # Staleness guard: only reconcile when the recon_anchor (most recent
-        # balance_after) comes from THIS import.  If a previous import had a
-        # later closing date, this is a back-dated statement — skip.
-        this_import_ids = set(inserted_ids) | set(updated_ids)
-        if not is_fresh_account and this_import_ids:
-            # Only consider statement rows for reconciliation — bank alert
-            # txs also carry balance_after but represent a single-tx snapshot,
-            # not a full-period closing balance.
-            recon_anchor = (
-                db.query(Transaction)
-                .filter(
-                    Transaction.account_id == account_id,
-                    Transaction.balance_after.isnot(None),
-                    Transaction.source == TransactionSource.statement,
-                )
-                .order_by(Transaction.date.desc())
-                .first()
-            )
-            if (
-                recon_anchor is not None
-                and recon_anchor.balance_after is not None
-                and str(recon_anchor.id) in this_import_ids
-            ):
-                from sqlalchemy import func as _func_recon
-
-                new_closing: int = recon_anchor.balance_after
-                closing_date = recon_anchor.date
-
-                # Pre-closing TBB contribution:
-                # 1) System txs (MSB, previous reconciliations) — always,
-                #    regardless of date (they are balance adjustments).
-                system_contribution: int = (
-                    db.query(_func_recon.coalesce(_func_recon.sum(Transaction.amount), 0))
-                    .filter(
-                        Transaction.account_id == account_id,
-                        Transaction.category_id.is_(None),
-                        Transaction.transfer_id.is_(None),
-                        Transaction.source == TransactionSource.system,
-                    )
-                    .scalar()
-                    or 0
-                )
-                # 2) Non-system, non-statement, null-cat txs dated on or
-                #    before the closing date (bank alerts, manual entries
-                #    that pre-date the statement).
-                non_system_pre_closing: int = (
-                    db.query(_func_recon.coalesce(_func_recon.sum(Transaction.amount), 0))
-                    .filter(
-                        Transaction.account_id == account_id,
-                        Transaction.category_id.is_(None),
-                        Transaction.transfer_id.is_(None),
-                        Transaction.source.notin_(
-                            [
-                                TransactionSource.statement,
-                                TransactionSource.system,
-                            ]
-                        ),
-                        Transaction.date <= closing_date,
-                    )
-                    .scalar()
-                    or 0
-                )
-                pre_closing_tbb = system_contribution + non_system_pre_closing
-                reconciliation_amount = new_closing - pre_closing_tbb
-                if reconciliation_amount != 0:
-                    db.add(
-                        Transaction(
-                            plan_id=account.plan_id,
-                            account_id=account_id,
-                            date=closing_date,
-                            amount=reconciliation_amount,
-                            narration="Balance Reconciliation",
-                            cleaned_narration="balance reconciliation",
-                            type="credit" if reconciliation_amount > 0 else "debit",
-                            category_id=None,
-                            source=TransactionSource.system,
-                        )
-                    )
-                    db.commit()
-                    logger.info(
-                        "process_bank_statement: reconciliation tx "
-                        "amount=%d (closing=%d pre_closing_tbb=%d) "
-                        "account=%s",
-                        reconciliation_amount,
-                        new_closing,
-                        pre_closing_tbb,
-                        account_id,
-                    )
-            elif recon_anchor is not None and str(recon_anchor.id) not in this_import_ids:
-                logger.info(
-                    "process_bank_statement: skipping reconciliation — "
-                    "statement is older than existing closing date %s "
-                    "account=%s",
-                    recon_anchor.date,
-                    account_id,
-                )
-
-        # ── Synthetic MONIMATA_STARTING_BALANCE for first-time imports ─────
-        # On the first statement upload the closing balance is seeded as a
-        # NULL-category credit so it feeds the TBB pool directly (the "clean
-        # cut" starting point, spec §5.2).  Imported historical rows are
-        # categorised afterwards; once they carry a non-null category_id they
-        # bypass TBB entirely.
-        if is_fresh_account and inserted_txs:
-            anchor_for_sb = (
-                db.query(Transaction)
-                .filter(
-                    Transaction.account_id == account_id,
-                    Transaction.balance_after.isnot(None),
-                    Transaction.source == TransactionSource.statement,
-                )
-                .order_by(Transaction.date.desc())
-                .first()
-            )
-            closing_balance: int | None = (
-                anchor_for_sb.balance_after if anchor_for_sb is not None else None
-            )
-            if anchor_for_sb and closing_balance and closing_balance > 0:
-                db.add(
-                    Transaction(
-                        plan_id=account.plan_id,
-                        account_id=account_id,
-                        date=anchor_for_sb.date,
-                        amount=closing_balance,
-                        narration="Starting Balance",
-                        cleaned_narration="starting balance",
-                        type="credit",
-                        category_id=None,
-                        source=TransactionSource.system,
-                    )
-                )
-                db.commit()
-                logger.info(
-                    "process_bank_statement: inserted MONIMATA_STARTING_BALANCE"
-                    " amount=%d account=%s",
-                    closing_balance,
-                    account_id,
-                )
-
-        # ── Anchor starting_balance to the bank's closing balance ─────────
-        # Find the most recent transaction that carries a balance_after value;
-        # that is the bank's authoritative closing balance at that point in
-        # time.  Recompute starting_balance so that:
-        #   starting_balance + SUM(tx WHERE date <= anchor) == balance_after
-        # This means:
-        #   displayed = balance_after + SUM(tx WHERE date > anchor)
-        # Post-anchor transactions (manual debits, bank alerts) correctly
-        # adjust the displayed balance instead of being absorbed.
-        anchor_tx = (
-            db.query(Transaction)
-            .filter(
-                Transaction.account_id == account_id,
-                Transaction.balance_after.isnot(None),
-            )
-            .order_by(Transaction.date.desc())
-            .first()
-        )
-        if anchor_tx is not None and anchor_tx.balance_after is not None:
-            from sqlalchemy import func as _func
-
-            sum_up_to_anchor: int = (
-                db.query(_func.sum(Transaction.amount))
-                .filter(
-                    Transaction.account_id == account_id,
-                    Transaction.date <= anchor_tx.date,
-                )
-                .scalar()
-                or 0
-            )
-            new_starting = anchor_tx.balance_after - sum_up_to_anchor
-            if account.starting_balance != new_starting:
-                logger.info(
-                    "process_bank_statement: anchoring starting_balance old=%d new=%d account=%s",
-                    account.starting_balance,
-                    new_starting,
-                    account_id,
-                )
-                account.starting_balance = new_starting
-                db.commit()
-
-        if inserted_ids:
+        if result.new_ids:
             try:
-                cast(CeleryTask, categorize_transactions).delay(inserted_ids)
+                cast(CeleryTask, categorize_transactions).delay(result.new_ids)
             except Exception:
                 logger.exception(
                     "process_bank_statement: failed to enqueue categorize_transactions"
                 )
-
-        notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
         send_statement_processed_push(
-            db,
-            user=user,
-            bank_name=bank_display,
-            imported=len(inserted_ids),
-            updated=len(updated_ids),
-            plan_id=str(account.plan_id),
+            db, user, bank_name, result, plan_id=str(account.plan_id), account_id=account_id
         )
-
-    except Exception:
-        db.rollback()
-        logger.exception(
-            "process_bank_statement: unexpected error bank=%s account=%s",
-            bank_slug,
-            account_id,
-        )
-        raise
+        notify_plan(db, account.plan_id, ["transactions", "budget", "accounts", "nudges"])
     finally:
         db.close()
 
@@ -1093,37 +768,6 @@ def process_receipt(
         raise
     finally:
         db.close()
-
-
-def _find_manual_match(
-    db,
-    account_id: str,
-    txn_type: str,
-    signed_amount: int,
-    tx_date: datetime,
-) -> Transaction | None:
-    """Return the single unlinked manual transaction that matches a statement entry.
-
-    Returns ``None`` when zero or more than one candidate is found so that
-    ambiguous cases always produce a new insert rather than a wrong upgrade.
-    """
-    from app.models.transaction import Transaction, TransactionSource
-
-    window_start = tx_date - timedelta(hours=6)
-    window_end = tx_date + timedelta(hours=6)
-    candidates = (
-        db.query(Transaction)
-        .filter(
-            Transaction.account_id == account_id,
-            Transaction.source == TransactionSource.manual,
-            Transaction.external_ref.is_(None),
-            Transaction.type == txn_type,
-            Transaction.amount == signed_amount,
-            Transaction.date.between(window_start, window_end),
-        )
-        .all()
-    )
-    return candidates[0] if len(candidates) == 1 else None
 
 
 # ── roll_up_nudge_stats ──────────────────────────────────────────────────────

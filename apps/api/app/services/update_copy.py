@@ -33,7 +33,6 @@ DEFAULT_VOICE: Voice = "pidgin"
 TITLES: dict[str, str] = {
     "transaction_received_credit": "Credit alert",
     "transaction_received_debit": "Debit alert",
-    "statement_received": "Statement received",
     "statement_processed": "Statement imported",
     "statement_failed": "Statement not imported",
     "receipt_received": "Receipt received",
@@ -57,28 +56,28 @@ MESSAGES: dict[str, dict[Voice, str]] = {
         "formal": "{amount} was debited from your account: {narration}. Balance: {balance}.",
         "pidgin": "{amount} don comot from your account: {narration}. Balance na {balance}.",
     },
-    "statement_received": {
-        "formal": "Your {bank_name} statement arrived. We're importing its transactions now.",
-        "pidgin": "Your {bank_name} statement don land. We dey import the transactions now.",
-    },
     "statement_processed": {
+        "formal": "Your {bank_name} statement: {summary}.",
+        "pidgin": "Your {bank_name} statement don enter: {summary}.",
+    },
+    "statement_processed_adjusted": {
         "formal": (
-            "Imported {imported} new transactions from your {bank_name} statement "
-            "and updated {updated}."
+            "Your {bank_name} statement: {summary}. We updated your reconciliation "
+            "adjustment too, so nothing counts twice."
         ),
         "pidgin": (
-            "We don bring in {imported} new transactions from your {bank_name} statement, "
-            "and update {updated}."
+            "Your {bank_name} statement don enter: {summary}. We don change your "
+            "reconciliation adjustment too, so nothing go count two times."
         ),
     },
     "statement_failed": {
         "formal": (
-            "We couldn't read your {bank_name} statement. "
-            "Download a fresh copy from your bank's app and try again."
+            "We couldn't read your {bank_name} statement. Check that it's the PDF your bank "
+            "sent, and that its account is in MoniMata."
         ),
         "pidgin": (
-            "We no fit read your {bank_name} statement. "
-            "Download fresh copy from your bank app, then try again."
+            "We no fit read your {bank_name} statement. Check say na the PDF wey your bank "
+            "send, and say the account dey MoniMata."
         ),
     },
     "receipt_received": {

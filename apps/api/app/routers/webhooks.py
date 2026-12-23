@@ -94,7 +94,9 @@ async def bank_alert_webhook(
 
     # ── PDF bank statement attachments ────────────────────────────────────────
     if pdf_attachments:
-        pdf_result = handle_pdf_attachments(db, pdf_attachments, user, effective_sender, body)
+        pdf_result = handle_pdf_attachments(
+            db, pdf_attachments, user, effective_sender, body, data.get("subject") or ""
+        )
         if pdf_result is not None:
             return pdf_result
 

@@ -30,10 +30,18 @@ const accountsQuery = (planId: string) =>
     params: { path: { plan_id: planId } },
   });
 
+/** How often to look again while a statement is being read. */
+const READING_POLL_MS = 3000;
+
 /** Every account in the Plan, closed ones too, oldest first. */
 export function useAccounts() {
   const planId = usePlanId();
-  return useQuery({ ...accountsQuery(planId), enabled: planId !== "" });
+  return useQuery({
+    ...accountsQuery(planId),
+    enabled: planId !== "",
+    refetchInterval: ({ state }) =>
+      state.data?.some((a) => a.statement_reading) ? READING_POLL_MS : false,
+  });
 }
 
 /** One account, from the list. */

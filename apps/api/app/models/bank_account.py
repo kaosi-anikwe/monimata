@@ -18,7 +18,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -56,9 +56,6 @@ class BankAccount(Base):
     )  # SAVINGS | CURRENT | CASH
     currency: Mapped[str] = mapped_column(String(10), nullable=False, default="NGN")
     balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)  # minor units
-    # Balance before our earliest imported transaction (minor units).
-    # displayed_balance = starting_balance + SUM(transactions.amount)
-    starting_balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     # Timestamp of the last manual balance update
     balance_as_of: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Append-only JSONB audit log: [{amount, note, changed_at}, …]
@@ -69,9 +66,21 @@ class BankAccount(Base):
     exclude_from_net_worth: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     # The account's own words about itself ("Salary comes in here on the 25th").
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The day the account starts counting in the Plan, with its starting
-    # balance (ADR 0008).
-    start_date: Mapped[date] = mapped_column(Date, nullable=False, default=clock.today)
+    # The moment the starting balance was true: the account counts in the Plan
+    # from here (ADR 0008). What happened earlier the same day is already in
+    # that balance.
+    starts_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=clock.now
+    )
+    # The closing balance on the latest statement, and the moment it was true.
+    statement_balance: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    statement_balance_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Set while a statement is being read.
+    statement_reading_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     # When the user last confirmed the balance against their bank.
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # NULL = open. A closed account keeps its transactions in the Plan and in
@@ -85,6 +94,11 @@ class BankAccount(Base):
         nullable=False,
         default=lambda: datetime.now(UTC),
     )
+
+    @property
+    def start_date(self) -> date:
+        """The Start Date: the day the account starts counting."""
+        return clock.local_date(self.starts_at)
 
     # relationships
     transactions: Mapped[list["Transaction"]] = relationship(

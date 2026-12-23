@@ -141,7 +141,7 @@ class TestListAccounts:
         assert listed["closed_at"] is not None
 
     def test_compares_with_the_balance_the_bank_stated(self, client: TestClient, db: Session):
-        from app.models.transaction import Transaction
+        from app.models.transaction import Transaction, TransactionSource
 
         make_user(db)
         account_id = make_account(db)
@@ -149,8 +149,10 @@ class TestListAccounts:
         tx = db.get(Transaction, tx_id)
         assert tx is not None
         tx.balance_after = 80_000
+        tx.source = TransactionSource.bank_alert
         db.commit()
         [account] = client.get(f"{PLAN_URL}/accounts").json()
+        assert account["bank_balance_from"] == "alert"
         assert account["bank_balance"] == 80_000
         assert account["bank_difference"] == 30_000
 

@@ -50,7 +50,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 import pdfplumber
 
-from app.services.ingestion.base import ParsedTransaction, StatementBankParser
+from app.services.ingestion.base import ParsedStatement, ParsedTransaction, StatementBankParser
 from app.services.ingestion.channels.statement import register_statement_password_fn
 from app.services.ingestion.registry import BankInfo, register_statement_parser
 
@@ -325,6 +325,28 @@ def _extract_account_number(text: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _oldest_first(rows: list[ParsedTransaction]) -> list[ParsedTransaction]:
+    """The rows oldest first, keeping the bank's order within a day.
+
+    The days alone can't tell which way the bank printed a day's rows, but the
+    balances can: each row's is the one before it plus its own amount.
+    """
+
+    def chained(order: list[ParsedTransaction]) -> int:
+        return sum(
+            b.balance_kobo
+            == a.balance_kobo
+            + (b.amount_kobo if b.transaction_type == "credit" else -b.amount_kobo)
+            for a, b in zip(order, order[1:], strict=False)
+            if a.balance_kobo is not None and b.balance_kobo is not None
+        )
+
+    backwards = rows[::-1]
+    if chained(backwards) > chained(rows):
+        rows = backwards
+    return sorted(rows, key=lambda t: t.transaction_date or datetime.max.replace(tzinfo=_WAT))
+
+
 # ── Parser ────────────────────────────────────────────────────────────────────
 
 
@@ -376,8 +398,8 @@ class _FirstBankStatementParser(StatementBankParser):
         content: bytes,
         filename: str,
         password: str = "",
-    ) -> list[ParsedTransaction]:
-        """Parse a FirstBank statement PDF and return transactions oldest-first.
+    ) -> ParsedStatement:
+        """Parse a FirstBank statement PDF.
 
         Parameters
         ----------
@@ -417,9 +439,18 @@ class _FirstBankStatementParser(StatementBankParser):
         except Exception as exc:
             raise ValueError(f"Failed to parse FirstBank statement: {exc}") from exc
 
-        # Sort oldest-first.
-        results.sort(key=lambda t: t.transaction_date or datetime.max.replace(tzinfo=_WAT))
-        return results
+        results = _oldest_first(results)
+        last = results[-1] if results else None
+        return ParsedStatement(
+            transactions=results,
+            closing_balance_kobo=last.balance_kobo if last else None,
+            # The statement gives days, so it closes at the end of its last one.
+            closing_at=last.transaction_date + timedelta(days=1, microseconds=-1)
+            if last and last.transaction_date
+            else None,
+            day_only=True,
+            made_refs=True,
+        )
 
 
 register_statement_parser(

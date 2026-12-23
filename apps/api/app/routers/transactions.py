@@ -25,7 +25,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -33,7 +33,7 @@ from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
 from app.models.category import Category
-from app.models.transaction import Transaction, TransactionSource, TransactionSplit
+from app.models.transaction import Transaction, TransactionSource, TransactionSplit, counts_in_plan
 from app.schemas.transactions import (
     ClusterCategorizeRequest,
     ClusterCategorizeResponse,
@@ -217,43 +217,37 @@ def list_clusters(
     Use this during onboarding to present a card-stack of merchant groups so the
     user can categorise hundreds of transactions in a handful of taps.
     """
-    from sqlalchemy import text
 
     from app.schemas.transactions import ClusterItem as ClusterItemSchema
     from app.services.categorization.clustering import (  # type: ignore[attr-defined]
         build_clusters,
     )
 
-    # 6a: pre-aggregate via SQL GROUP BY to compress N tx rows → K unique narrations.
-    # Only cluster on transactions that have a cleaned_narration — all incoming
-    # transactions are guaranteed to have it from the ingestion pipeline.
-    rows = db.execute(
-        text("""
-            SELECT cleaned_narration      AS narration_key,
-                   COUNT(*)::int          AS cnt,
-                   SUM(ABS(amount))::int  AS total
-            FROM transactions
-            WHERE plan_id       = :pid
-              AND category_id   IS NULL
-              AND type          = 'debit'
-              AND cleaned_narration IS NOT NULL
-              AND cleaned_narration <> ''
-            GROUP BY cleaned_narration
-        """),
-        {"pid": plan.id},
-    ).fetchall()
-
-    total_uncategorised: int = (
-        db.execute(
-            text(
-                "SELECT COUNT(*) FROM transactions"
-                " WHERE plan_id = :pid AND category_id IS NULL"
-                " AND transfer_id IS NULL AND type = 'debit'"
-            ),
-            {"pid": plan.id},
-        ).scalar()
-        or 0
+    # Grouped in SQL, so many rows compress to their distinct narrations.
+    # History, from before an account started, isn't in Review.
+    waiting = (
+        db.query(Transaction)
+        .join(BankAccount, BankAccount.id == Transaction.account_id)
+        .filter(
+            Transaction.plan_id == plan.id,
+            Transaction.category_id.is_(None),
+            Transaction.transfer_id.is_(None),
+            Transaction.type == "debit",
+            counts_in_plan(),
+        )
     )
+    rows = (
+        waiting.filter(Transaction.cleaned_narration.is_not(None))
+        .filter(Transaction.cleaned_narration != "")
+        .with_entities(
+            Transaction.cleaned_narration.label("narration_key"),
+            func.count().label("cnt"),
+            func.sum(func.abs(Transaction.amount)).label("total"),
+        )
+        .group_by(Transaction.cleaned_narration)
+        .all()
+    )
+    total_uncategorised = waiting.count()
 
     if not rows:
         return ClustersResponse(clusters=[], total_uncategorised=total_uncategorised)
@@ -422,39 +416,28 @@ def get_review_queue(
 ) -> ReviewQueueItem | None:
     """Return the next uncategorised transaction with top-3 category suggestions.
 
-    Transactions are served oldest-first so the user works through history in
-    chronological order.  Returns null when the queue is empty.
+    Oldest first. History, from before an account started, isn't in it.
+    Returns null when the queue is empty.
     """
-    from sqlalchemy import text
-
     from app.schemas.transactions import CategorySuggestion
     from app.services.categorization import get_category_suggestions
 
-    tx = (
+    waiting = (
         db.query(Transaction)
+        .join(BankAccount, BankAccount.id == Transaction.account_id)
         .filter(
             Transaction.plan_id == plan.id,
             Transaction.category_id.is_(None),
             Transaction.transfer_id.is_(None),
             Transaction.type == "debit",
+            counts_in_plan(),
         )
-        .order_by(Transaction.date.asc())
-        .first()
     )
+    tx = waiting.order_by(Transaction.date.asc()).first()
     if tx is None:
         return None
 
-    remaining_count: int = (
-        db.execute(
-            text(
-                "SELECT COUNT(*) FROM transactions"
-                " WHERE plan_id = :pid AND category_id IS NULL"
-                " AND transfer_id IS NULL AND type = 'debit'"
-            ),
-            {"pid": plan.id},
-        ).scalar()
-        or 0
-    )
+    remaining_count = waiting.count()
 
     raw_suggestions = get_category_suggestions(db, tx, limit=3)
 
@@ -493,10 +476,23 @@ def patch_transaction(
     db: Session = Depends(get_db),
 ) -> Transaction:
     """
-    Patch a transaction. All fields are editable by the owner. Budget
-    figures follow from the saved transaction (app.services.budget_engine).
+    Patch a transaction. Budget figures follow from the saved transaction
+    (app.services.budget_engine). A statement settles a transaction's amount,
+    date, direction and account, so those can't change once one lists it.
     """
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    if tx.locked and (
+        (body.amount is not None and abs(body.amount) != abs(tx.amount))
+        or (body.date is not None and body.date != tx.date)
+        or (body.type is not None and body.type != tx.type)
+        or (body.account_id is not None and str(body.account_id) != str(tx.account_id))
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "This is on your bank's statement, so its amount, date and account can't change."
+            ),
+        )
 
     # Save pre-edit values for account balance adjustment below.
     old_amount = tx.amount

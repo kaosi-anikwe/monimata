@@ -48,7 +48,7 @@ from typing import TypedDict
 
 import pdfplumber
 
-from app.services.ingestion.base import ParsedTransaction, StatementBankParser
+from app.services.ingestion.base import ParsedStatement, ParsedTransaction, StatementBankParser
 from app.services.ingestion.registry import BankInfo, register_statement_parser
 
 # ── OPay statement identification signals ───────────────────────────────────
@@ -201,6 +201,10 @@ _CROP_REST = (0, 30, 612, 760)
 # Maximum y-distance (pts) for merging a continuation row into its anchor.
 _MAX_MERGE = 40.0
 
+# Where the channel column starts in both layouts. "Mobile" left of it is part
+# of a description ("Mobile Data | …"), not the channel.
+_CHANNEL_X = 380.0
+
 # y-tolerance for grouping words into the same row
 _Y_TOL = 3.0
 
@@ -235,7 +239,7 @@ def _extract_page(
     mobile_map: dict[float, _Layout] = {}
     for rk, wds in y_buckets.items():
         for w in wds:
-            if w["text"] == "Mobile":
+            if w["text"] == "Mobile" and w["x0"] >= _CHANNEL_X:
                 mobile_map[rk] = _LAYOUT_B if w["x0"] < 410 else _LAYOUT_A
                 break
 
@@ -362,6 +366,21 @@ def _parse_row(
     )
 
 
+def _last_balance(rows: list[ParsedTransaction]) -> int | None:
+    """The balance after the latest row, in whichever order the bank printed them."""
+    dated = [
+        (t.transaction_date, t.balance_kobo)
+        for t in rows
+        if t.transaction_date and t.balance_kobo is not None
+    ]
+    if not dated:
+        return None
+    if dated[0][0] < dated[-1][0]:
+        dated.reverse()
+    latest = max(when for when, _ in dated)
+    return next(balance for when, balance in dated if when == latest)
+
+
 # ── parser ───────────────────────────────────────────────────────────────────
 
 
@@ -400,7 +419,7 @@ class _OPayStatementParser(StatementBankParser):
 
         return (account_number, "opay")
 
-    def parse(self, content: bytes, filename: str, password: str = "") -> list[ParsedTransaction]:
+    def parse(self, content: bytes, filename: str, password: str = "") -> ParsedStatement:
         """Parse an OPay wallet account statement PDF.
 
         Strategy
@@ -409,18 +428,15 @@ class _OPayStatementParser(StatementBankParser):
         2. Strip internal OPay transfers from Layout A (OWealth Withdrawal
            credits, Auto-save debits, Spend & Save Deposit debits) — these
            are wallet ↔ OWealth shuffles, not real money flows.
-           **Also clear balance_kobo on all wallet rows.**  The wallet settles
-           to ₦0 every night, so its running balance would anchor the account
-           balance to ₦0.  We want the anchor to be the OWealth closing
-           balance instead (carried by the most recent Interest Earned entry).
         3. From Layout B keep only rows whose ``transaction_ref`` has NOT
            been seen in Layout A (i.e. entries unique to OWealth), and strip
            internal OWealth sub-account churn (Spend & Save pairs, etc.).
            This leaves only OWealth Interest Earned entries, which are
-           genuine income not visible in the wallet section.  Their
-           balance_after column holds the OWealth running balance; the
-           most recent one becomes the authoritative account balance anchor.
+           genuine income not visible in the wallet section.
         4. Merge and sort oldest-first.
+        5. The closing balance is OWealth's plus what's left in the wallet,
+           which OPay empties into OWealth every night. Each row's own balance
+           is only its half of that, so with OWealth none is kept.
         """
         # Always extract account number from the PDF itself — the filename
         # can be modified in transit and must not be trusted.
@@ -448,6 +464,12 @@ class _OPayStatementParser(StatementBankParser):
                     else:
                         layout_a.append(txn)
 
+        closing_at = max(
+            (t.transaction_date for t in (*layout_a, *layout_b) if t.transaction_date),
+            default=None,
+        )
+        wallet_kobo = _last_balance(layout_a)
+
         # Step 2: strip internal wallet transfers from Layout A.
         layout_a = [t for t in layout_a if not _OPAY_INTERNAL_RE.match(t.narration or "")]
 
@@ -464,32 +486,21 @@ class _OPayStatementParser(StatementBankParser):
         # Sort oldest-first by transaction_date (None dates go last)
         combined.sort(key=lambda t: t.transaction_date or datetime.max.replace(tzinfo=_WAT))
 
-        # Step 4: inject the OWealth closing balance as a sentinel transaction
-        # dated one second after the last real transaction.  This becomes the
-        # starting_balance anchor in process_bank_statement, ensuring that
-        # computed_balance == OWealth closing balance (the true net worth) and
-        # not the wallet's nightly-zero balance.
-        # The sentinel carries amount_kobo=0 so it has no ledger impact.
-        closing_kobo = _extract_owealth_closing_kobo(content)
-        if closing_kobo is not None:
-            last_date = next(
-                (t.transaction_date for t in reversed(combined) if t.transaction_date),
-                datetime.now(_WAT),
-            )
-            combined.append(
-                ParsedTransaction(
-                    transaction_type="credit",
-                    amount_kobo=0,
-                    account_last4=account_last4,
-                    balance_kobo=closing_kobo,
-                    narration="OWealth closing balance",
-                    sender_email=None,
-                    transaction_ref=f"opay-owealth-closing-{account_last4 or 'xxxx'}",
-                    transaction_date=last_date + timedelta(seconds=1),
-                )
-            )
-
-        return combined
+        # Step 5: how it closes.
+        owealth_kobo = _extract_owealth_closing_kobo(content)
+        if owealth_kobo is not None:
+            for txn in combined:
+                txn.balance_kobo = None
+        closing = (
+            None
+            if owealth_kobo is None and wallet_kobo is None
+            else (owealth_kobo or 0) + (wallet_kobo or 0)
+        )
+        return ParsedStatement(
+            transactions=combined,
+            closing_balance_kobo=closing,
+            closing_at=closing_at,
+        )
 
 
 register_statement_parser(

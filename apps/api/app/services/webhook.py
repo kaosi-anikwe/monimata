@@ -11,7 +11,6 @@ import base64
 import logging
 import re
 from datetime import UTC, datetime
-from typing import cast
 
 import sentry_sdk
 from sqlalchemy.exc import IntegrityError
@@ -24,12 +23,12 @@ from app.services.email import send_email
 from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
     UnsupportedBankError,
-    identify_statement,
     parse_email_alert,
     probe_email_content,
 )
 from app.services.ingestion.registry import get_bank_by_email_domain
 from app.services.plans import member_plan_ids
+from app.services.statements import already_on_statement, open_statement, start_reading
 from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
@@ -120,23 +119,6 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
 # ─── Account lookup ──────────────────────────────────────────────────────────
 
 
-def find_account_by_number(
-    db: Session, user_id: str, bank_slug: str, number: str
-) -> BankAccount | None:
-    """The account with this full number in any of the user's plans."""
-    for candidate in (
-        db.query(BankAccount)
-        .filter(
-            BankAccount.plan_id.in_(member_plan_ids(user_id)),
-            BankAccount.bank_slug == bank_slug,
-        )
-        .all()
-    ):
-        if account_number(candidate) == number:
-            return candidate
-    return None
-
-
 # ─── Gmail verification ──────────────────────────────────────────────────────
 
 
@@ -211,145 +193,85 @@ def handle_gmail_verification(
 # ─── PDF statement handling ──────────────────────────────────────────────────
 
 
-def try_unlock_protected_pdf(
-    db: Session,
-    pdf_bytes: bytes,
-    body: str,
-    user: User,
-    effective_sender: str,
-) -> tuple[tuple[str, str], str, BankAccount | None] | None:
-    """
-    Attempt to unlock a password-protected PDF statement by trialling the
-    user's accounts' derived passwords.
-
-    Returns (identify_result, password, account) on success, or None.
-    """
-    bank_hint = get_bank_by_email_domain(effective_sender)
-    if bank_hint is None:
-        return None
-
-    from app.core.security import decrypt_pii
-    from app.services.ingestion import derive_statement_password
-    from app.services.ingestion.registry import _STATEMENT_PARSERS
-
-    parser = _STATEMENT_PARSERS.get(bank_hint.slug)
-    if parser is None:
-        return None
-
-    for cand in (
-        db.query(BankAccount)
-        .filter(
-            BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
-            BankAccount.bank_slug == bank_hint.slug,
-        )
-        .all()
-    ):
-        if cand.account_number is None:
-            continue
-        try:
-            acct_num = decrypt_pii(cand.account_number)
-        except Exception:
-            continue
-        pw = derive_statement_password(bank_hint.slug, acct_num)
-        if not pw:
-            continue
-        try:
-            id_result = parser.identify(pdf_bytes, body, pw)
-        except Exception:
-            continue
-        if id_result is not None and id_result[0] == acct_num:
-            logger.info(
-                "try_unlock_protected_pdf: unlocked PDF bank=%s account=%s",
-                bank_hint.slug,
-                cand.id,
-            )
-            return id_result, pw, cand
-
-    return None
-
-
 def handle_pdf_attachments(
     db: Session,
     pdf_attachments: list[dict],
     user: User,
     effective_sender: str,
     body: str,
+    subject: str = "",
 ) -> dict | None:
-    """
-    Process PDF bank-statement attachments.
+    """Read the bank statements attached to a forwarded email.
 
-    Returns a response dict if an attachment was handled, or None to fall
-    through to the email-alert path.
+    Returns a response dict when the email carried a statement, or None to go
+    on to reading it as an alert.
     """
+    accounts = (
+        db.query(BankAccount)
+        .filter(BankAccount.plan_id.in_(member_plan_ids(str(user.id))))
+        .order_by(BankAccount.created_at)
+        .all()
+    )
+    outcome: dict | None = None
+    unread = False
     for att in pdf_attachments:
         try:
-            pdf_bytes = base64.b64decode(att["content"])
+            content = base64.b64decode(att["content"])
         except Exception:
             logger.warning("handle_pdf_attachments: could not decode PDF attachment")
             continue
-
-        result = identify_statement(pdf_bytes, body)
-        pdf_password = ""
-        account: BankAccount | None = None
-
-        # Fallback for password-protected PDFs.
-        if result is None:
-            unlocked = try_unlock_protected_pdf(db, pdf_bytes, body, user, effective_sender)
-            if unlocked is not None:
-                result, pdf_password, account = unlocked
-
-        if result is None:
+        opened = open_statement(content, accounts, body)
+        if opened is None:
+            unread = True
             continue
-
-        account_number, bank_slug = result
-
-        # Verify ownership (skip if already resolved by the fallback).
+        account = next(
+            (
+                a
+                for a in accounts
+                if a.bank_slug == opened.bank_slug and account_number(a) == opened.account_number
+            ),
+            None,
+        )
         if account is None:
-            account = find_account_by_number(db, str(user.id), bank_slug, account_number)
-
-        if account is None:
-            logger.warning(
-                "handle_pdf_attachments: no %s account matching number=%s for user=%s",
-                bank_slug,
-                account_number[-4:],
-                user.id,
-            )
-            return {"status": "skipped", "reason": "account_not_found"}
-
-        # Notify user that the statement arrived, then dispatch processing.
+            unread = True
+            continue
+        if account.closed_at is not None:
+            # Banks go on sending statements for an account closed in MoniMata.
+            outcome = outcome or {"status": "skipped", "reason": "account_closed"}
+            continue
         try:
-            from app.services.nudge_engine import send_statement_received_push
-
-            send_statement_received_push(
+            start_reading(
                 db,
-                user=user,
-                bank_name=bank_slug.replace("_", " ").title(),
-                plan_id=str(account.plan_id),
+                content,
+                att.get("filename") or "statement.pdf",
+                opened,
+                account,
+                str(user.id),
             )
         except Exception:
-            logger.exception("handle_pdf_attachments: send_statement_received_push failed")
-
-        filename = att.get("filename") or f"{bank_slug}_statement.pdf"
-        pdf_b64 = base64.b64encode(pdf_bytes).decode()
-        try:
-            from app.worker.celery_app import CeleryTask
-            from app.worker.tasks import process_bank_statement
-
-            cast(CeleryTask, process_bank_statement).delay(
-                pdf_b64, filename, bank_slug, str(account.id), str(user.id), pdf_password
-            )
-        except Exception:
-            logger.exception("handle_pdf_attachments: failed to enqueue process_bank_statement")
+            logger.exception("handle_pdf_attachments: failed to queue the statement")
             return {"status": "error", "reason": "task_enqueue_failed"}
-
         logger.info(
             "handle_pdf_attachments: statement queued bank=%s account=%s user=%s",
-            bank_slug,
+            opened.bank_slug,
             account.id,
             user.id,
         )
-        return {"status": "accepted"}
+        outcome = {"status": "accepted"}
 
+    if outcome is not None:
+        return outcome
+    bank = get_bank_by_email_domain(effective_sender)
+    if unread and bank and "statement" in bank.channels and "statement" in subject.lower():
+        # A locked statement for an account MoniMata doesn't have looks the
+        # same as one it can't read, so the Update covers both.
+        try:
+            from app.services.nudge_engine import send_statement_failed_push
+
+            send_statement_failed_push(db, user, bank.display_name)
+        except Exception:
+            logger.exception("handle_pdf_attachments: send_statement_failed_push failed")
+        return {"status": "skipped", "reason": "statement_not_read"}
     return None
 
 
@@ -451,8 +373,15 @@ def handle_email_alert(
             )
             return {"status": "skipped", "reason": "duplicate"}
 
-    # Insert Transaction.
     signed_amount = -alert.amount if alert.transaction_type == "debit" else alert.amount
+    if already_on_statement(
+        db, account, amount=signed_amount, when=tx_date, ref=alert.transaction_ref
+    ):
+        db.commit()
+        logger.info("handle_email_alert: account=%s — already on a statement", account.id)
+        return {"status": "skipped", "reason": "duplicate"}
+
+    # Insert Transaction.
 
     from app.services.categorization import clean_narration  # avoid circular at module level
 
