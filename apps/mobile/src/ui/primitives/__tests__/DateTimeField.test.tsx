@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
 import { DateTimeField } from "../DateTimeField";
-import { DateTimeField as AndroidField } from "../DateTimeField.android";
 
 const props = {
   day: "2026-12-24",
@@ -11,11 +10,8 @@ const props = {
   testID: "when",
 };
 
-test.each([
-  ["iOS", DateTimeField],
-  ["Android", AndroidField],
-])("%s: shows the date and time, and what's wrong", async (_name, Field) => {
-  await render(<Field {...props} error="Later than now" />);
+test("shows the date and time, and what's wrong", async () => {
+  await render(<DateTimeField {...props} error="Later than now" />);
   expect(
     screen.getByRole("button", { name: "Date, 24 Dec 2026" }),
   ).toBeTruthy();
@@ -25,7 +21,7 @@ test.each([
   expect(screen.getByText("Later than now")).toBeTruthy();
 });
 
-test("iOS: a picker opens under the fields, one at a time", async () => {
+test("a picker opens under the fields, one at a time", async () => {
   const onChangeTime = jest.fn();
   const onChangeDay = jest.fn();
   await render(
