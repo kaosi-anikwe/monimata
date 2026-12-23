@@ -14,6 +14,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react-native";
 import { http, HttpResponse } from "msw";
@@ -254,9 +255,11 @@ describe("Edit plan", () => {
     await fireEvent.press(screen.getByTestId("new-category-group-everyday"));
     await fireEvent.press(screen.getByTestId("emoji-💰"));
     await fireEvent.press(screen.getByTestId("new-category-save"));
-    expect(created).toEqual([
-      { group_id: "everyday", name: "Savings goals", emoji: "💰" },
-    ]);
+    await waitFor(() =>
+      expect(created).toEqual([
+        { group_id: "everyday", name: "Savings goals", emoji: "💰" },
+      ]),
+    );
   });
 
   test("renames a group from its menu", async () => {
@@ -271,7 +274,9 @@ describe("Edit plan", () => {
       "Monthly bills",
     );
     await fireEvent.press(screen.getByTestId("rename-group-save"));
-    expect(groupEdits).toEqual([{ name: "Monthly bills" }]);
+    await waitFor(() =>
+      expect(groupEdits).toEqual([{ name: "Monthly bills" }]),
+    );
   });
 
   test("a category with money is merged into another as it's deleted", async () => {
@@ -282,10 +287,12 @@ describe("Edit plan", () => {
     // The API says it has history: pick where it goes.
     await fireEvent.press(await screen.findByTestId("merge-into-insurance"));
     await fireEvent.press(screen.getByTestId("delete-category-confirm"));
-    expect(calls).toEqual([
-      "delete rent into null",
-      "delete rent into insurance",
-    ]);
+    await waitFor(() =>
+      expect(calls).toEqual([
+        "delete rent into null",
+        "delete rent into insurance",
+      ]),
+    );
   });
 
   test("snoozes a target for the month shown", async () => {
@@ -296,7 +303,7 @@ describe("Edit plan", () => {
       "valueChange",
       true,
     );
-    expect(calls).toEqual([`snooze internet ${MONTH}`]);
+    await waitFor(() => expect(calls).toEqual([`snooze internet ${MONTH}`]));
   });
 
   test("adds an income source", async () => {
@@ -307,11 +314,13 @@ describe("Edit plan", () => {
     await fireEvent.changeText(screen.getByTestId("income-name"), "Side gig");
     await fireEvent.changeText(screen.getByTestId("income-amount"), "50,000");
     await fireEvent.press(screen.getByTestId("income-save"));
-    expect(income).toEqual({
-      sources: [
-        { name: "Salary", amount: 600_000_000 },
-        { name: "Side gig", amount: 50_000_000 },
-      ],
-    });
+    await waitFor(() =>
+      expect(income).toEqual({
+        sources: [
+          { name: "Salary", amount: 600_000_000 },
+          { name: "Side gig", amount: 50_000_000 },
+        ],
+      }),
+    );
   });
 });

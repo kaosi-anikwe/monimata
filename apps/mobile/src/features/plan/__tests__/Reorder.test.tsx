@@ -4,7 +4,12 @@
  */
 import type { CategoryLayout } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useSession } from "@/lib/auth/session";
@@ -95,15 +100,16 @@ test("saves categories moved within their group, hidden ones kept", async () => 
   expect(screen.queryByTestId("reorder-old")).toBeNull();
   await moveDown("rent");
   await fireEvent.press(screen.getByTestId("reorder-save"));
-  await screen.findByTestId("reorder-save");
-  expect(saved).toEqual({
-    groups: [
-      { id: "bills", category_ids: ["internet", "rent", "insurance", "old"] },
-      { id: "everyday", category_ids: ["eating-out"] },
-      { id: "archived", category_ids: [] },
-    ],
-  });
-  expect(router.calls).toContainEqual(["back", undefined]);
+  await waitFor(() =>
+    expect(saved).toEqual({
+      groups: [
+        { id: "bills", category_ids: ["internet", "rent", "insurance", "old"] },
+        { id: "everyday", category_ids: ["eating-out"] },
+        { id: "archived", category_ids: [] },
+      ],
+    }),
+  );
+  await waitFor(() => expect(router.calls).toContainEqual(["back", undefined]));
 });
 
 test("moves groups in Groups mode", async () => {
@@ -111,10 +117,11 @@ test("moves groups in Groups mode", async () => {
   await fireEvent.press(screen.getByRole("tab", { name: "Groups" }));
   await moveDown("bills");
   await fireEvent.press(screen.getByTestId("reorder-save"));
-  await screen.findByTestId("reorder-save");
-  expect(saved?.groups.map((g) => g.id)).toEqual([
-    "everyday",
-    "bills",
-    "archived",
-  ]);
+  await waitFor(() =>
+    expect(saved?.groups.map((g) => g.id)).toEqual([
+      "everyday",
+      "bills",
+      "archived",
+    ]),
+  );
 });
