@@ -1,0 +1,177 @@
+import type { BudgetCategory } from "@monimata/shared-types";
+import { Coins03 } from "@untitledui/icons/Coins03";
+import { Hourglass01 } from "@untitledui/icons/Hourglass01";
+import { ScissorsCut01 } from "@untitledui/icons/ScissorsCut01";
+import { useMemo, useState } from "react";
+import { FlatList, StyleSheet, View } from "react-native";
+
+import { useBudget } from "@/features/plan/api/budget";
+import { currentMonth } from "@/features/plan/month";
+import {
+  Amount,
+  Emoji,
+  IconTile,
+  ListRow,
+  SearchField,
+  Sheet,
+  Text,
+  space,
+} from "@/ui";
+
+type Props = {
+  isPresented: boolean;
+  onDismiss: () => void;
+  currency: string;
+  selected: string | null;
+  /** Null: no category. What that means is `none`'s to say. */
+  onPick: (categoryId: string | null) => void;
+  /** Offers no category: money in goes to Ready to Assign, money out waits in
+   * Review. Left out where one is needed. */
+  none?: "income" | "later";
+  /** Offers splitting between several. */
+  onSplit?: () => void;
+};
+
+type Item =
+  { key: string; group: string } | { key: string; category: BudgetCategory };
+
+/**
+ * Choosing a category (Figma 127:39577): the Plan's, by group, with what each
+ * has left. A tap chooses and closes. Give it a new `key` for each opening.
+ */
+export function CategoryPicker({
+  isPresented,
+  onDismiss,
+  currency,
+  selected,
+  onPick,
+  none,
+  onSplit,
+}: Props) {
+  const budget = useBudget(currentMonth());
+  const [query, setQuery] = useState("");
+  const items = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (budget.data?.groups ?? [])
+      .filter((g) => !g.is_hidden)
+      .flatMap((g): Item[] => {
+        const inGroup = g.categories.filter(
+          (c) => !c.is_hidden && (!q || c.name.toLowerCase().includes(q)),
+        );
+        return inGroup.length === 0
+          ? []
+          : [
+              { key: `group-${g.id}`, group: g.name },
+              ...inGroup.map((category) => ({ key: category.id, category })),
+            ];
+      });
+  }, [budget.data, query]);
+
+  const pick = (id: string | null) => {
+    onPick(id);
+    onDismiss();
+  };
+
+  return (
+    <Sheet
+      isPresented={isPresented}
+      onDismiss={onDismiss}
+      title="Category"
+      size="tall"
+      testID="category-picker"
+    >
+      <View style={styles.body}>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search categories"
+          autoCorrect={false}
+        />
+        <FlatList
+          data={items}
+          keyExtractor={(item) => item.key}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.list}
+          ListHeaderComponent={
+            query ? undefined : (
+              <>
+                {onSplit ? (
+                  <ListRow
+                    leading={<IconTile icon={ScissorsCut01} />}
+                    title="Split"
+                    subtitle="Between two or more categories"
+                    onPress={() => {
+                      onSplit();
+                      onDismiss();
+                    }}
+                    testID="category-split"
+                  />
+                ) : null}
+                {none ? (
+                  <ListRow
+                    leading={
+                      <IconTile
+                        icon={none === "income" ? Coins03 : Hourglass01}
+                      />
+                    }
+                    title={none === "income" ? "Ready to Assign" : "Not sure"}
+                    subtitle={
+                      none === "income"
+                        ? "Income to give a job in your plan"
+                        : "Leave it in Review for later"
+                    }
+                    accessory={selected === null ? "check" : undefined}
+                    onPress={() => pick(null)}
+                    testID="category-none"
+                  />
+                ) : null}
+              </>
+            )
+          }
+          renderItem={({ item }) =>
+            "group" in item ? (
+              <Text
+                variant="titleSmall"
+                tone="secondary"
+                accessibilityRole="header"
+                style={styles.group}
+              >
+                {item.group}
+              </Text>
+            ) : (
+              <ListRow
+                leading={<Emoji emoji={item.category.emoji ?? "📁"} box={40} />}
+                title={item.category.name}
+                trailing={
+                  <Amount
+                    amount={item.category.available}
+                    currency={currency}
+                    variant="bodyMedium"
+                    tone={item.category.available < 0 ? "danger" : "secondary"}
+                  />
+                }
+                accessory={item.category.id === selected ? "check" : undefined}
+                onPress={() => pick(item.category.id)}
+                testID={`category-${item.category.id}`}
+              />
+            )
+          }
+          ListEmptyComponent={
+            budget.data ? (
+              <Text tone="secondary" style={styles.empty}>
+                No category called “{query.trim()}”
+              </Text>
+            ) : undefined
+          }
+        />
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { flex: 1, gap: space[3] },
+  list: { paddingBottom: space[6] },
+  group: { paddingTop: space[4], paddingBottom: space[1] },
+  empty: { textAlign: "center", marginTop: space[6] },
+});

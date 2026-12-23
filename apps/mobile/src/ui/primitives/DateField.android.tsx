@@ -26,6 +26,7 @@ export function DateField({
   onChange,
   placeholder = "Pick a date",
   minimumDate,
+  maximumDate,
   optional = false,
   error,
   testID,
@@ -54,7 +55,11 @@ export function DateField({
           <DatePickerDialog
             // Compose reads the date in UTC: noon keeps it on the right day.
             initialDate={value ? `${value}T12:00:00.000Z` : null}
-            selectableDates={minimumDate ? { start: minimumDate } : undefined}
+            selectableDates={
+              minimumDate || maximumDate
+                ? { start: minimumDate, end: maximumDate }
+                : undefined
+            }
             color={colors.accent.brand}
             elementColors={{
               containerColor: colors.background.sheet,

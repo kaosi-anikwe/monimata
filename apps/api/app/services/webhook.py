@@ -29,6 +29,7 @@ from app.services.ingestion import (
 from app.services.ingestion.registry import get_bank_by_email_domain
 from app.services.plans import member_plan_ids
 from app.services.statements import already_on_statement, open_statement, start_reading
+from app.services.transfers import recorded_half_for
 from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
@@ -381,24 +382,30 @@ def handle_email_alert(
         logger.info("handle_email_alert: account=%s — already on a statement", account.id)
         return {"status": "skipped", "reason": "duplicate"}
 
-    # Insert Transaction.
-
     from app.services.categorization import clean_narration  # avoid circular at module level
 
-    tx = Transaction(
-        plan_id=account.plan_id,
-        created_by=str(user.id),
-        account_id=str(account.id),
-        date=tx_date,
-        amount=signed_amount,
-        narration=narration,
-        cleaned_narration=clean_narration(narration),
-        type=alert.transaction_type,
-        balance_after=alert.balance,
-        source=TransactionSource.bank_alert,
-        external_ref=alert.transaction_ref,
-    )
-    db.add(tx)
+    # A Transfer's half MoniMata recorded gives way to the bank's alert for it.
+    tx = recorded_half_for(db, account, amount=signed_amount, when=tx_date)
+    was_recorded = tx is not None
+    if tx is None:
+        tx = Transaction(
+            plan_id=account.plan_id,
+            created_by=str(user.id),
+            account_id=str(account.id),
+            amount=signed_amount,
+            type=alert.transaction_type,
+        )
+        db.add(tx)
+    tx.date = tx_date
+    tx.narration = narration
+    tx.cleaned_narration = clean_narration(narration)
+    tx.balance_after = alert.balance
+    tx.source = TransactionSource.bank_alert
+    tx.external_ref = alert.transaction_ref
+    tx.recorded_half = False
+    if was_recorded:
+        # When the alert came, for the account's alert status.
+        tx.created_at = datetime.now(UTC)
 
     account.last_synced_at = datetime.now(UTC)
 
@@ -432,13 +439,14 @@ def handle_email_alert(
     except Exception:
         logger.exception("handle_email_alert: send_transaction_received_push failed")
 
-    # Enqueue categorisation.
-    try:
-        from app.worker.tasks import categorize_transactions
+    # Enqueue categorisation. A Transfer has no category.
+    if not was_recorded:
+        try:
+            from app.worker.tasks import categorize_transactions
 
-        categorize_transactions.delay([tx.id])  # type: ignore[attr-defined]
-    except Exception:
-        logger.exception("handle_email_alert: failed to enqueue categorize_transactions")
+            categorize_transactions.delay([tx.id])  # type: ignore[attr-defined]
+        except Exception:
+            logger.exception("handle_email_alert: failed to enqueue categorize_transactions")
 
     # Push WebSocket invalidation.
     notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])

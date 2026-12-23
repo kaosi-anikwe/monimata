@@ -60,7 +60,7 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
         unresolved: dict[tuple[str, str], list[str]] = {}
         for tx_id in transaction_ids:
             tx = db.get(Transaction, tx_id)
-            if tx and tx.category_id is None:
+            if tx and tx.category_id is None and tx.transfer_id is None and not tx.is_split:
                 category_id = categorize_transaction(db, tx)
                 if category_id:
                     tx.category_id = category_id
@@ -84,7 +84,7 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
             cast(CeleryTask, run_llm_categorization).delay(uid, pid, ids)
 
         for pid in plan_ids:
-            notify_plan(db, pid, ["transactions", "nudges"])
+            notify_plan(db, pid, ["transactions", "budget", "nudges"])
     except Exception:
         db.rollback()
         logger.exception("categorize_transactions failed")
@@ -171,7 +171,7 @@ def run_llm_categorization(
     """
     from app.core.security import decrypt_api_key
     from app.models.category import Category
-    from app.models.transaction import Transaction
+    from app.models.transaction import Transaction, needs_category
     from app.models.user_ai_credential import UserAiCredential
     from app.models.user_ai_usage_log import UserAiUsageLog
     from app.services.llm import LlmHttpError, call_llm
@@ -205,8 +205,7 @@ def run_llm_categorization(
                 Transaction.id.in_(tx_ids),
                 Transaction.plan_id == plan_id,
                 Transaction.plan_id.in_(member_plan_ids(user_id)),
-                Transaction.category_id.is_(None),
-                Transaction.transfer_id.is_(None),
+                needs_category(),
             )
             .all()
         )

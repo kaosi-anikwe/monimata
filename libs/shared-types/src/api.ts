@@ -300,19 +300,31 @@ export interface paths {
      */
     get: operations["get_review_queue_plans__plan_id__transactions_review_queue_get"];
   };
+  "/plans/{plan_id}/transactions/suggest-category": {
+    /**
+     * Suggest Category
+     * @description The category a description the user is typing most likely belongs to, or
+     * null when nothing is likely enough. Saves nothing.
+     */
+    get: operations["suggest_category_plans__plan_id__transactions_suggest_category_get"];
+  };
   "/plans/{plan_id}/transactions/{tx_id}": {
     /** Get Transaction */
     get: operations["get_transaction_plans__plan_id__transactions__tx_id__get"];
     /**
      * Delete Transaction
-     * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
+     * @description Delete a transaction. Pass cancel_rule=true to also stop the associated
+     * recurring rule. A Transfer's other half goes too when MoniMata recorded it;
+     * one from the bank stays.
      */
     delete: operations["delete_transaction_plans__plan_id__transactions__tx_id__delete"];
     /**
      * Patch Transaction
-     * @description Patch a transaction. Budget figures follow from the saved transaction
-     * (app.services.budget_engine). A statement settles a transaction's amount,
-     * date, direction and account, so those can't change once one lists it.
+     * @description Change what's in the request; what's left out stays. Null clears a
+     * category (of money in) or a memo.
+     *
+     * What the bank settled can't change: a statement's amount, date, direction
+     * and account, and the Description of anything that came from the bank.
      */
     patch: operations["patch_transaction_plans__plan_id__transactions__tx_id__patch"];
   };
@@ -329,20 +341,54 @@ export interface paths {
   "/plans/{plan_id}/transactions/{tx_id}/split": {
     /**
      * Split Transaction
-     * @description Replace this transaction's category assignment with 2+ split assignments.
-     * The split amounts must sum to ABS(transaction.amount).
+     * @description File money out under two or more categories. The lines' amounts add up
+     * to the transaction's, and replace any lines or category it had.
      */
     post: operations["split_transaction_plans__plan_id__transactions__tx_id__split_post"];
     /**
      * Remove Split
-     * @description Remove all splits, reverting the transaction to uncategorized.
+     * @description Remove the lines, leaving the transaction without a category.
      */
     delete: operations["remove_split_plans__plan_id__transactions__tx_id__split_delete"];
+  };
+  "/plans/{plan_id}/transactions/transfers": {
+    /**
+     * Create Transfer
+     * @description Record money the user moved between two accounts. Returns the half that
+     * left. With no ``to_account_id`` it was withdrawn to cash.
+     */
+    post: operations["create_transfer_plans__plan_id__transactions_transfers_post"];
+  };
+  "/plans/{plan_id}/transactions/{tx_id}/transfer/matches": {
+    /**
+     * Transfer Matches
+     * @description Transactions in other accounts that could be this one's other half: the
+     * same amount the other way, within a day. Nearest first.
+     */
+    get: operations["transfer_matches_plans__plan_id__transactions__tx_id__transfer_matches_get"];
+  };
+  "/plans/{plan_id}/transactions/{tx_id}/transfer": {
+    /**
+     * Mark Transfer
+     * @description Mark a transaction as half of a Transfer with another account.
+     *
+     * Links the matching transaction there, or records that half when there's
+     * none. When several match, ``match_id`` or ``record`` says which it is.
+     * With no ``account_id`` it's the cash account, added if there isn't one.
+     */
+    post: operations["mark_transfer_plans__plan_id__transactions__tx_id__transfer_post"];
+    /**
+     * Unmark Transfer
+     * @description Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
+     * so the transaction returned is one that's left.
+     */
+    delete: operations["unmark_transfer_plans__plan_id__transactions__tx_id__transfer_delete"];
   };
   "/plans/{plan_id}/transactions/manual": {
     /**
      * Create Manual Transaction
-     * @description Create a transaction entered manually by the user.
+     * @description Add a transaction the user entered. Only the account and amount are
+     * needed: money out without a category waits in Review.
      */
     post: operations["create_manual_transaction_plans__plan_id__transactions_manual_post"];
   };
@@ -1862,8 +1908,11 @@ export interface components {
       date: string;
       /** Amount */
       amount: number;
-      /** Narration */
-      narration: string;
+      /**
+       * Narration
+       * @default
+       */
+      narration?: string;
       /**
        * Type
        * @enum {string}
@@ -1873,6 +1922,8 @@ export interface components {
       category_id?: string | null;
       /** Memo */
       memo?: string | null;
+      /** Splits */
+      splits?: components["schemas"]["TransactionSplitItem"][] | null;
     };
     /** MerchantSpend */
     MerchantSpend: {
@@ -2123,6 +2174,24 @@ export interface components {
        * @description How many days an account's alerts have been quiet
        */
       days?: number | null;
+    };
+    /**
+     * OtherHalf
+     * @description The other half of a Transfer.
+     */
+    OtherHalf: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Account Id
+       * Format: uuid
+       */
+      account_id: string;
+      /** Recorded Half */
+      recorded_half: boolean;
     };
     /** PlanCreateRequest */
     PlanCreateRequest: {
@@ -2555,6 +2624,84 @@ export interface components {
       /** Category Ids */
       category_ids: string[];
     };
+    /** TransactionDetailResponse */
+    TransactionDetailResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Account Id
+       * Format: uuid
+       */
+      account_id: string;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Amount */
+      amount: number;
+      /** Narration */
+      narration: string;
+      /**
+       * Display Name
+       * @default
+       */
+      display_name?: string;
+      /** Type */
+      type: string;
+      /** Balance After */
+      balance_after: number | null;
+      /** Category Id */
+      category_id: string | null;
+      /** Memo */
+      memo: string | null;
+      /** Is Split */
+      is_split: boolean;
+      source: components["schemas"]["TransactionSource"];
+      /**
+       * Locked
+       * @default false
+       */
+      locked?: boolean;
+      /**
+       * Counts
+       * @default true
+       */
+      counts?: boolean;
+      /** Possible Duplicate Of */
+      possible_duplicate_of?: string | null;
+      /** Created By */
+      created_by?: string | null;
+      /** Recurrence Id */
+      recurrence_id: string | null;
+      /** Transfer Id */
+      transfer_id?: string | null;
+      /**
+       * Recorded Half
+       * @default false
+       */
+      recorded_half?: boolean;
+      /** Splits */
+      splits: components["schemas"]["TransactionSplitResponse"][];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Categorization Source */
+      categorization_source: ("exact_match" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "manual") | null;
+      /** Category Confidence */
+      category_confidence: number;
+      other_half?: components["schemas"]["OtherHalf"] | null;
+    };
     /** TransactionListResponse */
     TransactionListResponse: {
       /** Items */
@@ -2568,8 +2715,8 @@ export interface components {
     };
     /**
      * TransactionPatchRequest
-     * @description Patch a transaction. One a statement lists keeps its amount, date,
-     * direction and account.
+     * @description Patch a transaction: only what's sent changes. One a statement lists keeps
+     * its amount, date, direction and account.
      */
     TransactionPatchRequest: {
       /** Category Id */
@@ -2586,6 +2733,8 @@ export interface components {
       date?: string | null;
       /** Account Id */
       account_id?: string | null;
+      /** Splits */
+      splits?: components["schemas"]["TransactionSplitItem"][] | null;
     };
     /** TransactionResponse */
     TransactionResponse: {
@@ -2642,6 +2791,11 @@ export interface components {
       recurrence_id: string | null;
       /** Transfer Id */
       transfer_id?: string | null;
+      /**
+       * Recorded Half
+       * @default false
+       */
+      recorded_half?: boolean;
       /** Splits */
       splits: components["schemas"]["TransactionSplitResponse"][];
       /**
@@ -2700,6 +2854,37 @@ export interface components {
      * @enum {string}
      */
     TransactionTypeFilter: "debit" | "credit" | "all";
+    /** TransferCreateRequest */
+    TransferCreateRequest: {
+      /**
+       * From Account Id
+       * Format: uuid
+       */
+      from_account_id: string;
+      /** To Account Id */
+      to_account_id?: string | null;
+      /** Amount */
+      amount: number;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Memo */
+      memo?: string | null;
+    };
+    /** TransferMarkRequest */
+    TransferMarkRequest: {
+      /** Account Id */
+      account_id?: string | null;
+      /** Match Id */
+      match_id?: string | null;
+      /**
+       * Record
+       * @default false
+       */
+      record?: boolean;
+    };
     /**
      * Transport
      * @enum {string}
@@ -3170,6 +3355,8 @@ export interface operations {
         unread?: boolean;
         /** @description Only those about this category */
         category_id?: string | null;
+        /** @description Only those about this transaction */
+        transaction_id?: string | null;
         /** @description Only those about a category of this plan (Spotlight) */
         plan_id?: string | null;
       };
@@ -3730,9 +3917,10 @@ export interface operations {
         start_date?: string | null;
         /** @description YYYY-MM-DD */
         end_date?: string | null;
-        uncategorized?: boolean | null;
+        /** @description Only money out that still needs a category */
+        to_review?: boolean;
         type?: components["schemas"]["TransactionTypeFilter"];
-        /** @description Search narration, cleaned narration, or category name */
+        /** @description Search descriptions, memos and category names */
         q?: string | null;
       };
       path: {
@@ -3883,6 +4071,36 @@ export interface operations {
       };
     };
   };
+  /**
+   * Suggest Category
+   * @description The category a description the user is typing most likely belongs to, or
+   * null when nothing is likely enough. Saves nothing.
+   */
+  suggest_category_plans__plan_id__transactions_suggest_category_get: {
+    parameters: {
+      query: {
+        description: string;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CategorySuggestion"] | null;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Get Transaction */
   get_transaction_plans__plan_id__transactions__tx_id__get: {
     parameters: {
@@ -3896,7 +4114,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionDetailResponse"];
         };
       };
       /** @description Validation Error */
@@ -3909,7 +4127,9 @@ export interface operations {
   };
   /**
    * Delete Transaction
-   * @description Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule.
+   * @description Delete a transaction. Pass cancel_rule=true to also stop the associated
+   * recurring rule. A Transfer's other half goes too when MoniMata recorded it;
+   * one from the bank stays.
    */
   delete_transaction_plans__plan_id__transactions__tx_id__delete: {
     parameters: {
@@ -3938,9 +4158,11 @@ export interface operations {
   };
   /**
    * Patch Transaction
-   * @description Patch a transaction. Budget figures follow from the saved transaction
-   * (app.services.budget_engine). A statement settles a transaction's amount,
-   * date, direction and account, so those can't change once one lists it.
+   * @description Change what's in the request; what's left out stays. Null clears a
+   * category (of money in) or a memo.
+   *
+   * What the bank settled can't change: a statement's amount, date, direction
+   * and account, and the Description of anything that came from the bank.
    */
   patch_transaction_plans__plan_id__transactions__tx_id__patch: {
     parameters: {
@@ -3959,7 +4181,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionDetailResponse"];
         };
       };
       /** @description Validation Error */
@@ -4007,8 +4229,8 @@ export interface operations {
   };
   /**
    * Split Transaction
-   * @description Replace this transaction's category assignment with 2+ split assignments.
-   * The split amounts must sum to ABS(transaction.amount).
+   * @description File money out under two or more categories. The lines' amounts add up
+   * to the transaction's, and replace any lines or category it had.
    */
   split_transaction_plans__plan_id__transactions__tx_id__split_post: {
     parameters: {
@@ -4027,7 +4249,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionDetailResponse"];
         };
       };
       /** @description Validation Error */
@@ -4040,7 +4262,7 @@ export interface operations {
   };
   /**
    * Remove Split
-   * @description Remove all splits, reverting the transaction to uncategorized.
+   * @description Remove the lines, leaving the transaction without a category.
    */
   remove_split_plans__plan_id__transactions__tx_id__split_delete: {
     parameters: {
@@ -4054,7 +4276,135 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionDetailResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Create Transfer
+   * @description Record money the user moved between two accounts. Returns the half that
+   * left. With no ``to_account_id`` it was withdrawn to cash.
+   */
+  create_transfer_plans__plan_id__transactions_transfers_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["TransactionDetailResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Transfer Matches
+   * @description Transactions in other accounts that could be this one's other half: the
+   * same amount the other way, within a day. Nearest first.
+   */
+  transfer_matches_plans__plan_id__transactions__tx_id__transfer_matches_get: {
+    parameters: {
+      query?: {
+        /** @description Only in this account */
+        account_id?: string | null;
+      };
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionResponse"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Mark Transfer
+   * @description Mark a transaction as half of a Transfer with another account.
+   *
+   * Links the matching transaction there, or records that half when there's
+   * none. When several match, ``match_id`` or ``record`` says which it is.
+   * With no ``account_id`` it's the cash account, added if there isn't one.
+   */
+  mark_transfer_plans__plan_id__transactions__tx_id__transfer_post: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TransferMarkRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionDetailResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Unmark Transfer
+   * @description Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
+   * so the transaction returned is one that's left.
+   */
+  unmark_transfer_plans__plan_id__transactions__tx_id__transfer_delete: {
+    parameters: {
+      path: {
+        tx_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionDetailResponse"];
         };
       };
       /** @description Validation Error */
@@ -4067,7 +4417,8 @@ export interface operations {
   };
   /**
    * Create Manual Transaction
-   * @description Create a transaction entered manually by the user.
+   * @description Add a transaction the user entered. Only the account and amount are
+   * needed: money out without a category waits in Review.
    */
   create_manual_transaction_plans__plan_id__transactions_manual_post: {
     parameters: {
@@ -4085,7 +4436,7 @@ export interface operations {
       /** @description Successful Response */
       201: {
         content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionDetailResponse"];
         };
       };
       /** @description Validation Error */

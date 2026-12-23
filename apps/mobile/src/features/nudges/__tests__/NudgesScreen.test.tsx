@@ -188,20 +188,53 @@ test("a push can open the page on Updates", async () => {
   expect(await screen.findByText("Money don land")).toBeTruthy();
 });
 
-test("opening a budget nudge marks it read and goes to the Plan", async () => {
+test("a nudge opens in its sheet, marked read, with a way to its category", async () => {
+  rows.nudge[0] = {
+    ...rows.nudge[0]!,
+    category_id: "food",
+    context: {
+      nudge_type: "high_spend_pct_90",
+      slug: "high_spend_pct_90",
+      gid: "spend_alerts",
+      evt_type: "debit_cat",
+      screen: "budget",
+      transaction_id: "tx-1",
+      category_id: "food",
+      category_name: "Food",
+      amount: -4_500_000,
+      currency: "NGN",
+      match_count: 0,
+      spend_pct: 0.9,
+      budget_remaining: 5_000_000,
+    },
+  };
   await show();
-  fireEvent.press(await screen.findByText("Food don almost finish"));
-  expect(router.calls).toContainEqual(["dismissTo", "/"]);
+  await fireEvent.press(await screen.findByText("Food don almost finish"));
+  expect(await screen.findByText("Why you got this")).toBeTruthy();
+  expect(screen.getByText("₦4,500.00")).toBeTruthy();
+  expect(screen.getByText("90%")).toBeTruthy();
+  expect(screen.getByText(/Slow down on Food/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("nudge-go"));
+  expect(router.calls).toEqual([
+    ["push", { pathname: "/category/[id]", params: { id: "food" } }],
+  ]);
   await waitFor(() => expect(opened).toEqual(["food"]));
   expect(screen.queryAllByTestId("unread-dot")).toHaveLength(0);
 });
 
-test("an update with nowhere to go is only marked read", async () => {
+test("an update opens the transaction it's about, marked read", async () => {
+  rows.update[0]!.context = {
+    nudge_type: "transaction_received",
+    screen: "transaction",
+    transaction_id: "tx-1",
+  };
   router.params = { tab: "update" };
   await show();
   fireEvent.press(await screen.findByText("Money don land"));
   await waitFor(() => expect(opened).toEqual(["alert"]));
-  expect(router.calls).toEqual([]);
+  expect(router.calls).toEqual([
+    ["push", { pathname: "/transaction/[id]", params: { id: "tx-1" } }],
+  ]);
 });
 
 test("Mark all as read clears the tab's unread", async () => {

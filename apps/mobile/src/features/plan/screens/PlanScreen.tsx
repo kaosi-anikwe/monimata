@@ -14,12 +14,12 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
+  NudgeSheet,
   PushPrompt,
-  destinationOf,
-  stacks,
   useCategoryNudges,
-  useOpenNudge,
+  useNudgeSheet,
 } from "@/features/nudges";
+import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -27,6 +27,7 @@ import { useOnline } from "@/lib/query/online";
 import {
   Button,
   EmptyState,
+  FAB_CLEARANCE,
   Icon,
   SegmentedPill,
   Snackbar,
@@ -103,7 +104,7 @@ export function PlanScreen() {
   const priorities = useTopPriorities(spotlight);
   const planId = useSession((state) => state.planId) ?? "";
   const planNudges = useCategoryNudges({ planId: spotlight ? planId : "" });
-  const openNudge = useOpenNudge();
+  const nudgeSheet = useNudgeSheet();
   const openCategory = (id: string) =>
     router.push({ pathname: "/category/[id]", params: { id } });
   const [picking, setPicking] = useState(false);
@@ -259,14 +260,7 @@ export function PlanScreen() {
                 setFilter("snoozed");
                 setMode("categories");
               }}
-              onOpenNudge={(nudge) => {
-                openNudge.mutate(nudge);
-                const to = destinationOf(
-                  nudge.context?.screen,
-                  nudge.category_id,
-                );
-                if (to && stacks(to)) router.push(to);
-              }}
+              onOpenNudge={nudgeSheet.open}
             />
           ) : (
             <ActivityIndicator
@@ -432,7 +426,8 @@ export function PlanScreen() {
         categories={categories}
         readyToAssign={shown?.tbb ?? 0}
       />
-      <SnackbarSlot>
+      <NudgeSheet {...nudgeSheet.props} />
+      <SnackbarSlot aboveFab>
         {notice ? (
           <Snackbar
             key={notice.key}
@@ -446,6 +441,7 @@ export function PlanScreen() {
           />
         ) : null}
       </SnackbarSlot>
+      <AddTransactionButton />
       <PushPrompt />
     </View>
   );
@@ -472,7 +468,7 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: layout.screenPadding,
-    paddingBottom: space[12],
+    paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
   },
   groups: { gap: layout.sectionGap },

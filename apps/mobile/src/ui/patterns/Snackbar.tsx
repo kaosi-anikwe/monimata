@@ -12,6 +12,7 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import { easing } from "../internal/motion";
+import { FAB_CLEARANCE } from "../primitives/Fab.types";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, motion, radius, space } from "../tokens";
@@ -190,9 +191,19 @@ export function Snackbar({
 }
 
 /** Where a screen puts its snackbar: pinned above the bottom edge. */
-export function SnackbarSlot({ children }: { children?: React.ReactNode }) {
+export function SnackbarSlot({
+  children,
+  aboveFab = false,
+}: {
+  children?: React.ReactNode;
+  /** The screen has a floating button: the message sits above it. */
+  aboveFab?: boolean;
+}) {
   return (
-    <View pointerEvents="box-none" style={styles.slot}>
+    <View
+      pointerEvents="box-none"
+      style={[styles.slot, aboveFab && { bottom: FAB_CLEARANCE }]}
+    >
       {children}
     </View>
   );

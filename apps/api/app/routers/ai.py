@@ -152,7 +152,7 @@ def trigger_llm_categorization(
     """
     from typing import cast
 
-    from app.models.transaction import Transaction
+    from app.models.transaction import Transaction, needs_category
     from app.models.user_ai_credential import UserAiCredential
     from app.worker.celery_app import CeleryTask
     from app.worker.tasks import run_llm_categorization
@@ -177,9 +177,7 @@ def trigger_llm_categorization(
         db.query(Transaction.id, Transaction.plan_id)
         .filter(
             Transaction.plan_id.in_(member_plan_ids(current_user.id)),
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
-            Transaction.is_split.is_(False),
+            needs_category(),
         )
         .all()
     ):

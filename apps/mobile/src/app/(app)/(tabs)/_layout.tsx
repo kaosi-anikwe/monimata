@@ -1,7 +1,7 @@
 /**
  * The app's tabs: Plan, Accounts and Reflect, as the platform's own tab bar
  * (iOS 26 tab bar, Material bottom bar). The "+" for adding a transaction is
- * our own button beside it and arrives with Transactions.
+ * each screen's own floating button (AddTransactionButton).
  */
 import { NativeTabs } from "expo-router/native-tabs";
 

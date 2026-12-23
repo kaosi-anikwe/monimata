@@ -122,6 +122,12 @@ class Transaction(Base):
     # Shared by the two halves of a Transfer between accounts in the Plan. A
     # Transfer has no category and counts as neither income nor activity.
     transfer_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True, index=True)
+    # A Transfer's half MoniMata wrote down before the bank reported it. The
+    # bank's alert or statement takes its place, and it goes when the Transfer
+    # is unmarked or its other half deleted.
+    recorded_half: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     # Bank-issued reference / transaction number stored for idempotent dedup.
     # A partial unique index on (account_id, external_ref) WHERE external_ref
     # IS NOT NULL prevents duplicate ingestion of the same bank alert.
@@ -180,13 +186,25 @@ class Transaction(Base):
 
     @property
     def display_name(self) -> str:
-        """What a row shows: the bank's Description as its cleaner tidies it
-        . Text the user or MoniMata wrote is shown as written."""
+        """What a row shows: the merchant's name when the merchant list knows
+        it, otherwise the bank's Description as its cleaner tidies it. Text the
+        user or MoniMata wrote is shown as written, and one added without any
+        shows its category."""
         if self.source in (TransactionSource.manual, TransactionSource.system):
-            return self.narration
+            if self.narration:
+                return self.narration
+            if self.is_split:
+                return "Split"
+            if self.category is not None:
+                return self.category.name
+            return "Money out" if self.type == "debit" else "Money in"
+        from app.services.categorization import merchant_name
         from app.services.ingestion import display_description
 
-        return display_description(self.account.bank_slug, self.narration)
+        shown = display_description(self.account.bank_slug, self.narration)
+        # What follows the dot is the sender's note, which can name a merchant
+        # the money didn't go to ("Ada Obi · Netflix").
+        return merchant_name(shown.split(" · ")[0]) or shown
 
 
 def counts_in_plan() -> ColumnElement[bool]:
@@ -204,6 +222,16 @@ def counts_in_plan() -> ColumnElement[bool]:
             func.date(clock.local(Transaction.date))
             >= func.date(clock.local(BankAccount.starts_at)),
         ),
+    )
+
+
+def needs_category() -> ColumnElement[bool]:
+    """SQL: whether a transaction has no category and could have one. A
+    Transfer has none, and a split one's are on its lines."""
+    return and_(
+        Transaction.category_id.is_(None),
+        Transaction.transfer_id.is_(None),
+        Transaction.is_split.is_(False),
     )
 
 

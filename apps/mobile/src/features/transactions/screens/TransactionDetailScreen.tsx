@@ -1,0 +1,480 @@
+import type { Account, TransactionDetail } from "@monimata/shared-types";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useEffectEvent, useState } from "react";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
+
+import {
+  NudgeRow,
+  NudgeSheet,
+  useNudgeSheet,
+  useTransactionNudges,
+} from "@/features/nudges";
+import { useCategoryNames } from "@/features/plan";
+import { errorMessage } from "@/lib/api/errors";
+import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import { dayLabel, timeLabel } from "@/lib/time/day";
+import {
+  Amount,
+  Card,
+  EmptyState,
+  KeyboardScrollView,
+  ListGroup,
+  ListRow,
+  Menu,
+  SelectField,
+  Text,
+  TextField,
+  layout,
+  motion,
+  selectionFeedback,
+  space,
+  stackHeader,
+  useTheme,
+  type MenuItem,
+} from "@/ui";
+
+import {
+  usePlanAccounts,
+  useTransaction,
+  useTransactionActions,
+} from "../api/transactions";
+import { TransactionSnackbar } from "../components/AddTransactionButton";
+import { CategoryPicker } from "../components/CategoryPicker";
+import { DeleteTransactionSheet } from "../components/DeleteTransactionSheet";
+import { canEdit } from "../components/TransactionForm";
+import { TransferSheet } from "../components/TransferSheet";
+import { isOurs, sourceLine } from "../describe";
+import { say } from "../notice";
+
+type Open = "category" | "transfer" | "delete" | null;
+
+/**
+ * One transaction (Figma 127:39688). Its category and memo change here;
+ * Edit has the rest, and the menu splits it, marks it as a Transfer or
+ * deletes it.
+ */
+export function TransactionDetailScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const { data: tx, isError, error, refetch } = useTransaction(id);
+  const accounts = usePlanAccounts();
+  const { edit, unmarkTransfer } = useTransactionActions(id);
+  const [open, setOpenState] = useState<Open>(null);
+  const [openings, setOpenings] = useState(0);
+  const setOpen = (next: Open) => {
+    if (next) setOpenings((n) => n + 1);
+    setOpenState(next);
+  };
+  const currency = usePlanCurrency();
+  const account = accounts.data?.find((a) => a.id === tx?.account_id);
+
+  const splitIt = () =>
+    router.push({
+      pathname: "/edit-transaction/[id]",
+      params: { id, split: "1" },
+    });
+  const unmark = () =>
+    unmarkTransfer.mutate(undefined, {
+      onSuccess: (left) => {
+        // This was the half MoniMata recorded, so it's gone: show the bank's.
+        if (left.id !== id) {
+          router.replace({
+            pathname: "/transaction/[id]",
+            params: { id: left.id },
+          });
+        }
+      },
+      onError: (e) => say(errorMessage(e)),
+    });
+
+  if (!tx) {
+    return (
+      <View
+        style={[styles.screen, { backgroundColor: colors.background.screen }]}
+      >
+        <Stack.Screen options={stackHeader(colors, "")} />
+        {isError ? (
+          <EmptyState
+            title="This transaction didn't load"
+            body={errorMessage(error)}
+            action={{ label: "Try again", onPress: () => void refetch() }}
+            framed={false}
+            style={styles.empty}
+          />
+        ) : (
+          <ActivityIndicator
+            accessibilityLabel="Loading the transaction"
+            color={colors.text.secondary}
+            style={styles.empty}
+          />
+        )}
+      </View>
+    );
+  }
+
+  const ours = isOurs(tx);
+  const menu: MenuItem[] = ours
+    ? []
+    : [
+        ...(tx.type === "debit" && !tx.transfer_id
+          ? [{ id: "split", title: tx.is_split ? "Edit split" : "Split" }]
+          : []),
+        tx.transfer_id
+          ? { id: "unmark", title: "Not a transfer" }
+          : { id: "transfer", title: "Mark as transfer" },
+        { id: "delete", title: "Delete", destructive: true },
+      ];
+
+  return (
+    <View
+      style={[styles.screen, { backgroundColor: colors.background.screen }]}
+    >
+      <Stack.Screen
+        options={{
+          ...stackHeader(colors, "Transaction"),
+          headerRight: () => (
+            <View style={styles.actions}>
+              {canEdit(tx) ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Edit transaction"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/edit-transaction/[id]",
+                      params: { id },
+                    })
+                  }
+                  hitSlop={space[3]}
+                  testID="transaction-edit"
+                >
+                  <Text variant="labelLarge" tone="brand">
+                    Edit
+                  </Text>
+                </Pressable>
+              ) : null}
+              {menu.length > 0 ? (
+                <Menu
+                  accessibilityLabel="Transaction options"
+                  sections={[{ items: menu }]}
+                  onSelect={(item) => {
+                    if (item === "split") splitIt();
+                    else if (item === "unmark") unmark();
+                    else setOpen(item as Open);
+                  }}
+                  testID="transaction-menu"
+                />
+              ) : null}
+            </View>
+          ),
+        }}
+      />
+      <KeyboardScrollView
+        contentContainerStyle={styles.content}
+        testID="transaction-detail"
+      >
+        <Summary tx={tx} currency={currency} />
+        <Filed
+          tx={tx}
+          accounts={accounts.data ?? []}
+          currency={currency}
+          busy={edit.isPending}
+          onChooseCategory={() => setOpen("category")}
+          onSplit={splitIt}
+        />
+        {edit.isError ? (
+          <Text tone="danger" accessibilityLiveRegion="polite">
+            {errorMessage(edit.error)}
+          </Text>
+        ) : null}
+        {ours ? null : (
+          <Memo
+            key={tx.memo ?? ""}
+            memo={tx.memo ?? ""}
+            onSave={(memo) => edit.mutate({ memo: memo || null })}
+          />
+        )}
+        <Facts tx={tx} account={account} />
+        <Nudges id={id} />
+      </KeyboardScrollView>
+
+      <CategoryPicker
+        key={`category-${openings}`}
+        isPresented={open === "category"}
+        onDismiss={() => setOpen(null)}
+        currency={currency}
+        selected={tx.category_id}
+        onPick={(categoryId) => {
+          if (categoryId === tx.category_id && !tx.is_split) return;
+          selectionFeedback();
+          edit.mutate({ category_id: categoryId });
+        }}
+        none={tx.type === "credit" ? "income" : undefined}
+        onSplit={tx.type === "debit" ? splitIt : undefined}
+      />
+      <TransferSheet
+        key={`transfer-${openings}`}
+        isPresented={open === "transfer"}
+        onDismiss={() => setOpen(null)}
+        tx={tx}
+        accounts={accounts.data ?? []}
+      />
+      <DeleteTransactionSheet
+        key={`delete-${openings}`}
+        isPresented={open === "delete"}
+        onDismiss={() => setOpen(null)}
+        tx={tx}
+        account={account}
+        onDeleted={() => {
+          router.back();
+          say("Transaction deleted");
+        }}
+      />
+      <TransactionSnackbar />
+    </View>
+  );
+}
+
+/** What it was, how much, and when. */
+function Summary({
+  tx,
+  currency,
+}: {
+  tx: TransactionDetail;
+  currency: string;
+}) {
+  const when = new Date(tx.date);
+  // A day picked by hand has no time worth showing.
+  const time =
+    tx.source === "manual" || tx.source === "system"
+      ? ""
+      : `, ${timeLabel(when)}`;
+  return (
+    <View style={styles.summary}>
+      <Text variant="titleLarge" accessibilityRole="header">
+        {tx.display_name || tx.narration}
+      </Text>
+      <Amount
+        amount={tx.amount}
+        currency={currency}
+        variant="headlineMedium"
+        tone="signed"
+        sign="always"
+        testID="transaction-amount"
+      />
+      <Text tone="secondary">
+        {dayLabel(when)}
+        {time}
+      </Text>
+    </View>
+  );
+}
+
+/** Its category, its split lines, or the Transfer's other account. */
+function Filed({
+  tx,
+  accounts,
+  currency,
+  busy,
+  onChooseCategory,
+  onSplit,
+}: {
+  tx: TransactionDetail;
+  accounts: readonly Account[];
+  currency: string;
+  busy: boolean;
+  onChooseCategory: () => void;
+  onSplit: () => void;
+}) {
+  const router = useRouter();
+  const names = useCategoryNames();
+  if (isOurs(tx)) {
+    return (
+      <Card padded variant="filled">
+        <Text>
+          {tx.narration === "Starting balance"
+            ? "What this account held when you added it. "
+            : "MoniMata added this to match your bank's balance. "}
+          To change the balance, reconcile the account.
+        </Text>
+      </Card>
+    );
+  }
+  if (tx.other_half) {
+    const other = accounts.find((a) => a.id === tx.other_half?.account_id);
+    const otherId = tx.other_half.id;
+    return (
+      <ListGroup>
+        <ListRow
+          title={other?.name ?? "Another account"}
+          subtitle={tx.type === "debit" ? "Transferred to" : "Transferred from"}
+          accessory="chevron"
+          onPress={() =>
+            router.push({
+              pathname: "/transaction/[id]",
+              params: { id: otherId },
+            })
+          }
+          testID="transaction-other-half"
+        />
+      </ListGroup>
+    );
+  }
+  if (tx.is_split) {
+    return (
+      <Animated.View entering={FadeIn.duration(motion.duration.base)}>
+        <ListGroup
+          title="Split"
+          titleAccessory={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit split"
+              onPress={onSplit}
+              hitSlop={space[3]}
+              testID="transaction-edit-split"
+            >
+              <Text variant="labelLarge" tone="brand">
+                Edit
+              </Text>
+            </Pressable>
+          }
+        >
+          {tx.splits.map((line) => (
+            <ListRow
+              key={line.id}
+              title={names.get(line.category_id ?? "") ?? "Category"}
+              subtitle={line.memo ?? undefined}
+              trailing={<Amount amount={line.amount} currency={currency} />}
+            />
+          ))}
+        </ListGroup>
+      </Animated.View>
+    );
+  }
+  return (
+    <SelectField
+      label="Category"
+      value={
+        tx.category_id
+          ? (names.get(tx.category_id) ?? "Category")
+          : tx.type === "credit"
+            ? "Ready to Assign"
+            : undefined
+      }
+      placeholder="Choose a category"
+      onPress={onChooseCategory}
+      disabled={busy}
+      testID="transaction-category"
+    />
+  );
+}
+
+/** The memo, saved when the user leaves it. */
+function Memo({
+  memo,
+  onSave,
+}: {
+  memo: string;
+  onSave: (memo: string) => void;
+}) {
+  const [text, setText] = useState(memo);
+  const save = useEffectEvent(() => {
+    if (text.trim() !== memo) onSave(text.trim());
+  });
+  // Going back with the keyboard still up never blurs the field.
+  useEffect(() => () => save(), []);
+  return (
+    <TextField
+      label="Memo"
+      value={text}
+      onChangeText={setText}
+      onBlur={() => {
+        if (text.trim() !== memo) onSave(text.trim());
+      }}
+      placeholder="A note to yourself"
+      maxLength={500}
+      multiline
+      testID="transaction-memo"
+    />
+  );
+}
+
+/** Its account, the bank's own words, and where it came from. */
+function Facts({
+  tx,
+  account,
+}: {
+  tx: TransactionDetail;
+  account: Account | undefined;
+}) {
+  const router = useRouter();
+  const shown = tx.display_name || tx.narration;
+  return (
+    <ListGroup title="Details">
+      {account ? (
+        <ListRow
+          title={account.name}
+          subtitle="Account"
+          accessory="chevron"
+          onPress={() =>
+            router.push({
+              pathname: "/account/[id]",
+              params: { id: account.id },
+            })
+          }
+          testID="transaction-account"
+        />
+      ) : null}
+      {tx.narration && tx.narration !== shown ? (
+        <ListRow title={tx.narration} subtitle="Your bank's description" />
+      ) : null}
+      <ListRow
+        title={sourceLine(tx, account)}
+        subtitle={
+          tx.counts === false
+            ? "From before this account started, so it isn't in your plan"
+            : undefined
+        }
+        testID="transaction-source"
+      />
+    </ListGroup>
+  );
+}
+
+/** The Nudges it set off. */
+function Nudges({ id }: { id: string }) {
+  const nudges = useTransactionNudges(id);
+  const sheet = useNudgeSheet();
+  if (!nudges.data || nudges.data.length === 0) return null;
+  return (
+    <View style={styles.section}>
+      <Text variant="titleMedium" accessibilityRole="header">
+        Nudges
+      </Text>
+      <Card>
+        {nudges.data.map((nudge) => (
+          <NudgeRow
+            key={nudge.id}
+            nudge={nudge}
+            onPress={() => sheet.open(nudge)}
+          />
+        ))}
+      </Card>
+      <NudgeSheet {...sheet.props} here="transaction" />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
+  actions: { flexDirection: "row", alignItems: "center", gap: space[4] },
+  content: {
+    padding: layout.screenPadding,
+    paddingBottom: space[12],
+    gap: layout.sectionGap,
+  },
+  summary: { gap: space[1] },
+  section: { gap: space[3] },
+});

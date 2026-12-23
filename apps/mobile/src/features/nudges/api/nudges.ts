@@ -28,6 +28,8 @@ export const nudgeListKey = (kind: NudgeKind) => [...LISTS, kind] as const;
 export const unreadQuery = apiQuery("/nudges/unread");
 /** Unread nudges about categories: category detail's and Spotlight's. */
 const ABOUT = ["nudges", "about"] as const;
+/** A transaction's Nudges, read or not: transaction detail's. */
+const OF_TRANSACTION = ["nudges", "transaction"] as const;
 export const settingsQuery = apiQuery("/nudges/settings");
 
 function useSignedIn() {
@@ -83,6 +85,25 @@ export function useCategoryNudges(
   });
 }
 
+/** The Nudges a transaction set off, newest first. */
+export function useTransactionNudges(transactionId: string) {
+  return useQuery({
+    queryKey: [...OF_TRANSACTION, transactionId],
+    queryFn: ({ signal }) =>
+      apiRequest("get", "/nudges", {
+        params: {
+          query: {
+            kind: "nudge",
+            transaction_id: transactionId,
+            limit: PAGE_SIZE,
+          },
+        },
+        signal,
+      }).then((page) => page.nudges),
+    enabled: useSignedIn() && transactionId !== "",
+  });
+}
+
 /** How many of each kind are unread: the bell's dot and the tab counts. */
 export function useUnreadCounts() {
   return useQuery({ ...unreadQuery, enabled: useSignedIn() });
@@ -93,6 +114,7 @@ export function refreshNudges(queryClient: QueryClient): Promise<void> {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: LISTS }),
     queryClient.invalidateQueries({ queryKey: ABOUT }),
+    queryClient.invalidateQueries({ queryKey: OF_TRANSACTION }),
     queryClient.invalidateQueries({ queryKey: apiKey("/nudges/unread") }),
   ]).then(() => undefined);
 }
@@ -150,6 +172,13 @@ export function useOpenNudge() {
       );
       queryClient.setQueriesData<Nudge[]>({ queryKey: ABOUT }, (rows) =>
         rows?.filter((row) => row.id !== nudge.id),
+      );
+      queryClient.setQueriesData<Nudge[]>(
+        { queryKey: OF_TRANSACTION },
+        (rows) =>
+          rows?.map((row) =>
+            row.id === nudge.id ? { ...row, is_opened: true } : row,
+          ),
       );
       lowerUnread(queryClient, nudge.kind);
     },

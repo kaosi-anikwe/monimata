@@ -35,6 +35,8 @@ export {
   type ProgressRingProps,
 } from "./primitives/ProgressRing";
 export type { ProgressTone } from "./primitives/progressTone";
+export { Fab, type FabProps } from "./primitives/Fab";
+export { FAB_CLEARANCE } from "./primitives/Fab.types";
 export { SearchField, type SearchFieldProps } from "./primitives/SearchField";
 export {
   SegmentedPill,

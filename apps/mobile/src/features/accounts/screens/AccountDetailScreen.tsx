@@ -1,4 +1,4 @@
-import type { Account, Transaction } from "@monimata/shared-types";
+import type { Account } from "@monimata/shared-types";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
@@ -9,6 +9,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useCategoryNames } from "@/features/plan";
+import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import { TransactionRow } from "@/features/transactions/components/TransactionRow";
 import { errorMessage } from "@/lib/api/errors";
 import { agoLabel, groupByDate } from "@/lib/time/day";
 import {
@@ -16,8 +18,8 @@ import {
   Button,
   Card,
   EmptyState,
+  FAB_CLEARANCE,
   ListGroup,
-  ListRow,
   Menu,
   SearchField,
   SegmentedPill,
@@ -206,7 +208,7 @@ export function AccountDetailScreen() {
         account={account}
         onDeleted={() => router.back()}
       />
-      <SnackbarSlot>
+      <SnackbarSlot aboveFab>
         {problem ? (
           <Snackbar
             key={problem.key}
@@ -217,6 +219,9 @@ export function AccountDetailScreen() {
           />
         ) : null}
       </SnackbarSlot>
+      <AddTransactionButton
+        accountId={account.closed_at ? undefined : account.id}
+      />
     </View>
   );
 }
@@ -377,19 +382,11 @@ function Transactions({ account }: { account: Account }) {
               </Text>
               <ListGroup>
                 {day.items.map((tx) => (
-                  <ListRow
+                  <TransactionRow
                     key={tx.id}
-                    title={tx.display_name || tx.narration}
-                    subtitle={kindOf(tx, names)}
-                    trailing={
-                      <Amount
-                        amount={tx.amount}
-                        currency={account.currency}
-                        variant="bodyLarge"
-                        tone="signed"
-                        sign="always"
-                      />
-                    }
+                    tx={tx}
+                    currency={account.currency}
+                    names={names}
                     testID={`account-tx-${tx.id}`}
                   />
                 ))}
@@ -411,24 +408,11 @@ function Transactions({ account }: { account: Account }) {
   );
 }
 
-/** A transaction's second line: where its money went or came from. */
-export function kindOf(tx: Transaction, names: Map<string, string>): string {
-  if (tx.counts === false) return "From before this account started";
-  if (tx.transfer_id) return "Transfer";
-  if (tx.is_split) return "Split";
-  if (tx.category_id) return names.get(tx.category_id) ?? "Category";
-  // Adjustments MoniMata records (reconciling, closing) and money in with no
-  // category belong to Ready to Assign; money out waits for Review.
-  return tx.amount > 0 || tx.source === "system"
-    ? "Ready to Assign"
-    : "To review";
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
-    paddingBottom: space[12],
+    paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },

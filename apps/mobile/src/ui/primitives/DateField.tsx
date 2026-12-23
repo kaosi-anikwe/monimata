@@ -27,6 +27,7 @@ export function DateField({
   onChange,
   placeholder = "Pick a date",
   minimumDate,
+  maximumDate,
   optional = false,
   error,
   testID,
@@ -50,6 +51,7 @@ export function DateField({
           display="inline"
           value={value ? parseDay(value) : (minimumDate ?? new Date())}
           minimumDate={minimumDate}
+          maximumDate={maximumDate}
           onValueChange={(_event, date) => onChange(formatDay(date))}
           accentColor={colors.text.brand}
           themeVariant={scheme}

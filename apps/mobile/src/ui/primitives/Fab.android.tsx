@@ -1,0 +1,52 @@
+import { FloatingActionButton, Host, Icon } from "@expo/ui/jetpack-compose";
+import { StyleSheet, View } from "react-native";
+
+import { impactFeedback } from "../internal/feedback";
+import { useTheme } from "../theme/ThemeProvider";
+import { FAB_MARGIN, type FabProps } from "./Fab.types";
+
+export type { FabProps } from "./Fab.types";
+
+const PLUS = require("../assets/plus.xml");
+/** Space inside the host for the button's shadow, which it would clip. */
+const SHADOW = 8;
+
+/** Android: Material 3's floating action button, in the brand's lime. */
+export function Fab({ accessibilityLabel, onPress, testID }: FabProps) {
+  const { scheme, colors } = useTheme();
+  return (
+    <View pointerEvents="box-none" style={styles.place}>
+      <View
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel}
+        onAccessibilityTap={onPress}
+        testID={testID}
+        style={styles.shadow}
+      >
+        <Host matchContents colorScheme={scheme}>
+          <FloatingActionButton
+            containerColor={colors.accent.lime}
+            onClick={() => {
+              impactFeedback();
+              onPress();
+            }}
+          >
+            <FloatingActionButton.Icon>
+              <Icon source={PLUS} size={24} tint={colors.text.onAccent} />
+            </FloatingActionButton.Icon>
+          </FloatingActionButton>
+        </Host>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  place: {
+    position: "absolute",
+    right: FAB_MARGIN - SHADOW,
+    bottom: FAB_MARGIN - SHADOW,
+  },
+  shadow: { padding: SHADOW },
+});

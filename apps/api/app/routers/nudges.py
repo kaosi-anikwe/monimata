@@ -97,6 +97,7 @@ def list_nudges(
     limit: int = Query(30, ge=1, le=100),
     unread: bool = Query(False, description="Only those not opened yet"),
     category_id: uuid.UUID | None = Query(None, description="Only those about this category"),
+    transaction_id: uuid.UUID | None = Query(None, description="Only those about this transaction"),
     plan_id: uuid.UUID | None = Query(
         None, description="Only those about a category of this plan (Spotlight)"
     ),
@@ -115,6 +116,8 @@ def list_nudges(
         q = q.filter(Nudge.is_opened.is_(False))
     if category_id is not None:
         q = q.filter(Nudge.category_id == str(category_id))
+    if transaction_id is not None:
+        q = q.filter(Nudge.context["transaction_id"].astext == str(transaction_id))
     if plan_id is not None:
         q = q.join(Category, Category.id == Nudge.category_id).filter(
             Category.plan_id == str(plan_id)

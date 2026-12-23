@@ -33,20 +33,37 @@ from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.models.bank_account import BankAccount
 from app.models.category import Category
-from app.models.transaction import Transaction, TransactionSource, TransactionSplit, counts_in_plan
+from app.models.transaction import (
+    STARTING_BALANCE,
+    Transaction,
+    TransactionSource,
+    TransactionSplit,
+    counts_in_plan,
+    needs_category,
+)
 from app.schemas.transactions import (
+    CategorySuggestion,
     ClusterCategorizeRequest,
     ClusterCategorizeResponse,
     ClustersResponse,
     ConfirmCategoryRequest,
     ManualTransactionRequest,
+    OtherHalf,
     ReviewQueueItem,
+    TransactionDetailResponse,
     TransactionListResponse,
     TransactionPatchRequest,
     TransactionResponse,
+    TransactionSplitItem,
     TransactionSplitRequest,
     TransactionTypeFilter,
+    TransferCreateRequest,
+    TransferMarkRequest,
 )
+from app.services import transfers
+from app.services.categorization import clean_narration, get_category_suggestions
+from app.services.statements import resize_splits
+from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -66,6 +83,84 @@ def _get_tx_or_404(db: Session, tx_id: str, plan_id: str) -> Transaction:
     return tx
 
 
+def _changed(db: Session, plan: CurrentPlan) -> None:
+    """Tell the plan's members' phones that a transaction changed."""
+    notify_plan(db, plan.id, ["transactions", "budget", "accounts"])
+
+
+def _refuse(detail: str, code: int = status.HTTP_422_UNPROCESSABLE_CONTENT) -> HTTPException:
+    return HTTPException(status_code=code, detail=detail)
+
+
+def _category(db: Session, plan: CurrentPlan, category_id: UUID) -> Category:
+    cat = (
+        db.query(Category)
+        .filter(Category.id == str(category_id), Category.plan_id == plan.id)
+        .first()
+    )
+    if cat is None:
+        raise _refuse("Category not found")
+    return cat
+
+
+def _open_account(db: Session, plan: CurrentPlan, account_id: UUID) -> BankAccount:
+    account = (
+        db.query(BankAccount)
+        .filter(BankAccount.id == str(account_id), BankAccount.plan_id == plan.id)
+        .first()
+    )
+    if account is None:
+        raise _refuse("Account not found")
+    if account.closed_at is not None:
+        raise _refuse("That account is closed. Reopen it first.")
+    return account
+
+
+def _not_in_the_future(when: datetime) -> None:
+    if clock.local_date(when) > clock.today():
+        raise _refuse("The date can't be in the future.")
+
+
+def _set_splits(
+    db: Session, plan: CurrentPlan, tx: Transaction, items: list[TransactionSplitItem]
+) -> None:
+    """File the transaction under several categories instead of one."""
+    if tx.type != "debit":
+        raise _refuse("Only money out can be split.")
+    if tx.transfer_id is not None:
+        raise _refuse("A transfer has no category, so it can't be split.")
+    if sum(i.amount for i in items) != abs(tx.amount):
+        raise _refuse("The split amounts don't add up to the transaction's.")
+    for item in items:
+        _category(db, plan, item.category_id)
+    tx.splits = [
+        TransactionSplit(category_id=str(i.category_id), amount=i.amount, memo=i.memo)
+        for i in items
+    ]
+    tx.is_split = True
+    tx.category_id = None
+    tx.categorization_source = None
+    tx.category_confidence = 0
+
+
+def _evaluate_nudges(db: Session, tx: Transaction) -> None:
+    try:
+        from app.services.nudge_engine import evaluate_transaction_nudges
+
+        evaluate_transaction_nudges(db, tx)
+        db.commit()
+    except Exception:
+        logger.exception("evaluate_transaction_nudges failed for tx=%s", tx.id)
+
+
+def _detail(db: Session, tx: Transaction) -> TransactionDetailResponse:
+    response = TransactionDetailResponse.model_validate(tx)
+    other = transfers.other_half(db, tx)
+    if other is not None:
+        response.other_half = OtherHalf.model_validate(other)
+    return response
+
+
 def _enqueue_embed(rule_id: str) -> None:
     """Fire-and-forget: enqueue embedding generation for a UserCategoryRule."""
     from typing import cast
@@ -76,17 +171,16 @@ def _enqueue_embed(rule_id: str) -> None:
     cast(CeleryTask, embed_category_rule).delay(rule_id)
 
 
-def _upsert_narration_map(db: Session, plan_id: str, narration: str, category_id: str) -> None:
+def _upsert_narration_map(
+    db: Session, plan_id: str, narration: str, category_id: str, *, backfill: bool = True
+) -> None:
     """Store / update the plan's narration→category mapping.
 
-    Writes to UserCategoryRule (Tier 1 exact-match cache) and retroactively
-    categorises uncategorised transactions whose cleaned_narration matches
-    the new rule, back-filling telemetry fields.
+    Writes to UserCategoryRule (Tier 1 exact-match cache) and, with
+    ``backfill``, categorises uncategorised transactions whose
+    cleaned_narration matches the new rule.
     """
-    from datetime import UTC, datetime
-
     from app.models.user_category_rule import UserCategoryRule
-    from app.services.categorization import clean_narration
 
     cleaned_key = clean_narration(narration)
     if not cleaned_key:
@@ -117,13 +211,15 @@ def _upsert_narration_map(db: Session, plan_id: str, narration: str, category_id
         db.flush()  # populate new_rule.id before enqueue
         _enqueue_embed(new_rule.id)
 
+    if not backfill:
+        return
+
     # ── Retroactive back-fill ─────────────────────────────────────────────────
     uncategorized = (
         db.query(Transaction)
         .filter(
             Transaction.plan_id == plan_id,
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
+            needs_category(),
         )
         .all()
     )
@@ -146,11 +242,9 @@ def list_transactions(
     category_id: UUID | None = Query(None),
     start_date: str | None = Query(None, description="YYYY-MM-DD"),
     end_date: str | None = Query(None, description="YYYY-MM-DD"),
-    uncategorized: bool | None = Query(None),
-    type: TransactionTypeFilter = Query(TransactionTypeFilter.debit),
-    q: str | None = Query(
-        None, description="Search narration, cleaned narration, or category name"
-    ),
+    to_review: bool = Query(False, description="Only money out that still needs a category"),
+    type: TransactionTypeFilter = Query(TransactionTypeFilter.all),
+    q: str | None = Query(None, description="Search descriptions, memos and category names"),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> TransactionListResponse:
@@ -166,9 +260,17 @@ def list_transactions(
     if account_id:
         query = query.filter(Transaction.account_id == str(account_id))
     if category_id:
-        query = query.filter(Transaction.category_id == str(category_id))
-    if uncategorized is True:
-        query = query.filter(Transaction.category_id.is_(None), Transaction.transfer_id.is_(None))
+        # A split transaction is in each of its lines' categories.
+        query = query.filter(
+            or_(
+                Transaction.category_id == str(category_id),
+                Transaction.splits.any(TransactionSplit.category_id == str(category_id)),
+            )
+        )
+    if to_review:
+        query = query.join(BankAccount, BankAccount.id == Transaction.account_id).filter(
+            Transaction.type == "debit", needs_category(), counts_in_plan()
+        )
     # Dates are days in Lagos; end_date is inclusive.
     if start_date:
         try:
@@ -188,6 +290,7 @@ def list_transactions(
             or_(
                 Transaction.narration.ilike(search_term),
                 Transaction.cleaned_narration.ilike(search_term),
+                Transaction.memo.ilike(search_term),
                 Category.name.ilike(search_term),
             )
         )
@@ -230,8 +333,7 @@ def list_clusters(
         .join(BankAccount, BankAccount.id == Transaction.account_id)
         .filter(
             Transaction.plan_id == plan.id,
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
+            needs_category(),
             Transaction.type == "debit",
             counts_in_plan(),
         )
@@ -299,7 +401,7 @@ def list_cluster_transactions(
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
                 WHERE plan_id = :pid
-                  AND category_id IS NULL AND transfer_id IS NULL
+                  AND category_id IS NULL AND transfer_id IS NULL AND NOT is_split
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
@@ -317,8 +419,7 @@ def list_cluster_transactions(
         db.query(Transaction)
         .filter(
             Transaction.plan_id == plan.id,
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
+            needs_category(),
             Transaction.cleaned_narration.in_(members),
         )
         .order_by(Transaction.date.desc(), Transaction.created_at.desc())
@@ -351,15 +452,7 @@ def categorize_cluster(
 
     from app.services.categorization.clustering import find_cluster_members
 
-    cat = (
-        db.query(Category)
-        .filter(Category.id == str(body.category_id), Category.plan_id == plan.id)
-        .first()
-    )
-    if cat is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Category not found"
-        )
+    _category(db, plan, body.category_id)
 
     # Fetch unique uncategorised narrations to compare against cluster_key.
     unique_narrations: list[str] = [
@@ -369,7 +462,7 @@ def categorize_cluster(
                 SELECT DISTINCT cleaned_narration
                 FROM transactions
                 WHERE plan_id = :pid
-                  AND category_id IS NULL AND transfer_id IS NULL
+                  AND category_id IS NULL AND transfer_id IS NULL AND NOT is_split
                   AND cleaned_narration IS NOT NULL
                   AND cleaned_narration <> ''
             """),
@@ -386,8 +479,7 @@ def categorize_cluster(
         db.query(Transaction)
         .filter(
             Transaction.plan_id == plan.id,
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
+            needs_category(),
             Transaction.cleaned_narration.in_(members),
         )
         .all()
@@ -402,6 +494,7 @@ def categorize_cluster(
     _upsert_narration_map(db, plan.id, body.cluster_key, str(body.category_id))
 
     db.commit()
+    _changed(db, plan)
     return ClusterCategorizeResponse(updated_count=len(txs))
 
 
@@ -419,16 +512,12 @@ def get_review_queue(
     Oldest first. History, from before an account started, isn't in it.
     Returns null when the queue is empty.
     """
-    from app.schemas.transactions import CategorySuggestion
-    from app.services.categorization import get_category_suggestions
-
     waiting = (
         db.query(Transaction)
         .join(BankAccount, BankAccount.id == Transaction.account_id)
         .filter(
             Transaction.plan_id == plan.id,
-            Transaction.category_id.is_(None),
-            Transaction.transfer_id.is_(None),
+            needs_category(),
             Transaction.type == "debit",
             counts_in_plan(),
         )
@@ -456,154 +545,149 @@ def get_review_queue(
     )
 
 
-@router.get("/{tx_id}", response_model=TransactionResponse)
+# ── GET /transactions/suggest-category ──────────────────────────────────────
+# Must be defined before GET /{tx_id}.
+
+# Below this a guess is wrong too often to fill in for the user.
+_SURE_ENOUGH = 75
+
+
+@router.get("/suggest-category", response_model=CategorySuggestion | None)
+def suggest_category(
+    description: str = Query(..., min_length=2, max_length=255),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> CategorySuggestion | None:
+    """The category a description the user is typing most likely belongs to, or
+    null when nothing is likely enough. Saves nothing."""
+    draft = Transaction(
+        plan_id=plan.id,
+        narration=description,
+        cleaned_narration=clean_narration(description),
+        type="debit",
+        amount=0,
+        date=clock.now(),
+    )
+    found = get_category_suggestions(db, draft, limit=1)
+    if not found or found[0]["confidence"] < _SURE_ENOUGH:
+        return None
+    return CategorySuggestion(**found[0])
+
+
+@router.get("/{tx_id}", response_model=TransactionDetailResponse)
 def get_transaction(
     tx_id: UUID,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> Transaction:
-    return _get_tx_or_404(db, str(tx_id), plan.id)
+) -> TransactionDetailResponse:
+    return _detail(db, _get_tx_or_404(db, str(tx_id), plan.id))
 
 
 # ── PATCH /transactions/{id} ──────────────────────────────────────────────────
 
 
-@router.patch("/{tx_id}", response_model=TransactionResponse)
+@router.patch("/{tx_id}", response_model=TransactionDetailResponse)
 def patch_transaction(
     tx_id: UUID,
     body: TransactionPatchRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> Transaction:
-    """
-    Patch a transaction. Budget figures follow from the saved transaction
-    (app.services.budget_engine). A statement settles a transaction's amount,
-    date, direction and account, so those can't change once one lists it.
+) -> TransactionDetailResponse:
+    """Change what's in the request; what's left out stays. Null clears a
+    category (of money in) or a memo.
+
+    What the bank settled can't change: a statement's amount, date, direction
+    and account, and the Description of anything that came from the bank.
     """
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
-    if tx.locked and (
-        (body.amount is not None and abs(body.amount) != abs(tx.amount))
-        or (body.date is not None and body.date != tx.date)
-        or (body.type is not None and body.type != tx.type)
-        or (body.account_id is not None and str(body.account_id) != str(tx.account_id))
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "This is on your bank's statement, so its amount, date and account can't change."
-            ),
-        )
+    sent = body.model_fields_set
+    new_type = body.type or tx.type
+    size = abs(body.amount) if body.amount is not None else abs(tx.amount)
+    signed = -size if new_type == "debit" else size
+    when = body.date or tx.date
+    account_id = str(body.account_id) if body.account_id else str(tx.account_id)
 
-    # Save pre-edit values for account balance adjustment below.
-    old_amount = tx.amount
-    old_account_id_str = str(tx.account_id)
-
-    # ── Resolve intended final values ──────────────────────────────────────────
-    new_type = body.type if body.type is not None else tx.type
-    new_abs = abs(body.amount) if body.amount is not None else abs(tx.amount)
-    new_date: datetime = body.date if body.date is not None else tx.date
-
-    new_signed = -new_abs if new_type == "debit" else new_abs
-
-    # Resolve new category
-    if body.category_id is not None:
-        cat = (
-            db.query(Category)
-            .filter(
-                Category.id == str(body.category_id),
-                Category.plan_id == plan.id,
+    money_moved = signed != tx.amount
+    if money_moved or when != tx.date or account_id != str(tx.account_id):
+        if tx.locked:
+            raise _refuse(
+                "This is on your bank's statement, so its amount, date and account can't change.",
+                status.HTTP_409_CONFLICT,
             )
-            .first()
-        )
-        if cat is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Category not found",
-            )
-        new_category_id: str | None = str(body.category_id)
+        if tx.source == TransactionSource.system or tx.narration == STARTING_BALANCE:
+            raise _refuse("MoniMata made this one. Reconcile the account to change its balance.")
+        if size == 0:
+            raise _refuse("Amount cannot be zero")
+        if when != tx.date:
+            _not_in_the_future(when)
+
+    if body.narration is not None and body.narration != tx.narration:
+        if tx.source != TransactionSource.manual or tx.locked:
+            raise _refuse("The description stays as the bank wrote it. Use the memo instead.")
+        tx.narration = body.narration.strip()
+        tx.cleaned_narration = clean_narration(tx.narration)
+
+    other = transfers.other_half(db, tx)
+    if other is not None:
+        if new_type != tx.type:
+            raise _refuse("A transfer's direction can't change. Unmark it first.")
+        if body.category_id is not None:
+            raise _refuse("A transfer has no category. Unmark it first.")
+        if account_id == str(other.account_id):
+            raise _refuse("A transfer needs two different accounts.")
+        if money_moved and not other.recorded_half:
+            raise _refuse("Both halves of a transfer are the same amount. Unmark it first.")
+        if other.recorded_half:
+            other.amount = -signed
+            other.date = when
+
+    if account_id != str(tx.account_id):
+        assert body.account_id is not None
+        tx.account = _open_account(db, plan, body.account_id)
+    if new_type != tx.type and tx.is_split:
+        tx.splits.clear()
+        tx.is_split = False
     else:
-        new_category_id = str(tx.category_id) if tx.category_id else None
-
-    old_category_id = str(tx.category_id) if tx.category_id else None
-
-    # Debit transactions cannot be stripped of their category once assigned.
-    if new_type == "debit" and new_category_id is None and old_category_id is not None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Debit transactions cannot be un-categorised",
-        )
-
-    # ── Apply field changes ─────────────────────────────────────────────────
+        resize_splits(tx, size - abs(tx.amount))
     tx.type = new_type
-    tx.amount = new_signed
-    tx.date = new_date
-    if body.narration is not None:
-        tx.narration = body.narration
-    if body.account_id is not None:
-        account = (
-            db.query(BankAccount)
-            .filter(
-                BankAccount.id == str(body.account_id),
-                BankAccount.plan_id == plan.id,
-            )
-            .first()
-        )
-        if account is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Account not found",
-            )
-        tx.account_id = str(body.account_id)
+    tx.amount = signed
+    tx.date = when
 
-    # ── Update account balances to reflect financial field changes ────────────
-    new_account_id_str = str(tx.account_id)  # may have been updated above
-    if old_account_id_str != new_account_id_str:
-        # Account changed: undo old amount from old account, apply new amount to new account
-        old_acct = db.query(BankAccount).filter(BankAccount.id == old_account_id_str).first()
-        new_acct = db.query(BankAccount).filter(BankAccount.id == new_account_id_str).first()
-        if old_acct:
-            old_acct.balance -= old_amount
-        if new_acct:
-            new_acct.balance += new_signed
-    else:
-        # Same account: apply the signed delta
-        acct = db.query(BankAccount).filter(BankAccount.id == old_account_id_str).first()
-        if acct:
-            acct.balance += new_signed - old_amount
+    if "memo" in sent:
+        tx.memo = (body.memo or "").strip() or None
 
-    tx.category_id = new_category_id
-    if body.memo is not None:
-        tx.memo = body.memo
-
-    # Upsert narration→category map when category is explicitly assigned
-    if body.category_id is not None and new_category_id and new_category_id != old_category_id:
-        _upsert_narration_map(db, plan.id, tx.narration, new_category_id)
+    filed = False
+    if body.splits:
+        _set_splits(db, plan, tx, body.splits)
+    elif "category_id" in sent:
+        if body.category_id is not None:
+            category = _category(db, plan, body.category_id)
+            filed = str(tx.category_id) != str(category.id)
+            tx.splits.clear()
+            tx.is_split = False
+            tx.category_id = category.id
+            tx.categorization_source = "manual"
+            tx.category_confidence = 100
+            if filed:
+                _upsert_narration_map(db, plan.id, tx.narration, category.id)
+        elif new_type == "credit":
+            tx.category_id = None
+            tx.categorization_source = None
+            tx.category_confidence = 0
+        elif tx.category_id is not None:
+            raise _refuse("Money out needs a category once it has one.")
+        else:
+            tx.splits.clear()
+            tx.is_split = False
 
     tx.updated_at = datetime.now(UTC)
     db.commit()
     db.refresh(tx)
+    if filed and tx.type == "debit":
+        _evaluate_nudges(db, tx)
+    _changed(db, plan)
+    return _detail(db, tx)
 
-    # Evaluate nudge triggers when a category is assigned or changed.
-    # Only fires for debit transactions with an active category — consistent
-    # with the Celery path.
-    if (
-        body.category_id is not None
-        and new_category_id
-        and new_category_id != old_category_id
-        and tx.type == "debit"
-    ):
-        try:
-            from app.services.nudge_engine import evaluate_transaction_nudges
-
-            evaluate_transaction_nudges(db, tx)
-            db.commit()
-        except Exception:
-            logger.exception("evaluate_transaction_nudges failed for tx=%s", tx.id)
-
-    return tx
-
-
-# ── POST /transactions/{id}/split ─────────────────────────────────────────────
 
 # ── POST /transactions/{id}/confirm-category ─────────────────────────────────
 
@@ -633,18 +717,12 @@ def confirm_category(
             detail="A category is required for debit transactions",
         )
 
-    cat = (
-        db.query(Category)
-        .filter(Category.id == str(body.category_id), Category.plan_id == plan.id)
-        .first()
-    )
-    if cat is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Category not found"
-        )
+    if tx.transfer_id is not None:
+        raise _refuse("A transfer has no category. Unmark it first.")
+    new_category_id = str(_category(db, plan, body.category_id).id)
 
-    new_category_id = str(body.category_id)
-
+    tx.splits.clear()
+    tx.is_split = False
     tx.category_id = new_category_id
     tx.categorization_source = "manual"
     tx.category_confidence = 100
@@ -655,182 +733,219 @@ def confirm_category(
 
     db.commit()
     db.refresh(tx)
+    _changed(db, plan)
     return tx
 
 
-@router.post("/{tx_id}/split", response_model=TransactionResponse)
+# ── Splits ────────────────────────────────────────────────────────────────────
+
+
+@router.post("/{tx_id}/split", response_model=TransactionDetailResponse)
 def split_transaction(
     tx_id: UUID,
     body: TransactionSplitRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> Transaction:
-    """
-    Replace this transaction's category assignment with 2+ split assignments.
-    The split amounts must sum to ABS(transaction.amount).
-    """
+) -> TransactionDetailResponse:
+    """File money out under two or more categories. The lines' amounts add up
+    to the transaction's, and replace any lines or category it had."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
-
-    total_abs = abs(tx.amount)
-    split_sum = sum(s.amount for s in body.splits)
-    if split_sum != total_abs:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f"The splits add up to {split_sum} but the transaction is {total_abs}",
-        )
-
-    # Validate all categories belong to this user
-    for item in body.splits:
-        cat = (
-            db.query(Category)
-            .filter(
-                Category.id == str(item.category_id),
-                Category.plan_id == plan.id,
-            )
-            .first()
-        )
-        if cat is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"Category {item.category_id} not found",
-            )
-
-    # Replace any previous splits
-    for old_split in list(tx.splits):
-        db.delete(old_split)
-
-    for item in body.splits:
-        db.add(
-            TransactionSplit(
-                transaction_id=str(tx.id),
-                category_id=str(item.category_id),
-                amount=item.amount,
-                memo=item.memo,
-            )
-        )
-
-    tx.category_id = None
-    tx.is_split = True
+    _set_splits(db, plan, tx, body.splits)
     tx.updated_at = datetime.now(UTC)
-
     db.commit()
     db.refresh(tx)
-    return tx
+    _changed(db, plan)
+    return _detail(db, tx)
 
 
-# ── DELETE /transactions/{id}/split ───────────────────────────────────────────
-
-
-@router.delete("/{tx_id}/split", response_model=TransactionResponse)
+@router.delete("/{tx_id}/split", response_model=TransactionDetailResponse)
 def remove_split(
     tx_id: UUID,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> Transaction:
-    """Remove all splits, reverting the transaction to uncategorized."""
+) -> TransactionDetailResponse:
+    """Remove the lines, leaving the transaction without a category."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     if not tx.is_split:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Transaction is not split",
-        )
-
-    for split in list(tx.splits):
-        db.delete(split)
-
+        raise _refuse("Transaction is not split")
+    tx.splits.clear()
     tx.is_split = False
-    tx.category_id = None
     tx.updated_at = datetime.now(UTC)
-
     db.commit()
     db.refresh(tx)
-    return tx
+    _changed(db, plan)
+    return _detail(db, tx)
+
+
+# ── Transfers ─────────────────────────────────────────────────────────────────
+
+
+@router.post(
+    "/transfers", response_model=TransactionDetailResponse, status_code=status.HTTP_201_CREATED
+)
+def create_transfer(
+    body: TransferCreateRequest,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> TransactionDetailResponse:
+    """Record money the user moved between two accounts. Returns the half that
+    left. With no ``to_account_id`` it was withdrawn to cash."""
+    _not_in_the_future(body.date)
+    source = _open_account(db, plan, body.from_account_id)
+    target = (
+        _open_account(db, plan, body.to_account_id)
+        if body.to_account_id
+        else transfers.cash_account(db, plan.id, plan.currency, body.date)
+    )
+    if source.id == target.id:
+        raise _refuse("Choose two different accounts.")
+    tx = transfers.add(
+        db,
+        source,
+        target,
+        amount=body.amount,
+        when=body.date,
+        memo=(body.memo or "").strip() or None,
+        user_id=plan.user_id,
+    )
+    db.commit()
+    db.refresh(tx)
+    _changed(db, plan)
+    return _detail(db, tx)
+
+
+@router.get("/{tx_id}/transfer/matches", response_model=list[TransactionResponse])
+def transfer_matches(
+    tx_id: UUID,
+    account_id: UUID | None = Query(None, description="Only in this account"),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> list[Transaction]:
+    """Transactions in other accounts that could be this one's other half: the
+    same amount the other way, within a day. Nearest first."""
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    return transfers.matches(
+        db,
+        plan.id,
+        amount=-tx.amount,
+        when=tx.date,
+        account_id=str(account_id) if account_id else None,
+        not_account_id=str(tx.account_id),
+    )
+
+
+@router.post("/{tx_id}/transfer", response_model=TransactionDetailResponse)
+def mark_transfer(
+    tx_id: UUID,
+    body: TransferMarkRequest,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> TransactionDetailResponse:
+    """Mark a transaction as half of a Transfer with another account.
+
+    Links the matching transaction there, or records that half when there's
+    none. When several match, ``match_id`` or ``record`` says which it is.
+    With no ``account_id`` it's the cash account, added if there isn't one.
+    """
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    if tx.transfer_id is not None:
+        raise _refuse("This is already a transfer.", status.HTTP_409_CONFLICT)
+    if tx.source == TransactionSource.system or tx.narration == STARTING_BALANCE:
+        raise _refuse("MoniMata made this one, so it can't be a transfer.")
+    account = (
+        _open_account(db, plan, body.account_id)
+        if body.account_id
+        # History stays history: a new cash account only starts back then when
+        # the money left an account that had started.
+        else transfers.cash_account(
+            db, plan.id, plan.currency, tx.date if tx.counts else clock.now()
+        )
+    )
+    if account.id == str(tx.account_id):
+        raise _refuse("Choose another account.")
+
+    found = transfers.matches(db, plan.id, amount=-tx.amount, when=tx.date, account_id=account.id)
+    match: Transaction | None = None
+    if body.match_id is not None:
+        match = next((t for t in found if t.id == str(body.match_id)), None)
+        if match is None:
+            raise _refuse("That transaction isn't the other half of this one.")
+    elif not body.record and found:
+        if len(found) > 1:
+            raise _refuse(
+                "More than one transaction could be the other half.", status.HTTP_409_CONFLICT
+            )
+        match = found[0]
+    transfers.mark(db, tx, account, match, plan.user_id)
+    db.commit()
+    db.refresh(tx)
+    _changed(db, plan)
+    return _detail(db, tx)
+
+
+@router.delete("/{tx_id}/transfer", response_model=TransactionDetailResponse)
+def unmark_transfer(
+    tx_id: UUID,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> TransactionDetailResponse:
+    """Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
+    so the transaction returned is one that's left."""
+    tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    if tx.transfer_id is None:
+        raise _refuse("This isn't a transfer.")
+    left = transfers.unmark(db, tx)
+    db.commit()
+    db.refresh(left)
+    _changed(db, plan)
+    return _detail(db, left)
 
 
 # ── POST /transactions/manual ─────────────────────────────────────────────────
 
 
-@router.post("/manual", response_model=TransactionResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/manual", response_model=TransactionDetailResponse, status_code=status.HTTP_201_CREATED
+)
 def create_manual_transaction(
     body: ManualTransactionRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> Transaction:
-    """Create a transaction entered manually by the user."""
-    # Verify account belongs to user
-    account = (
-        db.query(BankAccount)
-        .filter(
-            BankAccount.id == str(body.account_id),
-            BankAccount.plan_id == plan.id,
-        )
-        .first()
-    )
-    if account is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Account not found"
-        )
-
-    if body.category_id:
-        cat = (
-            db.query(Category)
-            .filter(
-                Category.id == str(body.category_id),
-                Category.plan_id == plan.id,
-            )
-            .first()
-        )
-        if cat is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail="Category not found",
-            )
-
-    # Amount sign convention: debit → negative, credit → positive
-    signed_amount = -abs(body.amount) if body.type == "debit" else abs(body.amount)
-
-    # Debits must always have a category; credits are allowed to be uncategorised
-    # (credits feed TBB and are not categorised).
-    if body.type == "debit" and not body.category_id:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A category is required for debit transactions",
-        )
-
-    from app.services.categorization import clean_narration
+) -> TransactionDetailResponse:
+    """Add a transaction the user entered. Only the account and amount are
+    needed: money out without a category waits in Review."""
+    _not_in_the_future(body.date)
+    account = _open_account(db, plan, body.account_id)
+    category = _category(db, plan, body.category_id) if body.category_id else None
+    narration = body.narration.strip()
 
     tx = Transaction(
         plan_id=plan.id,
         created_by=plan.user_id,
-        account_id=str(body.account_id),
+        account_id=account.id,
         date=body.date,
-        amount=signed_amount,
-        narration=body.narration,
-        cleaned_narration=clean_narration(body.narration),
+        amount=-abs(body.amount) if body.type == "debit" else abs(body.amount),
+        narration=narration,
+        cleaned_narration=clean_narration(narration),
         type=body.type,
-        category_id=str(body.category_id) if body.category_id else None,
-        memo=body.memo,
+        category_id=category.id if category else None,
+        categorization_source="manual" if category else None,
+        category_confidence=100 if category else 0,
+        memo=(body.memo or "").strip() or None,
         source=TransactionSource.manual,
     )
     db.add(tx)
-
-    # Keep the stored balance in sync.
-    account.balance += signed_amount
-
+    if body.splits:
+        _set_splits(db, plan, tx, body.splits)
+    elif category is not None:
+        _upsert_narration_map(db, plan.id, narration, category.id, backfill=False)
     db.commit()
     db.refresh(tx)
 
-    # Evaluate nudge triggers for categorized manual transactions.
     if tx.category_id:
-        try:
-            from app.services.nudge_engine import evaluate_transaction_nudges
-
-            evaluate_transaction_nudges(db, tx)
-            db.commit()
-        except Exception:
-            logger.exception("evaluate_transaction_nudges failed for manual tx=%s", tx.id)
-
-    return tx
+        _evaluate_nudges(db, tx)
+    _changed(db, plan)
+    return _detail(db, tx)
 
 
 # ── DELETE /transactions/{id} ─────────────────────────────────────────────────
@@ -849,28 +964,22 @@ def delete_transaction(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Delete a transaction. Pass cancel_rule=true to also stop the associated recurring rule."""
+    """Delete a transaction. Pass cancel_rule=true to also stop the associated
+    recurring rule. A Transfer's other half goes too when MoniMata recorded it;
+    one from the bank stays."""
     from app.models.recurring_rule import RecurringRule
 
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
-
-    # Optionally deactivate the recurring rule before deleting the transaction.
     if cancel_rule and tx.recurrence_id:
         rule = (
             db.query(RecurringRule)
-            .filter(
-                RecurringRule.id == tx.recurrence_id,
-                RecurringRule.plan_id == plan.id,
-            )
+            .filter(RecurringRule.id == tx.recurrence_id, RecurringRule.plan_id == plan.id)
             .first()
         )
         if rule:
             rule.is_active = False
 
-    # Reverse the balance adjustment.
-    acct = db.query(BankAccount).filter(BankAccount.id == str(tx.account_id)).first()
-    if acct:
-        acct.balance -= tx.amount
-
+    transfers.let_go(db, tx)
     db.delete(tx)
     db.commit()
+    _changed(db, plan)

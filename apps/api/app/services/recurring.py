@@ -34,7 +34,6 @@ from dateutil.relativedelta import relativedelta
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSource
 from app.services.categorization import clean_narration
@@ -67,9 +66,8 @@ def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
     """Create a transaction for every occurrence of ``rule`` due on or before ``today``.
 
     Advances ``next_due`` past ``today`` and deactivates the rule once it passes
-    ``ends_on``. Budget figures follow from the transactions themselves; the
-    account balance moves here, as it does for a manual transaction. Flushes but
-    does not commit. Returns the number of transactions created.
+    ``ends_on``. Budget figures and balances follow from the transactions
+    themselves. Flushes but does not commit. Returns the number of transactions created.
     """
     if not rule.is_active:
         return 0
@@ -78,7 +76,6 @@ def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
     if isinstance(tmpl, str):
         tmpl = json.loads(tmpl)
     narration = tmpl.get("narration") or "Recurring"
-    account = db.get(BankAccount, tmpl["account_id"])
 
     created = 0
     due = rule.next_due
@@ -102,8 +99,6 @@ def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
                 recurrence_id=str(rule.id),
             )
         )
-        if account is not None:
-            account.balance += amount
         created += 1
         due = advance_next_due(rule, due)
 

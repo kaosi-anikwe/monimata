@@ -154,7 +154,7 @@ test("a tapped update with nowhere of its own opens Updates", async () => {
       user_id: ada.id,
       nudge_id: "u1",
       kind: "update",
-      screen: "transaction",
+      screen: "settings",
     }),
   );
   expect(router.calls).toEqual([
