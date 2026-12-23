@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.limiter import limiter
 from app.models.bank_account import BankAccount
 from app.models.nudge import Nudge
 from app.models.transaction import RECONCILIATION, Transaction, TransactionSource
@@ -352,11 +351,6 @@ PDF = {"file": ("statement.pdf", b"%PDF-1.4 x", "application/pdf")}
 
 
 class TestUploading:
-    @pytest.fixture(autouse=True)
-    def _no_limit(self):
-        with patch.object(limiter, "enabled", False):
-            yield
-
     def _upload(self, client: TestClient, account_id: str | None, number: str | None) -> Any:
         opened = OpenedStatement("opay", number, "") if number else None
         with (
