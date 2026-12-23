@@ -21,6 +21,7 @@ import {
   IconTile,
   ListGroup,
   ListRow,
+  ListSubheader,
   SegmentedPill,
   layout,
   space,
@@ -136,9 +137,10 @@ export function RecentMovesScreen() {
           data={days}
           keyExtractor={(day) => day.label}
           renderItem={({ item }) => (
-            <ListGroup title={item.label} style={styles.day}>
-              {item.items.map(row)}
-            </ListGroup>
+            <View>
+              <ListSubheader>{item.label}</ListSubheader>
+              <ListGroup>{item.items.map(row)}</ListGroup>
+            </View>
           )}
           contentContainerStyle={styles.list}
           contentInsetAdjustmentBehavior="automatic"
@@ -205,7 +207,6 @@ const styles = StyleSheet.create({
     paddingTop: space[2],
     paddingBottom: space[12],
   },
-  day: { marginTop: space[4] },
   empty: { marginTop: space[12] },
   more: { marginVertical: space[6] },
 });

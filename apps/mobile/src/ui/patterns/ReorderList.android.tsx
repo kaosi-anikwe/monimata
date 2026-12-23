@@ -12,12 +12,17 @@ import Animated, {
 import { scheduleOnRN } from "react-native-worklets";
 
 import { impactFeedback, selectionFeedback } from "../internal/feedback";
+import {
+  LEADING,
+  LIST_GAP,
+  ListPositionContext,
+} from "../internal/ListContainer";
 import { easing } from "../internal/motion";
-import { Emoji } from "../primitives/Emoji";
 import { Icon } from "../primitives/Icon";
+import { IconTile } from "../primitives/IconTile";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
-import { layout, motion, radius, sizes, space } from "../tokens";
+import { layout, motion, radius, space } from "../tokens";
 import type {
   ReorderItem,
   ReorderListProps,
@@ -26,11 +31,14 @@ import type {
 
 /** Rows settle into place with this spring, without bouncing past it. */
 const SETTLE = { damping: 28, stiffness: 320, mass: 0.8 } as const;
+const SHAPE = { duration: motion.duration.fast } as const;
+/** A row's height until it's measured: at large text it's taller. */
+const ROW = LEADING + 2 * space[2.5];
 
 /**
  * Rows to put in order, on Android: Compose has no reorderable list, so this
- * is our own. Press and hold a row, then drag it; the others make
- * room. Screen readers get Move up and Move down. Rows move within their
+ * is our own, in the look of a ListGroup. Press and hold a row, then drag it;
+ * the others make room. Screen readers get Move up and Move down. Rows move within their
  * section, as on iOS.
  */
 export function ReorderList({ sections, onMove, testID }: ReorderListProps) {
@@ -62,12 +70,12 @@ function SectionList({
   onMove: (from: number, to: number) => void;
   onDragging: (dragging: boolean) => void;
 }) {
-  const { colors } = useTheme();
   const ids = section.items.map((item) => item.id);
   // Where each row sits now, by id, as the drag reorders them.
   const slots = useSharedValue<Record<string, number>>(slotsOf(ids));
-  const [rowHeight, setRowHeight] = useState<number>(sizes.row);
-  const height = useSharedValue<number>(sizes.row);
+  // From one row's top to the next one's.
+  const [rowPitch, setRowPitch] = useState(ROW + LIST_GAP);
+  const pitch = useSharedValue(ROW + LIST_GAP);
   const key = ids.join(",");
   useEffect(() => {
     slots.set(slotsOf(key ? key.split(",") : []));
@@ -78,16 +86,7 @@ function SectionList({
       {section.title ? (
         <Text variant="titleMedium">{section.title}</Text>
       ) : null}
-      <View
-        style={[
-          styles.card,
-          {
-            height: rowHeight * section.items.length,
-            backgroundColor: colors.background.card,
-            borderColor: colors.border.default,
-          },
-        ]}
-      >
+      <View style={{ height: rowPitch * section.items.length - LIST_GAP }}>
         {section.items.map((item, index) => (
           <Row
             key={item.id}
@@ -95,11 +94,11 @@ function SectionList({
             index={index}
             count={section.items.length}
             slots={slots}
-            height={height}
-            onMeasure={(h) => {
-              if (h > height.get()) {
-                height.set(h);
-                setRowHeight(h);
+            pitch={pitch}
+            onMeasure={(height) => {
+              if (height + LIST_GAP > pitch.get()) {
+                pitch.set(height + LIST_GAP);
+                setRowPitch(height + LIST_GAP);
               }
             }}
             onMove={onMove}
@@ -120,7 +119,7 @@ function Row({
   index,
   count,
   slots,
-  height,
+  pitch,
   onMeasure,
   onMove,
   onDragging,
@@ -129,14 +128,14 @@ function Row({
   index: number;
   count: number;
   slots: SharedValue<Record<string, number>>;
-  height: SharedValue<number>;
+  pitch: SharedValue<number>;
   onMeasure: (height: number) => void;
   onMove: (from: number, to: number) => void;
   onDragging: (dragging: boolean) => void;
 }) {
   const { colors } = useTheme();
   const active = useSharedValue(false);
-  const top = useSharedValue(index * sizes.row);
+  const top = useSharedValue(index * (ROW + LIST_GAP));
   const start = useSharedValue(0);
 
   const pickUp = () => {
@@ -156,12 +155,12 @@ function Row({
     onActivate: () => {
       "worklet";
       active.set(true);
-      start.set(slots.get()[item.id]! * height.get());
+      start.set(slots.get()[item.id]! * pitch.get());
       scheduleOnRN(pickUp);
     },
     onUpdate: (event) => {
       "worklet";
-      const h = height.get();
+      const h = pitch.get();
       const y = Math.min(
         Math.max(0, start.get() + event.translationY),
         (count - 1) * h,
@@ -194,7 +193,7 @@ function Row({
       const to = slots.get()[item.id]!;
       top.set(
         withTiming(
-          to * height.get(),
+          to * pitch.get(),
           { duration: motion.duration.fast, easing: easing.out },
           () => scheduleOnRN(drop, to),
         ),
@@ -203,12 +202,23 @@ function Row({
   });
 
   const style = useAnimatedStyle(() => {
-    const target = slots.get()[item.id]! * height.get();
+    const slot = slots.get()[item.id]!;
+    const target = slot * pitch.get();
+    // Wide at the group's ends, and all round while it's held.
+    const above = active.get() || slot === 0 ? radius.lg : radius.xs;
+    const below = active.get() || slot === count - 1 ? radius.lg : radius.xs;
     return {
+      borderTopLeftRadius: withTiming(above, SHAPE),
+      borderTopRightRadius: withTiming(above, SHAPE),
+      borderBottomLeftRadius: withTiming(below, SHAPE),
+      borderBottomRightRadius: withTiming(below, SHAPE),
       top: active.get() ? top.get() : withSpring(target, SETTLE),
       zIndex: active.get() ? 1 : 0,
       transform: [{ scale: withTiming(active.get() ? 1.02 : 1) }],
-      boxShadow: active.get() ? "0 6px 16px rgba(0,0,0,0.16)" : "none",
+      // An empty shadow, since "none" leaves the last one drawn on Android.
+      boxShadow: active.get()
+        ? "0 6px 16px rgba(0,0,0,0.16)"
+        : "0 0 0 rgba(0,0,0,0)",
     };
   });
 
@@ -229,16 +239,16 @@ function Row({
         onLayout={(e) => onMeasure(e.nativeEvent.layout.height)}
         style={[
           styles.row,
-          { backgroundColor: colors.background.card },
-          index > 0 && {
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: colors.border.default,
-          },
+          { backgroundColor: colors.background.container },
           style,
         ]}
         testID={`reorder-${item.id}`}
       >
-        {item.emoji ? <Emoji emoji={item.emoji} box={sizes.icon.xl} /> : null}
+        {item.emoji ? (
+          <ListPositionContext.Provider value="only">
+            <IconTile icon={item.emoji} />
+          </ListPositionContext.Provider>
+        ) : null}
         <Text variant="bodyLarge" style={styles.label}>
           {item.label}
         </Text>
@@ -255,22 +265,17 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   section: { gap: space[2] },
-  card: {
-    borderWidth: 1,
-    borderRadius: radius.lg,
-    borderCurve: "continuous",
-    overflow: "hidden",
-  },
   row: {
     position: "absolute",
     left: 0,
     right: 0,
-    minHeight: sizes.row,
+    minHeight: ROW,
+    borderCurve: "continuous",
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
     paddingHorizontal: space[4],
-    paddingVertical: space[2],
+    paddingVertical: space[2.5],
   },
   label: { flex: 1 },
 });

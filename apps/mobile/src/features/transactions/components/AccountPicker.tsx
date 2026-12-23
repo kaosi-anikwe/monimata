@@ -1,9 +1,8 @@
 import type { Account } from "@monimata/shared-types";
 import { Wallet02 } from "@untitledui/icons/Wallet02";
-import { StyleSheet, View } from "react-native";
 
 import { BankLogo } from "@/features/accounts/components/BankLogo";
-import { Amount, IconTile, ListRow, Sheet, space } from "@/ui";
+import { Amount, IconTile, ListGroup, ListRow, Sheet } from "@/ui";
 
 import { NEW_CASH } from "../entry";
 
@@ -24,7 +23,7 @@ export function AccountRows({
 }: RowsProps) {
   const hasCash = accounts.some((a) => a.account_type === "cash");
   return (
-    <View style={styles.rows}>
+    <ListGroup>
       {accounts.map((account) => (
         <ListRow
           key={account.id}
@@ -64,7 +63,7 @@ export function AccountRows({
           testID="pick-account-new-cash"
         />
       ) : null}
-    </View>
+    </ListGroup>
   );
 }
 
@@ -96,5 +95,3 @@ export function AccountPicker({
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({ rows: { gap: space[1] } });

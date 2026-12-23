@@ -38,7 +38,7 @@ Update this list as each step lands.
    - [x] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, adjustments that give way to a statement (Q207–Q220)
    - [x] 7l. Transactions: the + button, add, edit, split and transfers, transaction detail, All transactions, live updates (Q221–Q231)
    - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
-   - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240)
+   - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240); then the same contained rows in every other grouped list (Q241)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions

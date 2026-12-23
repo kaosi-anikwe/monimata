@@ -5,18 +5,20 @@ import {
   screen,
   within,
 } from "@testing-library/react-native";
-import { Dimensions } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import { useState } from "react";
 
 import { Amount } from "../../primitives/Amount";
 import { Button } from "../../primitives/Button";
 import { Text } from "../../primitives/Text";
+import { radius } from "../../tokens";
 import { AvatarStack } from "../AvatarStack";
 import { ChipGroup } from "../ChipGroup";
 import { EmptyState } from "../EmptyState";
 import { ListGroup } from "../ListGroup";
 import { ListRow } from "../ListRow";
 import { Menu } from "../Menu";
+import { SettingRow } from "../SettingRow";
 import { Sheet } from "../Sheet";
 
 const options = [
@@ -81,6 +83,50 @@ test("list group separates rows and pressable rows read as one button", async ()
   );
   expect(onPress).toHaveBeenCalled();
   expect(screen.getByText("₦842,300.00")).toBeTruthy();
+});
+
+test("a group's rows are containers that follow their place and choice", async () => {
+  const styleOf = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style);
+  await render(
+    <ListGroup>
+      <ListRow title="Never" testID="never" onPress={() => {}} />
+      {null}
+      <ListRow
+        title="Every week"
+        accessory="check"
+        testID="week"
+        onPress={() => {}}
+      />
+      <SettingRow title="Ends" control={<Text>Never</Text>} testID="ends" />
+    </ListGroup>,
+  );
+  expect(styleOf("never")).toMatchObject({
+    minHeight: 56,
+    borderTopLeftRadius: radius.lg,
+    borderBottomLeftRadius: radius.xs,
+  });
+  // The chosen one stands out: tinted, with wide corners all round.
+  expect(styleOf("week")).toMatchObject({
+    borderTopLeftRadius: radius.lg,
+    borderBottomLeftRadius: radius.lg,
+  });
+  expect(styleOf("week").backgroundColor).not.toBe(
+    styleOf("never").backgroundColor,
+  );
+  expect(screen.getByTestId("week")).toBeSelected();
+  expect(styleOf("ends")).toMatchObject({
+    borderTopLeftRadius: radius.xs,
+    borderBottomLeftRadius: radius.lg,
+  });
+});
+
+test("a row outside a group has no surface of its own", async () => {
+  await render(<ListRow title="Carried over" testID="plain" />);
+  const { backgroundColor } = StyleSheet.flatten(
+    screen.getByTestId("plain").props.style,
+  );
+  expect(backgroundColor).toBeUndefined();
 });
 
 test("avatar stack collapses extra members", async () => {

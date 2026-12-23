@@ -6,6 +6,7 @@ import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import {
   Button,
   DateField,
+  ListGroup,
   ListRow,
   Sheet,
   Text,
@@ -77,7 +78,7 @@ export function RepeatSheet({
       testID="repeat-sheet"
     >
       <View style={styles.body}>
-        <View>
+        <ListGroup>
           {[{ value: null, label: "Never" }, ...FREQUENCIES].map((option) => (
             <ListRow
               key={option.label}
@@ -90,7 +91,7 @@ export function RepeatSheet({
               testID={`repeat-${option.value ?? "never"}`}
             />
           ))}
-        </View>
+        </ListGroup>
         {next ? (
           <Animated.View
             entering={FadeIn.duration(motion.duration.base)}

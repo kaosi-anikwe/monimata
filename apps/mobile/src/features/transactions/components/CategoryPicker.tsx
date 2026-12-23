@@ -9,13 +9,17 @@ import { useBudget } from "@/features/plan/api/budget";
 import { currentMonth } from "@/features/plan/month";
 import {
   Amount,
-  Emoji,
   IconTile,
+  LIST_GAP,
+  ListGroup,
   ListRow,
+  ListSubheader,
   SearchField,
   Sheet,
   Text,
+  positionOf,
   space,
+  type ListPosition,
 } from "@/ui";
 
 type Props = {
@@ -33,7 +37,8 @@ type Props = {
 };
 
 type Item =
-  { key: string; group: string } | { key: string; category: BudgetCategory };
+  | { key: string; group: string }
+  | { key: string; category: BudgetCategory; position: ListPosition };
 
 /**
  * Choosing a category (Figma 127:39577): the Plan's, by group, with what each
@@ -62,7 +67,11 @@ export function CategoryPicker({
           ? []
           : [
               { key: `group-${g.id}`, group: g.name },
-              ...inGroup.map((category) => ({ key: category.id, category })),
+              ...inGroup.map((category, i) => ({
+                key: category.id,
+                category,
+                position: positionOf(i, inGroup.length),
+              })),
             ];
       });
   }, [budget.data, query]);
@@ -94,7 +103,7 @@ export function CategoryPicker({
           contentContainerStyle={styles.list}
           ListHeaderComponent={
             query ? undefined : (
-              <>
+              <ListGroup>
                 {onSplit ? (
                   <ListRow
                     leading={<IconTile icon={ScissorsCut01} />}
@@ -125,22 +134,16 @@ export function CategoryPicker({
                     testID="category-none"
                   />
                 ) : null}
-              </>
+              </ListGroup>
             )
           }
           renderItem={({ item }) =>
             "group" in item ? (
-              <Text
-                variant="titleSmall"
-                tone="secondary"
-                accessibilityRole="header"
-                style={styles.group}
-              >
-                {item.group}
-              </Text>
+              <ListSubheader>{item.group}</ListSubheader>
             ) : (
               <ListRow
-                leading={<Emoji emoji={item.category.emoji ?? "📁"} box={40} />}
+                position={item.position}
+                leading={<IconTile icon={item.category.emoji ?? "📁"} />}
                 title={item.category.name}
                 trailing={
                   <Amount
@@ -171,7 +174,6 @@ export function CategoryPicker({
 
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
-  list: { paddingBottom: space[6] },
-  group: { paddingTop: space[4], paddingBottom: space[1] },
+  list: { gap: LIST_GAP, paddingBottom: space[6] },
   empty: { textAlign: "center", marginTop: space[6] },
 });

@@ -18,7 +18,7 @@ import {
   Amount,
   Button,
   Card,
-  Emoji,
+  IconTile,
   EmptyState,
   Icon,
   ListGroup,
@@ -469,7 +469,6 @@ function CategoryEditRow({
     "Snoozed this month"
   ) : hasTarget ? (
     <Text variant="bodyMedium" tone="secondary">
-      Target{" "}
       <Amount
         amount={category.cost_per_month ?? 0}
         currency={currency}
@@ -485,7 +484,7 @@ function CategoryEditRow({
     <ListRow
       title={category.name}
       subtitle={subtitle}
-      leading={<Emoji emoji={category.emoji ?? "•"} box={sizes.iconTile} />}
+      leading={<IconTile icon={category.emoji ?? "•"} />}
       trailing={
         <Button
           label={hasTarget ? "Edit target" : "Add target"}

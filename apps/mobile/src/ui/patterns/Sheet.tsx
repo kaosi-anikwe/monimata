@@ -2,6 +2,7 @@ import { BottomSheet, RNHostView } from "@expo/ui";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { ListPositionContext, OnSheetContext } from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, space } from "../tokens";
@@ -70,7 +71,11 @@ export function Sheet({
             </View>
           ) : null}
           {children !== undefined ? (
-            <View style={tall ? styles.fill : undefined}>{children}</View>
+            <OnSheetContext.Provider value>
+              <ListPositionContext.Provider value={null}>
+                <View style={tall ? styles.fill : undefined}>{children}</View>
+              </ListPositionContext.Provider>
+            </OnSheetContext.Provider>
           ) : null}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>

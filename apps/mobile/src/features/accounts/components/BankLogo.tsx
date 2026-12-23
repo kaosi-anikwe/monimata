@@ -5,7 +5,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { apiUrl } from "@/lib/config";
-import { IconTile, Text, radius, sizes, useTheme } from "@/ui";
+import { IconTile, Text, radius, sizes, useLeadingTile, useTheme } from "@/ui";
 
 type Props = {
   /** The API's logo path, or null without one. */
@@ -22,26 +22,36 @@ type Props = {
  */
 export function BankLogo({ logoUrl, institution, cash = false }: Props) {
   const { colors } = useTheme();
+  const inRow = useLeadingTile();
   const [failed, setFailed] = useState(false);
   if (cash) return <IconTile icon={Wallet02} />;
   if (logoUrl && !failed) {
-    return (
+    const logo = (
       <Image
         source={{ uri: `${apiUrl}${logoUrl}` }}
         cachePolicy="disk"
         contentFit="contain"
         onError={() => setFailed(true)}
         accessible={false}
-        style={[styles.tile, { backgroundColor: colors.background.card }]}
+        style={
+          inRow
+            ? styles.inCircle
+            : [styles.tile, { backgroundColor: colors.background.card }]
+        }
       />
     );
+    return inRow ? <View style={[styles.tile, inRow]}>{logo}</View> : logo;
   }
   const letters = lettersOf(institution);
   if (!letters) return <IconTile icon={Bank} />;
   return (
     <View
       importantForAccessibility="no-hide-descendants"
-      style={[styles.tile, { backgroundColor: colors.background.subtle }]}
+      style={[
+        styles.tile,
+        { backgroundColor: colors.background.subtle },
+        inRow,
+      ]}
     >
       <Text variant="labelLarge" maxFontSizeMultiplier={1.2}>
         {letters}
@@ -59,6 +69,8 @@ export function lettersOf(name: string): string {
 }
 
 const styles = StyleSheet.create({
+  // The largest square a 40 circle holds, so no logo loses its corners.
+  inCircle: { width: 28, height: 28 },
   tile: {
     width: sizes.iconTile,
     height: sizes.iconTile,

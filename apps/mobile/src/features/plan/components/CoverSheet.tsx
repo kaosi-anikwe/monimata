@@ -2,7 +2,7 @@ import type { BudgetCategory } from "@monimata/shared-types";
 import { CoinsStacked01 } from "@untitledui/icons/CoinsStacked01";
 import { Plus } from "@untitledui/icons/Plus";
 import { useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { formatMoney } from "@/lib/money/format";
@@ -11,6 +11,8 @@ import {
   Button,
   Emoji,
   IconTile,
+  ListGroup,
+  ListRow,
   ProgressBar,
   SearchField,
   Sheet,
@@ -234,47 +236,30 @@ export function CoverSheet({
               contentContainerStyle={styles.sources}
               keyboardShouldPersistTaps="handled"
             >
-              {sources.map((s) => {
-                const on = s.id === selected;
-                return (
-                  <Pressable
+              <ListGroup>
+                {sources.map((s) => (
+                  <ListRow
                     key={s.id}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: on }}
+                    leading={
+                      <IconTile
+                        icon={s.id === RTA ? CoinsStacked01 : (s.emoji ?? "📁")}
+                      />
+                    }
+                    title={s.name}
+                    trailing={
+                      <Amount
+                        amount={s.available}
+                        currency={currency}
+                        variant="bodyLarge"
+                      />
+                    }
+                    selected={s.id === selected}
                     accessibilityLabel={`${s.name}, ${formatMoney(s.available, currency)} available`}
                     onPress={() => setSelected(s.id)}
-                    style={[
-                      styles.card,
-                      {
-                        borderColor: on
-                          ? colors.accent.brandBright
-                          : colors.border.default,
-                        backgroundColor: on
-                          ? colors.background.brandTint
-                          : colors.background.card,
-                      },
-                    ]}
                     testID={`cover-from-${s.id}`}
-                  >
-                    {s.id === RTA ? (
-                      <IconTile icon={CoinsStacked01} />
-                    ) : (
-                      <Emoji emoji={s.emoji ?? "📁"} box={40} />
-                    )}
-                    <View style={styles.flex}>
-                      <Text variant="bodyLarge">Available</Text>
-                      <Text variant="bodyMedium" tone="secondary">
-                        {s.name}
-                      </Text>
-                    </View>
-                    <Amount
-                      amount={s.available}
-                      currency={currency}
-                      variant="titleMedium"
-                    />
-                  </Pressable>
-                );
-              })}
+                  />
+                ))}
+              </ListGroup>
               {sources.length === 0 ? (
                 <Text variant="bodyMedium" tone="secondary" style={styles.none}>
                   {query
@@ -336,7 +321,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderCurve: "continuous",
   },
-  sources: { gap: space[2], paddingBottom: space[4] },
+  sources: { paddingBottom: space[4] },
   none: { textAlign: "center", marginTop: space[6] },
   progress: { gap: space[2] },
   row: {

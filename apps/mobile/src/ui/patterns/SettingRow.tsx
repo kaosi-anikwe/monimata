@@ -1,6 +1,12 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import {
+  ListContainer,
+  ListPositionContext,
+  ONE_LINE,
+  TWO_LINE,
+} from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
 import { sizes, space } from "../tokens";
 
@@ -17,7 +23,7 @@ export type SettingRowProps = {
 };
 
 /**
- * A row in a settings list (inside a ListGroup): title and description on
+ * A row in a settings list (contained in a ListGroup, plain outside one): title and description on
  * the left, its control on the right. Unlike ListRow it isn't one element to
  * screen readers, so the control stays reachable; give the control a label
  * that names the setting.
@@ -30,8 +36,9 @@ export function SettingRow({
   testID,
   style,
 }: SettingRowProps) {
-  return (
-    <View testID={testID} style={[styles.row, style]}>
+  const place = useContext(ListPositionContext);
+  const content = (
+    <>
       <View style={[styles.text, inactive && styles.inactive]}>
         <Text variant="bodyLarge">{title}</Text>
         {description ? (
@@ -41,6 +48,23 @@ export function SettingRow({
         ) : null}
       </View>
       {control}
+    </>
+  );
+  if (place) {
+    return (
+      <ListContainer
+        position={place}
+        accessible={false}
+        testID={testID}
+        style={[{ minHeight: description ? TWO_LINE : ONE_LINE }, style]}
+      >
+        {content}
+      </ListContainer>
+    );
+  }
+  return (
+    <View testID={testID} style={[styles.row, style]}>
+      {content}
     </View>
   );
 }
