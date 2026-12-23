@@ -10,6 +10,7 @@ import {
   formatDay,
   parseDay,
   showDay,
+  showDayShort,
   type DateFieldProps,
 } from "./DateField.types";
 import { SelectField } from "./TextField";
@@ -29,6 +30,7 @@ export function DateField({
   maximumDate,
   optional = false,
   error,
+  short = false,
   testID,
 }: DateFieldProps) {
   const { scheme, colors } = useTheme();
@@ -40,7 +42,9 @@ export function DateField({
     <View style={styles.stack}>
       <SelectField
         label={label}
-        value={value ? showDay(value) : undefined}
+        value={
+          value ? (short ? showDayShort(value) : showDay(value)) : undefined
+        }
         placeholder={placeholder}
         icon={Calendar}
         error={error}

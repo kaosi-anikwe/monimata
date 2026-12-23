@@ -1,4 +1,3 @@
-import { Host, TimePickerDialog } from "@expo/ui/jetpack-compose";
 import { useState } from "react";
 import { StyleSheet } from "react-native";
 
@@ -7,20 +6,12 @@ import { selectionFeedback } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
 import { radius, sizes, space } from "../tokens";
 import { Text } from "./Text";
-import {
-  dateToTime,
-  formatTime,
-  timeToDate,
-  type TimeFieldProps,
-} from "./TimeField.types";
+import { TimeDialog } from "./TimeDialog.android";
+import { formatTime, type TimeFieldProps } from "./TimeField.types";
 
 export type { TimeFieldProps } from "./TimeField.types";
 
-/**
- * Android: the time as a pill, which opens Material 3's time dialog (clock
- * face, with its keyboard toggle) through `@expo/ui`'s Compose layer, in
- * our surfaces and greens rather than Material's palette.
- */
+/** Android: the time as a pill, which opens Material 3's time dialog. */
 export function TimeField({
   value,
   onChange,
@@ -28,7 +19,7 @@ export function TimeField({
   disabled = false,
   testID,
 }: TimeFieldProps) {
-  const { scheme, colors } = useTheme();
+  const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -52,36 +43,11 @@ export function TimeField({
         <Text variant="labelLarge">{formatTime(value)}</Text>
       </FeedbackPressable>
       {open ? (
-        <Host colorScheme={scheme}>
-          <TimePickerDialog
-            initialDate={timeToDate(value).toISOString()}
-            showVariantToggle
-            // Our surfaces and greens in place of Material's own palette.
-            color={colors.accent.brand}
-            elementColors={{
-              containerColor: colors.background.sheet,
-              clockDialColor: colors.background.subtle,
-              clockDialContentColor: colors.text.primary,
-              clockDialSelectedContentColor: colors.text.onAccent,
-              selectorColor: colors.accent.lime,
-              timeSelectorContainerColor: colors.background.subtle,
-              timeSelectorContentColor: colors.text.primary,
-              timeSelectorSelectedContainerColor: colors.background.brandTint,
-              timeSelectorSelectedContentColor: colors.text.brand,
-              periodSelectorBorderColor: colors.border.default,
-              periodSelectorContainerColor: colors.background.sheet,
-              periodSelectorContentColor: colors.text.secondary,
-              periodSelectorSelectedContainerColor: colors.background.brandTint,
-              periodSelectorSelectedContentColor: colors.text.brand,
-            }}
-            onDateSelected={(date) => {
-              setOpen(false);
-              const next = dateToTime(date);
-              if (next !== value) onChange(next);
-            }}
-            onDismissRequest={() => setOpen(false)}
-          />
-        </Host>
+        <TimeDialog
+          value={value}
+          onChange={onChange}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </>
   );

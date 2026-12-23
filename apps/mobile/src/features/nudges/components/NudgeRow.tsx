@@ -1,74 +1,64 @@
 import type { Nudge } from "@monimata/shared-types";
 import { useEffect } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 
-import { IconTile, Text, layout, motion, space, useTheme } from "@/ui";
+import {
+  ListItem,
+  Text,
+  motion,
+  space,
+  useTheme,
+  type ListPosition,
+} from "@/ui";
 
 import { timeLabel } from "../day";
 import { nudgeIcon } from "../icons";
 
 type Props = {
   nudge: Nudge;
+  position: ListPosition;
   onPress: () => void;
 };
 
 /**
  * One nudge or update: its icon, title, message and time. Unread ones have
  * a dot beside the time and a bolder title; the dot shrinks away when it's
- * read, here or by Mark all as read.
+ * read, here or by Mark all as read. A message longer than two lines is read
+ * in full where a tap leads.
  */
-export function NudgeRow({ nudge, onPress }: Props) {
-  const { colors } = useTheme();
+export function NudgeRow({ nudge, position, onPress }: Props) {
   const unread = !nudge.is_opened;
   const time = timeLabel(new Date(nudge.created_at));
   const title = nudge.title ?? nudge.message;
   const message = nudge.title ? nudge.message : null;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <ListItem
+      icon={nudgeIcon(nudge)}
+      position={position}
+      title={title}
+      emphasized={unread}
+      titleLines={message ? 1 : 3}
+      supporting={message}
+      supportingLines={2}
       accessibilityLabel={[unread ? "Unread" : null, title, message, time]
         .filter(Boolean)
         .join(", ")}
+      trailing={
+        <View style={styles.meta}>
+          <UnreadDot unread={unread} />
+          <Text variant="labelSmall" tone="secondary">
+            {time}
+          </Text>
+        </View>
+      }
       onPress={onPress}
       testID={`nudge-${nudge.id}`}
-      // The background stays opaque while pressed, and only the content dims:
-      // a swipe starts as a press, and a see-through row would flash the
-      // swipe's red through it.
-      style={[styles.row, { backgroundColor: colors.background.screen }]}
-    >
-      {({ pressed }) => (
-        <View style={[styles.content, pressed && styles.pressed]}>
-          <IconTile icon={nudgeIcon(nudge)} />
-          <View style={styles.text}>
-            <View style={styles.top}>
-              <Text
-                variant={unread ? "bodyLargeEmphasized" : "bodyLarge"}
-                numberOfLines={2}
-                style={styles.title}
-              >
-                {title}
-              </Text>
-              <View style={styles.meta}>
-                <UnreadDot unread={unread} />
-                <Text variant="bodySmall" tone="secondary">
-                  {time}
-                </Text>
-              </View>
-            </View>
-            {message ? (
-              <Text variant="bodyMedium" tone="secondary" numberOfLines={4}>
-                {message}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      )}
-    </Pressable>
+    />
   );
 }
 
@@ -98,20 +88,11 @@ function UnreadDot({ unread }: { unread: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  row: {
-    paddingVertical: space[3],
-    paddingHorizontal: layout.screenPadding,
-  },
-  content: { flexDirection: "row", alignItems: "flex-start", gap: space[3] },
-  text: { flex: 1, gap: space[1] },
-  top: { flexDirection: "row", alignItems: "flex-start", gap: space[2] },
-  title: { flex: 1 },
-  pressed: { opacity: 0.6 },
   meta: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[1],
-    // Centres the time on the title's first line (22 high, the time 16).
+    // Centres the time on the title's line.
     paddingTop: 3,
   },
   dot: { height: DOT, borderRadius: DOT / 2 },

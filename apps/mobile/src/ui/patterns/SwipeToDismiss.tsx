@@ -24,6 +24,8 @@ export type SwipeToDismissProps = {
   onDismiss: () => void;
   /** What a swipe does, shown behind the row and read as its action ("Dismiss"). */
   label?: string;
+  /** The row's corners, which what's behind it follows. */
+  shape?: ViewStyle;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -44,14 +46,13 @@ const SETTLE = { damping: 22, stiffness: 260, mass: 0.8 };
  * The list collapses the gap the row leaves (a layout transition on the
  * list), so this only slides it off.
  *
- * It's made for edge-to-edge rows: the action fills the full width, so put
- * it in a list without side padding and let the row pad its own content by
- * `layout.screenPadding`.
+ * The row has to be opaque: the action fills the space behind it.
  */
 export function SwipeToDismiss({
   children,
   onDismiss,
   label = "Dismiss",
+  shape,
   testID,
   style,
 }: SwipeToDismissProps) {
@@ -141,6 +142,7 @@ export function SwipeToDismiss({
           StyleSheet.absoluteFill,
           styles.behind,
           { backgroundColor: colors.status.dangerFill },
+          shape,
           behind,
         ]}
       >

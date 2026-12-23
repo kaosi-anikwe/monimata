@@ -1,0 +1,165 @@
+import type { Transaction } from "@monimata/shared-types";
+import { useMemo, useState, type ReactElement } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  StyleSheet,
+} from "react-native";
+
+import { useCategoryLabels } from "@/features/plan";
+import { errorMessage } from "@/lib/api/errors";
+import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import { groupByDate } from "@/lib/time/day";
+import {
+  EmptyState,
+  LIST_GAP,
+  ListSubheader,
+  layout,
+  positionOf,
+  space,
+  useTheme,
+  type ListPosition,
+} from "@/ui";
+
+import { useTransactions } from "../api/transactions";
+import { TransactionRow } from "./TransactionRow";
+
+type Props = {
+  /** What to show. Changing it keeps the last rows until the new ones come. */
+  filters: Parameters<typeof useTransactions>[0];
+  /** Above the rows, scrolling with them: a title, the search, filters. */
+  header: ReactElement;
+  /** Names each row's account, where they come from several. */
+  accountNames?: Map<string, string>;
+  /** Shown when the filters match nothing. */
+  empty: { title: string; body: string };
+  /** Room at the end for what floats over the list. */
+  clearance?: number;
+  /** Room at the top, where there's no header bar. */
+  top?: number;
+};
+
+type Item =
+  | { key: string; day: string }
+  | { key: string; tx: Transaction; position: ListPosition };
+
+/** Transactions under their days, newest first, more as the user scrolls. */
+export function TransactionList({
+  filters,
+  header,
+  accountNames,
+  empty,
+  clearance = space[12],
+  top = space[2],
+}: Props) {
+  const { colors } = useTheme();
+  const currency = usePlanCurrency();
+  const categories = useCategoryLabels();
+  const [refreshing, setRefreshing] = useState(false);
+  const list = useTransactions(filters);
+  const items = useMemo(
+    () =>
+      groupByDate(
+        list.data?.pages.flatMap((p) => p.items) ?? [],
+        (t) => t.date,
+      ).flatMap((day): Item[] => [
+        { key: `day-${day.items[0]?.id}`, day: day.label },
+        ...day.items.map((tx, i) => ({
+          key: tx.id,
+          tx,
+          position: positionOf(i, day.items.length),
+        })),
+      ]),
+    [list.data],
+  );
+
+  return (
+    <FlatList
+      data={items}
+      keyExtractor={(item) => item.key}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[
+        styles.list,
+        { paddingTop: top, paddingBottom: clearance },
+      ]}
+      ListHeaderComponent={header}
+      renderItem={({ item }) =>
+        "day" in item ? (
+          <ListSubheader>{item.day}</ListSubheader>
+        ) : (
+          <TransactionRow
+            tx={item.tx}
+            position={item.position}
+            currency={currency}
+            categories={categories}
+            account={accountNames?.get(item.tx.account_id)}
+          />
+        )
+      }
+      onEndReached={() => {
+        if (list.hasNextPage && !list.isFetchingNextPage) {
+          void list.fetchNextPage();
+        }
+      }}
+      onEndReachedThreshold={0.5}
+      ListEmptyComponent={
+        list.data ? (
+          <EmptyState {...empty} framed={false} style={styles.empty} />
+        ) : list.isError || list.fetchStatus === "paused" ? (
+          <EmptyState
+            title="Transactions didn't load"
+            body={
+              list.isError
+                ? errorMessage(list.error)
+                : "They'll load once you're back online."
+            }
+            action={
+              list.isError
+                ? { label: "Try again", onPress: () => void list.refetch() }
+                : undefined
+            }
+            framed={false}
+            style={styles.empty}
+          />
+        ) : (
+          <ActivityIndicator
+            accessibilityLabel="Loading transactions"
+            color={colors.text.secondary}
+            style={styles.empty}
+          />
+        )
+      }
+      ListFooterComponent={
+        list.isFetchingNextPage ? (
+          <ActivityIndicator
+            accessibilityLabel="Loading more"
+            color={colors.text.secondary}
+            style={styles.more}
+          />
+        ) : undefined
+      }
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor={colors.text.secondary}
+          colors={[colors.accent.brand]}
+          onRefresh={async () => {
+            setRefreshing(true);
+            await list.refetch();
+            setRefreshing(false);
+          }}
+        />
+      }
+      testID="transactions-list"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  list: { paddingHorizontal: layout.screenPadding, gap: LIST_GAP },
+  empty: { marginTop: space[10] },
+  more: { marginVertical: space[4] },
+});

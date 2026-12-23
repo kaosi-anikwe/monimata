@@ -192,14 +192,6 @@ export function AccountsScreen() {
                   })}
                 </ListGroup>
               </Animated.View>
-              <ListGroup>
-                <ListRow
-                  title="All transactions"
-                  accessory="chevron"
-                  onPress={() => router.push("/transactions")}
-                  testID="accounts-transactions"
-                />
-              </ListGroup>
             </>
           ) : (
             <EmptyState

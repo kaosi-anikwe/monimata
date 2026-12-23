@@ -37,7 +37,7 @@ import {
   settleQueries,
   startMswServer,
 } from "@/test/server";
-import { ThemeProvider } from "@/ui";
+import { ThemeProvider, radius } from "@/ui";
 
 import { currentMonth, monthName, parseMonth } from "../month";
 import { CategoryDetailScreen } from "../screens/CategoryDetailScreen";
@@ -261,6 +261,24 @@ describe("Spotlight", () => {
     await fireEvent.press(await screen.findByText("Nudge n1"));
     await waitFor(() => expect(opened).toEqual(["n1"]));
     expect(await screen.findByTestId("nudge-sheet")).toBeTruthy();
+  });
+
+  test("problems and Nudges are one list, each read as a whole", async () => {
+    nudges = [nudge("n1", "rent")];
+    await spotlight();
+    const problem = await screen.findByTestId("attention-overspent-eating-out");
+    expect(problem.props.accessibilityLabel).toMatch(
+      /^Eating out is overspent, cover .+ from another category$/,
+    );
+    expect(problem).toHaveStyle({ borderTopLeftRadius: radius.lg });
+    // The last problem's lower corners stay tight: the Nudge comes after it.
+    expect(screen.getByTestId("attention-underfunded")).toHaveStyle({
+      borderBottomLeftRadius: radius.xs,
+    });
+    expect(await screen.findByTestId("nudge-n1")).toHaveStyle({
+      borderTopLeftRadius: radius.xs,
+      borderBottomLeftRadius: radius.lg,
+    });
   });
 
   test("a category row opens its detail", async () => {

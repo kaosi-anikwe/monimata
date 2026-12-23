@@ -42,6 +42,25 @@ export function useCategoryNames(): Map<string, string> {
   }, [budget.data]);
 }
 
+export type CategoryLabel = { name: string; emoji: string | null };
+
+/** The same with each one's emoji, for rows that lead with it. */
+export function useCategoryLabels(): Map<string, CategoryLabel> {
+  const budget = useBudget(currentMonth());
+  return useMemo(
+    () =>
+      new Map(
+        (budget.data?.groups ?? []).flatMap((group) =>
+          group.categories.map((c): [string, CategoryLabel] => [
+            c.id,
+            { name: c.name, emoji: c.emoji },
+          ]),
+        ),
+      ),
+    [budget.data],
+  );
+}
+
 /**
  * Whether the Plan has an open account, for its "Start working with real
  * numbers" card. The same query as the Accounts tab's, so they share a cache.

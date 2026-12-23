@@ -232,9 +232,11 @@ def counts_in_plan() -> ColumnElement[bool]:
 
 def needs_category() -> ColumnElement[bool]:
     """SQL: whether a transaction has no category and could have one. A
-    Transfer has none, and a split one's are on its lines."""
+    Transfer has none, a split one's are on its lines, and MoniMata's own
+    adjustments belong to Ready to Assign."""
     return and_(
         Transaction.category_id.is_(None),
+        Transaction.source != TransactionSource.system,
         Transaction.transfer_id.is_(None),
         Transaction.is_split.is_(False),
     )

@@ -35,13 +35,18 @@ import {
 } from "@/test/server";
 import { Button, ThemeProvider } from "@/ui";
 
-import { AddTransactionButton } from "../components/AddTransactionButton";
+import {
+  AddTransactionAction,
+  AddTransactionButton,
+  TransactionSnackbar,
+} from "../components/AddTransactionButton";
 import { SignOutSheet, useSignOut } from "../components/SignOutSheet";
 import { hush, undoAdding, useTransactionNotice } from "../notice";
 import { useReport } from "../report";
 import { sendWaiting, useWaiting } from "../waiting";
 import { AddTransactionScreen } from "../screens/AddTransactionScreen";
-import { AllTransactionsScreen } from "../screens/AllTransactionsScreen";
+import { CategoryTransactionsScreen } from "../screens/CategoryTransactionsScreen";
+import { TransactionsScreen } from "../screens/TransactionsScreen";
 import { EditTransactionScreen } from "../screens/EditTransactionScreen";
 import { TransactionDetailScreen } from "../screens/TransactionDetailScreen";
 
@@ -308,6 +313,56 @@ describe("Adding", () => {
     expect(sent[0]![1]).toMatchObject({ type: "credit", category_id: null });
   });
 
+  test("is dated the day and time picked, never later than now", async () => {
+    // Only the clock: everything else has to keep running.
+    jest.useFakeTimers({
+      now: new Date(2026, 5, 12, 16, 30),
+      doNotFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "setImmediate",
+        "clearImmediate",
+        "nextTick",
+        "queueMicrotask",
+        "performance",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
+    try {
+      router.params = { account: "opay" };
+      await show(<AddTransactionScreen />);
+      await type("amount-input", "100");
+      expect(await screen.findByText("OPay")).toBeTruthy();
+      expect(screen.getByText("12 Jun 2026")).toBeTruthy();
+      const pick = (date: Date) =>
+        fireEvent(
+          screen.getByTestId("transaction-date-picker"),
+          "valueChange",
+          {},
+          date,
+        );
+      await press("transaction-date-time");
+      await pick(new Date(2026, 5, 12, 18, 0));
+      expect(screen.getByText("Later than now")).toBeTruthy();
+      expect(screen.getByTestId("transaction-save")).toBeDisabled();
+      // The day before, that time has been.
+      await press("transaction-date");
+      await pick(new Date(2026, 5, 11));
+      expect(screen.queryByText("Later than now")).toBeNull();
+      await press("transaction-save");
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]![1]).toMatchObject({
+        date: new Date(2026, 5, 11, 18, 0).toISOString(),
+      });
+      await waitFor(() => expect(notice()).not.toBeNull());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("a transfer can go to cash that has no account yet", async () => {
     router.params = { account: "opay" };
     await show(<AddTransactionScreen />);
@@ -372,7 +427,12 @@ describe("Adding", () => {
   });
 
   test("the snackbar's Undo takes it back", async () => {
-    await show(<AddTransactionButton categoryId="rent" />);
+    await show(
+      <>
+        <AddTransactionAction categoryId="rent" />
+        <TransactionSnackbar />
+      </>,
+    );
     await press("add-transaction");
     expect(router.calls).toEqual([
       ["push", { pathname: "/add-transaction", params: { category: "rent" } }],
@@ -582,7 +642,7 @@ describe("Without a connection", () => {
   beforeEach(async () => {
     router.params = { account: "opay" };
     // What the phone already has: the accounts, and the Plan's categories.
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     await screen.findByText("To review · OPay");
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     await screen.unmount();
@@ -606,7 +666,7 @@ describe("Without a connection", () => {
     expect(notice()?.message).toMatch(/^Waiting to send/);
     const { id } = items()[0]!;
 
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(await screen.findByText("Waiting to send")).toBeTruthy();
     await press(`waiting-${id}`);
     expect(router.calls.at(-1)).toEqual([
@@ -641,7 +701,7 @@ describe("Without a connection", () => {
     expect(items()[0]).toMatchObject({
       problem: "That account is closed. Reopen it first.",
     });
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(
       await screen.findByText(/^Couldn't send\. That account is closed/),
     ).toBeTruthy();
@@ -763,9 +823,9 @@ describe("Reporting a misread alert", () => {
   });
 });
 
-describe("All transactions", () => {
+describe("The Transactions tab, and a category's", () => {
   test("filters, and names each one's account", async () => {
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(await screen.findByText("To review · OPay")).toBeTruthy();
     await press("show-review");
     await waitFor(() => expect(asked.at(-1)?.get("to_review")).toBe("true"));
@@ -775,9 +835,29 @@ describe("All transactions", () => {
     ]);
   });
 
+  test("a link to the tab starts it afresh; coming back doesn't", async () => {
+    const tab = () => (
+      <GestureHandlerRootView>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <TransactionsScreen />
+          </ThemeProvider>
+        </QueryClientProvider>
+      </GestureHandlerRootView>
+    );
+    const typed = () => screen.getByTestId("transactions-search").props.value;
+    const { rerender } = await render(tab());
+    await type("transactions-search", "kfc");
+    await rerender(tab());
+    expect(typed()).toBe("kfc");
+    router.params = { at: "1" };
+    await rerender(tab());
+    expect(typed()).toBe("");
+  });
+
   test("a category's month asks for its days only", async () => {
-    router.params = { category: "rent", month: "2026-06" };
-    await show(<AllTransactionsScreen />);
+    router.params = { id: "rent", month: "2026-06" };
+    await show(<CategoryTransactionsScreen />);
     expect(await screen.findByText("June 2026")).toBeTruthy();
     await waitFor(() => expect(asked.length).toBeGreaterThan(0));
     expect(asked[0]!.get("category_id")).toBe("rent");

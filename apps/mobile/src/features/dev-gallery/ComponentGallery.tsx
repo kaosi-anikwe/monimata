@@ -37,6 +37,10 @@ import {
   IconTile,
   KeyboardScrollView,
   ListGroup,
+  LIST_GAP,
+  ListItem,
+  listItemShape,
+  positionOf,
   ListRow,
   Menu,
   OptionRow,
@@ -403,13 +407,21 @@ const SWIPE_ROWS = ["Food don almost finish", "Money don land", "Rent is due"];
 function SwipeDemo() {
   const [rows, setRows] = useState(SWIPE_ROWS);
   return (
-    <View style={styles.stack}>
-      {rows.map((row) => (
+    <View style={{ gap: LIST_GAP }}>
+      {rows.map((row, i) => (
         <SwipeToDismiss
           key={row}
+          shape={listItemShape(positionOf(i, rows.length))}
           onDismiss={() => setRows((all) => all.filter((r) => r !== row))}
         >
-          <ListRow title={row} subtitle="Swipe me away" />
+          <ListItem
+            icon="🔔"
+            position={positionOf(i, rows.length)}
+            title={row}
+            supporting="Swipe me away"
+            accessibilityLabel={row}
+            onPress={() => {}}
+          />
         </SwipeToDismiss>
       ))}
       <Button

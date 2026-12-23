@@ -33,17 +33,20 @@ export function destinationOf(
     case "transactions":
       return transactionId
         ? { pathname: "/transaction/[id]", params: { id: transactionId } }
-        : "/transactions";
+        : // The moment has the tab start afresh, not on an earlier search.
+          { pathname: "/transactions", params: { at: String(Date.now()) } };
     default:
       return null;
   }
 }
 
-const TABS: readonly Href[] = ["/", "/accounts"];
+const TABS: readonly string[] = ["/", "/transactions", "/accounts"];
 
-/** A detail or a list stacks on top of where the user was; the tabs are gone back to. */
+/** A detail stacks on top of where the user was; the tabs are gone back to. */
 export function stacks(destination: Href): boolean {
-  return !TABS.includes(destination);
+  return !TABS.includes(
+    typeof destination === "string" ? destination : destination.pathname,
+  );
 }
 
 /** What a listed nudge is about. */

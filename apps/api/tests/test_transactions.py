@@ -106,6 +106,13 @@ class TestListTransactions:
         data = resp.json()
         assert data["total"] == 1
 
+    def test_our_own_adjustments_are_not_to_review(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db)
+        make_transaction(db, TEST_PLAN_ID, account, source="system")
+        resp = client.get(f"{PLAN_URL}/transactions?to_review=true")
+        assert resp.json()["total"] == 0
+
     def test_filter_by_date_range(self, client: TestClient, db: Session):
         make_user(db)
         acct_id = make_account(db)

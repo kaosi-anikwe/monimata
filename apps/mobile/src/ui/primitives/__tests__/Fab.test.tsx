@@ -1,17 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { render } from "@testing-library/react-native";
 
-import { ThemeProvider } from "../../theme/ThemeProvider";
 import { Fab } from "../Fab";
 
-test("a labelled button that takes a press", async () => {
-  const onPress = jest.fn();
-  await render(
-    <ThemeProvider>
-      <Fab accessibilityLabel="Add transaction" onPress={onPress} />
-    </ThemeProvider>,
+test("iOS: draws nothing, since the tab bar has the button", async () => {
+  const view = await render(
+    <Fab accessibilityLabel="Add transaction" onPress={() => {}} />,
   );
-  await fireEvent.press(
-    screen.getByRole("button", { name: "Add transaction" }),
-  );
-  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(view.toJSON()).toBeNull();
 });

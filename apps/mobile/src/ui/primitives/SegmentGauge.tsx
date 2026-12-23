@@ -24,12 +24,14 @@ export type SegmentGaugeProps = {
 };
 
 const STROKE = 14;
-/** The visible gap between segments, in degrees of the arc. */
-const GAP = 6;
+/** The visible gap between segments, along the arc: Material's, between arcs. */
+const GAP = 4;
 
 /**
  * A half-circle split into rounded segments, one per share (Figma
- * "Everyday Spendings"). With nothing to split, it's an empty track.
+ * "Everyday Spendings"), with the same gap between each. A share too small
+ * to show is a dot, and the rest give up the room for it. With nothing to
+ * split, it's an empty track.
  */
 export function SegmentGauge({
   segments,
@@ -43,19 +45,22 @@ export function SegmentGauge({
   const radius = (width - STROKE) / 2;
   // A round cap reaches half the stroke past its arc's end, so each arc
   // stops that far short: the gaps and the ends show as drawn.
-  const cap = (STROKE / 2 / radius) * (180 / Math.PI);
+  const cap = degrees(STROKE / 2, radius);
+  const gap = degrees(GAP, radius);
   const centre = { x: width / 2, y: width / 2 };
   const height = width / 2 + STROKE / 2;
-  const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
   const shown = segments.filter((s) => s.value > 0);
-  const gaps = Math.max(0, shown.length - 1) * GAP;
+  const sweeps = sweepsOf(
+    shown.map((s) => s.value),
+    180 - Math.max(0, shown.length - 1) * gap,
+    cap * 2,
+  );
 
   // Each segment starts where the last ended, less a gap.
   const arcs = shown.reduce<{ from: number; to: number; color: string }[]>(
-    (done, segment) => {
-      const from = done.length ? done[done.length - 1]!.to - GAP : 180;
-      const sweep = ((180 - gaps) * segment.value) / total;
-      return [...done, { from, to: from - sweep, color: segment.color }];
+    (done, segment, i) => {
+      const from = done.length ? done[done.length - 1]!.to - gap : 180;
+      return [...done, { from, to: from - sweeps[i]!, color: segment.color }];
     },
     [],
   );
@@ -97,6 +102,42 @@ export function SegmentGauge({
   );
 }
 
+/** A length along the arc, in degrees of it. */
+function degrees(length: number, radius: number): number {
+  return (length / radius) * (180 / Math.PI);
+}
+
+/**
+ * Splits an arc between values, in degrees, with none under `least`: the two
+ * round caps of a dot, which would otherwise cover the gap beside it.
+ */
+export function sweepsOf(
+  values: readonly number[],
+  arc: number,
+  least: number,
+): number[] {
+  // Raising one to the least takes room from the rest, which can push
+  // another under it, so this repeats until none is.
+  const raised = new Set<number>();
+  for (;;) {
+    const rest = values.reduce(
+      (sum, v, i) => (raised.has(i) ? sum : sum + v),
+      0,
+    );
+    const room = arc - raised.size * least;
+    const share = (value: number) => (room * value) / rest;
+    const small = values.findIndex(
+      (value, i) => !raised.has(i) && share(value) < least,
+    );
+    if (small === -1 || raised.size === values.length - 1) {
+      return values.map((value, i) =>
+        raised.has(i) ? least : Math.max(0, share(value)),
+      );
+    }
+    raised.add(small);
+  }
+}
+
 /**
  * An arc from one angle to another (degrees, 180 at the left, 0 at the
  * right). One too short to draw is a dot: its round cap alone.
@@ -111,7 +152,7 @@ function arcPath(
     const rad = (deg * Math.PI) / 180;
     return `${centre.x + radius * Math.cos(rad)} ${centre.y - radius * Math.sin(rad)}`;
   };
-  if (from <= to) {
+  if (from - to < 0.01) {
     const middle = point((from + to) / 2);
     return `M ${middle} L ${middle}`;
   }

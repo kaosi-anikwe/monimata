@@ -21,10 +21,15 @@ test("an account's nudge opens the account; others open Accounts", () => {
   expect(destinationOf("accounts")).toBe("/accounts");
 });
 
-test("one about a transaction opens it; others open the list, on top", () => {
+test("one about a transaction opens it; others go to their tab", () => {
   const to = destinationOf("transaction", { transactionId: "tx-1" });
   expect(to).toEqual({ pathname: "/transaction/[id]", params: { id: "tx-1" } });
-  expect(destinationOf("transactions")).toBe("/transactions");
-  expect(stacks("/transactions")).toBe(true);
+  expect(stacks(to!)).toBe(true);
+  const list = destinationOf("transactions");
+  expect(list).toEqual({
+    pathname: "/transactions",
+    params: { at: expect.any(String) },
+  });
+  expect(stacks(list!)).toBe(false);
   expect(stacks("/accounts")).toBe(false);
 });

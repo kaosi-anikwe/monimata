@@ -28,10 +28,13 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  LIST_GAP,
+  ListSubheader,
   SegmentedPill,
   SwipeToDismiss,
   Text,
   layout,
+  listItemShape,
   motion,
   selectionFeedback,
   space,
@@ -67,7 +70,8 @@ const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
  * The Nudges page, from the bell on the Plan: Nudges (about your money) and
  * Updates (bank alerts, statements, receipts), each newest first under its
  * day. Tapping one marks it read and opens it: a Nudge in its sheet, an
- * update at what it's about. A full swipe takes it away. The gear opens Notifications settings.
+ * update at what it's about, or in the sheet if that's nowhere. A full swipe
+ * takes it away. The gear opens Notifications settings.
  */
 export function NudgesScreen() {
   const { colors } = useTheme();
@@ -114,33 +118,33 @@ export function NudgesScreen() {
   ] as const;
 
   const press = (nudge: Nudge) => {
-    if (nudge.kind === "nudge") {
+    const destination =
+      nudge.kind === "update"
+        ? destinationOf(nudge.context?.screen, aboutOf(nudge))
+        : null;
+    if (!destination) {
       sheet.open(nudge);
       return;
     }
     open.mutate(nudge);
-    const destination = destinationOf(nudge.context?.screen, aboutOf(nudge));
-    if (!destination) return;
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);
   };
 
   const renderItem = ({ item }: { item: ListItem }) =>
     item.type === "day" ? (
-      <Text
-        variant="titleSmall"
-        tone="secondary"
-        accessibilityRole="header"
-        style={styles.day}
-      >
-        {item.label}
-      </Text>
+      <ListSubheader>{item.label}</ListSubheader>
     ) : (
       <SwipeToDismiss
         onDismiss={() => dismiss.mutate(item.nudge)}
+        shape={listItemShape(item.position)}
         testID={`swipe-${item.nudge.id}`}
       >
-        <NudgeRow nudge={item.nudge} onPress={() => press(item.nudge)} />
+        <NudgeRow
+          nudge={item.nudge}
+          position={item.position}
+          onPress={() => press(item.nudge)}
+        />
       </SwipeToDismiss>
     );
 
@@ -230,7 +234,7 @@ export function NudgesScreen() {
           }}
           onEndReachedThreshold={0.5}
           ListEmptyComponent={
-            <EmptyState {...EMPTY[kind]} framed={false} style={styles.empty} />
+            <EmptyState {...EMPTY[kind]} framed={false} style={styles.none} />
           }
           ListFooterComponent={
             list.isFetchingNextPage ? (
@@ -293,14 +297,12 @@ const styles = StyleSheet.create({
   },
   offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   pressed: { opacity: 0.6 },
-  // Rows run edge to edge, so a swipe's red fills the width; each row pads
-  // its own content.
-  list: { paddingBottom: space[12] },
-  day: {
-    paddingTop: space[4],
-    paddingBottom: space[1],
+  list: {
     paddingHorizontal: layout.screenPadding,
+    paddingBottom: space[12],
+    gap: LIST_GAP,
   },
+  none: { marginTop: space[12] },
   empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
   more: { marginVertical: space[6] },
 });

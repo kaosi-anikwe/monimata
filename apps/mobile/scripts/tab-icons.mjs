@@ -1,6 +1,6 @@
 // Draws the tab bar's Untitled UI icons as template PNGs at 1x, 2x and 3x.
 // Native tabs take image files, not SVG components, so the icons the design
-// uses (wallet-02, bank, bar-chart-10) are rendered once and committed; the
+// uses (wallet-02, list, bank, bar-chart-10) are rendered once and committed; the
 // platform tints them. Needs ImageMagick with librsvg (`magick`).
 //
 //   node scripts/tab-icons.mjs
@@ -14,7 +14,12 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const require = createRequire(import.meta.url);
-const ICONS = { plan: "Wallet02", accounts: "Bank", reflect: "BarChart10" };
+const ICONS = {
+  plan: "Wallet02",
+  transactions: "List",
+  accounts: "Bank",
+  reflect: "BarChart10",
+};
 const SIZE = 24; // points, the tab icon size on both platforms
 const out = new URL("../assets/images/tabs/", import.meta.url).pathname;
 const work = mkdtempSync(join(tmpdir(), "tab-icons-"));

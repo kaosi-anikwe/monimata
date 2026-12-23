@@ -1,6 +1,6 @@
 import type { BudgetCategory, CategoryTarget } from "@monimata/shared-types";
+import { List } from "@untitledui/icons/List";
 import { Plus } from "@untitledui/icons/Plus";
-import { Receipt } from "@untitledui/icons/Receipt";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { Target04 } from "@untitledui/icons/Target04";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -20,16 +20,20 @@ import {
   useNudgeSheet,
 } from "@/features/nudges";
 import { useTransactions } from "@/features/transactions/api/transactions";
-import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import {
+  AddTransactionAction,
+  TransactionSnackbar,
+} from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
+  LIST_GAP,
+  positionOf,
   Amount,
   Badge,
   Button,
   Card,
   EmptyState,
-  FAB_CLEARANCE,
   Icon,
   IconTile,
   ListGroup,
@@ -107,17 +111,20 @@ export function CategoryDetailScreen() {
         ...stackHeader(colors, category?.name ?? ""),
         headerRight: category
           ? () => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${category.name}`}
-                onPress={() => setOpen("edit")}
-                hitSlop={space[2]}
-                testID="category-edit"
-              >
-                <Text variant="labelLarge" tone="brand">
-                  Edit
-                </Text>
-              </Pressable>
+              <View style={styles.headerActions}>
+                <AddTransactionAction categoryId={id} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${category.name}`}
+                  onPress={() => setOpen("edit")}
+                  hitSlop={space[2]}
+                  testID="category-edit"
+                >
+                  <Text variant="labelLarge" tone="brand">
+                    Edit
+                  </Text>
+                </Pressable>
+              </View>
             )
           : undefined,
       }}
@@ -240,7 +247,7 @@ export function CategoryDetailScreen() {
           </Text>
           <ListGroup>
             <ListRow
-              leading={<IconTile icon={Receipt} />}
+              leading={<IconTile icon={List} />}
               title={
                 count === undefined
                   ? "Transactions"
@@ -250,8 +257,8 @@ export function CategoryDetailScreen() {
               accessory="chevron"
               onPress={() =>
                 router.push({
-                  pathname: "/transactions",
-                  params: { category: id, month },
+                  pathname: "/category/[id]/transactions",
+                  params: { id, month },
                 })
               }
               testID="category-transactions"
@@ -274,15 +281,16 @@ export function CategoryDetailScreen() {
             <Text variant="titleMedium" accessibilityRole="header">
               Nudges
             </Text>
-            <Card>
-              {nudges.data.map((nudge) => (
+            <View style={styles.nudges}>
+              {nudges.data.map((nudge, i, all) => (
                 <NudgeRow
                   key={nudge.id}
                   nudge={nudge}
+                  position={positionOf(i, all.length)}
                   onPress={() => nudgeSheet.open(nudge)}
                 />
               ))}
-            </Card>
+            </View>
           </View>
         ) : null}
       </ScrollView>
@@ -318,7 +326,7 @@ export function CategoryDetailScreen() {
         from={open === "move" ? id : undefined}
       />
       <NudgeSheet {...nudgeSheet.props} here="category" />
-      <SnackbarSlot aboveFab>
+      <SnackbarSlot>
         {notice ? (
           <Snackbar
             key={notice.key}
@@ -332,7 +340,7 @@ export function CategoryDetailScreen() {
           />
         ) : null}
       </SnackbarSlot>
-      <AddTransactionButton categoryId={id} />
+      <TransactionSnackbar />
     </View>
   );
 }
@@ -548,10 +556,12 @@ function TargetLine({
 }
 
 const styles = StyleSheet.create({
+  nudges: { gap: LIST_GAP },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
-    paddingBottom: FAB_CLEARANCE,
+    paddingBottom: space[12],
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },
