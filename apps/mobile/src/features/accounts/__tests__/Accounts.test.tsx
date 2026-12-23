@@ -386,7 +386,7 @@ test("reconciling with Yes records the balance as it is", async () => {
   await fireEvent.press(screen.getByRole("menuitem", { name: "Reconcile" }));
   await fireEvent.press(await screen.findByTestId("reconcile-yes"));
   await screen.findByText("SHOPRITE LEKKI");
-  expect(posted).toContainEqual({ balance: 300_000_000 });
+  await waitFor(() => expect(posted).toContainEqual({ balance: 300_000_000 }));
 });
 
 const waitingOpay: HeldAlertGroup = {

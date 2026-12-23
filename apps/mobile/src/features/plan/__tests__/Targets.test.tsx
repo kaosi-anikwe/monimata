@@ -11,7 +11,12 @@ import type {
   TopPriorities,
 } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -229,7 +234,7 @@ describe("Spotlight", () => {
     await fireEvent.press(screen.getByTestId("priority-internet"));
     await fireEvent.press(screen.getByTestId("priority-rent"));
     await fireEvent.press(screen.getByTestId("priorities-save"));
-    expect(priorities).toEqual(["internet", "rent"]);
+    await waitFor(() => expect(priorities).toEqual(["internet", "rent"]));
     expect(await screen.findByText("Top priorities")).toBeTruthy();
     expect(screen.queryByTestId("priorities-empty")).toBeNull();
   });
@@ -254,7 +259,7 @@ describe("Spotlight", () => {
     nudges = [nudge("n1", "rent")];
     await spotlight();
     await fireEvent.press(await screen.findByText("Nudge n1"));
-    expect(opened).toEqual(["n1"]);
+    await waitFor(() => expect(opened).toEqual(["n1"]));
     expect(router.calls).toContainEqual([
       "push",
       { pathname: "/category/[id]", params: { id: "rent" } },
@@ -314,15 +319,17 @@ describe("Category detail", () => {
     );
     await fireEvent.press(screen.getByTestId("target-refill"));
     await fireEvent.press(screen.getByTestId("target-save"));
-    expect(savedTargets).toEqual([
-      {
-        frequency: "monthly",
-        behavior: "refill",
-        target_amount: 18_500_000,
-        day_of_month: null,
-        reason: "Car insurance",
-      },
-    ]);
+    await waitFor(() =>
+      expect(savedTargets).toEqual([
+        {
+          frequency: "monthly",
+          behavior: "refill",
+          target_amount: 18_500_000,
+          day_of_month: null,
+          reason: "Car insurance",
+        },
+      ]),
+    );
   });
 
   test("a target by a date needs its date before it saves", async () => {
@@ -342,7 +349,7 @@ describe("Category detail", () => {
     await fireEvent.press(screen.getByTestId("category-edit-target"));
     expect(screen.getByTestId("target-amount").props.value).toBe("250000");
     await fireEvent.press(screen.getByTestId("target-remove"));
-    expect(savedTargets).toEqual(["removed"]);
+    await waitFor(() => expect(savedTargets).toEqual(["removed"]));
   });
 });
 

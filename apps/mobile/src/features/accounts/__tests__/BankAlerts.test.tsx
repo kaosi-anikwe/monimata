@@ -1,5 +1,10 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
 import * as Sharing from "expo-sharing";
 
@@ -136,11 +141,13 @@ test("lists the banks MoniMata reads, ticks the user's, and saves a filter for t
   expect(screen.queryByTestId("bank-alerts-bank-kuda")).toBeNull();
   await fireEvent.press(screen.getByTestId("bank-alerts-bank-firstbank"));
   await fireEvent.press(screen.getByTestId("bank-alerts-save"));
-  await screen.findByTestId("bank-alerts");
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(filterBanks.sort()).toEqual(["firstbank", "opay"]);
-  expect(Sharing.shareAsync).toHaveBeenCalledWith(
-    "file:///cache/monimata-gmail-filter.xml",
-    expect.objectContaining({ mimeType: "application/xml" }),
+  await waitFor(() =>
+    expect(filterBanks.sort()).toEqual(["firstbank", "opay"]),
+  );
+  await waitFor(() =>
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      "file:///cache/monimata-gmail-filter.xml",
+      expect.objectContaining({ mimeType: "application/xml" }),
+    ),
   );
 });

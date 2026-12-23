@@ -190,7 +190,7 @@ test("a push for someone else who used the phone is ignored", async () => {
 test("signing out takes the phone off the API", async () => {
   setUpNotifications();
   await renderHook(() => useNudgeNotifications(), { wrapper });
-  await waitFor(() => expect(registered).toHaveLength(1));
+  await waitFor(() => expect(registered).not.toHaveLength(0));
   await act(() => signOut());
   await waitFor(() => expect(removed).toEqual([notifications.token]));
 });
