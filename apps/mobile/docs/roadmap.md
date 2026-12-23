@@ -18,7 +18,7 @@ Rules that several steps build on. Each step implements the parts it touches.
 - **Duplicates (Q147):** a **Transaction** from a **Statement** or **Receipt** that shares no bank reference with an existing one is matched on **Account**, amount, direction and date (within a day). A certain match updates the existing **Transaction**; a possible one is added and flagged in **Review**. The same matching lets a **Bank Alert** take the place of a repeating **Transaction** recorded in the last 3 days (same **Account** and direction, amount within 10%; it keeps the **Category** and **Memo** and takes the alert's amount: Q159), and records a joint **Account**'s **Transaction** once when both **Members** forward it (Q154).
 - **Correcting a Transaction (Q156, Q175):** a **Transaction** from a **Bank Alert** or **Receipt** can have its amount, date, direction and **Account** corrected, because parsers misread. A **Statement**'s **Transactions** are locked, and when a **Statement** covers an alert's **Transaction**, the **Statement**'s values replace the alert's. The **Description** always stays as the bank wrote it, since grouping and rules read it. "Something's wrong" offers Upload the receipt (read for this **Transaction**, replacing the misread values without matching) or Edit by hand. Each correction logs the bank, the field, what was read and what it became, so we know which parser to fix. A deleted **Transaction** is remembered, so a **Statement** doesn't bring it back. **Transactions** the user added are fully editable.
 - **The bank's balance (Q146, Q156):** when the balance the bank states and MoniMata's disagree, the **Account** says so ("Your bank says ₦X, MoniMata has ₦Y") and offers a **Statement** import or **Reconcile**. When the last alert's balance plus this amount doesn't give this alert's balance, the **Transaction** comes up in **Review** as "Check this amount".
-- **Currency (Q155, Q173):** a **Plan** has one currency, and only **Accounts** in it can be added. Add account pre-selects it and warns when the user picks another: a domiciliary account belongs in a **Plan** in its own currency. The **Plan**'s currency can change while it has no **Transactions**; its empty **Accounts** follow it. Parsers read each alert's currency, and an alert in a currency none of the user's **Plans** use is held, with an Update suggesting a **Plan** in that currency.
+- **Currency (Q155, Q173):** a **Plan** has one currency, and only **Accounts** in it can be added. Add account pre-selects it and warns when the user picks another: a domiciliary account belongs in a **Plan** in its own currency. The **Plan**'s currency can change while it has no **Transactions**; its empty **Accounts** follow it. Parsers read each alert's currency, and an alert in a currency none of the user's **Plans** use is held like any other alert MoniMata can't place (Q199).
 - **What MoniMata keeps:** no alert emails, **Receipts** or **Statements**, only the **Transactions** read from them, and held alerts' details for up to 30 days (Q153, Q165, Q179).
 
 ## 7j. Accounts
@@ -30,25 +30,36 @@ The Accounts tab and everything about an account except where its transactions c
 - **One account, one plan (Q154):** an account number can be in only one **Plan** the user belongs to; adding it again says which **Plan** has it.
 - **Currency** as in "How money behaves" (Q155, Q173).
 - **Start Date** (Q152): an account starts counting on the day it's added, with the balance the user enters.
-- **The bank's balance** (Q146): the mismatch message and its two ways out, Statement import (7k) and Reconcile.
+- **The bank's balance** (Q146): the mismatch message and its two ways out, Statement import (7k2) and Reconcile.
 - **Close and delete (Q171):** Close is the usual action. It needs a zero balance (offering to move what's left as a **Transfer** or record it as an adjustment), keeps the account's **Transactions** in the **Plan** and in Reports, and moves it to a Closed section where it can be reopened; an alert for a closed account asks to reopen it. Delete is for an account added by mistake: it removes the account and its **Transactions**, after a warning that says how many and that past months will change. Today the API's delete only hides an account.
 - **Legacy:** accounts tab (rename, update balance, reconcile, exclude from net worth, delete).
 - **API:** a cash account needs no bank or account number; account types are savings, current and cash; the currency and one-plan rules; Start Date; close, reopen and delete; logos.
 - **Departures:** no loans, credit cards or other debt (added if users ask); no open-banking link; no tracking accounts in another currency.
 - **Waiting lines:** tapping a transaction on account detail opens it (7l).
 
-## 7k. Bank alerts and statements
+## 7k. Bank alerts
 
-"Link to bank" means forwarding the bank's alert emails from Gmail to the user's **Forwarding Address**; there is no open-banking partner.
+"Link to bank" means forwarding the bank's alert emails from Gmail to the user's **Forwarding Address**; there is no open-banking partner. Statements moved to 7k2 (Q190).
 
-- **Screens:** a forwarding guide reached from Add account and account detail (the address to copy, Gmail's forwarding steps, the filter for the user's banks); each account's alert status; Upload statement on account detail.
-- **Alert status (Q134):** judged by evidence, not a stored "linked" flag. Gmail's forwarding-verification email (already caught by the webhook) shows setup started, the first alert from that bank confirms it works, and afterwards the account shows when its last alert arrived. When an account is quiet for much longer than its usual gap, it says so and a nudge suggests checking the forwarding.
-- **Alerts MoniMata can't place (Q153):** held for 30 days instead of dropped. An alert for an unknown account asks "Add GTBank ••4321?" in **Review** and as an Update; one tap creates the account (its starting balance from the balance the alert states) and brings in what was held, and a user with several **Plans** picks which one (Q170). An alert that could be either of two accounts at the same bank waits in **Review** for the user to pick. Forwarding becomes a way to add accounts. Today the first kind is dropped and the second goes to the user's oldest account at that bank.
-- **Parsers (Q155, Q162):** each bank's parser also reads the currency and cleans its own **Descriptions** (that bank's channel prefixes and reference numbers), tested with fixtures. There is no general tidying across banks.
-- **Statements:** the Start Date rule, duplicate matching and locked values from "How money behaves".
-- **Legacy:** Gmail filter setup, statement upload sheet, the forwarding promo on the accounts tab.
-- **API:** exists (`/accounts/gmail-filter`, `/webhooks/bank-alerts` with Gmail's verification relay, `/uploads/statement`); add the alert status, held alerts, currency and description cleaning in each parser, Start Date in place of Clean Cut (and its section of `apps/api/README.md`), duplicate matching, the balance check and the correction log.
+- **Screens:** Set up bank alerts, reached from the Accounts tab's card, Account added and account detail's ⋯ menu: the **Forwarding Address** with Copy, the banks to forward, Save filter file, three Gmail steps and "Read the full guide" (Q192, Q204). Each account's alert status. "Alerts waiting for an account" on the Accounts tab. No Figma frame covers these.
+- **The filter file (Q191, Q203):** the user ticks banks (their accounts' banks are ticked to start with), and Save filter file opens the share sheet with one Gmail filter XML holding a filter for each. Importing a file avoids typing or pasting mistakes. The screen says the file only forwards the banks picked, and to save a new one when a bank is added later. Every bank the API reads alerts from is listed (Q202).
+- **Where to do it (Q192, Q204):** Gmail's forwarding and filter import need a computer, or Chrome's desktop mode on a phone; the screen says so and links to the website guide, whose text is corrected to match (the user publishes it in Sanity).
+- **Alert status (Q134, Q194):** judged by evidence. Not set up; Waiting for its first alert (Gmail asked to forward); working ("Last alert 2 days ago"); quiet, when no alert has come for three times the usual gap of the last 20 alerts and at least 4 days. A quiet spell sends one Update. Account detail shows the status under its balance; an Accounts row shows only a problem; while nothing is set up, one card on the Accounts tab asks instead of every row. The Plan's banner and Needs attention say "Bank alerts have gone quiet", after overspending and before targets.
+- **Alerts MoniMata can't place (Q153, Q195–Q199):** held for 30 days, then dropped, and listed on the Accounts tab under "Alerts waiting for an account", one row per bank and account digits, with one Update when the first arrives. An unknown account's row opens Add account with the bank set; its number must end in the alert's digits (Q206). When a held alert states a balance, the account starts on the first one's day with the balance before it, and the held alerts are its history; otherwise the user types today's balance and they arrive as history before the Start Date. An alert that could be either of two accounts asks which (Q197). One for a closed account waits until it's reopened (Q198). One in another currency is held like any other (Q199). Forget drops a row's alerts.
+- **Descriptions (Q155, Q162, Q205):** each bank's own cleaner turns its narration into the description shown (OPay's and FirstBank's from real alerts: channel prefixes, references, bank names, the counterparty and a note); a word in capitals is title-cased. The narration is kept as received. Banks with no cleaner show the narration.
+- **Usernames (Q201):** a **Forwarding Address** is the username, so usernames can't change.
+- **Legacy:** Gmail filter setup, the forwarding promo on the accounts tab.
+- **API:** `/alerts/forwarding`, `/alerts/held` (list, assign, forget), `from_alerts` on adding an account, each account's `alerts` status, `display_name` on transactions, a daily job for quiet accounts and expired held alerts, Gmail's verification marking setup started, and the budget counting only transactions from an account's Start Date.
+- **Departures:** bank charges are 7m.
 - **Closes:** the banner's and Needs attention's "bank alerts have gone quiet".
+
+## 7k2. Statements
+
+- **Screens:** Upload statement on account detail and from the bank's-balance message (Q146).
+- **Start Date replaces Clean Cut** fully, with its section of `apps/api/README.md`; statement rows before an account's Start Date are history.
+- **Duplicate matching, locked values, the correction log and the balance check** from "How money behaves".
+- **OPay "Mobile Data" rows** are stored as credits, as the statement says.
+- **API:** exists (`/uploads/statement`); the rules above.
 
 ## 7l. Transactions
 
@@ -165,7 +176,7 @@ Every legacy screen, and where it lands. The legacy app is at `../monimata-v1/ap
 | `(tabs)/budget`, `(budget)/budget-edit`, `(budget)/target/[categoryId]`   | Done (7e–7i)                             |
 | `(tabs)/nudges`, `(profile)/notification-settings`                        | Done (7f); the nudge detail sheet (Q138) |
 | `(tabs)/index`: home dashboard (balance, month in and out, streak card)   | Plan and Reflect; streak in 7m           |
-| `(tabs)/accounts`, `(profile)/bank-accounts`                              | 7j, statement upload in 7k               |
+| `(tabs)/accounts`, `(profile)/bank-accounts`                              | 7j, statement upload in 7k2              |
 | `(profile)/gmail-filter`                                                  | 7k                                       |
 | `(tabs)/transactions`: every transaction, search and filters              | 7l (Q137)                                |
 | `(transactions)/add-transaction`, `transaction/[id]`, `split-transaction` | 7l                                       |

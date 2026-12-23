@@ -1,15 +1,15 @@
 /**
  * The paywall (Figma 74:19163, "O15 — Trial paywall"). A new account comes
- * here from Create account (Q67); nothing in the app works without a trial
- * or subscription (Q73), so its plan is created only once the trial starts.
+ * here from Create account; nothing in the app works without a trial
+ * or subscription, so its plan is created only once the trial starts.
  *
  * The same page is the lock screen for a user whose trial or subscription
- * has ended, with "Sign out" where Figma has ✕ (Q70). A user who has had the
+ * has ended, with "Sign out" where Figma has ✕. A user who has had the
  * trial sees the plans without it.
  *
  * Prices and the trial's length come from the store through RevenueCat
- * (Q71); the reminder before the trial ends is emailed by the auth hub
- * (Q72), two days before it ends.
+ *; the reminder before the trial ends is emailed by the auth hub
+ *, two days before it ends.
  */
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -76,7 +76,7 @@ export function PaywallPage() {
   // first offer, and there's no second trial.
   const lapsed = useHadAccess();
   // Part way through onboarding (answers on this phone): no way out but on
-  // (Q70). Anyone else can sign out instead.
+  //. Anyone else can sign out instead.
   const onboarding = useOnboarding((state) => state.template !== null);
   const billing = useOnboarding((state) => state.billing);
   const available = purchasesAvailable();
@@ -119,7 +119,7 @@ export function PaywallPage() {
     await confirmAccess("restore");
   }
 
-  /** The store says yes; access counts once the hub agrees (Q73). */
+  /** The store says yes; access counts once the hub agrees. */
   async function confirmAccess(kind: "buy" | "restore") {
     try {
       if (!(await hubConfirms())) {

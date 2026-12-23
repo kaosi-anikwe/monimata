@@ -21,7 +21,7 @@ function account(balance: number, extra: Partial<Account> = {}): Account {
   };
 }
 
-describe("splitOf (Q183)", () => {
+describe("splitOf", () => {
   it("has nothing to compare with one account", () => {
     expect(splitOf([account(5000)])).toBeNull();
     expect(splitOf([account(5000), account(0)])).toBeNull();

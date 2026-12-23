@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Income sources (Q108): what a plan expects to receive each month."""
+"""Income sources: what a plan expects to receive each month."""
 
 from __future__ import annotations
 

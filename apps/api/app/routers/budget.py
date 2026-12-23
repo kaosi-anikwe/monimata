@@ -21,7 +21,7 @@ auto-assign.
 
 Every figure comes from ``app.services.budget_engine.Ledger``. Assigned is
 the only figure stored, and every change to it goes through
-``app.services.budget_changes`` so it lands in the history (Q100).
+``app.services.budget_changes`` so it lands in the history.
 """
 
 from __future__ import annotations
@@ -104,7 +104,7 @@ def _targets_by_category(db: Session, category_ids: list[str]) -> dict[str, Cate
 
 
 def _snoozed(db: Session, plan_id: str, m: date) -> set[str]:
-    """The categories whose targets are snoozed in month ``m`` (Q116)."""
+    """The categories whose targets are snoozed in month ``m``."""
     rows = (
         db.query(CategorySnooze.category_id)
         .filter(CategorySnooze.plan_id == plan_id, CategorySnooze.month == m)
@@ -183,7 +183,7 @@ def _moves_by_category(db: Session, plan_id: str, m: date) -> dict[str, int]:
     return counts
 
 
-# How many categories Everyday Spendings shows (Q124).
+# How many categories Everyday Spendings shows.
 EVERYDAY_COUNT = 5
 
 
@@ -363,10 +363,10 @@ def make_change(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetChangeResponse:
-    """Assign, move or cover, as one change (Q101-Q103).
+    """Assign, move or cover, as one change.
 
     - **assign**: every move has Ready to Assign on one side. Assigning may
-      take Ready to Assign below zero (Q102).
+      take Ready to Assign below zero.
     - **move**: every move is between two categories.
     - **cover**: every move goes to the same category, from Ready to Assign
       or other categories.
@@ -433,7 +433,7 @@ def list_moves(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetMovesPage:
-    """Recent moves, newest first (Q104). Undone changes are left out.
+    """Recent moves, newest first. Undone changes are left out.
 
     ``assigned`` is money to or from Ready to Assign; ``moved`` is money
     between categories.
@@ -494,7 +494,7 @@ def undo_change(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetChangeResponse:
-    """Take a change back (Q105). Its moves leave Recent moves."""
+    """Take a change back. Its moves leave Recent moves."""
     change = _own_change(db, change_id, plan)
     if change.undone_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already undone")
@@ -509,7 +509,7 @@ def redo_change(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> BudgetChangeResponse:
-    """Make an undone change again (Q105)."""
+    """Make an undone change again."""
     change = _own_change(db, change_id, plan)
     if change.undone_at is None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Not undone")

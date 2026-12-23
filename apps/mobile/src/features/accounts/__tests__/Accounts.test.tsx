@@ -1,4 +1,8 @@
-import type { Account, Transaction } from "@monimata/shared-types";
+import type {
+  Account,
+  HeldAlertGroup,
+  Transaction,
+} from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   fireEvent,
@@ -273,4 +277,118 @@ test("reconciling with Yes records the balance as it is", async () => {
   await fireEvent.press(await screen.findByTestId("reconcile-yes"));
   await screen.findByText("SHOPRITE LEKKI");
   expect(posted).toContainEqual({ balance: 300_000_000 });
+});
+
+const waitingOpay: HeldAlertGroup = {
+  key: "unknown:opay:",
+  reason: "unknown",
+  bank_slug: "opay",
+  bank_name: "OPay",
+  logo_url: null,
+  account_last4: "4321",
+  accounts: [],
+  count: 2,
+  first_at: "2026-12-20T10:34:04Z",
+  last_at: "2026-12-21T10:34:04Z",
+  start_balance: 10_000_000,
+  start_date: "2026-12-20",
+};
+
+test("asks to set alerts up, and lists alerts waiting for an account", async () => {
+  accounts[0] = account("gt", "Salary", 300_000_000, {
+    alerts: { state: "not_set_up", last_alert_at: null, quiet_days: null },
+  });
+  server.use(
+    api.get("/alerts/held", ({ response }) =>
+      response(200).json([waitingOpay]),
+    ),
+  );
+  await show(<AccountsScreen />);
+  expect(await screen.findByTestId("accounts-setup-alerts")).toBeTruthy();
+  // The card asks once; the row doesn't repeat it.
+  expect(screen.queryByText("Alerts not set up")).toBeNull();
+  await fireEvent.press(await screen.findByText("OPay ••4321"));
+  expect(screen.getByText("Not added yet · 2 alerts")).toBeTruthy();
+  await fireEvent.press(await screen.findByTestId("held-add"));
+  expect(router.calls).toContainEqual([
+    "push",
+    {
+      pathname: "/add-account",
+      params: expect.objectContaining({
+        slug: "opay",
+        fromAlerts: "1",
+        last4: "4321",
+        startBalance: "10000000",
+      }),
+    },
+  ]);
+});
+
+test("an account from waiting alerts must end in their digits, and starts before them", async () => {
+  router.params = {
+    kind: "bank",
+    slug: "opay",
+    institution: "OPay",
+    fromAlerts: "1",
+    last4: "4321",
+    startBalance: "10000000",
+  };
+  await show(<AccountFormScreen />);
+  expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
+    "10000",
+  );
+  expect(screen.getByText(/before the waiting alerts/)).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "8100000000",
+  );
+  expect(
+    screen.getByText("The alerts are for an account ending in 4321"),
+  ).toBeTruthy();
+  expect(screen.getByTestId("account-form-save")).toBeDisabled();
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "8100004321",
+  );
+  await fireEvent.press(screen.getByTestId("account-form-save"));
+  expect(await screen.findByTestId("account-added")).toBeTruthy();
+  expect(posted).toEqual([
+    expect.objectContaining({
+      account_number: "8100004321",
+      from_alerts: true,
+    }),
+  ]);
+});
+
+test("account detail says when alerts went quiet, and a row shows it", async () => {
+  accounts[0] = account("gt", "Salary", 300_000_000, {
+    alerts: { state: "quiet", last_alert_at: null, quiet_days: 9 },
+  });
+  router.params = { id: "gt" };
+  await show(<AccountDetailScreen />);
+  expect(await screen.findByText("No alerts for 9 days")).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("account-alerts-fix"));
+  expect(router.calls).toContainEqual(["push", "/bank-alerts"]);
+});
+
+test("alerts with no account digits still start the account before them", async () => {
+  router.params = {
+    kind: "bank",
+    slug: "opay",
+    institution: "OPay",
+    fromAlerts: "1",
+    last4: "",
+    startBalance: "10000000",
+  };
+  await show(<AccountFormScreen />);
+  expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
+    "10000",
+  );
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "8100000000",
+  );
+  await fireEvent.press(screen.getByTestId("account-form-save"));
+  expect(await screen.findByTestId("account-added")).toBeTruthy();
+  expect(posted).toEqual([expect.objectContaining({ from_alerts: true })]);
 });

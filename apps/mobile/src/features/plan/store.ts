@@ -19,16 +19,16 @@ type PlanView = {
   collapsed: Record<string, string[]>;
   /** Rings or bars by user id; read from storage on first use. */
   categoryView: Record<string, CategoryView>;
-  /** The filter view by `${userId}:${planId}` (Q116); read from storage on first use. */
+  /** The filter view by `${userId}:${planId}`; read from storage on first use. */
   filterView: Record<string, FilterView>;
-  /** Categories or Spotlight by `${userId}:${planId}` (Q121); read from storage on first use. */
+  /** Categories or Spotlight by `${userId}:${planId}`; read from storage on first use. */
   mode: Record<string, PlanMode>;
 };
 
-/** What the Plan lists under Ready to Assign (Q121). */
+/** What the Plan lists under Ready to Assign. */
 export type PlanMode = "categories" | "spotlight";
 
-/** How a category shows its month: a ring round its emoji, or a bar (Q85). */
+/** How a category shows its month: a ring round its emoji, or a bar. */
 export type CategoryView = "rings" | "bars";
 
 export const usePlanView = create<PlanView>()(() => ({
@@ -92,7 +92,7 @@ export function useCollapsedGroups(): {
 
 const CATEGORY_VIEW_KEY = "plan.categoryView";
 
-/** The user's rings or bars choice (rings until they pick, Q87), and a setter. */
+/** The user's rings or bars choice (rings until they pick), and a setter. */
 export function useCategoryView(): [
   CategoryView,
   (view: CategoryView) => void,

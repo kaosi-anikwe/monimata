@@ -94,10 +94,18 @@ def _get_field(label: str, body: str) -> str | None:
 
 
 def _parse_date(text: str) -> datetime | None:
-    """Parse OPay date strings: 'May 12th, 2026 11:34:04' → UTC-aware datetime."""
+    """Parse OPay date strings: 'May 12th, 2026 11:34:04' → UTC-aware datetime.
+
+    The month may be written in full or short ('Dec 20th'): both are read.
+    """
     # Strip ordinal suffixes (1st, 2nd, 3rd, …, 31st).
     cleaned = re.sub(r"(\d+)(st|nd|rd|th)", r"\1", text.strip())
-    for fmt in ("%B %d, %Y %H:%M:%S", "%B %d %Y %H:%M:%S"):
+    for fmt in (
+        "%B %d, %Y %H:%M:%S",
+        "%B %d %Y %H:%M:%S",
+        "%b %d, %Y %H:%M:%S",
+        "%b %d %Y %H:%M:%S",
+    ):
         try:
             dt = datetime.strptime(cleaned, fmt)
             return dt.replace(tzinfo=WAT).astimezone(UTC)

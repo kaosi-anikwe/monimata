@@ -91,7 +91,7 @@ async def events_ws(
         await websocket.close(code=4001)
         return
     if not has_access(db, user_id):
-        await websocket.close(code=4002)  # 4002 = subscription required (Q73)
+        await websocket.close(code=4002)  # 4002 = subscription required
         return
 
     await websocket.accept()

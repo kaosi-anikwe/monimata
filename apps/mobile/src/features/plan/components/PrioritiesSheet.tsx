@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * Top priorities (Figma 115:35606, Q122): tick the categories that matter
+ * Top priorities (Figma 115:35606): tick the categories that matter
  * most this month, by group. Give it a new `key` when it opens.
  */
 export function PrioritiesSheet({

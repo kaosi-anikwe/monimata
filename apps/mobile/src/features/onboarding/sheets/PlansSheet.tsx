@@ -1,5 +1,5 @@
 /**
- * "View all plans" from the paywall (Q71): yearly and monthly, with their
+ * "View all plans" from the paywall: yearly and monthly, with their
  * store prices and trial. Picking one changes what the paywall sells. Figma
  * has no frame for it; it follows the questionnaire's option cards.
  */

@@ -16,7 +16,7 @@ import { destinationOf } from "../destination";
 /**
  * Pushes while the user is in the app (mount once, in the signed-in
  * layout): gives the API this phone's token, refreshes the bell and the
- * list when a push arrives (Q97), and opens what a tapped push is about,
+ * list when a push arrives, and opens what a tapped push is about,
  * marking it read. A push with nowhere of its own to go opens the Nudges
  * page on its tab.
  */
@@ -32,7 +32,7 @@ export function useNudgeNotifications(): void {
       open.mutate({ id: data.nudge_id, kind, is_opened: false });
     }
     router.navigate(
-      destinationOf(data.screen, data.category_id) ?? {
+      destinationOf(data.screen, data.category_id, data.account_id) ?? {
         pathname: "/nudges",
         params: { tab: kind },
       },

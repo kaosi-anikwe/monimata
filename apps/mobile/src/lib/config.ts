@@ -60,6 +60,9 @@ export const legalUrls = {
   privacy: "https://monimata.ng/privacy-policy",
 } as const;
 
+/** The website's step-by-step guide to forwarding bank alerts from Gmail. */
+export const alertsGuideUrl = "https://monimata.ng/guides/email-setup/";
+
 export class ConfigError extends Error {
   name = "ConfigError";
 }

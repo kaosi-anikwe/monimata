@@ -70,11 +70,6 @@ async def bank_alert_webhook(
         if a.get("mimeType") in ["application/pdf", "application/octet-stream"]
     ]
 
-    # ── Gmail forwarding-verification intercept ───────────────────────────────
-    gmail_result = handle_gmail_verification(sender, recipient, body, html)
-    if gmail_result is not None:
-        return gmail_result
-
     # ── Resolve sender & recipient ────────────────────────────────────────────
     effective_sender = resolve_sender(sender, body, html)
     if effective_sender != sender:
@@ -91,6 +86,11 @@ async def bank_alert_webhook(
     if user is None:
         logger.warning("bank_alert_webhook: no user for username=%s", username)
         return {"status": "skipped", "reason": "user_not_found"}
+
+    # ── Gmail forwarding-verification intercept ───────────────────────────────
+    gmail_result = handle_gmail_verification(sender, recipient, body, html, user, db)
+    if gmail_result is not None:
+        return gmail_result
 
     # ── PDF bank statement attachments ────────────────────────────────────────
     if pdf_attachments:

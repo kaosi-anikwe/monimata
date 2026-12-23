@@ -33,7 +33,7 @@ const MODES = [
 ] as const;
 
 /**
- * Reorder (Figma 112:29528, Q115): categories within their groups, or the
+ * Reorder (Figma 112:29528): categories within their groups, or the
  * groups themselves, saved at once. Moving a category to another group is
  * in Edit category.
  */

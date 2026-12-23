@@ -15,7 +15,7 @@ type Props = {
 };
 
 /**
- * Reconcile (Figma 147:41361, Q182): "Is this your balance?" Yes records the
+ * Reconcile (Figma 147:41361): "Is this your balance?" Yes records the
  * check; No takes the real figure and records the difference as an
  * adjustment, which moves Ready to Assign. Give it a new `key` when it opens.
  */

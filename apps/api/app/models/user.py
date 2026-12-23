@@ -58,6 +58,11 @@ class User(Base):
     onboarded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_streak_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # When Gmail last asked to forward to this user's address: the sign that
+    # setting up bank alerts has started.
+    forwarding_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # relationships
     nudges: Mapped[list[Nudge]] = relationship(back_populates="user", cascade="all, delete-orphan")

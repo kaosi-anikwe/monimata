@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A phone that receives the user's push notifications (Q92)."""
+"""A phone that receives the user's push notifications."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ class PushDevice(Base):
     )
     platform: Mapped[str] = mapped_column(String(16), nullable=False)
     # The phone's IANA time zone. Quiet hours and the daily limits follow the
-    # zone of the user's most recently seen phone (Q94).
+    # zone of the user's most recently seen phone.
     time_zone: Mapped[str] = mapped_column(Text, nullable=False, default=LAGOS_TZ)
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)

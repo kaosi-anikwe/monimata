@@ -1,5 +1,5 @@
 /**
- * This session's changes to the budget, for undo and redo (Q105), like
+ * This session's changes to the budget, for undo and redo, like
  * YNAB's: kept in memory only, per plan, and forgotten at sign-out. Making a
  * new change clears what could be redone. The snackbar shows the latest
  * step with the way back.

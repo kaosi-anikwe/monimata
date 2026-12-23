@@ -17,11 +17,11 @@
 """
 Nudge engine: evaluates DSL rules and creates Nudge rows, then pushes them.
 
-Two kinds of row live in ``nudges`` (Q81, Q91):
+Two kinds of row live in ``nudges``:
 
 - **Nudges** (``trigger_type == "nudge"``): personal messages from the DSL rules
   about the user's own spending. One transaction raises at most one, from the
-  matching rule with the highest ``priority`` (Q98). The user's daily
+  matching rule with the highest ``priority``. The user's daily
   ``fatigue_limit`` caps both how many of one rule group's nudges are saved a
   day and how many nudges are pushed a day in all; one over the push cap is
   still listed, without a push. The "Nudges" switch (``enabled``) turns them off.
@@ -30,7 +30,7 @@ Two kinds of row live in ``nudges`` (Q81, Q91):
   listed; the "Updates" switch (``updates_push``) only stops their push.
 
 Quiet hours, the daily limits and the clock in a rule's time conditions follow
-the time zone of the user's most recently seen phone (Q94), Lagos by default.
+the time zone of the user's most recently seen phone, Lagos by default.
 A row created in quiet hours is kept with ``delivered_at = NULL`` and pushed by
 the ``deliver_queued_nudges`` beat task once the quiet hours end.
 """
@@ -52,6 +52,7 @@ from app.services.update_copy import TITLES, pick_template, say, voice_of
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from app.models.bank_account import BankAccount
     from app.models.nudge import Nudge
     from app.models.transaction import Transaction
     from app.models.user import User
@@ -71,6 +72,9 @@ PUSH_SCREEN: dict[str, str] = {
     "ai_credential_invalid": "settings",
     "llm_categorization_complete": "transactions",
     "llm_categorization_failed": "settings",
+    "alert_held": "accounts",
+    "alert_held_closed": "accounts",
+    "alerts_quiet": "accounts",
 }
 
 # Bank alerts and receipts come from Nigerian banks, so their amounts are naira
@@ -145,7 +149,7 @@ def wants_push(user: User, trigger_type: str) -> bool:
 
 def _take_push_slot(user: User) -> bool:
     """Count one of today's nudge pushes, on the user's clock; False once the
-    daily limit is used up (Q98). Updates don't count.
+    daily limit is used up. Updates don't count.
 
     A Redis failure lets the push through rather than lose it.
     """
@@ -305,7 +309,7 @@ def send_transaction_received_push(
     balance: int | None,
     bank_name: str | None = None,
 ) -> Nudge:
-    """Update: a bank alert became a transaction (Q91). ``amount`` and
+    """Update: a bank alert became a transaction. ``amount`` and
     ``balance`` are naira milliunits from the bank."""
     direction = "credit" if transaction_type == "credit" else "debit"
     amount_display = format_money(abs(amount), ALERT_CURRENCY)
@@ -490,7 +494,7 @@ def _get_event_type(tx: Transaction) -> str:
 
 
 # Facts that are amounts of money. A condition on one compares against a
-# threshold in the rule's own currency (Q89).
+# threshold in the rule's own currency.
 MONEY_FACTS = frozenset({"tx.amt", "cat.amt", "cat.spent", "cat.rem"})
 
 
@@ -518,7 +522,7 @@ def runs_in(rule: dict, currency: str) -> bool:
 def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     """
     Evaluate the active DSL rules for the event type implied by `tx` and save
-    one nudge, from the matching rule with the highest priority (Q98).
+    one nudge, from the matching rule with the highest priority.
     """
     from app.core.clock import month_of
     from app.core.redis_client import load_rules_for_evt
@@ -639,7 +643,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
                 user.id,
                 exc_info=True,
             )
-        # One nudge per transaction (Q98): the other matches count as suppressed.
+        # One nudge per transaction: the other matches count as suppressed.
         _suppress([r["id"] for r, _ in matched[i + 1 :]], user)
         return
 
@@ -679,3 +683,35 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
         _run_dsl_nudges(db, user, tx)
     except Exception:
         logger.exception("_run_dsl_nudges failed for tx=%s", tx.id)
+
+
+def send_alert_held(db: Session, user: User, *, reason: str, bank_name: str, account: str) -> Nudge:
+    """Tell the user once that alerts are waiting for an account."""
+    if reason == "closed":
+        return _update(
+            db, user, "alert_held_closed", "alert_held_closed", {}, plan_id=None, account=account
+        )
+    return _update(
+        db,
+        user,
+        f"alert_held_{reason}",
+        "alert_held",
+        {},
+        plan_id=None,
+        bank_name=bank_name,
+        account=account,
+    )
+
+
+def send_alerts_quiet(db: Session, user: User, *, account: BankAccount, days: int) -> Nudge:
+    """Tell the user an account's alerts have stopped arriving."""
+    return _update(
+        db,
+        user,
+        "alerts_quiet",
+        "alerts_quiet",
+        {"account_id": str(account.id)},
+        plan_id=str(account.plan_id),
+        account=account.alias or account.institution,
+        days=days,
+    )

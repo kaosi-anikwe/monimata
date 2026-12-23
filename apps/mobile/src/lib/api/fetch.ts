@@ -21,7 +21,7 @@ export type AuthFetchOptions = {
   refreshAccessToken: () => Promise<string | null>;
   isOnline: () => boolean;
   onUpgradeRequired?: () => void;
-  /** A 402: the user's trial or subscription has ended (Q73). */
+  /** A 402: the user's trial or subscription has ended. */
   onSubscriptionRequired?: () => void;
   timeoutMs?: number;
   /** Defaults to the global `fetch`, read at call time. */

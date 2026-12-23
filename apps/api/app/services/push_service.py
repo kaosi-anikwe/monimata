@@ -18,7 +18,7 @@
 Push notifications, through Expo's push API
 (https://exp.host/--/api/v2/push/send).
 
-A user's phones are their ``push_devices`` (Q92). Android shows each push in
+A user's phones are their ``push_devices``. Android shows each push in
 the channel the app registered for its kind: ``nudges`` or ``updates``.
 """
 

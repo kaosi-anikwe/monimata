@@ -5,7 +5,7 @@ Revises: b4d1e7a9c2f6
 Create Date: 2026-12-21 21:00:00.000000
 
 One transaction raises at most one nudge, from the matching rule with the
-highest priority (Q98). Existing rules get a priority from their group: spend
+highest priority. Existing rules get a priority from their group: spend
 alerts first, then budget health, income, lifestyle pacing and streaks.
 """
 

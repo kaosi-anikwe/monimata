@@ -1,9 +1,11 @@
 import type {
+  Account,
   BudgetCategory,
   BudgetResponse,
   Nudge,
 } from "@monimata/shared-types";
 import { AlertCircle } from "@untitledui/icons/AlertCircle";
+import { BellOff01 } from "@untitledui/icons/BellOff01";
 import { ClockSnooze } from "@untitledui/icons/ClockSnooze";
 import { Edit03 } from "@untitledui/icons/Edit03";
 import { Home03 } from "@untitledui/icons/Home03";
@@ -39,6 +41,9 @@ import { CategoryRow } from "./CategoryRow";
 
 type Props = {
   budget: BudgetResponse;
+  /** Accounts whose forwarded alerts have stopped arriving. */
+  quiet: Account[];
+  onOpenAccount: (accountId: string) => void;
   /** The member's Top Priorities, in the Plan's order; undefined while loading. */
   priorityIds: readonly string[] | undefined;
   /** Unread Nudges about the plan's categories. */
@@ -48,7 +53,7 @@ type Props = {
   view: CategoryView;
   onOpenCategory: (categoryId: string) => void;
   onEditPriorities: () => void;
-  /** A category's id, or null for Ready to Assign below zero (Q130). */
+  /** A category's id, or null for Ready to Assign below zero. */
   onCover: (categoryId: string | null) => void;
   onAssign: () => void;
   onShowSnoozed: () => void;
@@ -56,11 +61,13 @@ type Props = {
 };
 
 /**
- * Spotlight (Figma 74:20213, Q123): the member's Top Priorities, what needs
- * attention, and where the month's money is going (Everyday Spendings, Q124).
+ * Spotlight (Figma 74:20213): the member's Top Priorities, what needs
+ * attention, and where the month's money is going (Everyday Spendings).
  */
 export function SpotlightView({
   budget,
+  quiet,
+  onOpenAccount,
   priorityIds,
   nudges,
   currency,
@@ -144,6 +151,7 @@ export function SpotlightView({
         </Text>
         {(overAssigned > 0 ? 1 : 0) +
           overspent.length +
+          quiet.length +
           underfunded.length +
           snoozed.length +
           nudges.length >
@@ -190,6 +198,17 @@ export function SpotlightView({
                 accessory="chevron"
                 onPress={() => onCover(category.id)}
                 testID={`attention-overspent-${category.id}`}
+              />
+            ))}
+            {quiet.map((account) => (
+              <ListRow
+                key={account.id}
+                leading={<IconTile icon={BellOff01} />}
+                title="Bank alerts have gone quiet"
+                subtitle={`${account.name} · No alerts for ${account.alerts?.quiet_days ?? 0} days`}
+                accessory="chevron"
+                onPress={() => onOpenAccount(account.id)}
+                testID={`attention-quiet-${account.id}`}
               />
             ))}
             {underfunded.length > 0 ? (
@@ -286,7 +305,7 @@ function PrioritiesPrompt({ onAdd }: { onAdd: () => void }) {
   );
 }
 
-/** The month's most-spent categories (Q124): a gauge of their shares and a bar each. */
+/** The month's most-spent categories: a gauge of their shares and a bar each. */
 function EverydaySpendings({
   categories,
   available,

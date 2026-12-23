@@ -5,7 +5,7 @@ Revises: e3a7c5b91f42
 Create Date: 2026-12-20 22:00:00.000000
 
 Every amount was a count of kobo (hundredths); it becomes a count of
-milliunits (thousandths), as YNAB stores money (Q75). One scale fits every
+milliunits (thousandths), as YNAB stores money. One scale fits every
 currency, whatever its decimals, so a plan's currency can change without
 rescaling (app/core/money.py). Existing amounts are naira, so each is
 multiplied by 10, including the money thresholds in nudge rules and the

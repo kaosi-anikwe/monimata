@@ -46,13 +46,13 @@ class NudgeRule(Base):
     # Root DSL conditions block: {"op": "AND"|"OR", "rules": [...]}
     conds: Mapped[dict] = mapped_column(JSONB, nullable=False)
     # The currency its money thresholds are in (ADR 0006). A rule that compares
-    # amounts runs only for plans in this currency (Q89).
+    # amounts runs only for plans in this currency.
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="NGN")
     # 0-100. When one transaction matches several rules, only the highest
-    # priority becomes a nudge (Q98).
+    # priority becomes a nudge.
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=50, server_default="50")
     # Output definition: {"tmpls": {"formal": [...], "pidgin": [...]}, "screen": ...}
-    # (title lives in its own column). Pidgin is optional (Q90).
+    # (title lives in its own column). Pidgin is optional.
     action: Mapped[dict] = mapped_column(JSONB, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -46,7 +46,7 @@ export function budget(month: string, tbb = 12_000_000): BudgetResponse {
   return {
     month,
     tbb,
-    // Internet & Data's need (Spotlight, Q123), and the month's spending (Q124).
+    // Internet & Data's need (Spotlight), and the month's spending.
     needed_this_month: 6_500_000,
     everyday: { category_ids: ["eating-out"], available: -4_000_000 },
     groups: [

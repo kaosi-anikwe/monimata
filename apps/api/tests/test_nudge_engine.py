@@ -260,7 +260,7 @@ class TestCurrency:
         assert runs_in(naira_money, "NGN")
         assert not runs_in(naira_money, "USD")
         assert runs_in(naira_ratio, "USD")
-        # Rules cached before Q89 have no currency: they were written in naira.
+        # Rules cached before rules carried a currency were written in naira.
         assert not runs_in({"conds": self.MONEY}, "USD")
 
 

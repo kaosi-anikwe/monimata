@@ -35,7 +35,7 @@ export default function RootLayout() {
 function RootStack() {
   const { scheme, colors } = useTheme();
   const status = useSession((state) => state.status);
-  // The app needs a running trial or subscription (Q73) and a plan; a
+  // The app needs a running trial or subscription and a plan; a
   // signed-in user without either is still in onboarding: the paywall, or
   // the questionnaire that makes the plan.
   const hasAccess = useHasAccess();
@@ -50,13 +50,13 @@ function RootStack() {
     !holding;
   const { data: me } = useCurrentUser();
   const pathname = usePathname();
-  // A cold start into the app plays the launch curtain over it (Q56).
+  // A cold start into the app plays the launch curtain over it.
   // Decided once, when the session is known; null until then.
   const [curtain, setCurtain] = useState<boolean | null>(null);
   if (curtain === null && status !== "restoring") {
     setCurtain(inApp && splashIsShowing());
   }
-  // Q68: arriving in the app from onboarding later (signing in, or
+  // Arriving in the app from onboarding later (signing in, or
   // subscribing again) plays it with "Welcome back". Not from "Your plan is
   // ready", which is its own welcome.
   const [wasInApp, setWasInApp] = useState(inApp);

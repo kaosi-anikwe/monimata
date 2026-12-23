@@ -7,7 +7,7 @@ import type { ReorderListProps } from "./ReorderList.types";
 
 /**
  * Rows to put in order, on iOS: SwiftUI's own list in edit mode, with its
- * drag handles, haptics and VoiceOver moves (Q115). Rows move within their
+ * drag handles, haptics and VoiceOver moves. Rows move within their
  * section; Android's version (`ReorderList.android.tsx`) does the same.
  */
 export function ReorderList({ sections, onMove, testID }: ReorderListProps) {

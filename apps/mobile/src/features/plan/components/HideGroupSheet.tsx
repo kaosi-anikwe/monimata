@@ -10,7 +10,7 @@ type Props = {
   onConfirm: () => void;
 };
 
-/** Hide "Bills"? (Figma 112:29945, Q114). */
+/** Hide "Bills"? (Figma 112:29945). */
 export function HideGroupSheet({
   isPresented,
   onDismiss,

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
-Changing a plan's categories without changing its figures (Q113, Q115):
+Changing a plan's categories without changing its figures:
 merging a category into another before deleting it, moving a group's
 categories out before deleting the group, and setting the order of every
 group and category at once.

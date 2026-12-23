@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
-A snoozed target (Q116): for one month, the category's target asks for
+A snoozed target: for one month, the category's target asks for
 nothing, so it isn't underfunded and "Fill what targets need" skips it.
 """
 

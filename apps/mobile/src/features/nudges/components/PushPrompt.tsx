@@ -4,13 +4,13 @@ import { askForPush, pushPermission } from "@/lib/notifications/push";
 import { deviceStorage } from "@/lib/storage/storage";
 import { Button, Sheet } from "@/ui";
 
-/** Device store key: the phone has seen the prompt (Q93: once per phone). */
+/** Device store key: the phone has seen the prompt (once per phone). */
 export const PROMPTED_KEY = "push.prompted";
 /** Lets the Plan settle (and the launch curtain lift) before the sheet rises. */
 const DELAY_MS = 1200;
 
 /**
- * Q93: before the phone's own permission prompt, which it shows only once,
+ * Before the phone's own permission prompt, which it shows only once,
  * our sheet says what pushes are for. It comes up on the first Plan opened
  * on this phone while the phone can still show its own prompt. "Not now" leaves
  * it off; Notifications settings can turn it on later.

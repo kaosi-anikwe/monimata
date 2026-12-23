@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * A bank's logo (Q151), cached on disk by expo-image, so each one loads once
+ * A bank's logo, cached on disk by expo-image, so each one loads once
  * per phone. A bank without one gets a tile with its first letters; cash
  * gets a wallet. Decorative: the row it sits in names the account.
  */

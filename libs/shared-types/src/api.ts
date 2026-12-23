@@ -17,7 +17,7 @@ export interface paths {
   "/accounts/supported-banks": {
     /**
      * Supported Banks
-     * @description Every bank MoniMata reads alerts from: the Add account list (Q184).
+     * @description Every bank MoniMata reads alerts from: the Add account list.
      *
      * Open endpoint, used before an account exists.
      */
@@ -43,6 +43,20 @@ export interface paths {
     /** Bank Logo */
     get: operations["bank_logo_banks__slug__logo_get"];
   };
+  "/alerts/forwarding": {
+    /** Forwarding */
+    get: operations["forwarding_alerts_forwarding_get"];
+  };
+  "/alerts/held": {
+    /** Held Alerts */
+    get: operations["held_alerts_alerts_held_get"];
+    /** Forget Held */
+    delete: operations["forget_held_alerts_held_delete"];
+  };
+  "/alerts/held/assign": {
+    /** Assign Held */
+    post: operations["assign_held_alerts_held_assign_post"];
+  };
   "/webhooks/bank-alerts": {
     /**
      * Bank Alert Webhook
@@ -56,9 +70,9 @@ export interface paths {
   "/devices": {
     /**
      * Register this phone
-     * @description Push the user's nudges and updates to this phone (Q92). A token that
+     * @description Push the user's nudges and updates to this phone. A token that
      * belonged to someone else (who signed out offline) moves to this user.
-     * The phone's time zone sets the user's clock for quiet hours (Q94).
+     * The phone's time zone sets the user's clock for quiet hours.
      */
     put: operations["register_device_devices_put"];
   };
@@ -95,7 +109,7 @@ export interface paths {
     /**
      * Update Plan
      * @description Rename the plan or change its currency. Owner only. A new currency
-     * relabels every amount; nothing is converted (Q74).
+     * relabels every amount; nothing is converted.
      */
     patch: operations["update_plan_plans__plan_id__patch"];
   };
@@ -103,8 +117,8 @@ export interface paths {
     /**
      * List nudges or updates
      * @description The user's nudges or updates, newest first. Dismissed ones are left out
-     * (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
-     * hold back only the push.
+     * . A nudge kept for after quiet hours is listed at once: quiet hours
+     *  hold back only the push.
      */
     get: operations["list_nudges_nudges_get"];
   };
@@ -197,7 +211,7 @@ export interface paths {
     get: operations["list_accounts_plans__plan_id__accounts_get"];
     /**
      * Create Account
-     * @description Add an account; its balance becomes its starting balance (Q184).
+     * @description Add an account; its balance becomes its starting balance.
      *
      * The starting balance is recorded as a transaction on the Start Date, so
      * it reaches Ready to Assign like any income.
@@ -207,7 +221,7 @@ export interface paths {
   "/plans/{plan_id}/accounts/{account_id}": {
     /**
      * Delete Account
-     * @description Delete an account added by mistake, with its transactions (Q171).
+     * @description Delete an account added by mistake, with its transactions.
      *
      * The other half of each of its Transfers goes too, so no lone half is
      * left looking like money that came from nowhere.
@@ -219,7 +233,7 @@ export interface paths {
   "/plans/{plan_id}/accounts/{account_id}/reconcile": {
     /**
      * Reconcile Account
-     * @description Agree the balance with the bank's (Q182).
+     * @description Agree the balance with the bank's.
      *
      * A difference is recorded as an adjustment without a category, so it
      * moves Ready to Assign.
@@ -229,9 +243,9 @@ export interface paths {
   "/plans/{plan_id}/accounts/{account_id}/close": {
     /**
      * Close Account
-     * @description Close an account, keeping its transactions (Q171).
+     * @description Close an account, keeping its transactions.
      *
-     * What's left moves to another account as a Transfer (Q188), or is
+     * What's left moves to another account as a Transfer, or is
      * recorded as an adjustment that leaves Ready to Assign.
      */
     post: operations["close_account_plans__plan_id__accounts__account_id__close_post"];
@@ -350,10 +364,10 @@ export interface paths {
   "/plans/{plan_id}/budget/changes": {
     /**
      * Make Change
-     * @description Assign, move or cover, as one change (Q101-Q103).
+     * @description Assign, move or cover, as one change.
      *
      * - **assign**: every move has Ready to Assign on one side. Assigning may
-     *   take Ready to Assign below zero (Q102).
+     *   take Ready to Assign below zero.
      * - **move**: every move is between two categories.
      * - **cover**: every move goes to the same category, from Ready to Assign
      *   or other categories.
@@ -365,7 +379,7 @@ export interface paths {
   "/plans/{plan_id}/budget/moves": {
     /**
      * List Moves
-     * @description Recent moves, newest first (Q104). Undone changes are left out.
+     * @description Recent moves, newest first. Undone changes are left out.
      *
      * ``assigned`` is money to or from Ready to Assign; ``moved`` is money
      * between categories.
@@ -375,14 +389,14 @@ export interface paths {
   "/plans/{plan_id}/budget/changes/{change_id}/undo": {
     /**
      * Undo Change
-     * @description Take a change back (Q105). Its moves leave Recent moves.
+     * @description Take a change back. Its moves leave Recent moves.
      */
     post: operations["undo_change_plans__plan_id__budget_changes__change_id__undo_post"];
   };
   "/plans/{plan_id}/budget/changes/{change_id}/redo": {
     /**
      * Redo Change
-     * @description Make an undone change again (Q105).
+     * @description Make an undone change again.
      */
     post: operations["redo_change_plans__plan_id__budget_changes__change_id__redo_post"];
   };
@@ -451,7 +465,7 @@ export interface paths {
   "/plans/{plan_id}/categories/{category_id}": {
     /**
      * Delete Category
-     * @description Delete a category (Q113). One that ever had a transaction or money
+     * @description Delete a category. One that ever had a transaction or money
      * needs `merge_into`: that category takes its transactions and every
      * month's Assigned, so no figure changes. 409 without it.
      */
@@ -462,14 +476,14 @@ export interface paths {
   "/plans/{plan_id}/categories/order": {
     /**
      * Set Order
-     * @description Order every group and category at once (Reorder, Q115).
+     * @description Order every group and category at once (Reorder).
      */
     put: operations["set_order_plans__plan_id__categories_order_put"];
   };
   "/plans/{plan_id}/categories/{category_id}/snooze": {
     /**
      * Snooze
-     * @description Snooze the category's target for a month (Q116): it asks for nothing.
+     * @description Snooze the category's target for a month: it asks for nothing.
      */
     put: operations["snooze_plans__plan_id__categories__category_id__snooze_put"];
     /**
@@ -499,7 +513,7 @@ export interface paths {
   "/plans/{plan_id}/category-groups/{group_id}": {
     /**
      * Delete Group
-     * @description Delete a group (Q113). A group with categories needs `move_to`: its
+     * @description Delete a group. A group with categories needs `move_to`: its
      * categories move there, so none is lost. 409 without it.
      */
     delete: operations["delete_group_plans__plan_id__category_groups__group_id__delete"];
@@ -680,7 +694,7 @@ export interface components {
     };
     /**
      * AccountCreate
-     * @description A new account (Q184).
+     * @description A new account.
      *
      * - A supported bank: ``bank_slug`` and its 10-digit ``account_number``,
      *   so its forwarded alerts find it.
@@ -707,6 +721,11 @@ export interface components {
       bank_slug?: string | null;
       /** Institution */
       institution?: string | null;
+      /**
+       * From Alerts
+       * @default false
+       */
+      from_alerts?: boolean;
       /** Account Number */
       account_number?: string | null;
       /** Note */
@@ -770,10 +789,11 @@ export interface components {
        * Format: date-time
        */
       created_at: string;
+      alerts?: components["schemas"]["AlertStatusResponse"] | null;
     };
     /**
      * AccountUpdate
-     * @description Edit account (Q187): only the fields sent change.
+     * @description Edit account: only the fields sent change.
      */
     AccountUpdate: {
       /** Name */
@@ -856,6 +876,38 @@ export interface components {
       lifetime_completion_tokens: number;
       /** Lifetime Total Tokens */
       lifetime_total_tokens: number;
+    };
+    /**
+     * AlertStatusResponse
+     * @description How an account's forwarded alerts are doing.
+     *
+     * - ``not_set_up``: no alert yet, and Gmail hasn't asked to forward to the user.
+     * - ``waiting``: Gmail has asked, and no alert for this account has come.
+     * - ``working``: alerts are arriving; ``last_alert_at`` is the latest.
+     * - ``quiet``: none for much longer than usual (``quiet_days``).
+     */
+    AlertStatusResponse: {
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "not_set_up" | "waiting" | "working" | "quiet";
+      /** Last Alert At */
+      last_alert_at?: string | null;
+      /** Quiet Days */
+      quiet_days?: number | null;
+    };
+    /** AssignHeldRequest */
+    AssignHeldRequest: {
+      /** Key */
+      key: string;
+      /** Account Id */
+      account_id: string;
+    };
+    /** AssignHeldResponse */
+    AssignHeldResponse: {
+      /** Added */
+      added: number;
     };
     /** AssignRequest */
     AssignRequest: {
@@ -1035,7 +1087,7 @@ export interface components {
     /**
      * BudgetChangeRequest
      * @description One action: an assignment, a move between categories, or covering an
-     * overspent category from one or more sources (Q101, Q103).
+     * overspent category from one or more sources.
      */
     BudgetChangeRequest: {
       /**
@@ -1092,7 +1144,7 @@ export interface components {
     };
     /**
      * BudgetMoveResponse
-     * @description One row of Recent moves (Q104). No category is Ready to Assign.
+     * @description One row of Recent moves. No category is Ready to Assign.
      */
     BudgetMoveResponse: {
       /**
@@ -1268,7 +1320,7 @@ export interface components {
     /**
      * CategoryLayout
      * @description Every group of the plan, top to bottom, each with every one of its
-     * categories (Q115). A category listed under another group moves there.
+     * categories. A category listed under another group moves there.
      */
     CategoryLayout: {
       /** Groups */
@@ -1466,7 +1518,7 @@ export interface components {
     };
     /**
      * CloseRequest
-     * @description What happens to a balance left in an account being closed (Q171).
+     * @description What happens to a balance left in an account being closed.
      *
      * ``to_account_id`` moves it there as a Transfer; ``adjust`` records it as
      * an adjustment that leaves Ready to Assign. Neither is needed at zero.
@@ -1605,7 +1657,7 @@ export interface components {
     };
     /**
      * EverydaySpending
-     * @description Spotlight's Everyday Spendings (Q124): the month's most-spent
+     * @description Spotlight's Everyday Spendings: the month's most-spent
      * categories that aren't hidden, most first, and their Available together.
      */
     EverydaySpending: {
@@ -1619,6 +1671,16 @@ export interface components {
        * @default 0
        */
       available?: number;
+    };
+    /**
+     * ForwardingResponse
+     * @description The user's Forwarding Address, and whether Gmail has asked to use it.
+     */
+    ForwardingResponse: {
+      /** Address */
+      address: string;
+      /** Requested At */
+      requested_at?: string | null;
     };
     /**
      * Fun
@@ -1655,6 +1717,63 @@ export interface components {
      * @enum {string}
      */
     HeardFrom: "friend_or_family" | "instagram" | "tiktok" | "x" | "youtube" | "podcast" | "other";
+    /** HeldAccountChoice */
+    HeldAccountChoice: {
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Plan Id */
+      plan_id: string;
+    };
+    /**
+     * HeldGroupResponse
+     * @description Alerts held for the same reason and the same account.
+     *
+     * - ``unknown``: an account the user hasn't added; add it to bring them in.
+     *   ``start_balance`` and ``start_date`` are what the account would start
+     *   from, when an alert states a balance.
+     * - ``ambiguous``: one of ``accounts``; pick it.
+     * - ``closed``: ``accounts`` holds the closed account; reopen it.
+     */
+    HeldGroupResponse: {
+      /** Key */
+      key: string;
+      /**
+       * Reason
+       * @enum {string}
+       */
+      reason: "unknown" | "ambiguous" | "closed";
+      /** Bank Slug */
+      bank_slug: string;
+      /** Bank Name */
+      bank_name: string;
+      /** Logo Url */
+      logo_url?: string | null;
+      /** Account Last4 */
+      account_last4?: string | null;
+      /**
+       * Accounts
+       * @default []
+       */
+      accounts?: components["schemas"]["HeldAccountChoice"][];
+      /** Count */
+      count: number;
+      /**
+       * First At
+       * Format: date-time
+       */
+      first_at: string;
+      /**
+       * Last At
+       * Format: date-time
+       */
+      last_at: string;
+      /** Start Balance */
+      start_balance?: number | null;
+      /** Start Date */
+      start_date?: string | null;
+    };
     /**
      * Household
      * @enum {string}
@@ -1805,7 +1924,7 @@ export interface components {
     /**
      * NudgeKind
      * @description Nudges come from rules about the user's spending; updates are
-     * MoniMata's operational messages (Q81, Q91).
+     * MoniMata's operational messages.
      * @enum {string}
      */
     NudgeKind: "nudge" | "update";
@@ -1832,7 +1951,7 @@ export interface components {
       context?: components["schemas"]["DSLNudgeContext"] | components["schemas"]["OperationalNudgeContext"] | null;
       /**
        * Plan Id
-       * @description The plan it is about (Q88)
+       * @description The plan it is about
        */
       plan_id?: string | null;
       /** Category Id */
@@ -1905,7 +2024,7 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed";
+    NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed" | "alert_held" | "alert_held_closed" | "alerts_quiet";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -1980,6 +2099,16 @@ export interface components {
        * @description Failure reason: 'unrecognised', 'no_account', 'parse_failed'
        */
       reason?: string | null;
+      /**
+       * Account Id
+       * @description The account it's about, to open it
+       */
+      account_id?: string | null;
+      /**
+       * Days
+       * @description How many days an account's alerts have been quiet
+       */
+      days?: number | null;
     };
     /** PlanCreateRequest */
     PlanCreateRequest: {
@@ -2086,7 +2215,7 @@ export interface components {
     /**
      * PlanUpdateRequest
      * @description Rename the plan, change its currency, or both. A new currency relabels
-     * every amount; nothing is converted (Q74).
+     * every amount; nothing is converted.
      */
     PlanUpdateRequest: {
       /** Name */
@@ -2156,7 +2285,7 @@ export interface components {
     };
     /**
      * ReconcileRequest
-     * @description The balance the user's bank shows right now (Q182).
+     * @description The balance the user's bank shows right now.
      */
     ReconcileRequest: {
       /**
@@ -2464,6 +2593,11 @@ export interface components {
       amount: number;
       /** Narration */
       narration: string;
+      /**
+       * Display Name
+       * @default
+       */
+      display_name?: string;
       /** Type */
       type: string;
       /** Balance After */
@@ -2663,7 +2797,7 @@ export interface operations {
   };
   /**
    * Supported Banks
-   * @description Every bank MoniMata reads alerts from: the Add account list (Q184).
+   * @description Every bank MoniMata reads alerts from: the Add account list.
    *
    * Open endpoint, used before an account exists.
    */
@@ -2729,6 +2863,70 @@ export interface operations {
       };
     };
   };
+  /** Forwarding */
+  forwarding_alerts_forwarding_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ForwardingResponse"];
+        };
+      };
+    };
+  };
+  /** Held Alerts */
+  held_alerts_alerts_held_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["HeldGroupResponse"][];
+        };
+      };
+    };
+  };
+  /** Forget Held */
+  forget_held_alerts_held_delete: {
+    parameters: {
+      query: {
+        key: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Assign Held */
+  assign_held_alerts_held_assign_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["AssignHeldRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AssignHeldResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /**
    * Bank Alert Webhook
    * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
@@ -2761,9 +2959,9 @@ export interface operations {
   };
   /**
    * Register this phone
-   * @description Push the user's nudges and updates to this phone (Q92). A token that
+   * @description Push the user's nudges and updates to this phone. A token that
    * belonged to someone else (who signed out offline) moves to this user.
-   * The phone's time zone sets the user's clock for quiet hours (Q94).
+   * The phone's time zone sets the user's clock for quiet hours.
    */
   register_device_devices_put: {
     requestBody: {
@@ -2899,7 +3097,7 @@ export interface operations {
   /**
    * Update Plan
    * @description Rename the plan or change its currency. Owner only. A new currency
-   * relabels every amount; nothing is converted (Q74).
+   * relabels every amount; nothing is converted.
    */
   update_plan_plans__plan_id__patch: {
     parameters: {
@@ -2931,8 +3129,8 @@ export interface operations {
   /**
    * List nudges or updates
    * @description The user's nudges or updates, newest first. Dismissed ones are left out
-   * (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
-   * hold back only the push.
+   * . A nudge kept for after quiet hours is listed at once: quiet hours
+   *  hold back only the push.
    */
   list_nudges_nudges_get: {
     parameters: {
@@ -2945,7 +3143,7 @@ export interface operations {
         unread?: boolean;
         /** @description Only those about this category */
         category_id?: string | null;
-        /** @description Only those about a category of this plan (Spotlight, Q123) */
+        /** @description Only those about a category of this plan (Spotlight) */
         plan_id?: string | null;
       };
     };
@@ -3310,7 +3508,7 @@ export interface operations {
   };
   /**
    * Create Account
-   * @description Add an account; its balance becomes its starting balance (Q184).
+   * @description Add an account; its balance becomes its starting balance.
    *
    * The starting balance is recorded as a transaction on the Start Date, so
    * it reaches Ready to Assign like any income.
@@ -3344,7 +3542,7 @@ export interface operations {
   };
   /**
    * Delete Account
-   * @description Delete an account added by mistake, with its transactions (Q171).
+   * @description Delete an account added by mistake, with its transactions.
    *
    * The other half of each of its Transfers goes too, so no lone half is
    * left looking like money that came from nowhere.
@@ -3401,7 +3599,7 @@ export interface operations {
   };
   /**
    * Reconcile Account
-   * @description Agree the balance with the bank's (Q182).
+   * @description Agree the balance with the bank's.
    *
    * A difference is recorded as an adjustment without a category, so it
    * moves Ready to Assign.
@@ -3436,9 +3634,9 @@ export interface operations {
   };
   /**
    * Close Account
-   * @description Close an account, keeping its transactions (Q171).
+   * @description Close an account, keeping its transactions.
    *
-   * What's left moves to another account as a Transfer (Q188), or is
+   * What's left moves to another account as a Transfer, or is
    * recorded as an adjustment that leaves Ready to Assign.
    */
   close_account_plans__plan_id__accounts__account_id__close_post: {
@@ -3940,10 +4138,10 @@ export interface operations {
   };
   /**
    * Make Change
-   * @description Assign, move or cover, as one change (Q101-Q103).
+   * @description Assign, move or cover, as one change.
    *
    * - **assign**: every move has Ready to Assign on one side. Assigning may
-   *   take Ready to Assign below zero (Q102).
+   *   take Ready to Assign below zero.
    * - **move**: every move is between two categories.
    * - **cover**: every move goes to the same category, from Ready to Assign
    *   or other categories.
@@ -3979,7 +4177,7 @@ export interface operations {
   };
   /**
    * List Moves
-   * @description Recent moves, newest first (Q104). Undone changes are left out.
+   * @description Recent moves, newest first. Undone changes are left out.
    *
    * ``assigned`` is money to or from Ready to Assign; ``moved`` is money
    * between categories.
@@ -4015,7 +4213,7 @@ export interface operations {
   };
   /**
    * Undo Change
-   * @description Take a change back (Q105). Its moves leave Recent moves.
+   * @description Take a change back. Its moves leave Recent moves.
    */
   undo_change_plans__plan_id__budget_changes__change_id__undo_post: {
     parameters: {
@@ -4042,7 +4240,7 @@ export interface operations {
   };
   /**
    * Redo Change
-   * @description Make an undone change again (Q105).
+   * @description Make an undone change again.
    */
   redo_change_plans__plan_id__budget_changes__change_id__redo_post: {
     parameters: {
@@ -4337,7 +4535,7 @@ export interface operations {
   };
   /**
    * Delete Category
-   * @description Delete a category (Q113). One that ever had a transaction or money
+   * @description Delete a category. One that ever had a transaction or money
    * needs `merge_into`: that category takes its transactions and every
    * month's Assigned, so no figure changes. 409 without it.
    */
@@ -4403,7 +4601,7 @@ export interface operations {
   };
   /**
    * Set Order
-   * @description Order every group and category at once (Reorder, Q115).
+   * @description Order every group and category at once (Reorder).
    */
   set_order_plans__plan_id__categories_order_put: {
     parameters: {
@@ -4432,7 +4630,7 @@ export interface operations {
   };
   /**
    * Snooze
-   * @description Snooze the category's target for a month (Q116): it asks for nothing.
+   * @description Snooze the category's target for a month: it asks for nothing.
    */
   snooze_plans__plan_id__categories__category_id__snooze_put: {
     parameters: {
@@ -4647,7 +4845,7 @@ export interface operations {
   };
   /**
    * Delete Group
-   * @description Delete a group (Q113). A group with categories needs `move_to`: its
+   * @description Delete a group. A group with categories needs `move_to`: its
    * categories move there, so none is lost. 409 without it.
    */
   delete_group_plans__plan_id__category_groups__group_id__delete: {

@@ -15,9 +15,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-The history of money moving in a plan's budget (Q100): every change to a
+The history of money moving in a plan's budget: every change to a
 category's Assigned is a ``BudgetChange`` made of one or more
-``BudgetMove`` rows, so it can be listed (Recent moves) and undone (Q105).
+``BudgetMove`` rows, so it can be listed (Recent moves) and undone.
 
 Assigned stays the stored figure (``BudgetMonth``); a change applies its
 moves to it as it's made, undone or redone. A move with no category on one

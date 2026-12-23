@@ -17,7 +17,7 @@ export function NudgesBell() {
   const { data } = useUnreadCounts();
   const unread = data ? data.nudges + data.updates : 0;
 
-  // Q97: read again whenever the Plan comes into view.
+  // Read again whenever the Plan comes into view.
   useFocusEffect(
     useCallback(() => {
       void refreshNudges(queryClient);

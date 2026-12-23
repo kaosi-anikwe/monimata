@@ -4,8 +4,8 @@ Revision ID: c5e8a1d3f7b9
 Revises: a9c3e5f7b2d4
 Create Date: 2026-12-21 23:00:00.000000
 
-Every change to a category's Assigned is a change made of moves (Q100), so
-Recent moves can list it and its author can undo and redo it (Q105). The
+Every change to a category's Assigned is a change made of moves, so
+Recent moves can list it and its author can undo and redo it. The
 history starts empty: amounts assigned before it have no moves.
 """
 

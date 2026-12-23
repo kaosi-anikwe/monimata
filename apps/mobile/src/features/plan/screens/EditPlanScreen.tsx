@@ -60,8 +60,8 @@ type Open =
 /**
  * Edit plan (Figma 110:26202, 7h): what the plan costs and brings in, and
  * its groups and categories to create, rename, hide, delete and reorder.
- * Every action takes effect at once (Q107), and each category's target is
- * set from its row (Q127).
+ * Every action takes effect at once, and each category's target is
+ * set from its row.
  */
 export function EditPlanScreen() {
   const { colors } = useTheme();

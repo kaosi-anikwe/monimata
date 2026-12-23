@@ -1,5 +1,5 @@
 /**
- * The order Reorder edits (Q115): every group with every one of its
+ * The order Reorder edits: every group with every one of its
  * categories, as the API's bulk order route takes it. Hidden groups and
  * categories aren't shown there; they keep their order after the rest.
  */

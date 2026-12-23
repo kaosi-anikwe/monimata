@@ -32,9 +32,9 @@ type Props = {
 };
 
 /**
- * Edit account (Figma 151:41846, Q187): name, type, a note and whether it
+ * Edit account (Figma 151:41846): name, type, a note and whether it
  * counts in net worth; then Close and, for one added by mistake, Delete
- * (Q171). Give it a new `key` when it opens.
+ *. Give it a new `key` when it opens.
  */
 export function EditAccountSheet({
   isPresented,

@@ -27,7 +27,7 @@ type Props = {
   onDismiss: () => void;
   selected: Month;
   today: Month;
-  /** The months that open (Q82). */
+  /** The months that open. */
   first: Month;
   last: Month;
   onSelect: (month: Month) => void;

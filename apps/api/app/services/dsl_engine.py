@@ -330,7 +330,7 @@ def hydrate_context(
     Each item is stored as a plain dict keyed by DSL fact leaf names so that
     count_where filter resolution works without further transformation.
     """
-    # Times are on the user's clock (Q94): the time conditions (hour_range,
+    # Times are on the user's clock: the time conditions (hour_range,
     # day_in…) read tx.dt, and templates show time_display, e.g. "3:45 PM".
     local_dt = _aware(tx.date).astimezone(zone)
     time_display = local_dt.strftime("%I:%M %p").lstrip("0") or "12:00 AM"
@@ -461,7 +461,7 @@ def filter_rules_by_gid_rate_limit(
 def set_gid_rate_limit(user_id: str, gid: str, zone: tzinfo = WAT) -> None:
     """
     Increment the fire-count for this user+gid for the current calendar day
-    on the user's clock (Q94).
+    on the user's clock.
 
     TTL is seconds to the user's midnight so the key self-expires without a
     cleanup job.  Minimum TTL is 1 second to avoid a zero-TTL error.

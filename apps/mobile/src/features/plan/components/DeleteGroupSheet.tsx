@@ -16,7 +16,7 @@ type Props = {
 };
 
 /**
- * Delete a group (Q113). One with categories moves them to another group
+ * Delete a group. One with categories moves them to another group
  * first, so none is lost. Give it a new `key` when it opens.
  */
 export function DeleteGroupSheet({

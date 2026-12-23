@@ -1,6 +1,6 @@
 /**
  * Plan months ("YYYY-MM", as the API names them). Days and months follow
- * Africa/Lagos, like the API (Q47): Lagos is UTC+1 all year, with no
+ * Africa/Lagos, like the API: Lagos is UTC+1 all year, with no
  * daylight saving, so its wall clock is UTC plus an hour.
  */
 export type Month = string;
@@ -93,7 +93,7 @@ export function monthName(index: number): string {
 }
 
 /**
- * The months the Plan opens (Q82): from the month the plan was created to
+ * The months the Plan opens: from the month the plan was created to
  * twelve months after this one.
  */
 export function openMonths(

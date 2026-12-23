@@ -38,7 +38,7 @@ type Props = {
   month: Month;
   currency: string;
   /**
-   * The overspent category, or Ready to Assign when it's below zero (Q130):
+   * The overspent category, or Ready to Assign when it's below zero:
    * then the money comes back from categories.
    */
   covering: BudgetCategory | typeof READY_TO_ASSIGN_SHORT | null;
@@ -49,10 +49,10 @@ type Props = {
 /**
  * Cover overspending (Figma 110:25020, 110:25585): choose where the money
  * comes from, Ready to Assign or a category with money. A source gives as
- * much as it has, up to what's overspent (Q103); when it isn't enough,
- * "Select another" adds a second. All of it is one change, undoable (Q105).
+ * much as it has, up to what's overspent; when it isn't enough,
+ * "Select another" adds a second. All of it is one change, undoable.
  *
- * Covering Ready to Assign below zero (Q130) works the same way, from
+ * Covering Ready to Assign below zero works the same way, from
  * categories only: the money goes back to Ready to Assign.
  *
  * Give it a new `key` for each opening, so it starts afresh.

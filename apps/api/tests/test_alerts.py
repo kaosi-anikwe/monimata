@@ -1,0 +1,283 @@
+"""Bank alerts (7k): holding alerts MoniMata can't place, the Forwarding
+Address, each account's alert status, and the Start Date rule."""
+
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.bank_account import BankAccount
+from app.models.held_alert import HeldAlert
+from app.models.nudge import Nudge
+from app.models.transaction import Transaction
+from app.models.user import User
+from app.services.held_alerts import purge, quiet_days, tell_quiet_accounts
+from tests.conftest import (
+    PLAN_URL,
+    TEST_PLAN_ID,
+    TEST_USER_ID,
+    make_account,
+    make_transaction,
+    make_user,
+)
+
+SECRET = "test-webhook-secret"
+
+
+def _opay(amount: str, balance: str, ref: str, name: str = "RITA AYOGU") -> str:
+    return (
+        f"Your transfer of *₦{amount}* is successful\n"
+        f"Your available balance is *₦{balance}*\n"
+        f"Transaction No.: *{ref}*\n"
+        "Transaction Date: *Dec 20th, 2026 11:34:04*\n"
+        f"Name: *POS Transfer-{name}*\n"
+        "Bank: *Access Bank*\n"
+    )
+
+
+def _send(client: TestClient, body: str, sender: str = "no-reply@opay-nigeria.com") -> dict:
+    with patch.object(settings, "BANK_ALERT_WEBHOOK_SECRET", SECRET):
+        resp = client.post(
+            "/webhooks/bank-alerts",
+            json={
+                "to": f"testuser-{TEST_USER_ID[:8]}@monimata.ng",
+                "from": sender,
+                "subject": "Transaction alert",
+                "body": body,
+            },
+            headers={"X-MoniMata-Secret": SECRET},
+        )
+    assert resp.status_code == 200, resp.text
+    return resp.json()
+
+
+def _held(db: Session) -> list[HeldAlert]:
+    return db.query(HeldAlert).order_by(HeldAlert.date).all()
+
+
+def _updates(db: Session, trigger: str) -> list[Nudge]:
+    return db.query(Nudge).filter(Nudge.trigger_type == trigger).all()
+
+
+class TestHolding:
+    def test_an_alert_for_an_account_not_added_is_held_and_told_once(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        assert _send(client, _opay("1,500.00", "8,500.00", "REF1")) == {
+            "status": "held",
+            "reason": "unknown",
+        }
+        _send(client, _opay("500.00", "8,000.00", "REF2"))
+        # The same alert forwarded twice is held once.
+        assert _send(client, _opay("500.00", "8,000.00", "REF2"))["reason"] == "duplicate"
+
+        held = _held(db)
+        assert [(h.reason, h.bank_slug, h.amount) for h in held] == [
+            ("unknown", "opay", 1_500_000),
+            ("unknown", "opay", 500_000),
+        ]
+        assert len(_updates(db, "alert_held")) == 1
+        assert db.query(Transaction).count() == 0
+
+    def test_an_alert_for_the_one_account_at_its_bank_is_recorded(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        assert _send(client, _opay("1,500.00", "8,500.00", "REF1"))["status"] == "ok"
+        tx = db.query(Transaction).one()
+        assert (tx.account_id, tx.amount) == (account, -1_500_000)
+        assert _held(db) == []
+
+    def test_an_alert_that_could_be_two_accounts_waits_for_the_user_to_pick(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        second = make_account(db, bank_slug="opay", account_number="8100000001")
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        [group] = client.get("/alerts/held").json()
+        assert group["reason"] == "ambiguous"
+        assert len(group["accounts"]) == 2
+
+        resp = client.post("/alerts/held/assign", json={"key": group["key"], "account_id": second})
+        assert resp.json() == {"added": 1}
+        assert db.query(Transaction).one().account_id == second
+        assert client.get("/alerts/held").json() == []
+
+    def test_an_alert_for_a_closed_account_comes_in_when_it_reopens(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        db.get(BankAccount, account).closed_at = datetime.now(UTC)  # type: ignore[union-attr]
+        db.commit()
+        assert _send(client, _opay("1,500.00", "8,500.00", "REF1"))["reason"] == "closed"
+        assert len(_updates(db, "alert_held_closed")) == 1
+
+        client.post(f"{PLAN_URL}/accounts/{account}/reopen")
+        assert db.query(Transaction).one().account_id == account
+        assert _held(db) == []
+
+    def test_adding_the_account_starts_it_from_its_held_alerts(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        _send(client, _opay("500.00", "8,000.00", "REF2"))
+        received = {}
+        for alert in _held(db):
+            alert.created_at = datetime(2026, 12, 20, 11, 0, tzinfo=UTC)
+            received[alert.external_ref] = alert.created_at
+        db.commit()
+        [group] = client.get("/alerts/held").json()
+        # The balance before the first alert: ₦8,500 + ₦1,500.
+        assert group["start_balance"] == 10_000_000
+
+        resp = client.post(
+            f"{PLAN_URL}/accounts",
+            json={
+                "name": "OPay",
+                "account_type": "savings",
+                "currency": "NGN",
+                "balance": 0,
+                "bank_slug": "opay",
+                "account_number": "8100000000",
+                "from_alerts": True,
+            },
+        )
+        assert resp.status_code == 201, resp.text
+        body = resp.json()
+        assert body["balance"] == 8_000_000
+        assert body["start_date"] == "2026-12-20"
+        assert _held(db) == []
+        # A released alert keeps the time it reached MoniMata.
+        arrived = {tx.external_ref: tx.created_at for tx in db.query(Transaction).all()}
+        assert arrived["REF1"] == received["REF1"]
+
+    def test_held_alerts_go_after_30_days(self, client: TestClient, db: Session):
+        make_user(db)
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        held = _held(db)[0]
+        held.created_at = datetime.now(UTC) - timedelta(days=31)
+        db.commit()
+        assert purge(db) == 1
+        assert _held(db) == []
+
+    def test_forgetting_a_group(self, client: TestClient, db: Session):
+        make_user(db)
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        [group] = client.get("/alerts/held").json()
+        client.delete("/alerts/held", params={"key": group["key"]})
+        assert _held(db) == []
+
+
+class TestForwarding:
+    def test_the_address_and_gmails_request(self, client: TestClient, db: Session):
+        make_user(db)
+        assert client.get("/alerts/forwarding").json()["requested_at"] is None
+
+        with patch("app.services.webhook.send_email", return_value=True):
+            _send(
+                client,
+                "ada@gmail.com has requested to automatically forward mail.\n"
+                "https://mail.google.com/mail/vf-abc123",
+                sender="forwarding-noreply@google.com",
+            )
+        assert db.get(User, TEST_USER_ID).forwarding_requested_at is not None  # type: ignore[union-attr]
+
+
+class TestAlertStatus:
+    def _status(self, client: TestClient) -> dict:
+        [account] = client.get(f"{PLAN_URL}/accounts").json()
+        return account["alerts"]
+
+    def test_not_set_up_then_waiting_then_working(self, client: TestClient, db: Session):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        assert self._status(client)["state"] == "not_set_up"
+
+        db.get(User, TEST_USER_ID).forwarding_requested_at = datetime.now(UTC)  # type: ignore[union-attr]
+        db.commit()
+        assert self._status(client)["state"] == "waiting"
+
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        assert self._status(client)["state"] == "working"
+
+    def test_banks_without_alerts_have_no_status(self, client: TestClient, db: Session):
+        make_user(db)
+        make_account(db, bank_slug="testbank")
+        assert client.get(f"{PLAN_URL}/accounts").json()[0]["alerts"] is None
+
+    def test_quiet_is_three_usual_gaps_and_at_least_four_days(self):
+        now = datetime(2026, 12, 23, tzinfo=UTC)
+        daily = [now - timedelta(days=d) for d in range(3, 13)]
+        assert quiet_days(daily, now) is None  # 3 days: not yet 4
+        assert quiet_days([t - timedelta(days=2) for t in daily], now) == 5
+        weekly = [now - timedelta(days=10 + 7 * w) for w in range(5)]
+        assert quiet_days(weekly, now) is None  # 10 days, but alerts come weekly
+        assert quiet_days([], now) is None
+
+    def test_a_quiet_account_is_told_once_per_spell(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        for days in (20, 19, 18, 17):
+            tx = make_transaction(db, TEST_PLAN_ID, account, source="bank_alert")
+            db.get(Transaction, tx).created_at = datetime.now(UTC) - timedelta(days=days)  # type: ignore[union-attr]
+        db.commit()
+
+        assert tell_quiet_accounts(db) == 1
+        assert tell_quiet_accounts(db) == 0
+        assert len(_updates(db, "alerts_quiet")) == 1
+        assert self._status(client)["state"] == "quiet"
+
+
+class TestStartDate:
+    def test_transactions_before_the_start_date_are_history(self, client: TestClient, db: Session):
+        from app.core import clock
+        from app.services.budget_engine import Ledger
+
+        make_user(db)
+        account = make_account(db, start_date=date(2026, 12, 10))
+        make_transaction(
+            db,
+            TEST_PLAN_ID,
+            account,
+            amount=5_000_000,
+            tx_type="credit",
+            date=datetime(2026, 12, 9, 12, tzinfo=UTC),
+        )
+        make_transaction(
+            db,
+            TEST_PLAN_ID,
+            account,
+            amount=2_000_000,
+            tx_type="credit",
+            date=datetime(2026, 12, 10, 12, tzinfo=UTC),
+        )
+        assert Ledger.load(db, TEST_PLAN_ID).ready_to_assign(clock.current_month()) == 2_000_000
+
+
+def test_rows_show_the_banks_description_tidied(client: TestClient, db: Session):
+    make_user(db)
+    account = make_account(db, bank_slug="opay")
+    make_transaction(
+        db, TEST_PLAN_ID, account, narration="POS Transfer-VITUS UGWU", source="bank_alert"
+    )
+    make_transaction(db, TEST_PLAN_ID, account, narration="LUNCH WITH ADA")
+    items = client.get(f"{PLAN_URL}/transactions", params={"type": "all"}).json()["items"]
+    assert sorted(t["display_name"] for t in items) == ["LUNCH WITH ADA", "Vitus Ugwu"]
+
+
+def test_opay_dates_read_short_and_full_months():
+    from app.services.ingestion.banks.opay.email import _parse_date
+
+    short = _parse_date("Dec 20th, 2026 11:34:04")
+    full = _parse_date("December 20th, 2026 11:34:04")
+    assert short is not None and short == full
+    assert short.isoformat() == "2026-12-20T10:34:04+00:00"

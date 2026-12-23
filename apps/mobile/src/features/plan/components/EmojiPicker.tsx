@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * A category's emoji (Q111): a grid of common ones, and "Any emoji", which
+ * A category's emoji: a grid of common ones, and "Any emoji", which
  * keeps the emoji typed last from the keyboard.
  */
 export function EmojiPicker({ value, onChange }: Props) {

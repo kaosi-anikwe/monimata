@@ -4,13 +4,13 @@ Revision ID: b4d1e7a9c2f6
 Revises: f8b2d4e6a1c3
 Create Date: 2026-12-21 09:00:00.000000
 
-- A nudge belongs to the plan it is about (Q88); updates about the account,
+- A nudge belongs to the plan it is about; updates about the account,
   not a plan, have none.
-- A rule's money thresholds are in its own currency (Q89, ADR 0006), and its
-  templates come in a formal and a Pidgin voice (Q90). Existing templates
+- A rule's money thresholds are in its own currency (ADR 0006), and its
+  templates come in a formal and a Pidgin voice. Existing templates
   become the formal voice.
-- Push tokens move to ``push_devices``, one row per phone (Q92), with the
-  phone's time zone for quiet hours and daily limits (Q94). The auth hub owns
+- Push tokens move to ``push_devices``, one row per phone, with the
+  phone's time zone for quiet hours and daily limits. The auth hub owns
   ``users`` and drops ``users.expo_push_token`` in its own migration; tokens
   still there are copied across first.
 """

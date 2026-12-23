@@ -139,7 +139,7 @@ def required_this_month(
 def target_ask(target, carried_over: int, today: date, currency: str = DEFAULT_CURRENCY) -> int:
     """What a target asks for in a month before anything is assigned to it:
     its need with nothing assigned and nothing spent. "Monthly targets" on
-    Edit plan adds these up (Q109), and a category is overfunded when its
+    Edit plan adds these up, and a category is overfunded when its
     Assigned is more than this.
     """
     from app.services.budget_engine import CategoryMonth
@@ -150,7 +150,7 @@ def target_ask(target, carried_over: int, today: date, currency: str = DEFAULT_C
 
 def monthly_equivalent(target, today: date, currency: str = DEFAULT_CURRENCY) -> int:
     """A target's cost spread over a month, whatever its frequency: what it
-    adds to "Cost to be me" (Q109)."""
+    adds to "Cost to be me"."""
     amount: int = target.target_amount
     if target.frequency == "monthly":
         return amount

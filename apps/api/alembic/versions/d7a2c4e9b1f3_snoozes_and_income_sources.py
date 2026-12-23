@@ -4,8 +4,8 @@ Revision ID: d7a2c4e9b1f3
 Revises: c5e8a1d3f7b9
 Create Date: 2026-12-22 12:00:00.000000
 
-A target can be snoozed for a month (Q116), and a plan lists where its
-money comes from each month (Q108).
+A target can be snoozed for a month, and a plan lists where its
+money comes from each month.
 """
 
 from collections.abc import Sequence

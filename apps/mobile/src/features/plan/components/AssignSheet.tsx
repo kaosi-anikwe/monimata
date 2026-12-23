@@ -45,11 +45,11 @@ type Props = {
 };
 
 /**
- * Assign and move money in one sheet (Q101): choose a category, then how
+ * Assign and move money in one sheet: choose a category, then how
  * much and where it comes from. From Ready to Assign it's an assignment,
- * which may take Ready to Assign below zero (Q102); from another category
+ * which may take Ready to Assign below zero; from another category
  * it's a move, up to that category's Available. "Fill what targets need"
- * runs the API's auto-assign. Each is one change, undoable (Q105).
+ * runs the API's auto-assign. Each is one change, undoable.
  *
  * Give it a new `key` for each opening, so it starts afresh.
  */

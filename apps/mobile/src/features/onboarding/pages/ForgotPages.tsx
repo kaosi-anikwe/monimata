@@ -1,5 +1,5 @@
 /**
- * Forgot password, in the Sign in style (Q52): email → 6-digit code → new
+ * Forgot password, in the Sign in style: email → 6-digit code → new
  * password, then signed in. The hub emails the code (`/auth/forgot-password`),
  * trades it for a reset token (`/auth/verify-reset-code`) and sets the
  * password (`/auth/reset-password`).

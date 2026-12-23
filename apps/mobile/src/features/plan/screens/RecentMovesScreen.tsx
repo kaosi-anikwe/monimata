@@ -55,8 +55,8 @@ const EMPTY: Record<MovesFilter, { title: string; body: string }> = {
 };
 
 /**
- * Recent moves (Figma 107:24033, Q104): money assigned and moved, newest
- * first under each day. Undone changes aren't in it (Q105).
+ * Recent moves (Figma 107:24033): money assigned and moved, newest
+ * first under each day. Undone changes aren't in it.
  */
 export function RecentMovesScreen() {
   const { colors } = useTheme();
@@ -64,7 +64,7 @@ export function RecentMovesScreen() {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<MovesFilter>("all");
   const [refreshing, setRefreshing] = useState(false);
-  // From category detail: only that category's moves (Q125).
+  // From category detail: only that category's moves.
   const { category: categoryId } = useLocalSearchParams<{
     category?: string;
   }>();

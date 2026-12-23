@@ -70,13 +70,16 @@ class BankAccount(Base):
     # The account's own words about itself ("Salary comes in here on the 25th").
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The day the account starts counting in the Plan, with its starting
-    # balance (Q152, ADR 0008).
+    # balance (ADR 0008).
     start_date: Mapped[date] = mapped_column(Date, nullable=False, default=clock.today)
-    # When the user last confirmed the balance against their bank (Q182).
+    # When the user last confirmed the balance against their bank.
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # NULL = open. A closed account keeps its transactions in the Plan and in
-    # Reports, and can be reopened (Q171).
+    # Reports, and can be reopened.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the user was last told this account's alerts had gone quiet, so
+    # each quiet spell is told once.
+    quiet_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

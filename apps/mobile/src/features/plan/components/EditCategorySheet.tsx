@@ -32,7 +32,7 @@ type Props = {
   /** The group it's in now. */
   groupId: string | null;
   groups: BudgetGroup[];
-  /** Every other category, any of which can take its money (Q113). */
+  /** Every other category, any of which can take its money. */
   others: BudgetCategory[];
   month: Month;
 };
@@ -40,9 +40,9 @@ type Props = {
 type Step = "edit" | "delete" | "merge";
 
 /**
- * Edit category (Q112): its name, emoji and group, snoozing its target this
+ * Edit category: its name, emoji and group, snoozing its target this
  * month, hiding it, and deleting it, merging its money and transactions into
- * another category when it has any (Q113). Give it a new `key` when it opens.
+ * another category when it has any. Give it a new `key` when it opens.
  */
 export function EditCategorySheet({
   isPresented,

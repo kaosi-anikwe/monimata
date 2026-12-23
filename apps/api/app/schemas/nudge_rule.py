@@ -334,7 +334,7 @@ VALID_SCREENS: frozenset[str] = frozenset(
 
 
 class Templates(BaseModel):
-    """A rule's message templates in each voice (Q90). Formal is required;
+    """A rule's message templates in each voice. Formal is required;
     users who chose Pidgin get the formal ones when a rule has none."""
 
     model_config = ConfigDict(extra="forbid")

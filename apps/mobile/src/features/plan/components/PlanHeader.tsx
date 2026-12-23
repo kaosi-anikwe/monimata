@@ -15,15 +15,15 @@ type Props = {
   onChangeView: (view: CategoryView) => void;
   /** "+ Assign": opens the Assign sheet. */
   onAssign: () => void;
-  /** Filter: opens Filter views (Q116). Left out in Spotlight (Q121). */
+  /** Filter: opens Filter views. Left out in Spotlight. */
   onFilter?: () => void;
 };
 
 /**
  * The Plan's header (Figma 42:6303): avatar, greeting and name, "+ Assign",
  * the bell (the Nudges page), and the ⋯ menu: undo and redo of this
- * session's changes (Q105), Recent moves (Q104), Edit plan and Filter
- * (7h), and rings or bars (Q86).
+ * session's changes, Recent moves, Edit plan and Filter
+ * (7h), and rings or bars.
  */
 export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
   const router = useRouter();

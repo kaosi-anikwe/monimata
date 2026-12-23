@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
-Where a plan's money comes from each month (Q108): "Salary", "Side gig".
+Where a plan's money comes from each month: "Salary", "Side gig".
 Monthly income on Edit plan is their total. It's what the plan expects to
 receive, set by hand, not counted from transactions.
 """

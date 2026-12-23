@@ -1,5 +1,5 @@
 /**
- * "OR", then "Continue with Google" and "Continue with Apple" (Q58: the
+ * "OR", then "Continue with Google" and "Continue with Apple" (the
  * official marks on dark pills). Shown on Sign in, and on Create account in
  * the questionnaire flow.
  */
@@ -56,7 +56,7 @@ export function ProviderButtons({
         provider === "google" ? withGoogle(firstName) : withApple(firstName),
       );
       if (!result) return;
-      // Q66: a tick on the button and a success tap before moving on.
+      // A tick on the button and a success tap before moving on.
       setDone(provider);
       await confirmSuccess();
       await onSignedIn?.(result);

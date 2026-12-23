@@ -37,7 +37,7 @@ const SWIPE = 24;
 const FLICK = 500;
 
 /**
- * Material's snackbar, moving as YNAB's does (Q106): a short message that
+ * Material's snackbar, moving as YNAB's does: a short message that
  * rises and fades in from the bottom edge, holds a few seconds, then glides
  * back down. A swipe down or a tap on the message dismisses it early, and
  * screen readers hear the message. Render it while there's something to

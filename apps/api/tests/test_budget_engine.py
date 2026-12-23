@@ -212,7 +212,7 @@ class TestReadyToAssign:
 
 
 def test_month_of_uses_lagos_time():
-    # 23:30 on 31 Jan in UTC is 00:30 on 1 Feb in Lagos (Q47).
+    # 23:30 on 31 Jan in UTC is 00:30 on 1 Feb in Lagos.
     assert month_of(datetime(2026, 1, 31, 23, 30, tzinfo=UTC)) == FEB
 
 

@@ -151,7 +151,7 @@ def delete_group(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Delete a group (Q113). A group with categories needs `move_to`: its
+    """Delete a group. A group with categories needs `move_to`: its
     categories move there, so none is lost. 409 without it."""
     group = _get_group_or_404(db, str(group_id), plan.id)
     has_categories = (
@@ -287,7 +287,7 @@ def delete_category(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Delete a category (Q113). One that ever had a transaction or money
+    """Delete a category. One that ever had a transaction or money
     needs `merge_into`: that category takes its transactions and every
     month's Assigned, so no figure changes. 409 without it."""
     cat = _get_category_or_404(db, str(category_id), plan.id)
@@ -320,7 +320,7 @@ def set_order(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Order every group and category at once (Reorder, Q115)."""
+    """Order every group and category at once (Reorder)."""
     try:
         category_admin.set_layout(
             db,
@@ -342,7 +342,7 @@ def snooze(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Snooze the category's target for a month (Q116): it asks for nothing."""
+    """Snooze the category's target for a month: it asks for nothing."""
     _get_category_or_404(db, str(category_id), plan.id)
     if db.query(CategoryTarget.id).filter_by(category_id=str(category_id)).first() is None:
         raise HTTPException(

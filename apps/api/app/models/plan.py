@@ -51,7 +51,7 @@ class Plan(Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     # ISO 4217 code (app/core/currencies.py). Every amount in the plan is in
-    # this currency's minor units; changing it relabels, never converts (Q74).
+    # this currency's minor units; changing it relabels, never converts.
     currency: Mapped[str] = mapped_column(
         String(3), nullable=False, default=DEFAULT_CURRENCY, server_default=DEFAULT_CURRENCY
     )

@@ -41,7 +41,7 @@ export async function createPlan(answers: Answers): Promise<string> {
 }
 
 /**
- * "Start planning": saves the currency if the user changed it (Q74: the
+ * "Start planning": saves the currency if the user changed it (the
  * amounts are relabelled, not converted), then opens the app on the plan.
  */
 export async function startPlanning(

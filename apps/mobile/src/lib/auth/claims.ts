@@ -26,7 +26,7 @@ function payload(token: string): Record<string, unknown> | null {
 
 /**
  * When the user's access ends (ms since the epoch), from the `acc` claim:
- * null without access (Q73).
+ * null without access.
  */
 export function accessUntilOf(token: string | null): number | null {
   if (!token) return null;

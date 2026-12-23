@@ -68,6 +68,7 @@ from app.services.ingestion.channels.statement import (
     parse_statement,
     register_statement_password_fn,
 )
+from app.services.ingestion.describe import display_description
 from app.services.ingestion.registry import (
     BankInfo,
     get_bank,
@@ -76,6 +77,7 @@ from app.services.ingestion.registry import (
 )
 
 __all__ = [
+    "display_description",
     # Base types
     "ParsedTransaction",
     "EmailBankParser",

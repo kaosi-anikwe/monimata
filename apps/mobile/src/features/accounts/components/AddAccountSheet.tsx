@@ -31,7 +31,7 @@ type Props = {
 };
 
 /**
- * Add account (Figma 160:43742, 160:43922; Q184): the banks MoniMata reads,
+ * Add account (Figma 160:43742, 160:43922): the banks MoniMata reads,
  * then cash. A bank that isn't listed can still be added, as an account the
  * user updates themselves.
  */

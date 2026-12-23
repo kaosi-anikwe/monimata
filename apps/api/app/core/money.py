@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Money (Q75): every amount the API stores or returns is an integer count of
+Money: every amount the API stores or returns is an integer count of
 milliunits, thousandths of the plan's currency. ₦1,234.56 is 1_234_560;
 ¥500 is 500_000; KWD 1.250 is 1_250.
 

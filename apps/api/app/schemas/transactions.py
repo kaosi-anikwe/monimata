@@ -47,6 +47,8 @@ class TransactionResponse(BaseModel):
     date: datetime
     amount: int  # minor units — negative = debit, positive = credit
     narration: str
+    # The Description as a row shows it.
+    display_name: str = ""
     type: str  # "debit" | "credit"
     balance_after: int | None
     category_id: UUID | None
@@ -55,7 +57,7 @@ class TransactionResponse(BaseModel):
     source: TransactionSource
     created_by: UUID | None = None  # the member it came from; None when MoniMata made it
     recurrence_id: UUID | None
-    # Shared by a Transfer's two halves (Q142); None otherwise.
+    # Shared by a Transfer's two halves; None otherwise.
     transfer_id: UUID | None = None
     splits: list[TransactionSplitResponse]
     created_at: datetime

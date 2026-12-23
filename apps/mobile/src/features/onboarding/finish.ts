@@ -1,5 +1,5 @@
 /**
- * Where a signed-in user goes from onboarding (Q67, Q73):
+ * Where a signed-in user goes from onboarding:
  *
  * - without a trial or subscription: the paywall, which nothing gets past;
  * - with access and a plan: the app (the root layout opens it);
@@ -55,7 +55,7 @@ async function openExistingPlan(): Promise<void> {
   }
 }
 
-/** Q66: a sign-in went through. The next page says who's signed in. */
+/** A sign-in went through. The next page says who's signed in. */
 export function afterSignIn(result: Pick<SignInResult, "email">): void {
   setSignedInAs(result.email);
   // The confirmation is over: an account with a plan and access opens the

@@ -13,7 +13,7 @@ type Props = {
 };
 
 /**
- * Deleting an account added by mistake (Q171): it goes with its
+ * Deleting an account added by mistake: it goes with its
  * transactions, so the warning says how many and that past months change.
  */
 export function DeleteAccountSheet({

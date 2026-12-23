@@ -348,7 +348,7 @@ class TestActionBlock:
 
     def test_plain_list_rejected(self):
         with pytest.raises(ValidationError):
-            ActionBlock.model_validate({"tmpls": ["Before Q90, templates were a list."]})
+            ActionBlock.model_validate({"tmpls": ["Before voices, templates were a list."]})
 
     def test_unknown_placeholder_rejected(self):
         with pytest.raises(ValidationError, match="unknown placeholder"):

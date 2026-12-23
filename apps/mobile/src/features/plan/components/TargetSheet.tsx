@@ -45,7 +45,7 @@ function today(): Date {
 }
 
 /**
- * A category's target (Figma 115:31139, Q118): how much, how often, by
+ * A category's target (Figma 115:31139): how much, how often, by
  * when and why, and for a repeating one whether next time it refills or
  * sets aside another. Give it a new `key` when it opens.
  */

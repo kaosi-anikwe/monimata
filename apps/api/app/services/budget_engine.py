@@ -49,7 +49,8 @@ from datetime import date
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from app.core.clock import current_month, sql_month
+from app.core.clock import current_month, local, sql_month
+from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
 from app.models.transaction import Transaction, TransactionSource, TransactionSplit
 
@@ -111,9 +112,13 @@ class Ledger:
         ):
             assigned[str(cat_id)][month] = int(amount)
 
+        # What counts (ADR 0008): transactions from their account's Start Date
+        # on. Statement rows stay out until statements count too (7k2).
         counted = (
             Transaction.plan_id == plan_id,
             Transaction.source != TransactionSource.statement,
+            Transaction.account_id == BankAccount.id,
+            local(Transaction.date) >= BankAccount.start_date,
         )
 
         activity: dict[str, dict[date, int]] = defaultdict(lambda: defaultdict(int))
