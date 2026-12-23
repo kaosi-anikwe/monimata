@@ -1,6 +1,6 @@
 import type { BudgetCategory, CategoryTarget } from "@monimata/shared-types";
+import { List } from "@untitledui/icons/List";
 import { Plus } from "@untitledui/icons/Plus";
-import { Receipt } from "@untitledui/icons/Receipt";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { Target04 } from "@untitledui/icons/Target04";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
@@ -247,7 +247,7 @@ export function CategoryDetailScreen() {
           </Text>
           <ListGroup>
             <ListRow
-              leading={<IconTile icon={Receipt} />}
+              leading={<IconTile icon={List} />}
               title={
                 count === undefined
                   ? "Transactions"
@@ -257,8 +257,8 @@ export function CategoryDetailScreen() {
               accessory="chevron"
               onPress={() =>
                 router.push({
-                  pathname: "/transactions",
-                  params: { category: id, month },
+                  pathname: "/category/[id]/transactions",
+                  params: { id, month },
                 })
               }
               testID="category-transactions"

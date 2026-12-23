@@ -174,7 +174,14 @@ async function send(client: QueryClient): Promise<void> {
       refused === 1
         ? "A waiting transaction couldn't be sent."
         : `${refused} waiting transactions couldn't be sent.`,
-      { label: "See why", run: () => router.push("/transactions") },
+      {
+        label: "See why",
+        run: () =>
+          router.dismissTo({
+            pathname: "/transactions",
+            params: { at: String(Date.now()) },
+          }),
+      },
     );
   } else if (sent > 0) {
     say(

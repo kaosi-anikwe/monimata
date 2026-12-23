@@ -38,7 +38,7 @@ Update this list as each step lands.
    - [x] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, adjustments that give way to a statement (Q207–Q220)
    - [x] 7l. Transactions: the + button, add, edit, split and transfers, transaction detail, All transactions, live updates (Q221–Q231)
    - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
-   - [x] UI fixes: Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q239)
+   - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
@@ -61,6 +61,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
 - [x] The Plan's banner and Spotlight's Needs attention add bank alerts that have gone quiet (7k, Q130, Q194)
 - [ ] They add transactions to review, first of all (7m, Q141)
+- [ ] A badge on the Transactions tab with how many there are to review (7m, Q240)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
 - [x] Category detail's transactions row (7l, Q117)

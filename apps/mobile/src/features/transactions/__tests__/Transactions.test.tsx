@@ -45,7 +45,8 @@ import { hush, undoAdding, useTransactionNotice } from "../notice";
 import { useReport } from "../report";
 import { sendWaiting, useWaiting } from "../waiting";
 import { AddTransactionScreen } from "../screens/AddTransactionScreen";
-import { AllTransactionsScreen } from "../screens/AllTransactionsScreen";
+import { CategoryTransactionsScreen } from "../screens/CategoryTransactionsScreen";
+import { TransactionsScreen } from "../screens/TransactionsScreen";
 import { EditTransactionScreen } from "../screens/EditTransactionScreen";
 import { TransactionDetailScreen } from "../screens/TransactionDetailScreen";
 
@@ -641,7 +642,7 @@ describe("Without a connection", () => {
   beforeEach(async () => {
     router.params = { account: "opay" };
     // What the phone already has: the accounts, and the Plan's categories.
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     await screen.findByText("To review · OPay");
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     await screen.unmount();
@@ -665,7 +666,7 @@ describe("Without a connection", () => {
     expect(notice()?.message).toMatch(/^Waiting to send/);
     const { id } = items()[0]!;
 
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(await screen.findByText("Waiting to send")).toBeTruthy();
     await press(`waiting-${id}`);
     expect(router.calls.at(-1)).toEqual([
@@ -700,7 +701,7 @@ describe("Without a connection", () => {
     expect(items()[0]).toMatchObject({
       problem: "That account is closed. Reopen it first.",
     });
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(
       await screen.findByText(/^Couldn't send\. That account is closed/),
     ).toBeTruthy();
@@ -822,9 +823,9 @@ describe("Reporting a misread alert", () => {
   });
 });
 
-describe("All transactions", () => {
+describe("The Transactions tab, and a category's", () => {
   test("filters, and names each one's account", async () => {
-    await show(<AllTransactionsScreen />);
+    await show(<TransactionsScreen />);
     expect(await screen.findByText("To review · OPay")).toBeTruthy();
     await press("show-review");
     await waitFor(() => expect(asked.at(-1)?.get("to_review")).toBe("true"));
@@ -834,9 +835,29 @@ describe("All transactions", () => {
     ]);
   });
 
+  test("a link to the tab starts it afresh; coming back doesn't", async () => {
+    const tab = () => (
+      <GestureHandlerRootView>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            <TransactionsScreen />
+          </ThemeProvider>
+        </QueryClientProvider>
+      </GestureHandlerRootView>
+    );
+    const typed = () => screen.getByTestId("transactions-search").props.value;
+    const { rerender } = await render(tab());
+    await type("transactions-search", "kfc");
+    await rerender(tab());
+    expect(typed()).toBe("kfc");
+    router.params = { at: "1" };
+    await rerender(tab());
+    expect(typed()).toBe("");
+  });
+
   test("a category's month asks for its days only", async () => {
-    router.params = { category: "rent", month: "2026-06" };
-    await show(<AllTransactionsScreen />);
+    router.params = { id: "rent", month: "2026-06" };
+    await show(<CategoryTransactionsScreen />);
     expect(await screen.findByText("June 2026")).toBeTruthy();
     await waitFor(() => expect(asked.length).toBeGreaterThan(0));
     expect(asked[0]!.get("category_id")).toBe("rent");

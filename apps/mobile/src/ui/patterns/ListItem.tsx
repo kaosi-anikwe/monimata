@@ -29,7 +29,8 @@ export type ListItemProps = {
   emphasized?: boolean;
   /** Lines the title may take before it's cut short. */
   titleLines?: number;
-  supporting?: string | null;
+  /** Text, which may hold an Amount. */
+  supporting?: ReactNode;
   supportingTone?: "secondary" | "danger";
   /** Two make it Material's three-line item, aligned to the top. */
   supportingLines?: 1 | 2;
@@ -77,7 +78,7 @@ export function listItemShape(position: ListPosition) {
 }
 
 /**
- * A row of a long list (transactions, nudges), as Material 3 lays out a
+ * A row of a list (transactions, nudges, what needs attention), as Material 3 lays out a
  * contained one: each row its own container, `LIST_GAP` from the next, with
  * wide corners at the ends of a group. A round 40 container leads it, it's at
  * least 72 high with a second line and 88 with a third, and pressing it

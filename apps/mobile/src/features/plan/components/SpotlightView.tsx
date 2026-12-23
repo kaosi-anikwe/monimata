@@ -16,6 +16,7 @@ import { Fragment, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { NudgeRow } from "@/features/nudges";
+import { useSpokenAmount } from "@/features/transactions/hooks/useSpokenAmount";
 import { useAmountsHidden } from "@/lib/preferences/amounts";
 import { spokenMoney } from "@/lib/money/format";
 import {
@@ -27,7 +28,7 @@ import {
   Divider,
   Emoji,
   IconTile,
-  ListGroup,
+  ListItem,
   ListRow,
   SegmentGauge,
   Text,
@@ -35,6 +36,7 @@ import {
   sizes,
   space,
   useTheme,
+  type ListItemProps,
 } from "@/ui";
 
 import { attentionOf } from "../attention";
@@ -61,6 +63,12 @@ type Props = {
   onShowSnoozed: () => void;
   onOpenNudge: (nudge: Nudge) => void;
 };
+
+/** A row of Needs attention, before it's placed in the list. */
+type Problem = Pick<
+  ListItemProps,
+  "icon" | "title" | "supporting" | "accessibilityLabel" | "onPress"
+> & { key: string };
 
 /**
  * Spotlight (Figma 74:20213): the member's Top Priorities, what needs
@@ -105,6 +113,72 @@ export function SpotlightView({
     const category = byId.get(id);
     return category ? [category] : [];
   });
+
+  const spoken = useSpokenAmount();
+  const amount = (value: number) => (
+    <Amount
+      amount={value}
+      currency={currency}
+      variant="bodyMedium"
+      tone="secondary"
+    />
+  );
+  const problems: Problem[] = [];
+  if (overAssigned > 0) {
+    problems.push({
+      key: "over-assigned",
+      icon: AlertCircle,
+      title: "Assigned more than you have",
+      supporting: <>Take {amount(overAssigned)} back from categories</>,
+      accessibilityLabel: `Assigned more than you have, take ${spoken(overAssigned, currency)} back from categories`,
+      onPress: () => onCover(null),
+    });
+  }
+  for (const { id, name, available } of overspent) {
+    problems.push({
+      key: `overspent-${id}`,
+      icon: AlertCircle,
+      title: `${name} is overspent`,
+      supporting: <>Cover {amount(-available)} from another category</>,
+      accessibilityLabel: `${name} is overspent, cover ${spoken(-available, currency)} from another category`,
+      onPress: () => onCover(id),
+    });
+  }
+  for (const { id, name, alerts } of quiet) {
+    const since = `${name} · No alerts for ${alerts?.quiet_days ?? 0} days`;
+    problems.push({
+      key: `quiet-${id}`,
+      icon: BellOff01,
+      title: "Bank alerts have gone quiet",
+      supporting: since,
+      accessibilityLabel: `Bank alerts have gone quiet, ${since}`,
+      onPress: () => onOpenAccount(id),
+    });
+  }
+  if (underfunded.length > 0) {
+    const title = `${underfunded.length} ${underfunded.length === 1 ? "target" : "targets"} underfunded`;
+    problems.push({
+      key: "underfunded",
+      icon: Target04,
+      title,
+      supporting: <>{amount(needed)} needed this month</>,
+      accessibilityLabel: `${title}, ${spoken(needed, currency)} needed this month`,
+      onPress: onAssign,
+    });
+  }
+  if (snoozed.length > 0) {
+    const title = `${snoozed.length} snoozed ${snoozed.length === 1 ? "target" : "targets"}`;
+    const names = snoozed.map((c) => c.name).join(", ");
+    problems.push({
+      key: "snoozed",
+      icon: ClockSnooze,
+      title,
+      supporting: names,
+      accessibilityLabel: `${title}, ${names}`,
+      onPress: onShowSnoozed,
+    });
+  }
+  const count = problems.length + nudges.length;
 
   return (
     <View style={styles.stack} testID="spotlight">
@@ -151,116 +225,31 @@ export function SpotlightView({
         <Text variant="titleMedium" accessibilityRole="header">
           Needs attention
         </Text>
-        {(overAssigned > 0 ? 1 : 0) +
-          overspent.length +
-          quiet.length +
-          underfunded.length +
-          snoozed.length +
-          nudges.length >
-        0 ? (
-          <ListGroup>
-            {overAssigned > 0 ? (
-              <ListRow
-                leading={<IconTile icon={AlertCircle} />}
-                title="Assigned more than you have"
-                subtitle={
-                  <Text variant="bodyMedium" tone="secondary">
-                    Take{" "}
-                    <Amount
-                      amount={overAssigned}
-                      currency={currency}
-                      variant="bodyMedium"
-                      tone="secondary"
-                    />{" "}
-                    back from categories
-                  </Text>
-                }
-                accessory="chevron"
-                onPress={() => onCover(null)}
-                testID="attention-over-assigned"
-              />
-            ) : null}
-            {overspent.map((category) => (
-              <ListRow
-                key={category.id}
-                leading={<IconTile icon={AlertCircle} />}
-                title={`${category.name} is overspent`}
-                subtitle={
-                  <Text variant="bodyMedium" tone="secondary">
-                    Cover{" "}
-                    <Amount
-                      amount={-category.available}
-                      currency={currency}
-                      variant="bodyMedium"
-                      tone="secondary"
-                    />{" "}
-                    from another category
-                  </Text>
-                }
-                accessory="chevron"
-                onPress={() => onCover(category.id)}
-                testID={`attention-overspent-${category.id}`}
+        {count > 0 ? (
+          <View style={styles.list}>
+            {problems.map(({ key, ...problem }, i) => (
+              <ListItem
+                key={key}
+                titleLines={2}
+                position={positionOf(i, count)}
+                testID={`attention-${key}`}
+                {...problem}
               />
             ))}
-            {quiet.map((account) => (
-              <ListRow
-                key={account.id}
-                leading={<IconTile icon={BellOff01} />}
-                title="Bank alerts have gone quiet"
-                subtitle={`${account.name} · No alerts for ${account.alerts?.quiet_days ?? 0} days`}
-                accessory="chevron"
-                onPress={() => onOpenAccount(account.id)}
-                testID={`attention-quiet-${account.id}`}
+            {nudges.map((nudge, i) => (
+              <NudgeRow
+                key={nudge.id}
+                nudge={nudge}
+                position={positionOf(problems.length + i, count)}
+                onPress={() => onOpenNudge(nudge)}
               />
             ))}
-            {underfunded.length > 0 ? (
-              <ListRow
-                leading={<IconTile icon={Target04} />}
-                title={`${underfunded.length} ${underfunded.length === 1 ? "target" : "targets"} underfunded`}
-                subtitle={
-                  <Text variant="bodyMedium" tone="secondary">
-                    <Amount
-                      amount={needed}
-                      currency={currency}
-                      variant="bodyMedium"
-                      tone="secondary"
-                    />{" "}
-                    needed this month
-                  </Text>
-                }
-                accessory="chevron"
-                onPress={onAssign}
-                testID="attention-underfunded"
-              />
-            ) : null}
-            {snoozed.length > 0 ? (
-              <ListRow
-                leading={<IconTile icon={ClockSnooze} />}
-                title={`${snoozed.length} snoozed ${snoozed.length === 1 ? "target" : "targets"}`}
-                subtitle={snoozed.map((c) => c.name).join(", ")}
-                accessory="chevron"
-                onPress={onShowSnoozed}
-                testID="attention-snoozed"
-              />
-            ) : null}
-          </ListGroup>
+          </View>
         ) : (
           <Text tone="secondary" testID="attention-none">
             Nothing needs you right now.
           </Text>
         )}
-        {nudges.length > 0 ? (
-          <View style={styles.nudges}>
-            {nudges.map((nudge, i, all) => (
-              <NudgeRow
-                key={nudge.id}
-                nudge={nudge}
-                position={positionOf(i, all.length)}
-                onPress={() => onOpenNudge(nudge)}
-              />
-            ))}
-          </View>
-        ) : null}
       </View>
 
       {everyday && everyday.length > 0 ? (
@@ -437,7 +426,7 @@ function SpendingBar({
 }
 
 const styles = StyleSheet.create({
-  nudges: { gap: LIST_GAP },
+  list: { gap: LIST_GAP },
   stack: { gap: space[6] },
   section: { gap: space[3] },
   heading: { flexDirection: "row", alignItems: "center", gap: space[3] },
