@@ -6,7 +6,14 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { DevLinks } from "@/features/dev-gallery/DevLinks";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
-import { EmptyState, FAB_CLEARANCE, Text, layout, space } from "@/ui";
+import {
+  EmptyState,
+  FAB_CLEARANCE,
+  StatusBarFade,
+  Text,
+  layout,
+  space,
+} from "@/ui";
 
 export function ReflectScreen() {
   return (
@@ -25,6 +32,7 @@ export function ReflectScreen() {
         />
         <DevLinks />
       </ScrollView>
+      <StatusBarFade />
       <AddTransactionButton />
     </View>
   );

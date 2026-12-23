@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -34,14 +34,22 @@ export type SnackbarProps = {
 const DURATION = 4000;
 /** How far it rises from: about its own height, from behind the tab bar. */
 const RISE = 64;
+/** Over a floating button it grows from this size, in place, as Material's. */
+const GROW = 0.8;
+/** Material's fast spatial spring, for that. */
+const GROW_SPRING = { stiffness: 1400, damping: 67, mass: 1 } as const;
 /** A drag this far down, or a flick, dismisses it. */
 const SWIPE = 24;
 const FLICK = 500;
 
+/** Whether a floating button is under it, which it mustn't pass in front of. */
+const AboveFabContext = createContext(false);
+
 /**
- * Material's snackbar, moving as YNAB's does: a short message that
- * rises and fades in from the bottom edge, holds a few seconds, then glides
- * back down. A swipe down or a tap on the message dismisses it early, and
+ * Material's snackbar, a short message that holds a few seconds. From the
+ * bottom edge it moves as YNAB's does, rising and fading in, then gliding
+ * back down. Above a floating button it fades in where it sits, growing a
+ * little, and goes the same way. A swipe down or a tap on the message dismisses it early, and
  * screen readers hear the message. Render it while there's something to
  * say; give it a new `key` for each message so the timer restarts.
  */
@@ -54,6 +62,7 @@ export function Snackbar({
 }: SnackbarProps) {
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
+  const inPlace = useContext(AboveFabContext);
   // The latest onHide, so a parent passing a new function each render
   // doesn't restart the timer.
   const hide = useRef(onHide);
@@ -114,6 +123,18 @@ export function Snackbar({
 
   const entering: EntryExitAnimationFunction = () => {
     "worklet";
+    if (inPlace) {
+      return {
+        initialValues: {
+          opacity: 0,
+          transform: [{ scale: reduceMotion ? 1 : GROW }],
+        },
+        animations: {
+          opacity: withTiming(1, { duration: motion.duration.fast }),
+          transform: [{ scale: withSpring(1, GROW_SPRING) }],
+        },
+      };
+    }
     const rise = reduceMotion ? 0 : RISE;
     return {
       initialValues: { opacity: 0, transform: [{ translateY: rise }] },
@@ -132,6 +153,16 @@ export function Snackbar({
   };
   const exiting: EntryExitAnimationFunction = () => {
     "worklet";
+    if (inPlace && !swiped.get()) {
+      const fast = { duration: motion.duration.fast };
+      return {
+        initialValues: { opacity: 1, transform: [{ scale: 1 }] },
+        animations: {
+          opacity: withTiming(0, fast),
+          transform: [{ scale: withTiming(reduceMotion ? 1 : GROW, fast) }],
+        },
+      };
+    }
     const sink = reduceMotion || swiped.get() ? 0 : RISE;
     const out = { duration: motion.duration.base, easing: easing.out };
     return {
@@ -210,7 +241,9 @@ export function SnackbarSlot({
         { bottom: aboveFab ? FAB_CLEARANCE : bottom + space[4] },
       ]}
     >
-      {children}
+      <AboveFabContext.Provider value={aboveFab}>
+        {children}
+      </AboveFabContext.Provider>
     </View>
   );
 }

@@ -26,6 +26,7 @@ import {
   Icon,
   ListGroup,
   ListRow,
+  StatusBarFade,
   Text,
   layout,
   motion,
@@ -254,6 +255,7 @@ export function AccountsScreen() {
         ) : null}
         <DevLinks />
       </ScrollView>
+      <StatusBarFade />
 
       <HeldAlertSheet
         key={heldOpen?.key}

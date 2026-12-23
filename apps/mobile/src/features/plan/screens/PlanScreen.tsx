@@ -32,6 +32,7 @@ import {
   SegmentedPill,
   Snackbar,
   SnackbarSlot,
+  StatusBarFade,
   Text,
   layout,
   motion,
@@ -373,6 +374,7 @@ export function PlanScreen() {
           />
         )}
       </ScrollView>
+      <StatusBarFade color={colors.background.headerTop} />
       <MonthPickerSheet
         isPresented={picking}
         onDismiss={() => setPicking(false)}

@@ -166,14 +166,16 @@ function fade(hex: string): string {
     .padStart(2, "0")}`;
 }
 
-/** Also when a row beside it leaves, and it becomes its group's end. */
+/**
+ * Also when a row beside it leaves, and it becomes its group's end. Its colour
+ * isn't animated: switching to dark, rows would turn before the screen does.
+ */
 const transition: CSSTransitionProperties<ViewStyle> = {
   transitionProperty: [
     "borderTopLeftRadius",
     "borderTopRightRadius",
     "borderBottomLeftRadius",
     "borderBottomRightRadius",
-    "backgroundColor",
   ],
   transitionDuration: motion.duration.fast,
   transitionTimingFunction: cssEasing.out,
