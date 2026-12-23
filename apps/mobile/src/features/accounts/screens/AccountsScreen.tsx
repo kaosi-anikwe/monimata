@@ -283,6 +283,7 @@ export function heldParams(group: HeldAlertGroup): Record<string, string> {
     slug: group.bank_slug,
     institution: group.bank_name,
     logo: group.logo_url ?? "",
+    fromAlerts: "1",
     last4: group.account_last4 ?? "",
     startBalance:
       group.start_balance == null ? "" : String(group.start_balance),

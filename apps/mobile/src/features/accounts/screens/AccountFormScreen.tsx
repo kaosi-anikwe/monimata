@@ -35,7 +35,9 @@ type Params = {
   slug?: string;
   institution?: string;
   logo?: string;
-  /** From alerts waiting for this account: the digits it ends in. */
+  /** "1" when adding an account that alerts are waiting for. */
+  fromAlerts?: string;
+  /** The digits those alerts show, when the bank's alerts carry any. */
   last4?: string;
   /** The balance before the first waiting alert, in milliunits. */
   startBalance?: string;
@@ -70,7 +72,7 @@ export function AccountFormScreen() {
   const [picking, setPicking] = useState(false);
   // Held alerts that carried a balance say what the account held before
   // them, so the account starts there and they arrive as its history.
-  const fromAlerts = Boolean(params.last4);
+  const fromAlerts = params.fromAlerts === "1";
   const started =
     fromAlerts &&
     params.startBalance !== undefined &&

@@ -233,6 +233,9 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
                 balance_after=alert.balance_after,
                 source=TransactionSource.bank_alert,
                 external_ref=alert.external_ref,
+                # When the alert reached MoniMata, not when it was placed, so
+                # the account's alert status and usual gap stay true.
+                created_at=alert.created_at,
             )
             db.add(tx)
             added.append(tx)

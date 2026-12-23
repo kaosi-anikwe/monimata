@@ -316,6 +316,7 @@ test("asks to set alerts up, and lists alerts waiting for an account", async () 
       pathname: "/add-account",
       params: expect.objectContaining({
         slug: "opay",
+        fromAlerts: "1",
         last4: "4321",
         startBalance: "10000000",
       }),
@@ -328,6 +329,7 @@ test("an account from waiting alerts must end in their digits, and starts before
     kind: "bank",
     slug: "opay",
     institution: "OPay",
+    fromAlerts: "1",
     last4: "4321",
     startBalance: "10000000",
   };
@@ -367,4 +369,26 @@ test("account detail says when alerts went quiet, and a row shows it", async () 
   expect(await screen.findByText("No alerts for 9 days")).toBeTruthy();
   await fireEvent.press(screen.getByTestId("account-alerts-fix"));
   expect(router.calls).toContainEqual(["push", "/bank-alerts"]);
+});
+
+test("alerts with no account digits still start the account before them", async () => {
+  router.params = {
+    kind: "bank",
+    slug: "opay",
+    institution: "OPay",
+    fromAlerts: "1",
+    last4: "",
+    startBalance: "10000000",
+  };
+  await show(<AccountFormScreen />);
+  expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
+    "10000",
+  );
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "8100000000",
+  );
+  await fireEvent.press(screen.getByTestId("account-form-save"));
+  expect(await screen.findByTestId("account-added")).toBeTruthy();
+  expect(posted).toEqual([expect.objectContaining({ from_alerts: true })]);
 });

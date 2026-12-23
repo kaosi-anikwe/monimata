@@ -130,6 +130,11 @@ class TestHolding:
         make_user(db)
         _send(client, _opay("1,500.00", "8,500.00", "REF1"))
         _send(client, _opay("500.00", "8,000.00", "REF2"))
+        received = {}
+        for alert in _held(db):
+            alert.created_at = datetime(2026, 12, 20, 11, 0, tzinfo=UTC)
+            received[alert.external_ref] = alert.created_at
+        db.commit()
         [group] = client.get("/alerts/held").json()
         # The balance before the first alert: ₦8,500 + ₦1,500.
         assert group["start_balance"] == 10_000_000
@@ -151,6 +156,9 @@ class TestHolding:
         assert body["balance"] == 8_000_000
         assert body["start_date"] == "2026-12-20"
         assert _held(db) == []
+        # A released alert keeps the time it reached MoniMata.
+        arrived = {tx.external_ref: tx.created_at for tx in db.query(Transaction).all()}
+        assert arrived["REF1"] == received["REF1"]
 
     def test_held_alerts_go_after_30_days(self, client: TestClient, db: Session):
         make_user(db)
