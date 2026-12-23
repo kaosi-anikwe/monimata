@@ -7,6 +7,7 @@ import {
   ChoiceMenu,
   FAB_CLEARANCE,
   SearchField,
+  StatusBarFade,
   Text,
   space,
   useTheme,
@@ -131,6 +132,7 @@ function Transactions() {
           </>
         }
       />
+      <StatusBarFade />
       <AddTransactionButton />
     </View>
   );

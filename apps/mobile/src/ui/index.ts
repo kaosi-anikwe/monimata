@@ -104,6 +104,7 @@ export {
   SnackbarSlot,
   type SnackbarProps,
 } from "./patterns/Snackbar";
+export { StatusBarFade } from "./patterns/StatusBarFade";
 export {
   SwipeToDismiss,
   type SwipeToDismissProps,
