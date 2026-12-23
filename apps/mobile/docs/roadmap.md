@@ -70,7 +70,7 @@ Most statements arrive by themselves, as PDFs in the emails the user's bank alre
 
 Adding and editing a transaction, its detail, and transactions inside the screens they belong to. Repeats, adding offline and reports are 7l2 (Q221).
 
-- **The + button (Q225):** on the three tabs, and on account and category detail, where that **Account** or **Category** is already filled in.
+- **The + button (Q225, Q236):** a floating button on the three tabs, where the tab bar shows; elsewhere a + in the header, on All transactions and on account and category detail, with that **Account** or **Category** already filled in.
 - **Adding (Q222, Q223):** one screen in place of Figma's amount sheet `127:36693`, details page `127:38006` and pickers `127:39471`, `127:39577`: the amount at the top with the keypad open, then account, category, date, description and memo. A tap in a picker chooses and closes it. Only the amount and the account are required; the account starts as the last one used. MoniMata suggests a **Category** from the **Description**, and saving accepts it. Without a **Category**, money out waits in **Review**; without a **Description**, a row shows its **Category**'s name. Dates in the future are refused.
 - **Money in and money out** are unmistakable while adding and editing: colour, sign and an arrow change together, animated as the user switches. **Transfer** is the third choice (Q230): From and To in place of the **Category**.
 - **Added (Q224):** a snackbar, "₦10,000.00 spent. Groceries has ₦35,000.00 left", with Undo, in place of Figma's `135:2505`.
@@ -97,6 +97,13 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 - **What takes a repeat's place:** an alert or **Statement** row for the same amount in the same **Account**, within 3 days of its day, unless both name a **Merchant** and they differ. It keeps the user's own words and **Category**. A payment the bank reported first is used instead of adding one, but not when the repeat names a **Merchant** the payment doesn't, or the user filed the payment under another **Category**.
 - **API:** `repeat`, `id` and `replaces` on `/transactions/manual` and `/transactions/transfers`; `PUT` and `DELETE /transactions/{id}/repeat` in place of `/recurring-rules`; `repeat` on transaction detail; `stop_repeat` on delete.
 - **Departures:** no Figma frame covers these. The list of repeats waits for Reflect (7p).
+
+## UI fixes after 7l2
+
+- **Lists (Q238):** **Transactions**, what's waiting to be sent, and Nudges and Updates follow Material 3's list: `ListItem`, edge to edge with 16 at the sides, a round 40 container leading each row (the **Category**'s emoji, or an icon for a **Transfer**, a split, Ready to Assign and what's to review), 72 high with two lines and 88 with three, no dividers, and the whole row showing a press. Text is cut to those lines; a tap shows all of it. Amounts stay at body size, where Material's trailing text is 11.
+- **Date and time (Q237):** side by side when adding and editing, starting at now. A later time today is refused, as a later day already was. A **Transaction** added by hand shows its time.
+- **iOS's + (Q239):** a tab of its own with the search role, which iOS 26 sets apart from the others, as in Figma. It opens the add screen instead of switching tabs. To check once iOS builds work.
+- **Fixed (Q235):** the Everyday Spendings gauge has equal gaps, with a share too small to show drawn as a dot; the amount card fades straight to its new colour; its empty "0" sits level with the currency sign.
 
 ## 7m. Review
 

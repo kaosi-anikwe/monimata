@@ -1,14 +1,20 @@
 /**
  * The app's tabs: Plan, Accounts and Reflect, as the platform's own tab bar
  * (iOS 26 tab bar, Material bottom bar). The "+" for adding a transaction is
- * each screen's own floating button (AddTransactionButton).
+ * Material's floating button on Android, over each tab (AddTransactionButton).
+ * On iOS it's a fourth tab, given the search role so the system sets it apart
+ * from the others, whose tap opens the add screen instead of switching tabs.
  */
+import { useRouter } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
+
+import { Platform } from "react-native";
 
 import { fonts, useTheme } from "@/ui";
 
 export default function TabsLayout() {
   const { colors } = useTheme();
+  const router = useRouter();
   return (
     <NativeTabs
       minimizeBehavior="never"
@@ -43,6 +49,20 @@ export default function TabsLayout() {
         />
         <NativeTabs.Trigger.Label>Reflect</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      {Platform.OS === "ios" ? (
+        <NativeTabs.Trigger
+          name="add"
+          role="search"
+          // Still told of the tap, but doesn't switch to it.
+          disabled
+          accessibilityLabel="Add transaction"
+          listeners={{ tabPress: () => router.push("/add-transaction") }}
+          testID="add-transaction"
+        >
+          <NativeTabs.Trigger.Icon sf="plus" />
+          <NativeTabs.Trigger.Label>Add</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      ) : null}
     </NativeTabs>
   );
 }

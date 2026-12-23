@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 
-import { useCategoryNames } from "@/features/plan";
+import { useCategoryLabels } from "@/features/plan";
 import { daysOf, longMonthLabel } from "@/features/plan/month";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -18,7 +18,7 @@ import {
   ChipGroup,
   ChoiceMenu,
   EmptyState,
-  FAB_CLEARANCE,
+  ListSubheader,
   SearchField,
   Text,
   layout,
@@ -32,7 +32,10 @@ import {
   useTransactions,
   type Show,
 } from "../api/transactions";
-import { AddTransactionButton } from "../components/AddTransactionButton";
+import {
+  AddTransactionAction,
+  TransactionSnackbar,
+} from "../components/AddTransactionButton";
 import { TransactionRow } from "../components/TransactionRow";
 import { WaitingList } from "../components/WaitingList";
 
@@ -58,7 +61,7 @@ export function AllTransactionsScreen() {
     month?: string;
   }>();
   const currency = usePlanCurrency();
-  const names = useCategoryNames();
+  const categories = useCategoryLabels();
   const accounts = usePlanAccounts();
   const [show, setShow] = useState<Show>("all");
   const [accountId, setAccountId] = useState(EVERY);
@@ -100,12 +103,15 @@ export function AllTransactionsScreen() {
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
       <Stack.Screen
-        options={stackHeader(
-          colors,
-          category
-            ? (names.get(category) ?? "Transactions")
-            : "All transactions",
-        )}
+        options={{
+          ...stackHeader(
+            colors,
+            category
+              ? (categories.get(category)?.name ?? "Transactions")
+              : "All transactions",
+          ),
+          headerRight: () => <AddTransactionAction categoryId={category} />,
+        }}
       />
       <View style={styles.top}>
         <SearchField
@@ -156,19 +162,12 @@ export function AllTransactionsScreen() {
           ListHeaderComponent={waiting}
           renderItem={({ item }) =>
             "day" in item ? (
-              <Text
-                variant="labelLarge"
-                tone="secondary"
-                accessibilityRole="header"
-                style={styles.day}
-              >
-                {item.day}
-              </Text>
+              <ListSubheader>{item.day}</ListSubheader>
             ) : (
               <TransactionRow
                 tx={item.tx}
                 currency={currency}
-                names={names}
+                categories={categories}
                 account={
                   accountId === EVERY
                     ? accountNames.get(item.tx.account_id)
@@ -197,7 +196,7 @@ export function AllTransactionsScreen() {
                   ? show === "review" && !search.trim()
                     ? "Everything you've spent has a category."
                     : "Try other words, or show all."
-                  : "Add one with the + button, or forward your bank alerts."
+                  : "Add one with the + above, or forward your bank alerts."
               }
               framed={false}
               style={styles.empty}
@@ -251,7 +250,7 @@ export function AllTransactionsScreen() {
           style={styles.empty}
         />
       )}
-      <AddTransactionButton categoryId={category} />
+      <TransactionSnackbar />
     </View>
   );
 }
@@ -265,10 +264,7 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   account: { flexDirection: "row" },
-  list: {
-    paddingHorizontal: layout.screenPadding,
-    paddingBottom: FAB_CLEARANCE,
-  },
-  day: { paddingTop: space[4], paddingBottom: space[1] },
-  empty: { marginTop: space[10] },
+  // Rows run edge to edge and pad themselves.
+  list: { paddingBottom: space[12] },
+  empty: { marginTop: space[10], marginHorizontal: layout.screenPadding },
 });

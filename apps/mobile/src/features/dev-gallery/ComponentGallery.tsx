@@ -37,6 +37,7 @@ import {
   IconTile,
   KeyboardScrollView,
   ListGroup,
+  ListItem,
   ListRow,
   Menu,
   OptionRow,
@@ -409,7 +410,13 @@ function SwipeDemo() {
           key={row}
           onDismiss={() => setRows((all) => all.filter((r) => r !== row))}
         >
-          <ListRow title={row} subtitle="Swipe me away" />
+          <ListItem
+            icon="🔔"
+            title={row}
+            supporting="Swipe me away"
+            accessibilityLabel={row}
+            onPress={() => {}}
+          />
         </SwipeToDismiss>
       ))}
       <Button

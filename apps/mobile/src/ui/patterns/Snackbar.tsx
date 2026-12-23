@@ -9,6 +9,7 @@ import Animated, {
   withTiming,
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { easing } from "../internal/motion";
@@ -199,10 +200,15 @@ export function SnackbarSlot({
   /** The screen has a floating button: the message sits above it. */
   aboveFab?: boolean;
 }) {
+  // The tabs already keep clear of the system's bar at the bottom.
+  const { bottom } = useSafeAreaInsets();
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.slot, aboveFab && { bottom: FAB_CLEARANCE }]}
+      style={[
+        styles.slot,
+        { bottom: aboveFab ? FAB_CLEARANCE : bottom + space[4] },
+      ]}
     >
       {children}
     </View>
@@ -214,7 +220,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: layout.screenPadding,
     right: layout.screenPadding,
-    bottom: space[4],
   },
   bar: {
     flexDirection: "row",

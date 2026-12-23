@@ -280,11 +280,8 @@ function Summary({
   currency: string;
 }) {
   const when = new Date(tx.date);
-  // A day picked by hand has no time worth showing.
-  const time =
-    tx.source === "manual" || tx.source === "system"
-      ? ""
-      : `, ${timeLabel(when)}`;
+  // What MoniMata dates itself has a day, but no time worth showing.
+  const time = isOurs(tx) || tx.from_repeat ? "" : `, ${timeLabel(when)}`;
   return (
     <View style={styles.summary}>
       <Text variant="titleLarge" accessibilityRole="header">
@@ -487,7 +484,7 @@ function Nudges({ id }: { id: string }) {
       <Text variant="titleMedium" accessibilityRole="header">
         Nudges
       </Text>
-      <Card>
+      <Card padded={false}>
         {nudges.data.map((nudge) => (
           <NudgeRow
             key={nudge.id}

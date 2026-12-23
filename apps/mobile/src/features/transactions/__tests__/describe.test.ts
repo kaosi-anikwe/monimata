@@ -1,4 +1,4 @@
-import { groupDigits, dayOf, momentOn, typed } from "../describe";
+import { groupDigits, dayOf, momentOn, timeOf, typed } from "../describe";
 import { leftToSplit, linesReady, newLine } from "../components/SplitLines";
 import { daysOf } from "@/features/plan/month";
 
@@ -12,22 +12,17 @@ test("an amount is grouped as it's typed", () => {
   expect(typed(-2_500_500)).toBe("2,500.5");
 });
 
-test("a picked day is saved as now for today, noon for another", () => {
-  const now = new Date(2026, 11, 23, 16, 30);
-  expect(momentOn("2026-12-23", undefined, now)).toBe(now.toISOString());
-  expect(momentOn("2026-12-20", undefined, now)).toBe(
-    new Date(2026, 11, 20, 12).toISOString(),
+test("a day and time are that moment, and this very minute is now", () => {
+  const now = new Date(2026, 11, 23, 16, 30, 42);
+  expect(momentOn("2026-12-23", "16:30", now)).toBe(now);
+  expect(momentOn("2026-12-23", "16:29", now)).toEqual(
+    new Date(2026, 11, 23, 16, 29),
   );
-});
-
-test("moving a transaction's day keeps its time, but never later than now", () => {
-  const now = new Date(2026, 11, 23, 16, 30);
-  const was = new Date(2026, 11, 20, 21, 5);
-  expect(momentOn("2026-12-19", was, now)).toBe(
-    new Date(2026, 11, 19, 21, 5).toISOString(),
+  expect(momentOn("2026-12-20", "21:05", now)).toEqual(
+    new Date(2026, 11, 20, 21, 5),
   );
-  expect(momentOn("2026-12-23", was, now)).toBe(now.toISOString());
-  expect(dayOf(was)).toBe("2026-12-20");
+  expect(dayOf(now)).toBe("2026-12-23");
+  expect(timeOf(new Date(2026, 11, 20, 9, 5))).toBe("09:05");
 });
 
 test("a split is ready when every line is filled in and nothing is left", () => {

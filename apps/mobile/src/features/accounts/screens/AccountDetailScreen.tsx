@@ -8,8 +8,11 @@ import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
 
-import { useCategoryNames } from "@/features/plan";
-import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import { useCategoryLabels } from "@/features/plan";
+import {
+  AddTransactionAction,
+  TransactionSnackbar,
+} from "@/features/transactions/components/AddTransactionButton";
 import { TransactionRow } from "@/features/transactions/components/TransactionRow";
 import { WaitingList } from "@/features/transactions/components/WaitingList";
 import { errorMessage } from "@/lib/api/errors";
@@ -19,8 +22,7 @@ import {
   Button,
   Card,
   EmptyState,
-  FAB_CLEARANCE,
-  ListGroup,
+  ListSubheader,
   Menu,
   SearchField,
   SegmentedPill,
@@ -89,31 +91,36 @@ export function AccountDetailScreen() {
         ...stackHeader(colors, account?.name ?? ""),
         headerRight: account
           ? () => (
-              <Menu
-                accessibilityLabel={`${account.name} options`}
-                sections={[
-                  {
-                    items: [
-                      ...(account.reads_statements &&
-                      !account.closed_at &&
-                      !busy
-                        ? [{ id: "statement", title: "Upload statement" }]
-                        : []),
-                      { id: "reconcile", title: "Reconcile" },
-                      ...(account.alerts
-                        ? [{ id: "alerts", title: "Set up alerts" }]
-                        : []),
-                      { id: "edit", title: "Edit account" },
-                    ],
-                  },
-                ]}
-                onSelect={(item) => {
-                  if (item === "alerts") router.push("/bank-alerts");
-                  else if (item === "statement") uploadStatement();
-                  else setOpen(item as Open);
-                }}
-                testID="account-menu"
-              />
+              <View style={styles.actions}>
+                <AddTransactionAction
+                  accountId={account.closed_at ? undefined : account.id}
+                />
+                <Menu
+                  accessibilityLabel={`${account.name} options`}
+                  sections={[
+                    {
+                      items: [
+                        ...(account.reads_statements &&
+                        !account.closed_at &&
+                        !busy
+                          ? [{ id: "statement", title: "Upload statement" }]
+                          : []),
+                        { id: "reconcile", title: "Reconcile" },
+                        ...(account.alerts
+                          ? [{ id: "alerts", title: "Set up alerts" }]
+                          : []),
+                        { id: "edit", title: "Edit account" },
+                      ],
+                    },
+                  ]}
+                  onSelect={(item) => {
+                    if (item === "alerts") router.push("/bank-alerts");
+                    else if (item === "statement") uploadStatement();
+                    else setOpen(item as Open);
+                  }}
+                  testID="account-menu"
+                />
+              </View>
             )
           : undefined,
       }}
@@ -209,7 +216,7 @@ export function AccountDetailScreen() {
         account={account}
         onDeleted={() => router.back()}
       />
-      <SnackbarSlot aboveFab>
+      <SnackbarSlot>
         {problem ? (
           <Snackbar
             key={problem.key}
@@ -220,9 +227,7 @@ export function AccountDetailScreen() {
           />
         ) : null}
       </SnackbarSlot>
-      <AddTransactionButton
-        accountId={account.closed_at ? undefined : account.id}
-      />
+      <TransactionSnackbar />
     </View>
   );
 }
@@ -321,7 +326,7 @@ function AlertStatusLine({ account }: { account: Account }) {
 /** The account's transactions, searchable, by day. */
 function Transactions({ account }: { account: Account }) {
   const { colors } = useTheme();
-  const names = useCategoryNames();
+  const categories = useCategoryLabels();
   const [direction, setDirection] = useState<Direction>("all");
   const [search, setSearch] = useState("");
   const list = useAccountTransactions(account.id, direction, search);
@@ -351,7 +356,7 @@ function Transactions({ account }: { account: Account }) {
         testID="account-direction"
       />
       {direction === "all" && !search.trim() ? (
-        <WaitingList accountId={account.id} framed />
+        <WaitingList accountId={account.id} style={styles.edges} />
       ) : null}
       {list.isPending && list.fetchStatus === "paused" ? (
         <EmptyState
@@ -383,24 +388,20 @@ function Transactions({ account }: { account: Account }) {
       ) : (
         <Animated.View
           layout={LinearTransition.duration(motion.duration.base)}
-          style={styles.days}
+          style={styles.edges}
         >
           {days.map((day) => (
-            <View key={day.label} style={styles.day}>
-              <Text variant="labelLarge" tone="secondary">
-                {day.label}
-              </Text>
-              <ListGroup>
-                {day.items.map((tx) => (
-                  <TransactionRow
-                    key={tx.id}
-                    tx={tx}
-                    currency={account.currency}
-                    names={names}
-                    testID={`account-tx-${tx.id}`}
-                  />
-                ))}
-              </ListGroup>
+            <View key={day.label}>
+              <ListSubheader>{day.label}</ListSubheader>
+              {day.items.map((tx) => (
+                <TransactionRow
+                  key={tx.id}
+                  tx={tx}
+                  currency={account.currency}
+                  categories={categories}
+                  testID={`account-tx-${tx.id}`}
+                />
+              ))}
             </View>
           ))}
           {list.hasNextPage ? (
@@ -409,6 +410,7 @@ function Transactions({ account }: { account: Account }) {
               variant="secondary"
               loading={list.isFetchingNextPage}
               onPress={() => void list.fetchNextPage()}
+              style={styles.more}
               testID="account-more"
             />
           ) : null}
@@ -422,7 +424,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
-    paddingBottom: FAB_CLEARANCE,
+    paddingBottom: space[12],
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },
@@ -433,6 +435,8 @@ const styles = StyleSheet.create({
   reading: { flexDirection: "row", alignItems: "center", gap: space[2] },
   section: { gap: space[3] },
   alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  days: { gap: space[4] },
-  day: { gap: space[2] },
+  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  // The list's rows run to the screen's edges and pad themselves.
+  edges: { marginHorizontal: -layout.screenPadding },
+  more: { marginTop: space[4], marginHorizontal: layout.screenPadding },
 });

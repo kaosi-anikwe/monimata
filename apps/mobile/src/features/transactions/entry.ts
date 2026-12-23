@@ -20,6 +20,8 @@ export type Entry = {
   splits: { category_id: string; amount: number; memo?: string }[] | null;
   /** "YYYY-MM-DD". */
   day: string;
+  /** "HH:MM" on the 24-hour clock. */
+  time: string;
   description: string;
   memo: string;
   repeat: RepeatPayload | null;

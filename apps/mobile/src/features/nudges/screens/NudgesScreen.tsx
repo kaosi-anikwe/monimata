@@ -28,6 +28,7 @@ import {
   EmptyState,
   Icon,
   IconButton,
+  ListSubheader,
   SegmentedPill,
   SwipeToDismiss,
   Text,
@@ -67,7 +68,8 @@ const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
  * The Nudges page, from the bell on the Plan: Nudges (about your money) and
  * Updates (bank alerts, statements, receipts), each newest first under its
  * day. Tapping one marks it read and opens it: a Nudge in its sheet, an
- * update at what it's about. A full swipe takes it away. The gear opens Notifications settings.
+ * update at what it's about, or in the sheet if that's nowhere. A full swipe
+ * takes it away. The gear opens Notifications settings.
  */
 export function NudgesScreen() {
   const { colors } = useTheme();
@@ -114,27 +116,22 @@ export function NudgesScreen() {
   ] as const;
 
   const press = (nudge: Nudge) => {
-    if (nudge.kind === "nudge") {
+    const destination =
+      nudge.kind === "update"
+        ? destinationOf(nudge.context?.screen, aboutOf(nudge))
+        : null;
+    if (!destination) {
       sheet.open(nudge);
       return;
     }
     open.mutate(nudge);
-    const destination = destinationOf(nudge.context?.screen, aboutOf(nudge));
-    if (!destination) return;
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);
   };
 
   const renderItem = ({ item }: { item: ListItem }) =>
     item.type === "day" ? (
-      <Text
-        variant="titleSmall"
-        tone="secondary"
-        accessibilityRole="header"
-        style={styles.day}
-      >
-        {item.label}
-      </Text>
+      <ListSubheader>{item.label}</ListSubheader>
     ) : (
       <SwipeToDismiss
         onDismiss={() => dismiss.mutate(item.nudge)}
@@ -296,11 +293,6 @@ const styles = StyleSheet.create({
   // Rows run edge to edge, so a swipe's red fills the width; each row pads
   // its own content.
   list: { paddingBottom: space[12] },
-  day: {
-    paddingTop: space[4],
-    paddingBottom: space[1],
-    paddingHorizontal: layout.screenPadding,
-  },
   empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
   more: { marginVertical: space[6] },
 });

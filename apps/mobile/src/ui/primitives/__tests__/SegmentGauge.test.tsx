@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
 
-import { SegmentGauge } from "../SegmentGauge";
+import { SegmentGauge, sweepsOf } from "../SegmentGauge";
 
 test("draws a segment per share, and reads as one", async () => {
   await render(
@@ -35,4 +35,17 @@ test("with nothing to split, it's an empty track", async () => {
   );
   expect(screen.getByTestId("gauge-track")).toBeTruthy();
   expect(screen.queryByTestId("gauge-segment")).toBeNull();
+});
+
+test("a share too small to show takes a dot's room from the others", () => {
+  expect(sweepsOf([1, 3], 160, 8)).toEqual([40, 120]);
+  // Under a dot's width it would cover the gap beside it.
+  expect(sweepsOf([1, 999], 160, 8)).toEqual([8, 152]);
+  // Raising one can push another under.
+  const raised = sweepsOf([1, 53, 1000], 160, 8);
+  expect(raised[0]).toBe(8);
+  expect(raised[1]).toBeGreaterThanOrEqual(8);
+  expect(raised.reduce((a, b) => a + b, 0)).toBeCloseTo(160);
+  expect(sweepsOf([5], 180, 8)).toEqual([180]);
+  expect(sweepsOf([], 180, 8)).toEqual([]);
 });

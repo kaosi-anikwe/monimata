@@ -4,17 +4,27 @@ import type {
   TransactionDetail,
 } from "@monimata/shared-types";
 
-/** A transaction's second line: where its money went or came from. */
-export function kindOf(tx: Transaction, names: Map<string, string>): string {
-  if (tx.counts === false) return "From before this account started";
-  if (tx.transfer_id) return "Transfer";
-  if (tx.is_split) return "Split";
-  if (tx.category_id) return names.get(tx.category_id) ?? "Category";
+export type Kind =
+  "before" | "transfer" | "split" | "category" | "income" | "review";
+
+/** Where a transaction's money went or came from, and its row's second line. */
+export function kindOf(
+  tx: Transaction,
+  category: string | undefined,
+): { kind: Kind; label: string } {
+  if (tx.counts === false) {
+    return { kind: "before", label: "Before this account started" };
+  }
+  if (tx.transfer_id) return { kind: "transfer", label: "Transfer" };
+  if (tx.is_split) return { kind: "split", label: "Split" };
+  if (tx.category_id) {
+    return { kind: "category", label: category ?? "Category" };
+  }
   // Adjustments MoniMata records (reconciling, closing) and money in with no
   // category belong to Ready to Assign; money out waits for Review.
   return tx.amount > 0 || tx.source === "system"
-    ? "Ready to Assign"
-    : "To review";
+    ? { kind: "income", label: "Ready to Assign" }
+    : { kind: "review", label: "To review" };
 }
 
 /** One MoniMata made itself, which Reconcile changes rather than Edit. */
@@ -50,31 +60,31 @@ export function sourceLine(
   }
 }
 
-/** A day picked in the form, as the moment to save: now for today, and noon for
- * another day, unless it's keeping the time it had. */
+/**
+ * The day and time picked in the form ("HH:MM"), as a moment. This very
+ * minute is now, seconds and all, so what's added first stays first.
+ */
 export function momentOn(
   day: string,
-  keep?: Date,
+  time: string,
   now: Date = new Date(),
-): string {
+): Date {
+  if (day === dayOf(now) && time === timeOf(now)) return now;
   const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
-  const time = keep ?? (day === dayOf(now) ? now : null);
-  const moment = new Date(
-    year,
-    month - 1,
-    date,
-    time?.getHours() ?? 12,
-    time?.getMinutes() ?? 0,
-    time?.getSeconds() ?? 0,
-  );
-  // Keeping a late time on today could put it later than now.
-  return (moment > now ? now : moment).toISOString();
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return new Date(year, month - 1, date, hours, minutes);
 }
 
 /** A moment's calendar day on the phone's clock, "YYYY-MM-DD". */
 export function dayOf(moment: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${moment.getFullYear()}-${pad(moment.getMonth() + 1)}-${pad(moment.getDate())}`;
+}
+
+/** A moment's time on the phone's clock, "HH:MM". */
+export function timeOf(moment: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
 
 /** Digits as they're typed, with thousands separated: "12500.5" → "12,500.5". */

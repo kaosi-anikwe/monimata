@@ -34,6 +34,8 @@ import {
   type Waiting,
 } from "../waiting";
 
+const momentOf = ({ day, time }: Entry) => momentOn(day, time).toISOString();
+
 /**
  * Adding a transaction, from the + button. Without a connection it waits on
  * the phone instead, and `waiting` opens one that does, to change or delete.
@@ -79,12 +81,13 @@ export function AddTransactionScreen() {
 
   const save = (entry: Entry) => {
     if (waiting) {
-      const at = entry.day === waiting.entry.day ? waiting.at : null;
-      changeWaiting(waiting.id, entry, at ?? momentOn(entry.day));
+      const moved =
+        entry.day !== waiting.entry.day || entry.time !== waiting.entry.time;
+      changeWaiting(waiting.id, entry, moved ? momentOf(entry) : waiting.at);
       router.back();
       return;
     }
-    const at = momentOn(entry.day);
+    const at = momentOf(entry);
     const to =
       entry.toAccountId === NEW_CASH
         ? "Cash"

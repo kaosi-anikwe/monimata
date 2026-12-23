@@ -5,7 +5,6 @@ import { Pressable, StyleSheet, TextInput, View } from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -34,7 +33,6 @@ const WAY_LABELS: Record<Way, string> = {
   transfer: "Transfer",
 };
 const SIGNS: Record<Way, string> = { out: "\u2212", in: "+", transfer: "" };
-const PLACES: Record<Way, number> = { out: 0, in: 1, transfer: 2 };
 const LONG = 11;
 
 type Props = {
@@ -63,22 +61,19 @@ export function AmountHero({
 }: Props) {
   const { colors } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
-  const place = useSharedValue(PLACES[way]);
+  const arriving = useSharedValue(way === "in" ? 1 : 0);
   useEffect(() => {
-    place.set(withTiming(PLACES[way], { duration: motion.duration.base }));
-  }, [way, place]);
+    arriving.set(
+      withTiming(way === "in" ? 1 : 0, { duration: motion.duration.base }),
+    );
+  }, [way, arriving]);
 
-  const tints = [
-    colors.background.subtle,
-    colors.status.positiveTint,
-    colors.background.subtle,
-  ];
-  const box = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(place.get(), [0, 1, 2], tints),
-  }));
+  // Money in's colour fades in over the grey. Blending the two as colours
+  // would pass through a brighter green, since its tint is see-through.
+  const tint = useAnimatedStyle(() => ({ opacity: arriving.get() }));
   // Up and out of the account; turned half round, down and into it.
   const arrow = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${Math.min(1, place.get()) * 180}deg` }],
+    transform: [{ rotate: `${arriving.get() * 180}deg` }],
   }));
 
   const tone = way === "in" ? "positive" : "primary";
@@ -92,7 +87,22 @@ export function AmountHero({
       accessible={false}
       testID="amount-hero"
     >
-      <Animated.View style={[styles.box, box]}>
+      <View style={[styles.box, { backgroundColor: colors.background.subtle }]}>
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: colors.background.screen },
+            tint,
+          ]}
+        >
+          <View
+            style={[
+              StyleSheet.absoluteFill,
+              { backgroundColor: colors.status.positiveTint },
+            ]}
+          />
+        </Animated.View>
         <View style={styles.way}>
           {way === "transfer" ? (
             <Animated.View
@@ -143,14 +153,17 @@ export function AmountHero({
             </Animated.View>
             <View style={styles.field}>
               {/* Android sizes a field a little too narrow for its text and
-                  scrolls the first digit away, so this copy sizes it. */}
+                  scrolls the first digit away, so this copy sizes it. Empty,
+                  it's the "0" too: Android draws a placeholder higher than
+                  the text that replaces it. */}
               <Text
                 variant={variant}
+                tone="secondary"
                 maxFontSizeMultiplier={1.3}
                 numberOfLines={1}
                 importantForAccessibility="no-hide-descendants"
                 accessibilityElementsHidden
-                style={styles.sizer}
+                style={[styles.sizer, value !== "" && styles.unseen]}
               >
                 {value || "0"}
               </Text>
@@ -161,8 +174,6 @@ export function AmountHero({
                 keyboardType="decimal-pad"
                 inputMode="decimal"
                 autoFocus={autoFocus}
-                placeholder="0"
-                placeholderTextColor={colors.text.secondary}
                 selectionColor={colors.text.brand}
                 maxFontSizeMultiplier={1.3}
                 maxLength={16}
@@ -173,7 +184,7 @@ export function AmountHero({
             </View>
           </View>
         )}
-      </Animated.View>
+      </View>
     </Pressable>
   );
 }
@@ -182,6 +193,7 @@ const styles = StyleSheet.create({
   box: {
     borderRadius: radius.lg,
     borderCurve: "continuous",
+    overflow: "hidden",
     paddingVertical: space[5],
     paddingHorizontal: space[4],
     alignItems: "center",
@@ -196,7 +208,8 @@ const styles = StyleSheet.create({
   },
   field: { flexShrink: 1 },
   // Room for the cursor after the last digit.
-  sizer: { opacity: 0, paddingRight: space[3] },
+  sizer: { paddingRight: space[3] },
+  unseen: { opacity: 0 },
   input: {
     position: "absolute",
     top: 0,

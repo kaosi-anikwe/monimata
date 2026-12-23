@@ -376,8 +376,10 @@ test("after a statement, only reconciling can settle a difference", async () => 
 
 test("a transaction from before the account started says so", () => {
   const old = tx("old", "Transfer from ADA", 10_000_000, { counts: false });
-  expect(kindOf(old, new Map())).toBe("From before this account started");
-  expect(kindOf({ ...old, counts: true }, new Map())).toBe("Ready to Assign");
+  expect(kindOf(old, undefined).label).toBe("Before this account started");
+  expect(kindOf({ ...old, counts: true }, undefined).label).toBe(
+    "Ready to Assign",
+  );
 });
 
 test("reconciling with Yes records the balance as it is", async () => {

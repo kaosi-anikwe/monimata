@@ -12,6 +12,8 @@ export type DateFieldProps = {
   /** Can be left without a date: shows "Clear date" once one is picked. */
   optional?: boolean;
   error?: string;
+  /** "20 Mar 2026", for a field that shares its row. */
+  short?: boolean;
   testID?: string;
 };
 
@@ -28,9 +30,18 @@ export function formatDay(date: Date): string {
 
 /** "2026-03-20" as "20 March 2026". */
 export function showDay(value: string): string {
+  return inWords(value, "long");
+}
+
+/** "2026-03-20" as "20 Mar 2026". */
+export function showDayShort(value: string): string {
+  return inWords(value, "short");
+}
+
+function inWords(value: string, month: "long" | "short"): string {
   return parseDay(value).toLocaleDateString("en-GB", {
     day: "numeric",
-    month: "long",
+    month,
     year: "numeric",
   });
 }

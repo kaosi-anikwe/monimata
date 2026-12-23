@@ -248,7 +248,7 @@ export function SpotlightView({
           </Text>
         )}
         {nudges.length > 0 ? (
-          <Card>
+          <Card padded={false}>
             {nudges.map((nudge) => (
               <NudgeRow
                 key={nudge.id}

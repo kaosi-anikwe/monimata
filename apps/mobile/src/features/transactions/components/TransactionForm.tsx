@@ -8,7 +8,7 @@ import { useCategoryNames } from "@/features/plan";
 import { parseAmount } from "@/lib/money/format";
 import {
   Button,
-  DateField,
+  DateTimeField,
   KeyboardScrollView,
   SegmentedPill,
   SelectField,
@@ -21,7 +21,7 @@ import {
 } from "@/ui";
 
 import { usePlanAccounts, useSuggestedCategory } from "../api/transactions";
-import { dayOf, isOurs, typed } from "../describe";
+import { dayOf, isOurs, momentOn, timeOf, typed } from "../describe";
 import { NEW_CASH, type Entry } from "../entry";
 import { useSettled } from "../hooks/useSettled";
 import { repeatLabel } from "../repeats";
@@ -101,9 +101,9 @@ export function TransactionForm({
     }
     return splitting ? [newLine(tx?.category_id), newLine()] : null;
   });
-  const [day, setDay] = useState(
-    waiting?.day ?? dayOf(tx ? new Date(tx.date) : new Date()),
-  );
+  const [start] = useState(() => (tx ? new Date(tx.date) : new Date()));
+  const [day, setDay] = useState(waiting?.day ?? dayOf(start));
+  const [time, setTime] = useState(waiting?.time ?? timeOf(start));
   const [description, setDescription] = useState(
     tx?.narration ?? waiting?.description ?? "",
   );
@@ -151,8 +151,15 @@ export function TransactionForm({
       : null;
   const category = categoryId ?? suggested?.category_id ?? null;
 
+  // The dialogs can't rule out a later time today, so the form does. What
+  // was already dated later (a clock set wrong) can still be edited.
+  const moved = !tx || day !== dayOf(start) || time !== timeOf(start);
+  const now = new Date();
+  const later = moved && momentOn(day, time, now) > now;
+
   const ready =
     amount > 0 &&
+    !later &&
     !!account &&
     (!transfer || (!!toAccountId && toAccountId !== account.id)) &&
     (!split || linesReady(split, amount, currency));
@@ -172,6 +179,7 @@ export function TransactionForm({
           memo: line.memo,
         })) ?? null,
       day,
+      time,
       description: description.trim(),
       memo: memo.trim(),
       repeat,
@@ -282,11 +290,13 @@ export function TransactionForm({
             </View>
           )}
           {tx?.locked ? null : (
-            <DateField
-              label="Date"
-              value={day}
-              onChange={(next) => next && setDay(next)}
-              maximumDate={new Date()}
+            <DateTimeField
+              day={day}
+              time={time}
+              onChangeDay={setDay}
+              onChangeTime={setTime}
+              maximumDate={now}
+              error={later ? "Later than now" : undefined}
               testID="transaction-date"
             />
           )}

@@ -20,7 +20,10 @@ import {
   useNudgeSheet,
 } from "@/features/nudges";
 import { useTransactions } from "@/features/transactions/api/transactions";
-import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import {
+  AddTransactionAction,
+  TransactionSnackbar,
+} from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
@@ -29,7 +32,6 @@ import {
   Button,
   Card,
   EmptyState,
-  FAB_CLEARANCE,
   Icon,
   IconTile,
   ListGroup,
@@ -107,17 +109,20 @@ export function CategoryDetailScreen() {
         ...stackHeader(colors, category?.name ?? ""),
         headerRight: category
           ? () => (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Edit ${category.name}`}
-                onPress={() => setOpen("edit")}
-                hitSlop={space[2]}
-                testID="category-edit"
-              >
-                <Text variant="labelLarge" tone="brand">
-                  Edit
-                </Text>
-              </Pressable>
+              <View style={styles.headerActions}>
+                <AddTransactionAction categoryId={id} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit ${category.name}`}
+                  onPress={() => setOpen("edit")}
+                  hitSlop={space[2]}
+                  testID="category-edit"
+                >
+                  <Text variant="labelLarge" tone="brand">
+                    Edit
+                  </Text>
+                </Pressable>
+              </View>
             )
           : undefined,
       }}
@@ -274,7 +279,7 @@ export function CategoryDetailScreen() {
             <Text variant="titleMedium" accessibilityRole="header">
               Nudges
             </Text>
-            <Card>
+            <Card padded={false}>
               {nudges.data.map((nudge) => (
                 <NudgeRow
                   key={nudge.id}
@@ -318,7 +323,7 @@ export function CategoryDetailScreen() {
         from={open === "move" ? id : undefined}
       />
       <NudgeSheet {...nudgeSheet.props} here="category" />
-      <SnackbarSlot aboveFab>
+      <SnackbarSlot>
         {notice ? (
           <Snackbar
             key={notice.key}
@@ -332,7 +337,7 @@ export function CategoryDetailScreen() {
           />
         ) : null}
       </SnackbarSlot>
-      <AddTransactionButton categoryId={id} />
+      <TransactionSnackbar />
     </View>
   );
 }
@@ -548,10 +553,11 @@ function TargetLine({
 }
 
 const styles = StyleSheet.create({
+  headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,
-    paddingBottom: FAB_CLEARANCE,
+    paddingBottom: space[12],
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },

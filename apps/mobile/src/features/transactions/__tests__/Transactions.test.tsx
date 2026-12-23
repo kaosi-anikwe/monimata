@@ -35,7 +35,11 @@ import {
 } from "@/test/server";
 import { Button, ThemeProvider } from "@/ui";
 
-import { AddTransactionButton } from "../components/AddTransactionButton";
+import {
+  AddTransactionAction,
+  AddTransactionButton,
+  TransactionSnackbar,
+} from "../components/AddTransactionButton";
 import { SignOutSheet, useSignOut } from "../components/SignOutSheet";
 import { hush, undoAdding, useTransactionNotice } from "../notice";
 import { useReport } from "../report";
@@ -308,6 +312,56 @@ describe("Adding", () => {
     expect(sent[0]![1]).toMatchObject({ type: "credit", category_id: null });
   });
 
+  test("is dated the day and time picked, never later than now", async () => {
+    // Only the clock: everything else has to keep running.
+    jest.useFakeTimers({
+      now: new Date(2026, 5, 12, 16, 30),
+      doNotFake: [
+        "setTimeout",
+        "clearTimeout",
+        "setInterval",
+        "clearInterval",
+        "setImmediate",
+        "clearImmediate",
+        "nextTick",
+        "queueMicrotask",
+        "performance",
+        "requestAnimationFrame",
+        "cancelAnimationFrame",
+      ],
+    });
+    try {
+      router.params = { account: "opay" };
+      await show(<AddTransactionScreen />);
+      await type("amount-input", "100");
+      expect(await screen.findByText("OPay")).toBeTruthy();
+      expect(screen.getByText("12 Jun 2026")).toBeTruthy();
+      const pick = (date: Date) =>
+        fireEvent(
+          screen.getByTestId("transaction-date-picker"),
+          "valueChange",
+          {},
+          date,
+        );
+      await press("transaction-date-time");
+      await pick(new Date(2026, 5, 12, 18, 0));
+      expect(screen.getByText("Later than now")).toBeTruthy();
+      expect(screen.getByTestId("transaction-save")).toBeDisabled();
+      // The day before, that time has been.
+      await press("transaction-date");
+      await pick(new Date(2026, 5, 11));
+      expect(screen.queryByText("Later than now")).toBeNull();
+      await press("transaction-save");
+      await waitFor(() => expect(sent).toHaveLength(1));
+      expect(sent[0]![1]).toMatchObject({
+        date: new Date(2026, 5, 11, 18, 0).toISOString(),
+      });
+      await waitFor(() => expect(notice()).not.toBeNull());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("a transfer can go to cash that has no account yet", async () => {
     router.params = { account: "opay" };
     await show(<AddTransactionScreen />);
@@ -372,7 +426,12 @@ describe("Adding", () => {
   });
 
   test("the snackbar's Undo takes it back", async () => {
-    await show(<AddTransactionButton categoryId="rent" />);
+    await show(
+      <>
+        <AddTransactionAction categoryId="rent" />
+        <TransactionSnackbar />
+      </>,
+    );
     await press("add-transaction");
     expect(router.calls).toEqual([
       ["push", { pathname: "/add-transaction", params: { category: "rent" } }],

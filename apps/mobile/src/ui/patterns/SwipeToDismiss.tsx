@@ -152,7 +152,12 @@ export function SwipeToDismiss({
         </Text>
       </Animated.View>
       <GestureDetector gesture={pan}>
-        <Animated.View style={row}>{children}</Animated.View>
+        <Animated.View
+          // Opaque, so the red shows only where the row has moved away.
+          style={[{ backgroundColor: colors.background.screen }, row]}
+        >
+          {children}
+        </Animated.View>
       </GestureDetector>
     </View>
   );
