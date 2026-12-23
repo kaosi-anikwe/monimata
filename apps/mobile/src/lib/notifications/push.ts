@@ -21,6 +21,8 @@ import { deviceStorage } from "../storage/storage";
 
 /** Device store key: the token this phone last gave the API. */
 const TOKEN_KEY = "push.token";
+/** Device store key: set from sign-out until the phone has given up its token. */
+const LEAVING_KEY = "push.leaving";
 const DEFAULT_ZONE = "Africa/Lagos";
 
 /**
@@ -97,6 +99,8 @@ export function setUpNotifications(): void {
     }
   }
   onSignOut(forgetDevice);
+  // Signed out offline: the phone couldn't give up its token then.
+  if (deviceStorage().getBoolean(LEAVING_KEY)) void giveUpToken();
 }
 
 export type PushPermission = {
@@ -157,6 +161,8 @@ export async function registerDevice(): Promise<void> {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return;
   const { status } = await Notifications.getPermissionsAsync();
   if (status !== "granted") return;
+  // The last user's token goes first, or it would take this one with it.
+  await leaving;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as
     string | undefined;
   const { data: token } = await Notifications.getExpoPushTokenAsync({
@@ -166,13 +172,34 @@ export async function registerDevice(): Promise<void> {
     body: { token, platform: Platform.OS, time_zone: phoneTimeZone() },
   });
   deviceStorage().set(TOKEN_KEY, token);
+  deviceStorage().remove(LEAVING_KEY);
 }
 
-/** At sign-out: the API stops sending this user's pushes to this phone. */
-async function forgetDevice(accessToken: string): Promise<void> {
+let leaving: Promise<void> = Promise.resolve();
+
+/** The phone's token stops working, so nothing sent to it arrives. */
+function giveUpToken(): Promise<void> {
+  deviceStorage().set(LEAVING_KEY, true);
+  leaving = (async () => {
+    // Otherwise Expo gives the old registration a new token at the next start.
+    await Notifications.setAutoServerRegistrationEnabledAsync(false);
+    await Notifications.unregisterForNotificationsAsync();
+    deviceStorage().remove(LEAVING_KEY);
+  })().catch(() => {});
+  return leaving;
+}
+
+/**
+ * At sign-out: this user's pushes stop coming to this phone. The phone gives
+ * up its token, which works even when the session has expired and the API
+ * can't be told; when it can, it forgets the phone at once.
+ */
+async function forgetDevice(accessToken: string | null): Promise<void> {
   const token = deviceStorage().getString(TOKEN_KEY);
-  if (!token || !apiUrl) return;
+  if (!token) return;
   deviceStorage().remove(TOKEN_KEY);
+  void giveUpToken();
+  if (!accessToken || !apiUrl) return;
   const headers = new Headers({ Authorization: `Bearer ${accessToken}` });
   setAppHeaders(headers);
   await fetch(`${apiUrl}/devices/${encodeURIComponent(token)}`, {

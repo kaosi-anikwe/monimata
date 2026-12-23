@@ -14,6 +14,12 @@ export type FakeNotifications = {
   answer: Status;
   prompts: number;
   token: string;
+  /** Whether a push sent to `token` arrives. */
+  reachable: boolean;
+  /** Whether the phone can give up its token (it needs the internet). */
+  canUnregister: boolean;
+  /** Whether Expo renews the token's registration by itself. */
+  autoRegister: boolean;
   channels: string[];
   /** A push that started the app, read once. */
   lastResponse: { notification: Notification } | null;
@@ -35,6 +41,9 @@ export const notifications: FakeNotifications = (g.__notifications ??= {
   answer: "granted",
   prompts: 0,
   token: "ExponentPushToken[test-phone]",
+  reachable: false,
+  canUnregister: true,
+  autoRegister: false,
   channels: [],
   lastResponse: null,
 });
@@ -52,6 +61,9 @@ export function resetNotifications(): void {
     canAskAgain: true,
     answer: "granted",
     prompts: 0,
+    reachable: false,
+    canUnregister: true,
+    autoRegister: false,
     channels: [],
     lastResponse: null,
   });
@@ -100,10 +112,18 @@ export function notificationsMock() {
         granted: notifications.status === "granted",
       };
     },
-    getExpoPushTokenAsync: async () => ({
-      type: "expo",
-      data: notifications.token,
-    }),
+    getExpoPushTokenAsync: async () => {
+      notifications.reachable = true;
+      notifications.autoRegister = true;
+      return { type: "expo", data: notifications.token };
+    },
+    setAutoServerRegistrationEnabledAsync: async (enabled: boolean) => {
+      notifications.autoRegister = enabled;
+    },
+    unregisterForNotificationsAsync: async () => {
+      if (!notifications.canUnregister) throw new Error("No connection");
+      notifications.reachable = false;
+    },
     addNotificationReceivedListener: (listener: (n: Notification) => void) =>
       subscribe(received, listener),
     addNotificationResponseReceivedListener: (

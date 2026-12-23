@@ -527,8 +527,8 @@ CREATE TYPE transactionsource AS ENUM ('bank_alert', 'manual');
 ```
 POST   /auth/register
 POST   /auth/login              → returns { access_token, refresh_token }
-POST   /auth/refresh            → body: { refresh_token } → returns new access_token
-POST   /auth/logout             → invalidates refresh token in Redis
+POST   /auth/refresh            → body: { refresh_token } → returns a new access_token and refresh_token
+POST   /auth/logout             → ends this sign-in only
 POST   /auth/request-otp        → phone-based OTP (for passwordless login option)
 POST   /auth/verify-otp
 ```
@@ -536,7 +536,7 @@ POST   /auth/verify-otp
 **Token strategy:**
 
 - Access token: JWT, 15-minute expiry, signed with RS256
-- Refresh token: opaque random string, 7-day expiry, stored in Redis keyed by user_id
+- Refresh token: opaque random string, replaced at each refresh. Each sign-in is its own session in Redis, which holds hashes of its tokens and nothing about the device. It lasts 90 days after its last refresh in the app, 7 in the web console
 - On mobile: store access token in memory; store refresh token in device Keychain
 
 ---
@@ -1055,7 +1055,7 @@ App Root
 
 | Concern                    | Implementation                                                                                                                         |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication             | JWT (RS256, 15-min access token) + rotating opaque refresh token (7 days, stored in Redis)                                             |
+| Authentication             | JWT (RS256, 15-min access token) + rotating opaque refresh token, one session per sign-in (90 days in the app, 7 in the console)       |
 | API authorization          | All endpoints require valid JWT, except `/auth/*` and `/webhooks/bank-alerts`                                                          |
 | Row-level security         | Every query includes `WHERE user_id = current_user_id` — never trust client-supplied user_id                                           |
 | Bank-alert webhook auth    | `X-MoniMata-Secret` verified with `hmac.compare_digest` (constant-time) on every incoming request                                      |

@@ -1,10 +1,11 @@
 /**
  * A fake auth hub that behaves like the real one where the app depends on it:
- * one refresh token per user, rotated on every refresh, so a reused one is
- * rejected; a logout that revokes the access token; Google and Apple sign-in
- * that link to an account with the same email or create one; sign-up that
- * creates the account only once the emailed code comes back; and password
- * reset by emailed code.
+ * a refresh token replaced on every refresh, where the old one works until the
+ * new one is used; a logout that ends the session by either of its tokens;
+ * Google and Apple sign-in that link to an account with the same email or
+ * create one; sign-up that creates the account only once the emailed code
+ * comes back; and password reset by emailed code. It keeps one session per
+ * user, where the real one keeps one per sign-in.
  *
  * It also serves the API's `/plans` for the signed-in user, since whether a
  * user has a plan decides where signing in lands.
@@ -104,7 +105,8 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   const createdPlans: { userId: string; body: unknown }[] = [];
   /** What each PATCH /plans/{plan_id} asked for. */
   const planUpdates: { planId: string; body: unknown }[] = [];
-  const sessions = new Map<string, TokenPair>();
+  /** Each user's session; `replaced` is the refresh token before this one. */
+  const sessions = new Map<string, TokenPair & { replaced?: string }>();
   /** Reset codes emailed, by address; reset tokens issued for them. */
   const codes = new Map<string, string>();
   const resetTokens = new Map<string, string>();
@@ -390,8 +392,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       // Long enough for concurrent requests to arrive while it's in flight.
       await delay(20);
       for (const [userId, pair] of sessions) {
-        if (pair.refresh_token === refresh_token) {
-          return HttpResponse.json(issue(userId));
+        if ([pair.refresh_token, pair.replaced].includes(refresh_token)) {
+          const next = issue(userId);
+          sessions.set(userId, { ...next, replaced: refresh_token });
+          return HttpResponse.json(next);
         }
       }
       return HttpResponse.json(
@@ -425,11 +429,19 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       return user ? HttpResponse.json(user) : notAuthenticated();
     }),
 
-    http.post(`${AUTH_URL}/auth/logout`, ({ request }) => {
+    http.post(`${AUTH_URL}/auth/logout`, async ({ request }) => {
       const token = bearer(request);
+      const { refresh_token } = (await request.json()) as {
+        refresh_token: string | null;
+      };
       if (token) calls.logout.push(token);
-      for (const pair of sessions.values()) {
-        if (pair.access_token === token) pair.access_token = "revoked";
+      for (const [userId, pair] of sessions) {
+        if (
+          pair.access_token === token ||
+          pair.refresh_token === refresh_token
+        ) {
+          sessions.delete(userId);
+        }
       }
       return new HttpResponse(null, { status: 204 });
     }),

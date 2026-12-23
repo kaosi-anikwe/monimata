@@ -193,6 +193,40 @@ test("signing out takes the phone off the API", async () => {
   await waitFor(() => expect(registered).not.toHaveLength(0));
   await act(() => signOut());
   await waitFor(() => expect(removed).toEqual([notifications.token]));
+  expect(notifications.reachable).toBe(false);
+});
+
+test("an expired sign-in stops pushes too, for good", async () => {
+  setUpNotifications();
+  await renderHook(() => useNudgeNotifications(), { wrapper });
+  await waitFor(() => expect(registered).not.toHaveLength(0));
+  expect(notifications.reachable).toBe(true);
+
+  await act(() => signOut("expired"));
+  await waitFor(() => expect(notifications.reachable).toBe(false));
+  // Or Expo would give the registration a new token at the next start.
+  expect(notifications.autoRegister).toBe(false);
+  // The API would refuse the expired session.
+  expect(removed).toEqual([]);
+});
+
+test("signed out offline, the phone stops pushes at its next start", async () => {
+  setUpNotifications();
+  await renderHook(() => useNudgeNotifications(), { wrapper });
+  await waitFor(() => expect(registered).not.toHaveLength(0));
+  notifications.canUnregister = false;
+  await act(() => signOut());
+  expect(notifications.reachable).toBe(true);
+
+  notifications.canUnregister = true;
+  jest.isolateModules(() => {
+    jest
+      .requireActual<typeof import("@/lib/notifications/push")>(
+        "@/lib/notifications/push",
+      )
+      .setUpNotifications();
+  });
+  await waitFor(() => expect(notifications.reachable).toBe(false));
 });
 
 describe("the pre-prompt", () => {

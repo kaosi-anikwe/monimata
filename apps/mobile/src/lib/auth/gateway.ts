@@ -88,12 +88,20 @@ export function updateMe(body: UpdateProfileRequest): Promise<User> {
   });
 }
 
-/** Revokes the session on the hub. Takes the token because local sign-out has already cleared it. */
-export function logout(accessToken: string): Promise<void> {
+/**
+ * Ends this phone's sign-in on the hub. Takes the tokens because local
+ * sign-out has already cleared them; the refresh token still works when the
+ * app was idle long enough for the access token to expire.
+ */
+export function logout(
+  accessToken: string,
+  refreshToken: string | null,
+): Promise<void> {
   return requestJson(plainFetch, {
     method: "POST",
     url: url("/auth/logout"),
     headers: { Authorization: `Bearer ${accessToken}` },
+    body: { refresh_token: refreshToken },
   });
 }
 

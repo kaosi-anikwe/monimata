@@ -113,6 +113,13 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 - **iOS's + (Q239):** a tab of its own with the search role, which iOS 26 sets apart from the others, as in Figma. It opens the add screen instead of switching tabs. To check once iOS builds work.
 - **Fixed (Q235):** the Everyday Spendings gauge has equal gaps of 4, with a share too small to show drawn as a dot; the amount card fades straight to its new colour; its empty "0" sits level with the currency sign.
 
+## Sign-ins, before 7m
+
+- **Each device has its own (Q244):** the auth hub kept one refresh token per user, so signing in on a second phone signed both out, and erased what was waiting to be sent. Now each sign-in is a session of its own, with nothing stored about the device. Signing out ends one; a password reset ends them all, which is also what to do about a lost phone.
+- **How long it lasts (Q245):** 90 days after the app last refreshed it, since MoniMata works without being opened. The web console keeps 7, for its admin access.
+- **A lost answer:** when the hub's answer to a refresh doesn't arrive, the old refresh token still works, so a bad connection no longer signs anyone out.
+- **Pushes end with the sign-in:** at any sign-out, an expired one included, the phone gives up its push token. The API can't be told once a sign-in has expired, so its pushes used to keep coming. Signed out offline, the phone does it at its next start.
+
 ## 7m. Review
 
 The core loop, and MoniMata's main departure from YNAB: **Transactions** arrive on their own with a **Prediction**, and the user confirms them quickly in **Review** (Q160). **Review** holds **Predictions** to confirm, uncategorised **Transactions**, possible **Transfers**, **Refunds** and duplicates, and alerts to place. It must feel effortless and a little like a game: haptics, motion and a sense of progress throughout.

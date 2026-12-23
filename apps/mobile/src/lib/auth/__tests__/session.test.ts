@@ -304,6 +304,34 @@ describe("opening the app", () => {
     expect(await app.tokens.getRefreshToken()).not.toBeNull();
   });
 
+  it("stays signed in when the hub's answer to a refresh is lost", async () => {
+    await signInAs(ada);
+    hub.expireAccessToken(ada.id);
+    const read = () =>
+      app.client.apiRequest("get", "/plans/{plan_id}/budget", {
+        params: inPlan,
+      });
+    server.use(
+      http.post(
+        `${AUTH_URL}/auth/refresh`,
+        async ({ request }) => {
+          // The hub has replaced the token; the phone never hears of it.
+          await fetch(`${AUTH_URL}/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: await request.text(),
+          });
+          return HttpResponse.error();
+        },
+        { once: true },
+      ),
+    );
+    await expect(read()).rejects.toMatchObject({ kind: "unreachable" });
+
+    await read();
+    expect(sessionState().status).toBe("signedIn");
+  });
+
   it("drops a cache saved by another app version", async () => {
     await signInAs(ada);
     await app.queryClient.fetchQuery(budgetQuery());
@@ -438,6 +466,13 @@ describe("signing out", () => {
     reopen();
     await app.session.restoreSession();
     expect(sessionState().status).toBe("signedOut");
+  });
+
+  it("ends the hub's sign-in after the app sat idle", async () => {
+    await signInAs(ada);
+    hub.expireAccessToken(ada.id);
+    await app.session.signOut();
+    await waitFor(() => expect(hub.tokensOf(ada.id)).toBeUndefined());
   });
 
   it("signs out offline too", async () => {
