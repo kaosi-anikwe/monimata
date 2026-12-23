@@ -29,6 +29,12 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import settings
 from app.core.database import Base, get_db
 from app.core.deps import CurrentUser, get_current_user
+from app.core.limiter import limiter
+
+# Load the whole app once. _mock_celery puts sys.modules back after each test,
+# which would unload whatever that test loaded first; the routes would then load
+# again for the next one, and add another copy of each rate limit every time.
+from app.main import app as _app  # noqa: F401
 
 # ── Test database engine ──────────────────────────────────────────────────────
 # Always use a dedicated test database to avoid touching real data.
@@ -117,6 +123,13 @@ def _mock_redis():
         patch("app.core.redis_client._redis_client", mock_redis),
     ):
         yield mock_redis
+
+
+@pytest.fixture(autouse=True)
+def _fresh_rate_limits():
+    """Start each test with its rate limits unused. They're counted in the real
+    Redis, where the tests before it, or an earlier run, may have used them up."""
+    limiter.reset()
 
 
 @pytest.fixture(autouse=True)
