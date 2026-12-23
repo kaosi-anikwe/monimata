@@ -385,7 +385,7 @@ def handle_email_alert(
     from app.services.categorization import clean_narration  # avoid circular at module level
 
     # What MoniMata wrote down ahead of the bank gives way to its alert.
-    tx = expected_for(db, account, amount=signed_amount, when=tx_date)
+    tx = expected_for(db, account, amount=signed_amount, when=tx_date, narration=narration)
     was_expected = tx is not None
     if tx is None:
         tx = Transaction(

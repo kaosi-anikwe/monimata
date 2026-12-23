@@ -7,7 +7,7 @@ import type {
   Transaction,
   TransactionDetail,
 } from "@monimata/shared-types";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -15,7 +15,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
-import type { ReactElement } from "react";
+import { http, HttpResponse } from "msw";
+import { useState, type ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useSession } from "@/lib/auth/session";
@@ -26,15 +27,19 @@ import { budget } from "@/test/budget";
 import { resetRouter, router } from "@/test/router";
 import {
   api,
+  AUTH_URL,
   PLAN_ID,
   server,
   settleQueries,
   startMswServer,
 } from "@/test/server";
-import { ThemeProvider } from "@/ui";
+import { Button, ThemeProvider } from "@/ui";
 
 import { AddTransactionButton } from "../components/AddTransactionButton";
-import { hush, useTransactionNotice } from "../notice";
+import { SignOutSheet, useSignOut } from "../components/SignOutSheet";
+import { hush, undoAdding, useTransactionNotice } from "../notice";
+import { useReport } from "../report";
+import { sendWaiting, useWaiting } from "../waiting";
 import { AddTransactionScreen } from "../screens/AddTransactionScreen";
 import { AllTransactionsScreen } from "../screens/AllTransactionsScreen";
 import { EditTransactionScreen } from "../screens/EditTransactionScreen";
@@ -93,6 +98,8 @@ let matches: Transaction[];
 /** Every change sent, as [method and route, body]. */
 let sent: [string, unknown][];
 let asked: URLSearchParams[];
+/** What the last delete said about the repeat. */
+let stopped: string | null;
 
 const plan = "/plans/{plan_id}/transactions" as const;
 
@@ -100,6 +107,8 @@ beforeEach(async () => {
   resetRouter();
   queryClient.clear();
   useTransactionNotice.setState({ notice: null });
+  useWaiting.setState({ items: [], sending: null, held: null });
+  useReport.setState({ report: null });
   accounts = [
     account("opay", "OPay"),
     account("gt", "GTBank", { institution: "GTBank", bank_slug: "gtbank" }),
@@ -187,8 +196,28 @@ beforeEach(async () => {
       one = { ...one, ...body, splits: one.splits } as TransactionDetail;
       return response(200).json(one);
     }),
-    api.delete(`${plan}/{tx_id}`, ({ params, response }) => {
+    api.put(`${plan}/{tx_id}/repeat`, async ({ request, response }) => {
+      const body = await request.json();
+      sent.push(["repeat", body]);
+      one = {
+        ...one,
+        repeat: {
+          frequency: body.frequency,
+          ends_on: body.ends_on ?? null,
+          next_due: "2027-01-23",
+          only_one: true,
+        },
+      };
+      return response(200).json(one);
+    }),
+    api.delete(`${plan}/{tx_id}/repeat`, ({ response }) => {
+      sent.push(["stop repeat", null]);
+      one = { ...one, repeat: null };
+      return response(200).json(one);
+    }),
+    api.delete(`${plan}/{tx_id}`, ({ params, query, response }) => {
       sent.push(["delete", params.tx_id]);
+      stopped = query.get("stop_repeat");
       return response(204).empty();
     }),
     api.get(`${plan}/{tx_id}/transfer/matches`, ({ response }) =>
@@ -350,7 +379,11 @@ describe("Adding", () => {
     ]);
     await act(async () =>
       useTransactionNotice.setState({
-        notice: { key: 99, message: "Added", added: tx({ id: "new" }) },
+        notice: {
+          key: 99,
+          message: "Added",
+          action: undoAdding(PLAN_ID, tx({ id: "new" })),
+        },
       }),
     );
     await press("transaction-snackbar-action");
@@ -485,6 +518,248 @@ describe("Editing", () => {
         ],
       ]),
     );
+  });
+});
+
+describe("Repeats", () => {
+  test("is chosen while adding", async () => {
+    router.params = { account: "opay" };
+    await show(<AddTransactionScreen />);
+    await type("amount-input", "5000");
+    await press("transaction-repeat");
+    await press("repeat-monthly");
+    expect(await screen.findByText(/The next one is added on/)).toBeTruthy();
+    await press("repeat-save");
+    expect(await screen.findByText("Every month")).toBeTruthy();
+    await press("transaction-save");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]![1]).toMatchObject({
+      id: expect.stringMatching(/./),
+      repeat: { frequency: "monthly", ends_on: null },
+    });
+    await waitFor(() => expect(notice()).not.toBeNull());
+  });
+
+  test("starts and stops from the detail", async () => {
+    router.params = { id: "t1" };
+    await show(<TransactionDetailScreen />);
+    await press("transaction-repeat");
+    await press("repeat-weekly");
+    await press("repeat-save");
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["repeat", { frequency: "weekly", ends_on: null }],
+      ]),
+    );
+    expect(await screen.findByText(/^Next on 23 January/)).toBeTruthy();
+    await press("transaction-repeat");
+    await press("repeat-never");
+    await press("repeat-save");
+    await waitFor(() => expect(sent.at(-1)).toEqual(["stop repeat", null]));
+  });
+
+  test("deleting one asks whether to stop the rest", async () => {
+    router.params = { id: "t1" };
+    one = tx({
+      repeat: {
+        frequency: "monthly",
+        next_due: "2027-01-23",
+        ends_on: null,
+        only_one: false,
+      },
+    });
+    await show(<TransactionDetailScreen />);
+    await fireEvent.press(
+      await screen.findByRole("menuitem", { name: "Delete" }),
+    );
+    await press("delete-transaction-stop");
+    await waitFor(() => expect(sent).toEqual([["delete", "t1"]]));
+    expect(stopped).toBe("true");
+  });
+});
+
+describe("Without a connection", () => {
+  beforeEach(async () => {
+    router.params = { account: "opay" };
+    // What the phone already has: the accounts, and the Plan's categories.
+    await show(<AllTransactionsScreen />);
+    await screen.findByText("To review · OPay");
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await screen.unmount();
+    onlineManager.setOnline(false);
+  });
+  afterEach(() => onlineManager.setOnline(true));
+
+  const items = () => useWaiting.getState().items;
+  async function addOne() {
+    await show(<AddTransactionScreen />);
+    await type("amount-input", "2500");
+    await type("transaction-description", "Fuel");
+    await press("transaction-save");
+    await waitFor(() => expect(items()).toHaveLength(1));
+    await screen.unmount();
+  }
+
+  test("adding waits, and is sent once online", async () => {
+    await addOne();
+    expect(sent).toEqual([]);
+    expect(notice()?.message).toMatch(/^Waiting to send/);
+    const { id } = items()[0]!;
+
+    await show(<AllTransactionsScreen />);
+    expect(await screen.findByText("Waiting to send")).toBeTruthy();
+    await press(`waiting-${id}`);
+    expect(router.calls.at(-1)).toEqual([
+      "push",
+      { pathname: "/add-transaction", params: { waiting: id } },
+    ]);
+
+    onlineManager.setOnline(true);
+    await act(() => sendWaiting(queryClient));
+    expect(sent).toEqual([
+      ["add", expect.objectContaining({ id, amount: 2_500_000 })],
+    ]);
+    expect(items()).toEqual([]);
+    expect(screen.queryByText("Waiting to send")).toBeNull();
+    expect(notice()?.message).toBe("Your waiting transaction was sent.");
+  });
+
+  test("one the API refuses stays, with why, until it's changed", async () => {
+    await addOne();
+    server.use(
+      api.post(`${plan}/manual`, ({ response }) =>
+        response.untyped(
+          HttpResponse.json(
+            { detail: "That account is closed. Reopen it first." },
+            { status: 422 },
+          ),
+        ),
+      ),
+    );
+    onlineManager.setOnline(true);
+    await act(() => sendWaiting(queryClient));
+    expect(items()[0]).toMatchObject({
+      problem: "That account is closed. Reopen it first.",
+    });
+    await show(<AllTransactionsScreen />);
+    expect(
+      await screen.findByText(/^Couldn't send\. That account is closed/),
+    ).toBeTruthy();
+    await screen.unmount();
+
+    const { id } = items()[0]!;
+    router.params = { waiting: id };
+    await show(<AddTransactionScreen />);
+    expect(await screen.findByTestId("amount-input")).toHaveProp(
+      "value",
+      "2,500",
+    );
+    // Nothing goes while it's open.
+    expect(useWaiting.getState().held).toBe(id);
+    await type("amount-input", "3000");
+    await press("transaction-save");
+    // The first copy may have arrived, so this one takes its place.
+    expect(items()[0]).toMatchObject({
+      problem: null,
+      replaces: [id],
+      entry: { amount: 3_000_000, description: "Fuel" },
+    });
+    expect(items()[0]!.id).not.toBe(id);
+  });
+
+  test("a server that can't answer leaves it waiting", async () => {
+    await addOne();
+    server.use(
+      api.post(`${plan}/manual`, ({ response }) =>
+        response.untyped(HttpResponse.json({}, { status: 503 })),
+      ),
+    );
+    onlineManager.setOnline(true);
+    await act(() => sendWaiting(queryClient));
+    expect(items()).toHaveLength(1);
+    expect(items()[0]!.problem).toBeNull();
+  });
+
+  test("a waiting one can be deleted, and that undone", async () => {
+    await addOne();
+    router.params = { waiting: items()[0]!.id };
+    await show(<AddTransactionScreen />);
+    await press("waiting-delete");
+    expect(items()).toEqual([]);
+    await act(async () => notice()!.action!.run());
+    expect(items()).toHaveLength(1);
+  });
+
+  test("signing out says what would be lost", async () => {
+    await addOne();
+    function Leave() {
+      const [asking, setAsking] = useState(false);
+      const leave = useSignOut(() => setAsking(true));
+      return (
+        <>
+          <Button label="Leave" onPress={leave} testID="leave" />
+          <SignOutSheet
+            isPresented={asking}
+            onDismiss={() => setAsking(false)}
+          />
+        </>
+      );
+    }
+    await show(<Leave />);
+    await press("leave");
+    expect(await screen.findByText("Lose a transaction?")).toBeTruthy();
+    expect(useSession.getState().status).toBe("signedIn");
+    await press("sign-out-confirm");
+    await waitFor(() => expect(useSession.getState().status).toBe("signedOut"));
+    expect(items()).toEqual([]);
+  });
+});
+
+describe("Reporting a misread alert", () => {
+  test("offers it after a correction, and sends only what it shows", async () => {
+    let report: unknown;
+    server.use(
+      http.post(`${AUTH_URL}/alert-reports`, async ({ request }) => {
+        report = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    one = tx({ source: "bank_alert" });
+    router.params = { id: "t1" };
+    await show(<EditTransactionScreen />);
+    await type("amount-input", "12000");
+    await fireEvent.press(screen.getByText("In"));
+    await press("transaction-save");
+    await waitFor(() => expect(notice()?.action?.label).toBe("Report"));
+    await screen.unmount();
+
+    await show(<AddTransactionButton />);
+    await press("transaction-snackbar-action");
+    expect(await screen.findByText("Amount and direction")).toBeTruthy();
+    expect(report).toBeUndefined();
+    await press("report-send");
+    await waitFor(() =>
+      expect(report).toEqual({
+        bank: "opay",
+        details: ["amount", "direction"],
+        app_version: expect.any(String),
+      }),
+    );
+    await waitFor(() =>
+      expect(notice()?.message).toBe("Report sent. Thank you."),
+    );
+  });
+
+  test("a new category or memo is no misreading", async () => {
+    one = tx({ source: "bank_alert", category_id: "rent" });
+    router.params = { id: "t1" };
+    await show(<EditTransactionScreen />);
+    await type("transaction-memo", "Lunch with Tolu");
+    await press("transaction-save");
+    await waitFor(() =>
+      expect(router.calls).toContainEqual(["back", undefined]),
+    );
+    expect(notice()).toBeNull();
   });
 });
 

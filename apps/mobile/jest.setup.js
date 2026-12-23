@@ -137,6 +137,7 @@ jest.mock("react-native-mmkv", () => {
 jest.mock("expo-crypto", () => ({
   getRandomBytes: (count) =>
     new Uint8Array(require("node:crypto").randomBytes(count)),
+  randomUUID: () => require("node:crypto").randomUUID(),
 }));
 
 jest.mock("expo-network", () => ({

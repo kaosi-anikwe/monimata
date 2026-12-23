@@ -2,6 +2,7 @@
 import { Stack } from "expo-router";
 
 import { useNudgeNotifications } from "@/features/nudges";
+import { useSendWaiting } from "@/features/transactions";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
 
 export default function AppLayout() {
@@ -9,5 +10,7 @@ export default function AppLayout() {
   useNudgeNotifications();
   // Bank alerts and changes made elsewhere show up without a refresh.
   useLiveUpdates();
+  // What was added without a connection goes once there is one.
+  useSendWaiting();
   return <Stack screenOptions={{ headerShown: false }} />;
 }

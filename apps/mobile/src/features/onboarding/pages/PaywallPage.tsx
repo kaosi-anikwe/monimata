@@ -31,7 +31,11 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { errorMessage } from "@/lib/api/errors";
-import { recheckAccess, signOut } from "@/lib/auth/session";
+import {
+  SignOutSheet,
+  useSignOut,
+} from "@/features/transactions/components/SignOutSheet";
+import { recheckAccess } from "@/lib/auth/session";
 import {
   buy,
   PurchaseCancelled,
@@ -89,6 +93,8 @@ export function PaywallPage() {
   const [done, setDone] = useState<Busy>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [plansOpen, setPlansOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const leave = useSignOut(() => setLeaving(true));
 
   async function purchase() {
     if (!option) return;
@@ -257,10 +263,12 @@ export function PaywallPage() {
         onDismiss={() => setPlansOpen(false)}
       />
 
+      <SignOutSheet isPresented={leaving} onDismiss={() => setLeaving(false)} />
+
       {!onboarding && (
         <Pressable
           accessibilityRole="button"
-          onPress={() => void signOut()}
+          onPress={leave}
           disabled={working}
           hitSlop={space[2]}
           style={({ pressed }) => [

@@ -35,6 +35,21 @@ export function DeleteTransactionSheet({
   if (account?.reads_statements) {
     lines.push("If it's on your next statement, it will come back.");
   }
+  const repeats = !!tx.repeat && !tx.repeat.only_one;
+  if (tx.repeat) {
+    lines.push(
+      repeats
+        ? "It's one of a repeat, so the next ones still come unless you stop them too."
+        : "It stops repeating too.",
+    );
+  }
+  const go = (stopRepeat: boolean) =>
+    remove.mutate(stopRepeat, {
+      onSuccess: () => {
+        onDismiss();
+        onDeleted();
+      },
+    });
   return (
     <Sheet
       isPresented={isPresented}
@@ -42,20 +57,26 @@ export function DeleteTransactionSheet({
       title="Delete this transaction?"
       subtitle={lines.join(" ")}
       footer={
-        <Button
-          label="Delete transaction"
-          variant="danger"
-          loading={remove.isPending}
-          onPress={() =>
-            remove.mutate(undefined, {
-              onSuccess: () => {
-                onDismiss();
-                onDeleted();
-              },
-            })
-          }
-          testID="delete-transaction-confirm"
-        />
+        <>
+          <Button
+            label="Delete transaction"
+            variant="danger"
+            loading={remove.isPending && !(repeats && remove.variables)}
+            disabled={remove.isPending}
+            onPress={() => go(!!tx.repeat && !repeats)}
+            testID="delete-transaction-confirm"
+          />
+          {repeats ? (
+            <Button
+              label="Delete and stop repeating"
+              variant="secondary"
+              loading={remove.isPending && remove.variables}
+              disabled={remove.isPending}
+              onPress={() => go(true)}
+              testID="delete-transaction-stop"
+            />
+          ) : null}
+        </>
       }
       testID="delete-transaction"
     >

@@ -305,6 +305,34 @@ class TestTheBank:
         assert len(_all(db)) == 2
         assert rule.next_due == date(2027, 1, 22)
 
+    def test_another_payment_of_the_same_amount_is_not_it(self, client: TestClient, db: Session):
+        account = self._opay_account(db)
+        other = make_category(db, make_group(db))
+        rule = _repeating(db, account, date(2026, 11, 22), amount=-5_000_000, narration="Netflix")
+        _send(client, _opay("5,000.00", "1,000.00", "R1"))  # to Rita Ayogu
+        generate_due_transactions(db, date(2026, 12, 22))
+        assert [t.source for t in _all(db, rule.id)] == ["manual", "manual"]
+        # Nor is one from another merchant, when the repeat came first.
+        _send(client, _opay("5,000.00", "0.00", "R2", name="KFC LEKKI"))
+        assert _all(db, rule.id)[-1].from_repeat
+        _send(client, _opay("5,000.00", "0.00", "R3", name="NETFLIX"))
+        paid = _all(db, rule.id)[-1]
+        assert (paid.external_ref, paid.narration, paid.from_repeat) == ("R3", "Netflix", False)
+
+        # Nor one the user filed elsewhere.
+        rent = _repeating(db, account, date(2026, 11, 19), amount=-7_000_000, narration="Rent")
+        make_transaction(
+            db,
+            TEST_PLAN_ID,
+            account,
+            amount=-7_000_000,
+            category_id=other,
+            date=clock.day_start(date(2026, 12, 18)),
+            source="bank_alert",
+        )
+        generate_due_transactions(db, date(2026, 12, 19))
+        assert _all(db, rent.id)[-1].from_repeat
+
     def test_a_statement_takes_a_repeats_place(self, db: Session):
         make_user(db)
         account = make_account(db)

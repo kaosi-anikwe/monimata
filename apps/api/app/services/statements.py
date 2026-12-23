@@ -356,7 +356,7 @@ def import_statement(
 ) -> ImportResult:
     """Bring a statement's transactions into the account. The caller commits."""
     from app.services.categorization import clean_narration
-    from app.services.expected import REPEAT_DAYS_APART
+    from app.services.expected import REPEAT_DAYS_APART, other_merchant
 
     result = ImportResult()
     rows: list[_Row] = []
@@ -414,6 +414,7 @@ def import_statement(
             if tx.from_repeat
             and tx.id not in taken
             and abs((clock.local_date(tx.date) - row.day).days) <= REPEAT_DAYS_APART
+            and not other_merchant(tx, row.parsed.narration)
         ]
         if repeats:
             matches[i] = min(

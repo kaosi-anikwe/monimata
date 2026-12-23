@@ -51,8 +51,19 @@ def _days_apart(tx: Transaction) -> int:
     return REPEAT_DAYS_APART if tx.from_repeat else HALF_DAYS_APART
 
 
+def other_merchant(repeat: Transaction, narration: str | None) -> bool:
+    """Whether the bank's words name a different merchant than the repeat's, so
+    the same amount is a coincidence."""
+    from app.services.categorization import merchant_name
+
+    if repeat.recorded_half or not narration:
+        return False
+    ours, theirs = merchant_name(repeat.narration), merchant_name(narration)
+    return ours is not None and theirs is not None and ours != theirs
+
+
 def expected_for(
-    db: Session, account: BankAccount, *, amount: int, when: datetime
+    db: Session, account: BankAccount, *, amount: int, when: datetime, narration: str | None
 ) -> Transaction | None:
     """What stands in for the ``amount`` (signed) the bank is now reporting,
     the nearest in time."""
@@ -71,7 +82,12 @@ def expected_for(
         .all()
     )
     return min(
-        (t for t in found if abs((clock.local_date(t.date) - day).days) <= _days_apart(t)),
+        (
+            t
+            for t in found
+            if abs((clock.local_date(t.date) - day).days) <= _days_apart(t)
+            and not other_merchant(t, narration)
+        ),
         key=lambda t: abs(t.date - when),
         default=None,
     )

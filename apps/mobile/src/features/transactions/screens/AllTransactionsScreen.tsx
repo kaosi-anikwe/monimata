@@ -34,6 +34,7 @@ import {
 } from "../api/transactions";
 import { AddTransactionButton } from "../components/AddTransactionButton";
 import { TransactionRow } from "../components/TransactionRow";
+import { WaitingList } from "../components/WaitingList";
 
 const SHOWS = [
   { value: "all", label: "All", testID: "show-all" },
@@ -86,6 +87,12 @@ export function AllTransactionsScreen() {
       ]),
     [list.data],
   );
+
+  // What's waiting can't be searched, and belongs to no month yet.
+  const waiting =
+    category || show !== "all" || search.trim() ? undefined : (
+      <WaitingList accountId={accountId === EVERY ? undefined : accountId} />
+    );
 
   const narrowed = show !== "all" || accountId !== EVERY || !!search.trim();
   return (
@@ -146,6 +153,7 @@ export function AllTransactionsScreen() {
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.list}
+          ListHeaderComponent={waiting}
           renderItem={({ item }) =>
             "day" in item ? (
               <Text
@@ -217,14 +225,25 @@ export function AllTransactionsScreen() {
           }
           testID="transactions-list"
         />
-      ) : list.isError ? (
-        <EmptyState
-          title="Transactions didn't load"
-          body={errorMessage(list.error)}
-          action={{ label: "Try again", onPress: () => void list.refetch() }}
-          framed={false}
-          style={styles.empty}
-        />
+      ) : list.isError || list.fetchStatus === "paused" ? (
+        <View style={styles.list}>
+          {waiting}
+          <EmptyState
+            title="Transactions didn't load"
+            body={
+              list.isError
+                ? errorMessage(list.error)
+                : "They'll load once you're back online."
+            }
+            action={
+              list.isError
+                ? { label: "Try again", onPress: () => void list.refetch() }
+                : undefined
+            }
+            framed={false}
+            style={styles.empty}
+          />
+        </View>
       ) : (
         <ActivityIndicator
           accessibilityLabel="Loading transactions"

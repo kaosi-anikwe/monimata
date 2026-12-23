@@ -5,8 +5,7 @@ import { StyleSheet, View } from "react-native";
 import { BankLogo } from "@/features/accounts/components/BankLogo";
 import { Amount, IconTile, ListRow, Sheet, space } from "@/ui";
 
-/** Stands for the cash account a withdrawal makes when there isn't one. */
-export const NEW_CASH = "new-cash";
+import { NEW_CASH } from "../entry";
 
 type RowsProps = {
   accounts: readonly Account[];

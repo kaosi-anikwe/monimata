@@ -40,6 +40,7 @@ from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSource, TransactionSplit
 from app.services import transfers
+from app.services.categorization import merchant_name
 from app.services.expected import REPEAT_DAYS_APART
 from app.ws_manager import notify_plan
 
@@ -162,6 +163,17 @@ def _file_like(tx: Transaction, last: Transaction) -> None:
     tx.memo = tx.memo or last.memo
 
 
+def _is_next(tx: Transaction, last: Transaction) -> bool:
+    """Whether what the bank reported, of the right amount near the right day,
+    is the next of the repeat and not another payment that happens to match."""
+    if tx.source == TransactionSource.manual or tx.recurrence_id is not None:
+        return False
+    if transfers.filed_by_user(tx) and tx.category_id != last.category_id:
+        return False
+    merchant = merchant_name(last.narration)
+    return merchant is None or merchant == merchant_name(tx.narration)
+
+
 def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> None:
     when = clock.day_start(due)
     other = transfers.other_half(db, last)
@@ -188,12 +200,15 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> None
                 account_id=last.account_id,
                 days=REPEAT_DAYS_APART,
             )
-            if t.source != TransactionSource.manual and t.recurrence_id is None
+            if _is_next(t, last)
         ),
         None,
     )
     if reported is not None:
         reported.recurrence_id = rule.id
+        if last.narration:
+            reported.narration = last.narration
+            reported.cleaned_narration = last.cleaned_narration
         if not transfers.filed_by_user(reported):
             _file_like(reported, last)
     else:

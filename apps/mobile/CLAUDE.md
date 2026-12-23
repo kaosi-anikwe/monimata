@@ -37,7 +37,7 @@ Update this list as each step lands.
    - [x] 7k. Bank alerts: Set up bank alerts and the filter file, each account's alert status, alerts waiting for an account, tidied descriptions (Q190–Q206)
    - [x] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, adjustments that give way to a statement (Q207–Q220)
    - [x] 7l. Transactions: the + button, add, edit, split and transfers, transaction detail, All transactions, live updates (Q221–Q231)
-   - [ ] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
+   - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
@@ -74,6 +74,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77)
 - [x] The Accounts tab (7j)
 - [ ] The Reflect tab shows only its title (7p)
+- [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p, Q232)
+- [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
 - [ ] Avatar in the Plan header opens Profile (7q)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
@@ -127,6 +129,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on iO
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
 - **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
+- **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Any button that signs out uses `useSignOut` with `SignOutSheet`, since signing out erases what's waiting.
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id); access counts once the hub has confirmed them, never from the store's word alone.
 - **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, the eye on the Plan, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`); a screen-reader label that speaks an amount says "amount hidden" instead while it's on.

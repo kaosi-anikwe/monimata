@@ -228,7 +228,9 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
             db, account, amount=signed, when=alert.date, ref=alert.external_ref
         ):
             # What MoniMata wrote down ahead of the bank gives way to its alert.
-            tx = expected_for(db, account, amount=signed, when=alert.date)
+            tx = expected_for(
+                db, account, amount=signed, when=alert.date, narration=alert.narration
+            )
             if tx is None:
                 tx = Transaction(
                     plan_id=account.plan_id,

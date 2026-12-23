@@ -104,6 +104,10 @@ _Avoid_: Credit (on its own)
 Money moved between two **Accounts** in the same **Plan**, including cash withdrawn into a cash **Account**. It has no **Category** and changes neither **Ready to Assign** nor any **Activity**.
 _Avoid_: Internal transfer; "transfer" for money sent to someone else, which is spending
 
+**Repeat**:
+A **Transaction** that comes back on a schedule: every day, week, two weeks, month or year. Each new one is a copy of the one before it, and stands in for the bank's own until a **Bank Alert** or **Statement** reports it.
+_Avoid_: Recurring rule, template, scheduled transaction
+
 **Prediction**:
 The **Category** MoniMata has chosen for a **Transaction** that the user hasn't confirmed yet. It counts in that **Category**'s **Activity** straight away.
 _Avoid_: Suggestion, guess, auto-category
