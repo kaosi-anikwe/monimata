@@ -1,5 +1,5 @@
 """Changes to Assigned: assign, move and cover as one change each, the
-history of moves, and undo and redo (Q100-Q105)."""
+history of moves, and undo and redo."""
 
 from __future__ import annotations
 

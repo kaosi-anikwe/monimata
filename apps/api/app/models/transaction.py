@@ -90,7 +90,7 @@ class Transaction(Base):
         nullable=True,
     )
     # Shared by the two halves of a Transfer between accounts in the Plan
-    # (Q142, Q188). A Transfer has no category and counts as neither income
+    # . A Transfer has no category and counts as neither income
     # nor activity.
     transfer_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True, index=True)
     # Bank-issued reference / transaction number stored for idempotent dedup.
@@ -125,6 +125,16 @@ class Transaction(Base):
         back_populates="transaction", cascade="all, delete-orphan"
     )
     recurring_rule: Mapped[RecurringRule | None] = relationship(back_populates="transactions")
+
+    @property
+    def display_name(self) -> str:
+        """What a row shows: the bank's Description as its cleaner tidies it
+        . Text the user or MoniMata wrote is shown as written."""
+        if self.source in (TransactionSource.manual, TransactionSource.system):
+            return self.narration
+        from app.services.ingestion import display_description
+
+        return display_description(self.account.bank_slug, self.narration)
 
 
 class TransactionSplit(Base):

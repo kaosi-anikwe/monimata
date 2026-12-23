@@ -4,11 +4,11 @@ Revision ID: a4c8e2f6b9d1
 Revises: e3f9a6c2d8b4
 Create Date: 2026-12-23 12:00:00.000000
 
-Closing replaces the soft delete (Q171): what was deleted is now closed, and
-delete removes an account for good. Each account gets a Start Date (Q152),
-a note (Q187) and when it was last reconciled (Q182). Transactions gain the
-id shared by a Transfer's two halves (Q188). Banks people ask for are counted
-(Q184).
+Closing replaces the soft delete: what was deleted is now closed, and
+delete removes an account for good. Each account gets a Start Date,
+a note and when it was last reconciled. Transactions gain the
+id shared by a Transfer's two halves. Banks people ask for are counted
+.
 """
 
 from collections.abc import Sequence

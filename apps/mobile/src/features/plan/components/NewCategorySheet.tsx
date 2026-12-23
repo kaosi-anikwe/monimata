@@ -27,7 +27,7 @@ type Props = {
 };
 
 /**
- * Create New Category (Figma 110:27910, Q110): its name, then its group and
+ * Create New Category (Figma 110:27910): its name, then its group and
  * emoji. Give it a new `key` when it opens.
  */
 export function NewCategorySheet({

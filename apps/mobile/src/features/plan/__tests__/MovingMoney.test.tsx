@@ -300,7 +300,7 @@ test("a source that isn't enough leaves room to select another", async () => {
   );
 });
 
-describe("the banner shows the most urgent problem (Q130)", () => {
+describe("the banner shows the most urgent problem", () => {
   function overAssigned() {
     server.use(
       api.get("/plans/{plan_id}/budget", ({ response }) =>

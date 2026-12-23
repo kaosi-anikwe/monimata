@@ -19,7 +19,7 @@ export type ApiErrorKind =
   | "rateLimited"
   /** 426: this app version is below the API's minimum. */
   | "upgradeRequired"
-  /** 402: no active trial or subscription (Q73). */
+  /** 402: no active trial or subscription. */
   | "subscriptionRequired"
   | "server"
   | "http";

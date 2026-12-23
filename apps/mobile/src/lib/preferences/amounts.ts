@@ -1,5 +1,5 @@
 /**
- * Hide amounts (Q83): the eye on the Plan hides every amount in the app, for
+ * Hide amounts: the eye on the Plan hides every amount in the app, for
  * looking at a budget in public. A device setting: it survives sign-out and
  * relaunching, and `<Amount>` reads it.
  */

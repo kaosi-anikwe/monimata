@@ -44,6 +44,9 @@ export type AccountCreate = components['schemas']['AccountCreate'];
 export type AccountUpdate = components['schemas']['AccountUpdate'];
 export type CloseAccountPayload = components['schemas']['CloseRequest'];
 export type SupportedBank = components['schemas']['SupportedBankResponse'];
+export type AlertStatus = components['schemas']['AlertStatusResponse'];
+export type Forwarding = components['schemas']['ForwardingResponse'];
+export type HeldAlertGroup = components['schemas']['HeldGroupResponse'];
 
 // ── Transactions ─────────────────────────────────────────────────────────────
 export type Transaction = components['schemas']['TransactionResponse'];

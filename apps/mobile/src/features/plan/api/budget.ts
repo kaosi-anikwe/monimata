@@ -1,3 +1,4 @@
+import type { Account } from "@monimata/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 
@@ -47,13 +48,29 @@ export function useCategoryNames(): Map<string, string> {
  * Null until it's known.
  */
 export function useHasOpenAccount(): boolean | null {
+  const accounts = usePlanAccounts();
+  if (!accounts.data) return null;
+  return accounts.data.some((a) => !a.closed_at);
+}
+
+/** Open accounts whose forwarded alerts have stopped arriving. */
+export function useQuietAccounts(): Account[] {
+  const accounts = usePlanAccounts();
+  return useMemo(
+    () =>
+      (accounts.data ?? []).filter(
+        (a) => !a.closed_at && a.alerts?.state === "quiet",
+      ),
+    [accounts.data],
+  );
+}
+
+function usePlanAccounts() {
   const planId = useSession((state) => state.planId) ?? "";
-  const accounts = useQuery({
+  return useQuery({
     ...apiQuery("/plans/{plan_id}/accounts", {
       params: { path: { plan_id: planId } },
     }),
     enabled: planId !== "",
   });
-  if (!accounts.data) return null;
-  return accounts.data.some((a) => !a.closed_at);
 }

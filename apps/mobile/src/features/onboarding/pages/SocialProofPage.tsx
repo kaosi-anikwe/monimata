@@ -4,7 +4,7 @@
  *
  * The design's bubble holds a sample customer quote. MoniMata has no
  * customers to quote yet, so the bubble speaks in MoniMata's own voice
- * (Q65) and claims nothing about anyone.
+ * and claims nothing about anyone.
  *
  * The art is laid out on Figma's 402 pt board and scaled to the screen;
  * each part enters and idles like the intro's illustrations.

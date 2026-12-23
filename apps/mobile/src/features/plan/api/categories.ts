@@ -1,8 +1,8 @@
 /**
  * Changing the plan's categories and groups (7h): create, rename, hide,
- * delete (merging or moving what they hold, Q113), order (Q115), snooze
- * (Q116), and the plan's income sources (Q108). Each change takes effect at
- * once (Q107) and refreshes the budget.
+ * delete (merging or moving what they hold), order, snooze
+ *, and the plan's income sources. Each change takes effect at
+ * once and refreshes the budget.
  */
 import type {
   CategoryCreatePayload,
@@ -106,7 +106,7 @@ export function useDeleteGroup() {
   );
 }
 
-/** Every group and category in order, at once (Reorder, Q115). */
+/** Every group and category in order, at once (Reorder). */
 export function useSetOrder() {
   return useBudgetMutation((planId, body: CategoryLayout) =>
     apiRequest("put", "/plans/{plan_id}/categories/order", {
@@ -116,7 +116,7 @@ export function useSetOrder() {
   );
 }
 
-/** Snooze a category's target for a month, or wake it (Q116). */
+/** Snooze a category's target for a month, or wake it. */
 export function useSnooze() {
   return useBudgetMutation(
     (
@@ -136,7 +136,7 @@ export function useSnooze() {
   );
 }
 
-/** The plan's income sources and their total, Monthly income (Q108). */
+/** The plan's income sources and their total, Monthly income. */
 export function useIncome() {
   const planId = usePlanId();
   return useQuery({
@@ -159,7 +159,7 @@ export function useSetIncome() {
   });
 }
 
-/** The API refused a delete because the category has history (Q113). */
+/** The API refused a delete because the category has history. */
 export function needsMerge(error: unknown): boolean {
   return error instanceof ApiError && error.status === 409;
 }

@@ -1,5 +1,5 @@
 /**
- * Q69: Google or Apple on Create account found an account that already
+ * Google or Apple on Create account found an account that already
  * exists. Rather than drop the user somewhere unexpected, this says so;
  * closing it (Continue, a swipe or back) goes on as a sign-in would.
  */

@@ -14,8 +14,8 @@ type Props = {
 };
 
 /**
- * Closing an account (Q171): what's left moves to another account as a
- * Transfer (Q188), or is recorded as leaving the plan. Its transactions stay.
+ * Closing an account: what's left moves to another account as a
+ * Transfer, or is recorded as leaving the plan. Its transactions stay.
  * Give it a new `key` when it opens.
  */
 export function CloseAccountSheet({ isPresented, onDismiss, account }: Props) {

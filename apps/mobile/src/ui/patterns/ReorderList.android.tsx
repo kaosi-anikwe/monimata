@@ -29,7 +29,7 @@ const SETTLE = { damping: 28, stiffness: 320, mass: 0.8 } as const;
 
 /**
  * Rows to put in order, on Android: Compose has no reorderable list, so this
- * is our own (Q115). Press and hold a row, then drag it; the others make
+ * is our own. Press and hold a row, then drag it; the others make
  * room. Screen readers get Move up and Move down. Rows move within their
  * section, as on iOS.
  */

@@ -40,6 +40,9 @@ class NudgeTriggerType(StrEnum):
     ai_credential_invalid = "ai_credential_invalid"
     llm_categorization_complete = "llm_categorization_complete"
     llm_categorization_failed = "llm_categorization_failed"
+    alert_held = "alert_held"
+    alert_held_closed = "alert_held_closed"
+    alerts_quiet = "alerts_quiet"
 
 
 class NudgeScreen(StrEnum):
@@ -56,7 +59,7 @@ class NudgeScreen(StrEnum):
 
 class NudgeKind(StrEnum):
     """Nudges come from rules about the user's spending; updates are
-    MoniMata's operational messages (Q81, Q91)."""
+    MoniMata's operational messages."""
 
     nudge = "nudge"
     update = "update"
@@ -103,6 +106,8 @@ class OperationalNudgeContext(BaseModel):
     reason: str | None = Field(
         None, description="Failure reason: 'unrecognised', 'no_account', 'parse_failed'"
     )
+    account_id: str | None = Field(None, description="The account it's about, to open it")
+    days: int | None = Field(None, description="How many days an account's alerts have been quiet")
 
 
 # ── Push data model ──────────────────────────────────────────────────────────
@@ -131,7 +136,7 @@ class NudgeResponse(BaseModel):
     title: str | None
     message: str
     context: DSLNudgeContext | OperationalNudgeContext | None = None
-    plan_id: str | None = Field(None, description="The plan it is about (Q88)")
+    plan_id: str | None = Field(None, description="The plan it is about")
     category_id: str | None = None
     is_opened: bool
     is_dismissed: bool

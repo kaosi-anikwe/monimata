@@ -4,8 +4,8 @@ Revision ID: e3f9a6c2d8b4
 Revises: d7a2c4e9b1f3
 Create Date: 2026-12-22 18:00:00.000000
 
-Each member of a plan keeps their own Top Priorities (Q122), and a target
-can say why it exists (Q119).
+Each member of a plan keeps their own Top Priorities, and a target
+can say why it exists.
 """
 
 from collections.abc import Sequence

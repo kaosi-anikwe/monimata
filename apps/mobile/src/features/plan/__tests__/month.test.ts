@@ -24,7 +24,7 @@ test("labels", () => {
   expect(longMonthLabel("2026-01")).toBe("January 2026");
 });
 
-test("the Plan opens from the plan's first month to a year ahead (Q82)", () => {
+test("the Plan opens from the plan's first month to a year ahead", () => {
   const now = new Date("2026-12-21T10:00:00Z");
   expect(openMonths("2026-08-03T09:00:00Z", now)).toEqual({
     first: "2026-08",

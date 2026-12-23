@@ -1,8 +1,8 @@
 /**
  * Create account (Figma 76:1849, "Save your plan") and the emailed code that
- * finishes it (Q62, Q63). The hub creates the account only once the code is
+ * finishes it. The hub creates the account only once the code is
  * back; then the paywall starts the trial, and only then is the plan created
- * from the answers (Q67, Q73).
+ * from the answers.
  */
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
@@ -44,7 +44,7 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const valid = passwordIsValid(password);
-  // Q69: Google or Apple found an account that already exists.
+  // Google or Apple found an account that already exists.
   const [existing, setExisting] = useState<SignInResult | null>(null);
 
   function continueExisting() {
@@ -141,7 +141,7 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
           disabled={submitting}
           firstName={firstName || undefined}
           onError={setMessage}
-          // Q69: an account that already exists says so before going on.
+          // An account that already exists says so before going on.
           onSignedIn={(result) => {
             if (result.newUser) afterSignIn(result);
             else setExisting(result);
@@ -210,7 +210,7 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
     }
     setDone(true);
     await confirmSuccess();
-    // Signed up: the paywall is next (Q67).
+    // Signed up: the paywall is next.
     afterSignIn(result);
   }
 

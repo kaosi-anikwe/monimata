@@ -1,5 +1,5 @@
 /**
- * Q66: a sign-in that went through says so before the page moves on. The
+ * A sign-in that went through says so before the page moves on. The
  * button shows a tick and the phone gives a success tap, held long enough
  * to see; the next page then says who's signed in.
  */

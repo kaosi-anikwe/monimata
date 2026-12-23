@@ -7,7 +7,7 @@
  * left. It is erased once the plan is created or the user signs out.
  *
  * A new account goes Create account → paywall → "Your plan is ready" → app
- * (Q67, Q73): the plan is created only once the trial has started, and the
+ *: the plan is created only once the trial has started, and the
  * Ready page (which picks the plan's currency) can be resumed too.
  */
 import type { PlanTemplate } from "@monimata/shared-types";
@@ -133,10 +133,10 @@ type OnboardingState = {
   newPlanId: string | null;
   /** The currency picked on Ready; null keeps the plan's own. */
   planCurrency: string | null;
-  /** Q66: the address just signed in with, for the next page to confirm. */
+  /** The address just signed in with, for the next page to confirm. */
   signedInAs: string | null;
   /**
-   * A sign-in is confirming (Q66's tick, Q69's sheet). The root layout
+   * A sign-in is confirming (its tick, or the existing-account sheet). The root layout
    * keeps onboarding on screen until it's done, even for an account that
    * could open the app at once.
    */
@@ -270,7 +270,7 @@ export function startSignedIn(firstName: string | null): void {
 }
 
 /**
- * Signed in without access: the paywall, with nothing to go back to (Q70).
+ * Signed in without access: the paywall, with nothing to go back to.
  * A user who is part way through onboarding keeps their answers for after.
  */
 export function showPaywall(): void {
@@ -298,7 +298,7 @@ export function setPlanCurrency(planCurrency: string): void {
   useOnboarding.setState({ planCurrency });
 }
 
-/** Q66: the next page confirms who's signed in. */
+/** The next page confirms who's signed in. */
 export function setSignedInAs(signedInAs: string | null): void {
   useOnboarding.setState({ signedInAs });
 }

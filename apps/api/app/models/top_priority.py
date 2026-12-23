@@ -1,5 +1,5 @@
 """
-A Top Priority (Q122): a category one member of a plan never wants to miss,
+A Top Priority: a category one member of a plan never wants to miss,
 shown first in their Spotlight. Each member keeps their own.
 """
 

@@ -8,7 +8,7 @@
  * - sign-out, or a session the hub has ended, erases the user's store, cache
  *   and tokens. Device settings stay.
  *
- * Access (Q73): the hub's access token says until when the user's trial or
+ * Access: the hub's access token says until when the user's trial or
  * subscription runs (`acc`). Without access the app shows only the paywall;
  * the API refuses everything else anyway. A 402 from anywhere asks the hub
  * again, since the token's word can be up to 15 minutes old.
@@ -214,7 +214,7 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   let plans;
   try {
     // Who they are, and whether they have a plan: without one, onboarding
-    // goes on to make it. Without access the API won't say (Q73); that waits
+    // goes on to make it. Without access the API won't say; that waits
     // until the paywall.
     [user, plans] = await Promise.all([
       getMe(),

@@ -55,7 +55,7 @@ import { dismissNotice, useUndoStack } from "../undo";
 type Open = "edit" | "target" | "assign" | "move" | null;
 
 /**
- * Category detail (Figma 115:30538, Q117): a category's month, its target,
+ * Category detail (Figma 115:30538): a category's month, its target,
  * moving money in or out, its moves and its unread Nudges, for the month
  * the Plan shows.
  */
@@ -373,7 +373,7 @@ function Action({
   );
 }
 
-/** The dark-green target card, or its "Add a target" prompt (Q117). */
+/** The dark-green target card, or its "Add a target" prompt. */
 function TargetCard({
   category,
   target,

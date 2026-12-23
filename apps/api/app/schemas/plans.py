@@ -37,7 +37,7 @@ def _currency(v: str) -> str:
 
 class PlanUpdateRequest(BaseModel):
     """Rename the plan, change its currency, or both. A new currency relabels
-    every amount; nothing is converted (Q74)."""
+    every amount; nothing is converted."""
 
     name: str | None = Field(default=None, min_length=1, max_length=PLAN_NAME_MAX)
     currency: str | None = Field(default=None, description="ISO 4217 code, e.g. NGN")

@@ -208,7 +208,7 @@ def update_plan(
     db: Session = Depends(get_db),
 ) -> PlanResponse:
     """Rename the plan or change its currency. Owner only. A new currency
-    relabels every amount; nothing is converted (Q74)."""
+    relabels every amount; nothing is converted."""
     _require_owner(plan)
     row = db.get(Plan, plan.id)
     assert row is not None  # get_current_plan checked membership

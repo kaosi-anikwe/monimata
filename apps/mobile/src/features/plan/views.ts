@@ -1,5 +1,5 @@
 /**
- * What the Plan lists (Q114, Q116): a filter view picks categories by how
+ * What the Plan lists: a filter view picks categories by how
  * they stand, and hidden categories, with every category of a hidden group,
  * gather in one Hidden group at the bottom. Every flag comes from the API.
  */

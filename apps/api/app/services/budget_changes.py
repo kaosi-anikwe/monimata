@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Making, undoing and redoing changes to Assigned (Q100, Q105).
+Making, undoing and redoing changes to Assigned.
 
 A change's moves are amounts added to and taken from categories' Assigned,
 so undoing one subtracts what it added, whatever else happened since: other

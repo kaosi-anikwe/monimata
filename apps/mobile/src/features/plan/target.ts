@@ -1,5 +1,5 @@
 /**
- * The target form (Q118) and a target's words. The form's Repeat is the
+ * The target form and a target's words. The form's Repeat is the
  * API's frequency, with "date" for `custom`; Needed by is one date whatever
  * the repeat, from which a weekly target takes its weekday and a monthly
  * one its day of the month. A target by a date counts what earlier months
@@ -19,7 +19,7 @@ export type TargetDraft = {
   /** "YYYY-MM-DD", or null when not picked. */
   neededBy: string | null;
   reason: string;
-  /** Weekly, monthly and yearly targets: refill or set aside (Q118). */
+  /** Weekly, monthly and yearly targets: refill or set aside. */
   behavior: Exclude<TargetBehavior, "balance">;
 };
 

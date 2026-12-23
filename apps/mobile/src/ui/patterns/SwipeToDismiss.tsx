@@ -35,7 +35,7 @@ const FLICK = 900;
 const SETTLE = { damping: 22, stiffness: 260, mass: 0.8 };
 
 /**
- * A row that a full horizontal swipe takes away (Q95: no undo, so it takes
+ * A row that a full horizontal swipe takes away (no undo, so it takes
  * a deliberate swipe, not a tap). The row follows the finger in either
  * direction; behind it, the action fades in and its icon grows until the
  * swipe is far enough, with a tap of haptics there. Letting go short of it

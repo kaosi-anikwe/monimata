@@ -20,12 +20,12 @@ Endpoints
 ─────────
   GET    /accounts/supported-banks           Banks MoniMata reads alerts from
   GET    /accounts/gmail-filter              Gmail filter XML for forwarding
-  GET    /banks/{slug}/logo                  A supported bank's logo (Q151)
+  GET    /banks/{slug}/logo                  A supported bank's logo
   GET    /plans/{id}/accounts                Every account, closed ones too
-  POST   /plans/{id}/accounts                Add an account (Q184)
-  PATCH  /plans/{id}/accounts/{id}           Edit an account (Q187)
-  POST   /plans/{id}/accounts/{id}/reconcile Agree the balance with the bank (Q182)
-  POST   /plans/{id}/accounts/{id}/close     Close, moving what's left (Q171)
+  POST   /plans/{id}/accounts                Add an account
+  PATCH  /plans/{id}/accounts/{id}           Edit an account
+  POST   /plans/{id}/accounts/{id}/reconcile Agree the balance with the bank
+  POST   /plans/{id}/accounts/{id}/close     Close, moving what's left
   POST   /plans/{id}/accounts/{id}/reopen    Reopen a closed account
   DELETE /plans/{id}/accounts/{id}           Delete an account added by mistake
 """
@@ -36,7 +36,7 @@ import hashlib
 import logging
 import uuid
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from pathlib import Path
 from typing import Literal, cast
@@ -50,20 +50,31 @@ from app.core import clock
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, require_access
-from app.core.security import decrypt_pii, encrypt_pii
+from app.core.security import encrypt_pii
 from app.models.bank_account import BankAccount
 from app.models.bank_request import BankRequest
+from app.models.held_alert import HeldAlert
+from app.models.plan import PlanMember
 from app.models.transaction import Transaction, TransactionSource
+from app.models.user import User
 from app.schemas.accounts import (
     AccountCreate,
     AccountResponse,
     AccountUpdate,
+    AlertStatusResponse,
     CloseRequest,
     ReconcileRequest,
     ReconcileResponse,
     SupportedBankResponse,
 )
 from app.services.categorization import clean_narration
+from app.services.held_alerts import (
+    account_number,
+    alert_status,
+    held_for_account,
+    held_for_new_account,
+    release,
+)
 from app.services.ingestion import get_bank, list_supported_banks
 from app.services.ingestion.registry import BankInfo
 from app.services.plans import member_plan_ids
@@ -89,7 +100,7 @@ def _logo(slug: str) -> tuple[Path, str] | None:
     """A bank's logo file and a short hash of it, or None without one.
 
     The logo sits in the bank's own folder beside its parsers, so adding a
-    bank stays one folder (Q151). The hash goes in the URL: a changed logo
+    bank stays one folder. The hash goes in the URL: a changed logo
     gets a new address, so phones can cache each one for good.
     """
     folder = _BANKS_DIR / slug
@@ -123,7 +134,7 @@ def bank_logo(slug: str) -> FileResponse:
 
 @user_router.get("/supported-banks", response_model=list[SupportedBankResponse])
 def supported_banks() -> list[SupportedBankResponse]:
-    """Every bank MoniMata reads alerts from: the Add account list (Q184).
+    """Every bank MoniMata reads alerts from: the Add account list.
 
     Open endpoint, used before an account exists.
     """
@@ -217,7 +228,7 @@ def _bank_check(db: Session, account: BankAccount) -> tuple[int | None, datetime
 
     An alert states the balance after its own transaction, so it's compared
     with the starting balance plus every transaction up to and including that
-    one (Q146).
+    one.
     """
     last = (
         db.query(Transaction)
@@ -241,25 +252,8 @@ def _bank_check(db: Session, account: BankAccount) -> tuple[int | None, datetime
     return last.balance_after, last.date, last.balance_after - ours
 
 
-def _number(account: BankAccount) -> str | None:
-    """The account's number in clear, read from its encrypted copy.
-
-    Rows written before encryption hold the plain number.
-    """
-    blob = account.account_number
-    if not blob:
-        return None
-    if blob.isdigit() and len(blob) == 10:
-        return blob
-    try:
-        return decrypt_pii(blob)
-    except Exception:
-        logger.warning("account %s: could not decrypt its number", account.id)
-        return None
-
-
 def _response(db: Session, account: BankAccount, totals: tuple[int, int]) -> AccountResponse:
-    number = _number(account)
+    number = account_number(account)
     last4 = number[-4:] if number else None
     bank_balance, bank_balance_at, difference = _bank_check(db, account)
     return AccountResponse(
@@ -282,6 +276,23 @@ def _response(db: Session, account: BankAccount, totals: tuple[int, int]) -> Acc
         exclude_from_net_worth=account.exclude_from_net_worth,
         transaction_count=totals[1],
         created_at=account.created_at,
+        alerts=_alerts(db, account),
+    )
+
+
+def _alerts(db: Session, account: BankAccount) -> AlertStatusResponse | None:
+    bank = get_bank(account.bank_slug) if account.bank_slug else None
+    if bank is None or "email" not in bank.channels:
+        return None
+    started = (
+        db.query(func.max(User.forwarding_requested_at))
+        .join(PlanMember, PlanMember.user_id == User.id)
+        .filter(PlanMember.plan_id == account.plan_id)
+        .scalar()
+    )
+    found = alert_status(db, account, started)
+    return AlertStatusResponse(
+        state=found.state, last_alert_at=found.last_alert_at, quiet_days=found.quiet_days
     )
 
 
@@ -312,6 +323,7 @@ def _record(
     narration: str,
     source: TransactionSource,
     transfer_id: str | None = None,
+    date: datetime | None = None,
 ) -> Transaction:
     """A transaction MoniMata writes itself: no category, so it counts in
     Ready to Assign unless it's half of a Transfer."""
@@ -319,7 +331,7 @@ def _record(
         plan_id=plan.id,
         created_by=plan.user_id,
         account_id=account.id,
-        date=clock.now(),
+        date=date or clock.now(),
         amount=amount,
         narration=narration,
         cleaned_narration=clean_narration(narration),
@@ -332,8 +344,8 @@ def _record(
     return tx
 
 
-def _held_elsewhere(db: Session, user_id: str, account_number: str) -> BankAccount | None:
-    """An account with this number in any plan the user belongs to (Q154)."""
+def _held_elsewhere(db: Session, user_id: str, number: str) -> BankAccount | None:
+    """An account with this number in any plan the user belongs to."""
     for candidate in (
         db.query(BankAccount)
         .filter(
@@ -342,13 +354,13 @@ def _held_elsewhere(db: Session, user_id: str, account_number: str) -> BankAccou
         )
         .all()
     ):
-        if _number(candidate) == account_number:
+        if account_number(candidate) == number:
             return candidate
     return None
 
 
 def _count_request(db: Session, name: str) -> None:
-    """Count a bank someone tracks that MoniMata can't read yet (Q184)."""
+    """Count a bank someone tracks that MoniMata can't read yet."""
     key = " ".join(name.lower().split())
     row = db.get(BankRequest, key)
     if row is None:
@@ -380,7 +392,7 @@ def create_account(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> AccountResponse:
-    """Add an account; its balance becomes its starting balance (Q184).
+    """Add an account; its balance becomes its starting balance.
 
     The starting balance is recorded as a transaction on the Start Date, so
     it reaches Ready to Assign like any income.
@@ -452,12 +464,39 @@ def create_account(
     )
     db.add(account)
     db.flush()
-    if payload.balance != 0:
+    # Alerts that came before the account was added, waiting for it.
+    waiting = held_for_new_account(db, plan.user_id, account) if bank else []
+    start = _start_from(waiting) if payload.from_alerts else None
+    if start is not None:
+        first, before = start
+        account.start_date = clock.local_date(first.date)
+        if before != 0:
+            _record(
+                db,
+                plan,
+                account,
+                before,
+                "Starting balance",
+                TransactionSource.manual,
+                date=first.date - timedelta(seconds=1),
+            )
+    elif payload.balance != 0:
         _record(db, plan, account, payload.balance, "Starting balance", TransactionSource.manual)
     db.commit()
     db.refresh(account)
+    if waiting:
+        release(db, waiting, account, plan.user_id)
     notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
     return _one(db, account)
+
+
+def _start_from(held: list[HeldAlert]) -> tuple[HeldAlert, int] | None:
+    """The earliest held alert that states a balance, and the balance before it."""
+    for alert in sorted(held, key=lambda a: a.date):
+        if alert.balance_after is not None:
+            signed = -alert.amount if alert.type == "debit" else alert.amount
+            return alert, alert.balance_after - signed
+    return None
 
 
 @router.patch("/{account_id}", response_model=AccountResponse)
@@ -496,7 +535,7 @@ def reconcile_account(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> ReconcileResponse:
-    """Agree the balance with the bank's (Q182).
+    """Agree the balance with the bank's.
 
     A difference is recorded as an adjustment without a category, so it
     moves Ready to Assign.
@@ -521,9 +560,9 @@ def close_account(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> AccountResponse:
-    """Close an account, keeping its transactions (Q171).
+    """Close an account, keeping its transactions.
 
-    What's left moves to another account as a Transfer (Q188), or is
+    What's left moves to another account as a Transfer, or is
     recorded as an adjustment that leaves Ready to Assign.
     """
     account = _get_or_404(db, account_id, plan.id)
@@ -582,6 +621,10 @@ def reopen_account(
     account.closed_at = None
     db.commit()
     db.refresh(account)
+    # Alerts that came while it was closed.
+    held = held_for_account(db, plan.user_id, account.id)
+    if held:
+        release(db, held, account, plan.user_id)
     notify_plan(db, plan.id, ["accounts"])
     return _one(db, account)
 
@@ -592,7 +635,7 @@ def delete_account(
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
 ) -> None:
-    """Delete an account added by mistake, with its transactions (Q171).
+    """Delete an account added by mistake, with its transactions.
 
     The other half of each of its Transfers goes too, so no lone half is
     left looking like money that came from nowhere.

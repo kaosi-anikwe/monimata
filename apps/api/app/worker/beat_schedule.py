@@ -42,4 +42,10 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.generate_recurring_transactions",
         "schedule": crontab(minute=5, hour=23),  # 23:05 UTC = 00:05 WAT
     },
+    # 09:00 WAT daily — accounts whose alerts have gone quiet, and held alerts
+    # past their 30 days. Morning, so the update lands when people check.
+    "check-bank-alerts": {
+        "task": "app.worker.tasks.check_bank_alerts",
+        "schedule": crontab(minute=0, hour=8),  # 08:00 UTC = 09:00 WAT
+    },
 }

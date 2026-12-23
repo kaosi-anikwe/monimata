@@ -66,7 +66,7 @@ const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
  * The Nudges page, from the bell on the Plan: Nudges (about your money) and
  * Updates (bank alerts, statements, receipts), each newest first under its
  * day. Tapping one opens what it's about and marks it read; a full swipe
- * takes it away (Q95). The gear opens Notifications settings.
+ * takes it away. The gear opens Notifications settings.
  */
 export function NudgesScreen() {
   const { colors } = useTheme();
@@ -89,7 +89,7 @@ export function NudgesScreen() {
   const online = useOnline();
   const [refreshing, setRefreshing] = useState(false);
 
-  // Q97: read again each time the page comes into view.
+  // Read again each time the page comes into view.
   useFocusEffect(
     useCallback(() => {
       void refreshNudges(queryClient);
@@ -113,7 +113,13 @@ export function NudgesScreen() {
 
   const press = (nudge: Nudge) => {
     open.mutate(nudge);
-    const destination = destinationOf(nudge.context?.screen, nudge.category_id);
+    const destination = destinationOf(
+      nudge.context?.screen,
+      nudge.category_id,
+      nudge.context && "account_id" in nudge.context
+        ? nudge.context.account_id
+        : null,
+    );
     if (!destination) return;
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);

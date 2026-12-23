@@ -216,7 +216,7 @@ describe("Spotlight", () => {
     expect(screen.getByText("1 target underfunded")).toBeTruthy();
     expect(screen.getByText("₦6,500.00")).toBeTruthy();
     expect(screen.getByTestId("everyday-eating-out")).toBeTruthy();
-    // Filter views are the Categories view's (Q121).
+    // Filter views are the Categories view's.
     expect(screen.queryByRole("menuitem", { name: "Filter" })).toBeNull();
     expect(userStorage(ada.id).getString(`plan.${PLAN_ID}.mode`)).toBe(
       "spotlight",
@@ -347,7 +347,7 @@ describe("Category detail", () => {
 });
 
 describe("Edit plan", () => {
-  test("each row adds or edits its target (Q127)", async () => {
+  test("each row adds or edits its target", async () => {
     await show(<EditPlanScreen />);
     expect(await screen.findByTestId("edit-target-rent")).toHaveTextContent(
       "Edit target",

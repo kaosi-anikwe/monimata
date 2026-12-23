@@ -1,4 +1,4 @@
-"""Days and months follow the calendar in Lagos (Q47).
+"""Days and months follow the calendar in Lagos.
 
 Most tests use one moment: 23:30 UTC on 31 May 2026, which is 00:30 on
 1 June in Lagos. Everything that groups by day or month must put it in June.

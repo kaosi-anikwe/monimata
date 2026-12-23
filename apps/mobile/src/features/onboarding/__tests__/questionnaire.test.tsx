@@ -250,7 +250,7 @@ describe("Create account", () => {
     await show(<VerifyEmailPage frame={frame} />);
     expect(screen.getByText(/chidi@example.com/)).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText("Code"), SIGN_UP_CODE);
-    // Q66: the button ticks, then the paywall says who's signed in.
+    // The button ticks, then the paywall says who's signed in.
     await waitFor(() => expect(state().step).toBe("paywall"));
     expect(state()).toMatchObject({
       history: [],
@@ -260,7 +260,7 @@ describe("Create account", () => {
       status: "signedIn",
       planId: null,
     });
-    // Nothing is created until the trial starts (Q73).
+    // Nothing is created until the trial starts.
     expect(hub.createdPlans).toEqual([]);
   }, 15_000); // several screens: slow when the whole suite runs at once
 
@@ -274,7 +274,7 @@ describe("Create account", () => {
     expect(useSession.getState().status).toBe("signedOut");
   });
 
-  it("says so when Google finds an existing account, then carries on (Q69)", async () => {
+  it("says so when Google finds an existing account, then carries on", async () => {
     mockGoogleAccount = ada.email;
     answered();
     goTo("createAccount");
@@ -390,7 +390,7 @@ describe("the paywall", () => {
     expect(await screen.findByText("How your free trial works")).toBeTruthy();
     expect(screen.getByText("Day 28")).toBeTruthy();
     expect(screen.getByText(/₦45,000 per year/)).toBeTruthy();
-    // Q70: part way through onboarding, there's no way out.
+    // Part way through onboarding, there's no way out.
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
 
     await fireEvent.press(

@@ -4,7 +4,7 @@ Revision ID: e3a7c5b91f42
 Revises: 9d2f4b6a8c31
 Create Date: 2026-12-20 21:00:00.000000
 
-A plan has one currency (Q61, Q74), chosen at the end of onboarding; every
+A plan has one currency, chosen at the end of onboarding; every
 amount in it is that currency's minor units. Existing plans are naira.
 """
 

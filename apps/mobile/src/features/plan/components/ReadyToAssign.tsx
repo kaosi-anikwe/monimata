@@ -18,13 +18,13 @@ type Props = {
   currency: string;
   month: Month;
   onPickMonth: () => void;
-  /** The figure opens Recent moves (Q104). */
+  /** The figure opens Recent moves. */
   onOpenMoves: () => void;
 };
 
 /**
- * The Plan's headline (Q78): Ready to Assign for the month on show. The
- * month opens the month picker; the eye hides every amount in the app (Q83).
+ * The Plan's headline: Ready to Assign for the month on show. The
+ * month opens the month picker; the eye hides every amount in the app.
  */
 export function ReadyToAssign({
   amount,

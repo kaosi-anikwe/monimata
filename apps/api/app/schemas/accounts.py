@@ -23,7 +23,7 @@ AccountType = Literal["savings", "current", "cash"]
 
 
 class AccountCreate(BaseModel):
-    """A new account (Q184).
+    """A new account.
 
     - A supported bank: ``bank_slug`` and its 10-digit ``account_number``,
       so its forwarded alerts find it.
@@ -39,12 +39,16 @@ class AccountCreate(BaseModel):
     balance: int = 0
     bank_slug: str | None = None
     institution: str | None = Field(default=None, max_length=60)
+    # Start from the alerts held for this account: its Start Date and
+    # starting balance come from the earliest held alert that states a
+    # balance, and ``balance`` is used only when none does.
+    from_alerts: bool = False
     account_number: str | None = Field(default=None, pattern=r"^\d{10}$")
     note: str | None = Field(default=None, max_length=200)
 
 
 class AccountUpdate(BaseModel):
-    """Edit account (Q187): only the fields sent change."""
+    """Edit account: only the fields sent change."""
 
     name: str | None = Field(default=None, min_length=1, max_length=60)
     account_type: AccountType | None = None
@@ -53,7 +57,7 @@ class AccountUpdate(BaseModel):
 
 
 class ReconcileRequest(BaseModel):
-    """The balance the user's bank shows right now (Q182)."""
+    """The balance the user's bank shows right now."""
 
     balance: int = Field(description="Minor units")
 
@@ -65,7 +69,7 @@ class ReconcileResponse(BaseModel):
 
 
 class CloseRequest(BaseModel):
-    """What happens to a balance left in an account being closed (Q171).
+    """What happens to a balance left in an account being closed.
 
     ``to_account_id`` moves it there as a Transfer; ``adjust`` records it as
     an adjustment that leaves Ready to Assign. Neither is needed at zero.
@@ -83,6 +87,20 @@ class SupportedBankResponse(BaseModel):
     logo_url: str | None = None
 
 
+class AlertStatusResponse(BaseModel):
+    """How an account's forwarded alerts are doing.
+
+    - ``not_set_up``: no alert yet, and Gmail hasn't asked to forward to the user.
+    - ``waiting``: Gmail has asked, and no alert for this account has come.
+    - ``working``: alerts are arriving; ``last_alert_at`` is the latest.
+    - ``quiet``: none for much longer than usual (``quiet_days``).
+    """
+
+    state: Literal["not_set_up", "waiting", "working", "quiet"]
+    last_alert_at: datetime | None = None
+    quiet_days: int | None = None
+
+
 class AccountResponse(BaseModel):
     id: str
     name: str
@@ -92,13 +110,13 @@ class AccountResponse(BaseModel):
     # Set when MoniMata reads this bank's alerts.
     bank_slug: str | None = None
     logo_url: str | None = None
-    # Only the last four digits ever leave the server (Q186).
+    # Only the last four digits ever leave the server.
     account_number_last4: str | None = None
     currency: str
     # Minor units: the starting balance plus every transaction.
     balance: int
     # The balance the bank last stated in an alert, when it was, and how far
-    # MoniMata's balance at that moment was from it (Q146, Q182).
+    # MoniMata's balance at that moment was from it.
     bank_balance: int | None = None
     bank_balance_at: datetime | None = None
     bank_difference: int = 0
@@ -109,3 +127,5 @@ class AccountResponse(BaseModel):
     exclude_from_net_worth: bool = False
     transaction_count: int = 0
     created_at: datetime
+    # Only for accounts at a bank whose alerts MoniMata reads.
+    alerts: AlertStatusResponse | None = None

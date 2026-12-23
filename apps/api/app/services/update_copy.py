@@ -16,7 +16,7 @@
 
 """
 What MoniMata says in an update: the operational messages about bank alerts,
-statements, receipts and AI categorisation, in the user's voice (Q90).
+statements, receipts and AI categorisation, in the user's voice.
 
 Nudges written as rules carry their own templates; these are MoniMata's own.
 Amounts arrive already formatted.
@@ -43,6 +43,9 @@ TITLES: dict[str, str] = {
     "ai_credential_invalid": "AI categorising paused",
     "llm_categorization_failed": "AI categorising failed",
     "llm_categorization_complete": "AI categorising done",
+    "alert_held": "Alert waiting for an account",
+    "alert_held_closed": "Alert for a closed account",
+    "alerts_quiet": "Bank alerts have gone quiet",
 }
 
 MESSAGES: dict[str, dict[Voice, str]] = {
@@ -120,6 +123,38 @@ MESSAGES: dict[str, dict[Voice, str]] = {
             "Try clearer photo, or send am as PDF."
         ),
     },
+    "alert_held_unknown": {
+        "formal": (
+            "We got a {bank_name} alert for {account}, which isn't in MoniMata. "
+            "Add the account and we'll bring it in."
+        ),
+        "pidgin": (
+            "We see {bank_name} alert for {account}, but you never add am for MoniMata. "
+            "Add the account make we bring am in."
+        ),
+    },
+    "alert_held_ambiguous": {
+        "formal": (
+            "We got a {bank_name} alert that could belong to more than one of your "
+            "accounts. Tell us which one."
+        ),
+        "pidgin": (
+            "We see {bank_name} alert wey fit be for more than one of your accounts. "
+            "Tell us which one."
+        ),
+    },
+    "alert_held_closed": {
+        "formal": "We got an alert for {account}, which you closed. Reopen it to bring it in.",
+        "pidgin": "Alert land for {account}, but you don close am. Reopen am make we bring am in.",
+    },
+    "alerts_quiet": {
+        "formal": (
+            "No alerts from {account} for {days} days. Check that Gmail is still forwarding them."
+        ),
+        "pidgin": (
+            "{account} never send alert for {days} days. Check say Gmail still dey forward am."
+        ),
+    },
     "ai_credential_invalid": {
         "formal": "Your AI API key is invalid or out of credit. Update it to carry on.",
         "pidgin": "Your AI API key no dey work again, or the credit don finish. Update am.",
@@ -162,7 +197,7 @@ def say(key: str, voice: Voice, **values: object) -> str:
 
 def pick_template(tmpls: dict | list, voice: Voice) -> list[str]:
     """A rule's templates in ``voice``. Pidgin is optional and falls back to
-    the formal ones; a plain list (rules written before Q90) is formal."""
+    the formal ones; a plain list (rules written before templates had voices) is formal."""
     if isinstance(tmpls, list):
         return tmpls
     return tmpls.get(voice) or tmpls.get("formal") or []

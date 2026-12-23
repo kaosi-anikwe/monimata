@@ -55,6 +55,9 @@ class ParsedTransaction:
     # Timestamp extracted from the alert body (already converted to UTC).
     # Falls back to datetime.now(UTC) at insert time if absent.
     transaction_date: datetime | None = field(default=None)
+    # The currency the alert states. Parsers read naira today; an alert in a
+    # currency its account isn't in is held.
+    currency: str = field(default="NGN")
 
     # Parsers read Nigerian banks' naira amounts, so they fill in kobo; the
     # rest of the API counts milliunits (app/core/money.py) and reads these.

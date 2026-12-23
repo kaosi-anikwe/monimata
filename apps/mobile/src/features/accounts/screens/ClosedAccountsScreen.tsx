@@ -14,7 +14,7 @@ import {
 import { useAccounts } from "../api/accounts";
 import { AccountRow } from "../components/AccountRow";
 
-/** Closed accounts (Q171): kept with their history; each opens to Reopen. */
+/** Closed accounts: kept with their history; each opens to Reopen. */
 export function ClosedAccountsScreen() {
   const { colors } = useTheme();
   const router = useRouter();

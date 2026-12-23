@@ -38,7 +38,7 @@ export function QuestionPage({
   action: QuestionAction;
   /** Under the action (the preview's "Edit options"). */
   secondary?: ReactNode;
-  /** Above the title: "Signed in as" just after a sign-in (Q66). */
+  /** Above the title: "Signed in as" just after a sign-in. */
   note?: ReactNode;
   /**
    * The action right under the answers instead of at the bottom: for a

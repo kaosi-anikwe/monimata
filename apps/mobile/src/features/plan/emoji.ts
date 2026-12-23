@@ -1,5 +1,5 @@
 /**
- * Emojis for a category (Q111). Neither platform lets an app open the emoji
+ * Emojis for a category. Neither platform lets an app open the emoji
  * keyboard, so the picker offers these, and a field that takes any one emoji
  * typed from the keyboard.
  */

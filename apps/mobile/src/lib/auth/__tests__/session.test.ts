@@ -322,7 +322,7 @@ describe("opening the app", () => {
   });
 });
 
-describe("access (Q73)", () => {
+describe("access", () => {
   const signUpAs = async (email: string) => {
     await app.session.restoreSession();
     await app.session.requestSignUp({ email, password: PASSWORD });

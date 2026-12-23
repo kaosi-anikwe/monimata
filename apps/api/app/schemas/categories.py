@@ -112,7 +112,7 @@ class GroupLayout(BaseModel):
 
 class CategoryLayout(BaseModel):
     """Every group of the plan, top to bottom, each with every one of its
-    categories (Q115). A category listed under another group moves there."""
+    categories. A category listed under another group moves there."""
 
     groups: list[GroupLayout] = Field(min_length=1)
 
@@ -141,7 +141,7 @@ class CategoryTargetUpsert(BaseModel):
     day_of_month: int | None = None  # 1-31; 0=last day; monthly only
     target_date: date | None = None  # yearly / custom due date
     repeats: bool = False  # custom only
-    # Why the user wants it (Q119); blank means none.
+    # Why the user wants it; blank means none.
     reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
 
     @field_validator("target_amount")

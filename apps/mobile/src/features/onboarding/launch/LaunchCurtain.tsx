@@ -4,7 +4,7 @@
  * app. About 800 ms, no coins. It lies over the app, which renders beneath
  * it from the first frame.
  *
- * With a `greeting` it's the hand-off from onboarding instead (Q68: a
+ * With a `greeting` it's the hand-off from onboarding instead (a
  * returning user signing in): the Welcome gradient fades in over the last
  * page, the logo bounces with "Welcome back, Ada" under it, and the curtain
  * lifts a little later, so the line can be read.

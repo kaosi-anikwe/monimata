@@ -1,4 +1,4 @@
-"""Money in milliunits (Q75): one scale for every currency, shown and rounded
+"""Money in milliunits: one scale for every currency, shown and rounded
 by the currency's own decimals."""
 
 from __future__ import annotations

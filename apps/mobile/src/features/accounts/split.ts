@@ -1,6 +1,6 @@
 import type { Account } from "@monimata/shared-types";
 
-/** One segment of the net worth bar: an account, or "Others" (Q183). */
+/** One segment of the net worth bar: an account, or "Others". */
 export type Slice = {
   key: string;
   name: string;
@@ -25,7 +25,7 @@ export function netWorthOf(accounts: readonly Account[]): number {
 }
 
 /**
- * How net worth is spread across accounts, largest first (Q183), or null
+ * How net worth is spread across accounts, largest first, or null
  * when there's nothing to compare: fewer than two accounts holding money.
  * Overdrawn and excluded accounts aren't part of the bar.
  */

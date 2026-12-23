@@ -35,9 +35,9 @@ type Props = {
   currency: string;
   /** The month shown: a new month's figures appear at once, not rolling. */
   month: string;
-  /** A ring round the emoji, or a bar under the row (Q85). */
+  /** A ring round the emoji, or a bar under the row. */
   view: CategoryView;
-  /** Opens the category's detail (Q117). */
+  /** Opens the category's detail. */
   onPress?: () => void;
 };
 
@@ -210,7 +210,7 @@ function spokenState(
 }
 
 /**
- * The Available pill, coloured by how the category stands (Q106). After
+ * The Available pill, coloured by how the category stands. After
  * money moves its figure rolls to the new one, and its colour changes as
  * the figure crosses zero or the target's need: red, amber, green.
  */
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
   },
 });
 
-/** The pill's colour shifts with its state (Q106). */
+/** The pill's colour shifts with its state. */
 const pillColour: CSSTransitionProperties<ViewStyle> = {
   transitionProperty: ["backgroundColor", "borderColor"],
   transitionDuration: motion.duration.fast,

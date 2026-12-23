@@ -22,14 +22,14 @@ import type { Slice } from "../split";
 type Props = {
   netWorth: number;
   currency: string;
-  /** Null when there's nothing to compare (Q183): the card shows the total only. */
+  /** Null when there's nothing to compare: the card shows the total only. */
   slices: readonly Slice[] | null;
   selected: string | null;
   onSelect: (key: string | null) => void;
 };
 
 /**
- * Net worth and how it's spread across accounts (Q183): one bar, a segment
+ * Net worth and how it's spread across accounts: one bar, a segment
  * per account, largest first. The account list below is its legend. The
  * segments grow in from the left the first time the card shows.
  */

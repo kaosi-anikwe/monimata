@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Banks people track that MoniMata can't read alerts from yet (Q184).
+"""Banks people track that MoniMata can't read alerts from yet.
 
 When someone adds an account at a bank without a parser ("Moniepoint"), the
 name is counted here, so the banks asked for most get parsers first. Only

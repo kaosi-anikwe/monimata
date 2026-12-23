@@ -20,7 +20,7 @@ export type CategoryState =
   | { kind: "spent"; amount: number }
   /** No target; money is there and none of it spent. */
   | { kind: "ready" }
-  /** Its target is snoozed this month (Q116). */
+  /** Its target is snoozed this month. */
   | { kind: "snoozed" };
 
 export type CategoryLook = {
@@ -86,7 +86,7 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
   };
 }
 
-/** The Available pill's colour, as YNAB colours it (Q106). */
+/** The Available pill's colour, as YNAB colours it. */
 export type PillTone = "danger" | "warning" | "positive" | "neutral";
 
 /**

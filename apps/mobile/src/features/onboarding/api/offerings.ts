@@ -1,5 +1,5 @@
 /**
- * The plans the paywall offers, from RevenueCat (Q71: prices are never
+ * The plans the paywall offers, from RevenueCat (prices are never
  * written in the app). Kept out of the persisted cache: they hold the
  * store's live package objects, and prices change.
  */

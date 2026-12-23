@@ -110,6 +110,21 @@ def generate_recurring_transactions() -> None:
         db.close()
 
 
+@celery_app.task(name="app.worker.tasks.check_bank_alerts")
+def check_bank_alerts() -> None:
+    """Beat: tell users about accounts gone quiet, and forget alerts held for
+    30 days."""
+    from app.services.held_alerts import purge, tell_quiet_accounts
+
+    db = SessionLocal()
+    try:
+        quiet = tell_quiet_accounts(db)
+        gone = purge(db)
+        logger.info("check_bank_alerts: quiet=%d purged=%d", quiet, gone)
+    finally:
+        db.close()
+
+
 # ── deliver_queued_nudges ─────────────────────────────────────────────────────
 
 

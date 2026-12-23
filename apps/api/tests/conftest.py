@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import uuid
 from collections.abc import Generator
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from unittest.mock import MagicMock, patch
 
 # ── Environment overrides (MUST be set before any app imports) ────────────────
@@ -242,7 +242,7 @@ def make_user(db: Session, user_id: str = TEST_USER_ID, *, subscribed: bool = Tr
     """Insert a user and a plan they own (no categories). Returns the plan id.
 
     TEST_USER_ID owns TEST_PLAN_ID and TEST_USER_ID_2 owns TEST_PLAN_ID_2.
-    The user is subscribed (Q73) unless ``subscribed=False``.
+    The user is subscribed unless ``subscribed=False``.
     """
     from app.models.plan import Plan, PlanMember, PlanRole
     from app.models.user import User
@@ -278,8 +278,14 @@ def make_account(
     balance: int = 0,
     institution: str = "Test Bank",
     bank_slug: str = "testbank",
+    start_date: date | None = None,
+    account_number: str = "1234567890",
 ) -> str:
-    """Create a bank account and return its ID."""
+    """Create a bank account and return its ID.
+
+    It starts long ago unless ``start_date`` says otherwise, so transactions
+    dated in any month count (ADR 0008).
+    """
     from app.models.bank_account import BankAccount
 
     account_id = str(uuid.uuid4())
@@ -290,11 +296,12 @@ def make_account(
         bank_slug=bank_slug,
         account_name="Test Account",
         alias="Test",
-        account_number="1234567890",
+        account_number=account_number,
         account_type="SAVINGS",
         currency="NGN",
         balance=balance,
         starting_balance=0,
+        start_date=start_date or date(2000, 1, 1),
     )
     db.add(acct)
     db.commit()

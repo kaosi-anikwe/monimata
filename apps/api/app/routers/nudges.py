@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Nudges router: the user's Nudges and updates (Q81, Q91), their settings, and
+Nudges router: the user's Nudges and updates, their settings, and
 the phones that receive them.
 
 Endpoints:
@@ -98,14 +98,14 @@ def list_nudges(
     unread: bool = Query(False, description="Only those not opened yet"),
     category_id: uuid.UUID | None = Query(None, description="Only those about this category"),
     plan_id: uuid.UUID | None = Query(
-        None, description="Only those about a category of this plan (Spotlight, Q123)"
+        None, description="Only those about a category of this plan (Spotlight)"
     ),
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> NudgeListResponse:
     """The user's nudges or updates, newest first. Dismissed ones are left out
-    (Q95). A nudge kept for after quiet hours is listed at once: quiet hours
-    hold back only the push."""
+    . A nudge kept for after quiet hours is listed at once: quiet hours
+     hold back only the push."""
     q = db.query(Nudge).filter(
         Nudge.user_id == current_user.id,
         Nudge.is_dismissed.is_(False),
@@ -311,9 +311,9 @@ def register_device(
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> None:
-    """Push the user's nudges and updates to this phone (Q92). A token that
+    """Push the user's nudges and updates to this phone. A token that
     belonged to someone else (who signed out offline) moves to this user.
-    The phone's time zone sets the user's clock for quiet hours (Q94)."""
+    The phone's time zone sets the user's clock for quiet hours."""
     device = db.get(PushDevice, body.token)
     if device is None:
         device = PushDevice(token=body.token)

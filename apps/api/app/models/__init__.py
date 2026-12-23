@@ -21,6 +21,7 @@ from app.models.budget import BudgetMonth
 from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
 from app.models.category_snooze import CategorySnooze
+from app.models.held_alert import HeldAlert
 from app.models.income_source import IncomeSource
 from app.models.nudge import Nudge
 from app.models.nudge_rule import NudgeRule
@@ -40,6 +41,7 @@ from app.models.user_category_rule import UserCategoryRule
 
 __all__ = [
     "BankRequest",
+    "HeldAlert",
     "BudgetChange",
     "BudgetMove",
     "CategorySnooze",

@@ -39,7 +39,7 @@ import { CloseAccountSheet } from "../components/CloseAccountSheet";
 import { DeleteAccountSheet } from "../components/DeleteAccountSheet";
 import { EditAccountSheet } from "../components/EditAccountSheet";
 import { ReconcileSheet } from "../components/ReconcileSheet";
-import { accountLine } from "../describe";
+import { accountLine, alertLine } from "../describe";
 
 const DIRECTIONS = [
   { value: "all", label: "All" },
@@ -50,7 +50,7 @@ const DIRECTIONS = [
 type Open = "edit" | "reconcile" | "close" | "delete" | null;
 
 /**
- * Account detail (Figma 146:40912, Q182, Q189): the balance, the bank's
+ * Account detail (Figma 146:40912): the balance, the bank's
  * last word on it, and the account's transactions by day.
  */
 export function AccountDetailScreen() {
@@ -78,11 +78,18 @@ export function AccountDetailScreen() {
                   {
                     items: [
                       { id: "reconcile", title: "Reconcile" },
+                      ...(account.alerts
+                        ? [{ id: "alerts", title: "Set up alerts" }]
+                        : []),
                       { id: "edit", title: "Edit account" },
                     ],
                   },
                 ]}
-                onSelect={(item) => setOpen(item as Open)}
+                onSelect={(item) =>
+                  item === "alerts"
+                    ? router.push("/bank-alerts")
+                    : setOpen(item as Open)
+                }
                 testID="account-menu"
               />
             )
@@ -182,7 +189,7 @@ export function AccountDetailScreen() {
   );
 }
 
-/** The balance, and what the bank last said it was (Q146, Q182). */
+/** The balance, and what the bank last said it was. */
 function BalanceCard({
   account,
   onReconcile,
@@ -256,11 +263,43 @@ function BalanceCard({
           Checked against your bank {agoLabel(new Date(account.reconciled_at))}
         </Text>
       ) : null}
+      <AlertStatusLine account={account} />
     </Card>
   );
 }
 
-/** The account's transactions, searchable, by day (Q189). */
+/** How the account's forwarded alerts are doing, with a way to fix them. */
+function AlertStatusLine({ account }: { account: Account }) {
+  const router = useRouter();
+  const line = alertLine(account);
+  if (!line) return null;
+  return (
+    <View style={styles.alerts} testID="account-alerts">
+      <Text
+        variant="bodyMedium"
+        tone={line.problem ? "warning" : "secondary"}
+        style={styles.flex}
+      >
+        {line.text}
+      </Text>
+      {line.problem ? (
+        <Button
+          label={
+            account.alerts?.state === "quiet"
+              ? "Check forwarding"
+              : "Set up alerts"
+          }
+          size="sm"
+          variant="secondary"
+          onPress={() => router.push("/bank-alerts")}
+          testID="account-alerts-fix"
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** The account's transactions, searchable, by day. */
 function Transactions({ account }: { account: Account }) {
   const { colors } = useTheme();
   const names = useCategoryNames();
@@ -327,7 +366,7 @@ function Transactions({ account }: { account: Account }) {
                 {day.items.map((tx) => (
                   <ListRow
                     key={tx.id}
-                    title={tx.narration}
+                    title={tx.display_name || tx.narration}
                     subtitle={kindOf(tx, names)}
                     trailing={
                       <Amount
@@ -391,6 +430,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   section: { gap: space[3] },
+  alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
   days: { gap: space[4] },
   day: { gap: space[2] },
 });

@@ -7,7 +7,7 @@ import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
 
 import { CurrencySheet } from "@/features/onboarding";
 import { errorMessage } from "@/lib/api/errors";
-import { parseAmount } from "@/lib/money/format";
+import { MILLIUNITS, parseAmount } from "@/lib/money/format";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
   Amount,
@@ -35,6 +35,10 @@ type Params = {
   slug?: string;
   institution?: string;
   logo?: string;
+  /** From alerts waiting for this account: the digits it ends in. */
+  last4?: string;
+  /** The balance before the first waiting alert, in milliunits. */
+  startBalance?: string;
 };
 
 const BANK_TYPES = [
@@ -43,9 +47,9 @@ const BANK_TYPES = [
 ] as const;
 
 /**
- * Add account's form (Figma 115:31489, 115:31522; Q184, Q185): a nickname,
+ * Add account's form (Figma 115:31489, 115:31522): a nickname,
  * the account number for a bank MoniMata reads, savings or current, the
- * currency (the plan's, Q155) and the balance today. Then "Account added"
+ * currency (the plan's) and the balance today. Then "Account added"
  * (Figma 160:45623).
  */
 export function AccountFormScreen() {
@@ -64,12 +68,23 @@ export function AccountFormScreen() {
   );
   const [currency, setCurrency] = useState(planCurrency);
   const [picking, setPicking] = useState(false);
-  const [balanceText, setBalanceText] = useState("");
+  // Held alerts that carried a balance say what the account held before
+  // them, so the account starts there and they arrive as its history.
+  const fromAlerts = Boolean(params.last4);
+  const started =
+    fromAlerts &&
+    params.startBalance !== undefined &&
+    params.startBalance !== "";
+  const [balanceText, setBalanceText] = useState(() =>
+    started ? String(Number(params.startBalance) / MILLIUNITS) : "",
+  );
   const [added, setAdded] = useState<Account | null>(null);
 
   const balance = balanceText.trim() ? parseAmount(balanceText, currency) : 0;
   const foreign = currency !== planCurrency;
-  const numberOk = kind !== "bank" || /^\d{10}$/.test(number);
+  const tenDigits = /^\d{10}$/.test(number);
+  const matchesAlerts = !params.last4 || number.endsWith(params.last4);
+  const numberOk = kind !== "bank" || (tenDigits && matchesAlerts);
   const ready = name.trim() !== "" && numberOk && balance !== null && !foreign;
 
   const save = () => {
@@ -83,6 +98,7 @@ export function AccountFormScreen() {
         bank_slug: kind === "bank" ? params.slug : undefined,
         institution: kind === "other" ? institution : undefined,
         account_number: kind === "bank" ? number : undefined,
+        from_alerts: fromAlerts,
       },
       { onSuccess: setAdded },
     );
@@ -93,6 +109,7 @@ export function AccountFormScreen() {
       <AccountAdded
         account={added}
         onDone={() => router.back()}
+        onSetUpAlerts={() => router.replace("/bank-alerts")}
         onOpen={() =>
           router.replace({
             pathname: "/account/[id]",
@@ -144,7 +161,11 @@ export function AccountFormScreen() {
             keyboardType="number-pad"
             maxLength={10}
             error={
-              number && !numberOk ? "Account numbers have 10 digits" : undefined
+              !number || numberOk
+                ? undefined
+                : !tenDigits
+                  ? "Account numbers have 10 digits"
+                  : `The alerts are for an account ending in ${params.last4}`
             }
             testID="account-form-number"
           />
@@ -170,7 +191,7 @@ export function AccountFormScreen() {
           testID="account-form-currency"
         />
         <TextField
-          label="Balance today"
+          label={started ? "Starting balance" : "Balance today"}
           value={balanceText}
           onChangeText={setBalanceText}
           keyboardType="decimal-pad"
@@ -179,8 +200,11 @@ export function AccountFormScreen() {
           testID="account-form-balance"
         />
         <Text variant="bodyMedium" tone="secondary">
-          Use the balance your bank app or wallet shows now. It goes to Ready to
-          Assign.
+          {started
+            ? "What the account held before the waiting alerts, worked out from the first one. They come in after it."
+            : fromAlerts
+              ? "Use the balance your bank app shows now. The waiting alerts come in as history."
+              : "Use the balance your bank app or wallet shows now. It goes to Ready to Assign."}
         </Text>
         {create.isError ? (
           <Text tone="danger" accessibilityLiveRegion="polite">
@@ -212,11 +236,16 @@ function AccountAdded({
   account,
   onDone,
   onOpen,
+  onSetUpAlerts,
 }: {
   account: Account;
   onDone: () => void;
   onOpen: () => void;
+  onSetUpAlerts: () => void;
 }) {
+  // A bank MoniMata reads, before any alerts are forwarded: setting them up
+  // is the next thing to do, so it takes the main button.
+  const askAlerts = account.alerts?.state === "not_set_up";
   const { colors } = useTheme();
   useEffect(() => {
     const timer = setTimeout(successFeedback, motion.duration.base);
@@ -270,13 +299,31 @@ function AccountAdded({
         entering={FadeIn.delay(motion.duration.base)}
         style={styles.addedActions}
       >
-        <Button label="Done" onPress={onDone} testID="account-added-done" />
-        <Button
-          label="Open account"
-          variant="secondary"
-          onPress={onOpen}
-          testID="account-added-open"
-        />
+        {askAlerts ? (
+          <>
+            <Button
+              label="Set up alerts"
+              onPress={onSetUpAlerts}
+              testID="account-added-alerts"
+            />
+            <Button
+              label="Not now"
+              variant="secondary"
+              onPress={onDone}
+              testID="account-added-done"
+            />
+          </>
+        ) : (
+          <>
+            <Button label="Done" onPress={onDone} testID="account-added-done" />
+            <Button
+              label="Open account"
+              variant="secondary"
+              onPress={onOpen}
+              testID="account-added-open"
+            />
+          </>
+        )}
       </Animated.View>
     </View>
   );

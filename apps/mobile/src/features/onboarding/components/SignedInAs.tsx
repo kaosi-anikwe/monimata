@@ -1,5 +1,5 @@
 /**
- * Q66: "Signed in as ada@example.com" on the page a sign-in lands on (the
+ * "Signed in as ada@example.com" on the page a sign-in lands on (the
  * paywall, or the questionnaire), so the user knows which account they're
  * in. It goes once they move on.
  */

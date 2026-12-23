@@ -51,7 +51,7 @@ class Nudge(Base):
     context: Mapped[dict | None] = mapped_column(
         JSONB, nullable=True, default=dict
     )  # structured payload for the detail view — schema varies by trigger_type
-    # The plan it is about (Q88). None for updates about the account itself.
+    # The plan it is about. None for updates about the account itself.
     plan_id: Mapped[str | None] = mapped_column(
         UUID(as_uuid=False), ForeignKey("plans.id", ondelete="CASCADE"), nullable=True
     )

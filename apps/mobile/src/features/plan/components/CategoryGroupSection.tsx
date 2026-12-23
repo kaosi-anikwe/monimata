@@ -24,12 +24,12 @@ type Props = {
   collapsed: boolean;
   onToggle: () => void;
   view: CategoryView;
-  /** Opens a category's detail (Q117). */
+  /** Opens a category's detail. */
   onOpenCategory?: (categoryId: string) => void;
 };
 
 /**
- * A category group in the Plan (Q79): a header that collapses it, with the
+ * A category group in the Plan: a header that collapses it, with the
  * group's Available, over a card of its categories.
  */
 export function CategoryGroupSection({

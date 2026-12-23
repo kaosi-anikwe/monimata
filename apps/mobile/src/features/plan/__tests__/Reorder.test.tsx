@@ -1,5 +1,5 @@
 /**
- * Reorder (7h, Q115): categories move within their group, groups move among
+ * Reorder (7h): categories move within their group, groups move among
  * themselves, and Save sends the whole layout at once.
  */
 import type { CategoryLayout } from "@monimata/shared-types";

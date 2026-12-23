@@ -28,7 +28,7 @@ type Props = {
 };
 
 /**
- * Filter views (Figma 100:22721, Q116): pick which categories the Plan
+ * Filter views (Figma 100:22721): pick which categories the Plan
  * lists, with how many each view holds. Give it a new `key` when it opens.
  */
 export function FilterSheet({

@@ -28,7 +28,7 @@ type Props = {
 type Draft = { name: string; amount: number };
 
 /**
- * Monthly income (Figma 110:26748, Q108): where the plan's money comes from
+ * Monthly income (Figma 110:26748): where the plan's money comes from
  * each month. Each source saves as it's changed. Give it a new `key` when
  * it opens.
  */

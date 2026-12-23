@@ -1,6 +1,6 @@
 /**
- * Targets and Spotlight (7i): a category's target (Q118, Q119) and the
- * member's Top Priorities (Q122). A target change refreshes the budget,
+ * Targets and Spotlight (7i): a category's target and the
+ * member's Top Priorities. A target change refreshes the budget,
  * whose figures it moves.
  */
 import type {

@@ -19,7 +19,7 @@ A user's MoniMata subscription, read from the table the auth hub keeps.
 
 The hub owns ``subscriptions`` (its migrations create it, alembic/env.py here
 skips it) and fills it from RevenueCat. The API only reads when access ends:
-no access, no plan data (Q73).
+no access, no plan data.
 """
 
 from __future__ import annotations

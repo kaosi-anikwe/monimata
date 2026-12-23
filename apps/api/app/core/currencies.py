@@ -15,12 +15,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-The currencies a plan can use (Q61, Q75): every ISO 4217 currency in use,
+The currencies a plan can use: every ISO 4217 currency in use,
 whatever its decimals. Funds, precious metals and test codes are left out.
 
 Amounts are stored in milliunits (thousandths of the currency, as YNAB does),
 so every currency fits one scale and changing a plan's currency relabels its
-amounts without rescaling them (Q74). A currency's decimals only decide how
+amounts without rescaling them. A currency's decimals only decide how
 amounts are shown, typed and rounded (app/core/money.py).
 
 The app keeps its own list with names and flags (src/lib/money/currencies.ts);

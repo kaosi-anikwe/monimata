@@ -42,8 +42,8 @@ function usePlanId(): string {
 }
 
 /**
- * Assign, move or cover, as one change (Q100-Q103). Once saved it goes on
- * the undo stack and the snackbar offers to undo it (Q105).
+ * Assign, move or cover, as one change. Once saved it goes on
+ * the undo stack and the snackbar offers to undo it.
  */
 export function useMakeChange() {
   const queryClient = useQueryClient();
@@ -124,7 +124,7 @@ export function useUndoRedo() {
   };
 }
 
-/** Recent moves, newest first, a page at a time (Q104). */
+/** Recent moves, newest first, a page at a time. */
 export function useMoves(kind: MovesFilter, categoryId?: string) {
   const planId = usePlanId();
   return useInfiniteQuery({

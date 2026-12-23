@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Top Priorities (Q122): the categories a member never wants to miss, first
+"""Top Priorities: the categories a member never wants to miss, first
 in their Spotlight. Each member of a plan keeps their own list."""
 
 from __future__ import annotations

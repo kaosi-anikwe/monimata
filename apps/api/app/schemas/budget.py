@@ -59,15 +59,15 @@ class BudgetCategoryResponse(BaseModel):
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
     target_behavior: str | None  # "set_aside" | "refill" | "balance" | None
     target_date: date | None  # "YYYY-MM-DD" deadline for yearly/custom targets; None otherwise
-    # Its target is snoozed this month: it asks for nothing (Q116).
+    # Its target is snoozed this month: it asks for nothing.
     snoozed: bool = False
     # It has a target and more was assigned this month than the target asked.
     overfunded: bool = False
-    # Its target's cost spread over a month, for Edit plan (Q109); None
+    # Its target's cost spread over a month, for Edit plan; None
     # without a target.
     cost_per_month: int | None = None
     # Moves to or from it this month that aren't undone, for category
-    # detail's "N moves" (Q117).
+    # detail's "N moves".
     moves: int = 0
 
 
@@ -81,7 +81,7 @@ class BudgetGroupResponse(BaseModel):
 
 
 class EverydaySpending(BaseModel):
-    """Spotlight's Everyday Spendings (Q124): the month's most-spent
+    """Spotlight's Everyday Spendings: the month's most-spent
     categories that aren't hidden, most first, and their Available together."""
 
     category_ids: list[UUID] = []
@@ -92,13 +92,13 @@ class BudgetResponse(BaseModel):
     month: str  # "YYYY-MM"
     tbb: int  # minor units: Ready to Assign
     groups: list[BudgetGroupResponse]
-    # Edit plan's summary (Q109), over categories that aren't hidden:
+    # Edit plan's summary, over categories that aren't hidden:
     # every target's cost spread over a month, and what targets ask this month.
     cost_to_be_me: int = 0
     targets_this_month: int = 0
     everyday: EverydaySpending = EverydaySpending()
     # What targets still need this month, over categories that aren't
-    # hidden: Spotlight's "₦X needed this month" (Q123).
+    # hidden: Spotlight's "₦X needed this month".
     needed_this_month: int = 0
     total_debit: int = 0  # calculated on mobile
 
@@ -138,7 +138,7 @@ class MoveIn(BaseModel):
 
 class BudgetChangeRequest(BaseModel):
     """One action: an assignment, a move between categories, or covering an
-    overspent category from one or more sources (Q101, Q103)."""
+    overspent category from one or more sources."""
 
     kind: Literal["assign", "move", "cover"]
     month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -152,7 +152,7 @@ class CategoryRef(BaseModel):
 
 
 class BudgetMoveResponse(BaseModel):
-    """One row of Recent moves (Q104). No category is Ready to Assign."""
+    """One row of Recent moves. No category is Ready to Assign."""
 
     id: UUID
     change_id: UUID

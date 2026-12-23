@@ -21,6 +21,7 @@ from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
 from app.services.email import send_email
+from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
     UnsupportedBankError,
     identify_statement,
@@ -120,11 +121,9 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
 
 
 def find_account_by_number(
-    db: Session, user_id: str, bank_slug: str, account_number: str
+    db: Session, user_id: str, bank_slug: str, number: str
 ) -> BankAccount | None:
-    """Match a decrypted account number to a BankAccount in any of the user's plans."""
-    from app.core.security import decrypt_pii
-
+    """The account with this full number in any of the user's plans."""
     for candidate in (
         db.query(BankAccount)
         .filter(
@@ -133,59 +132,22 @@ def find_account_by_number(
         )
         .all()
     ):
-        if candidate.account_number is None:
-            continue
-        try:
-            if decrypt_pii(candidate.account_number) == account_number:
-                return candidate
-        except Exception:
-            logger.warning(
-                "find_account_by_number: could not decrypt account_number for account=%s",
-                candidate.id,
-            )
+        if account_number(candidate) == number:
+            return candidate
     return None
-
-
-def find_account_by_last4(
-    db: Session, user_id: str, bank_slug: str, last4: str
-) -> BankAccount | None:
-    """Match by the trailing digits of the decrypted account number.
-
-    Used by the email-alert path where the parser only extracts the masked
-    suffix (e.g. "316XXXX395" → "395").  Falls back to the first matching
-    account for the bank if no suffix match is found.
-    """
-    from app.core.security import decrypt_pii
-
-    candidates = (
-        db.query(BankAccount)
-        .filter(
-            BankAccount.plan_id.in_(member_plan_ids(user_id)),
-            BankAccount.bank_slug == bank_slug,
-        )
-        .all()
-    )
-
-    for candidate in candidates:
-        if candidate.account_number is None:
-            continue
-        try:
-            if decrypt_pii(candidate.account_number).endswith(last4):
-                return candidate
-        except Exception:
-            logger.warning(
-                "find_account_by_last4: could not decrypt account_number for account=%s",
-                candidate.id,
-            )
-
-    # No suffix match — return the first account for this bank if only one exists.
-    return candidates[0] if len(candidates) == 1 else None
 
 
 # ─── Gmail verification ──────────────────────────────────────────────────────
 
 
-def handle_gmail_verification(sender: str, recipient: str, body: str, html: str) -> dict | None:
+def handle_gmail_verification(
+    sender: str,
+    recipient: str,
+    body: str,
+    html: str,
+    user: User | None = None,
+    db: Session | None = None,
+) -> dict | None:
     """
     Detect and handle Gmail forwarding-verification emails.
 
@@ -231,6 +193,10 @@ def handle_gmail_verification(sender: str, recipient: str, body: str, html: str)
                     "gmail_verification: failed to forward Gmail verification to %s", requester
                 )
 
+        if user is not None and db is not None:
+            # Setting up bank alerts has started.
+            user.forwarding_requested_at = datetime.now(UTC)
+            db.commit()
         return {"status": "ok", "reason": "gmail_verification_forwarded"}
 
     if is_google:
@@ -432,21 +398,40 @@ def handle_email_alert(
         logger.warning("handle_email_alert: unrecognised sender=%s", effective_sender)
         return {"status": "skipped", "reason": "unknown_sender"}
 
-    if alert.account_last4:
-        account = find_account_by_last4(db, str(user.id), bank_info.slug, alert.account_last4)
-    else:
-        account = (
-            db.query(BankAccount)
-            .filter(
-                BankAccount.plan_id.in_(member_plan_ids(str(user.id))),
-                BankAccount.bank_slug == bank_info.slug,
-            )
-            .order_by(BankAccount.created_at)
-            .first()
-        )
+    tx_date = alert.transaction_date or datetime.now(UTC)
+    narration = alert.narration or f"{bank_info.display_name} {alert.transaction_type.capitalize()}"
+
+    placement = place(db, str(user.id), bank_info.slug, alert.account_last4)
+    account = placement.account
+    if account is not None and alert.currency != account.currency:
+        # A domiciliary account at the same bank: it isn't this one.
+        placement = Placement(reason="unknown")
+        account = None
     if account is None:
-        logger.warning("handle_email_alert: no %s account for user=%s", bank_info.slug, user.id)
-        return {"status": "skipped", "reason": "no_matching_account"}
+        held = hold(
+            db,
+            user,
+            placement,
+            bank_slug=bank_info.slug,
+            digits=alert.account_last4,
+            type_=alert.transaction_type,
+            amount=alert.amount,
+            balance_after=alert.balance,
+            currency=alert.currency,
+            narration=narration,
+            external_ref=alert.transaction_ref,
+            date=tx_date,
+        )
+        logger.info(
+            "handle_email_alert: held (%s) %s alert for user=%s",
+            placement.reason,
+            bank_info.slug,
+            user.id,
+        )
+        return {
+            "status": "held" if held else "skipped",
+            "reason": placement.reason if held else "duplicate",
+        }
 
     # Deduplicate via external_ref.
     if alert.transaction_ref:
@@ -467,9 +452,7 @@ def handle_email_alert(
             return {"status": "skipped", "reason": "duplicate"}
 
     # Insert Transaction.
-    tx_date = alert.transaction_date or datetime.now(UTC)
     signed_amount = -alert.amount if alert.transaction_type == "debit" else alert.amount
-    narration = alert.narration or f"{bank_info.display_name} {alert.transaction_type.capitalize()}"
 
     from app.services.categorization import clean_narration  # avoid circular at module level
 

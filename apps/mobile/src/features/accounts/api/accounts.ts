@@ -45,7 +45,7 @@ export function useAccount(id: string) {
   };
 }
 
-/** The banks MoniMata reads alerts from: the top of Add account (Q184). */
+/** The banks MoniMata reads alerts from: the top of Add account. */
 export function useSupportedBanks() {
   return useQuery({
     ...apiQuery("/accounts/supported-banks", {}),
@@ -65,6 +65,8 @@ function refresh(queryClient: QueryClient) {
     queryClient.invalidateQueries({
       queryKey: apiKey("/plans/{plan_id}/transactions"),
     }),
+    // Adding or reopening an account brings in alerts held for it.
+    queryClient.invalidateQueries({ queryKey: apiKey("/alerts/held") }),
   ]);
 }
 
@@ -136,12 +138,12 @@ export function useAccountActions(id: string) {
   };
 }
 
-/** Money in, money out, or both (Q182). */
+/** Money in, money out, or both. */
 export type Direction = "all" | "credit" | "debit";
 
 const PAGE = 30;
 
-/** An account's transactions, newest first, a page at a time (Q189). */
+/** An account's transactions, newest first, a page at a time. */
 export function useAccountTransactions(
   accountId: string,
   direction: Direction,

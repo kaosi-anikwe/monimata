@@ -19,8 +19,8 @@ from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSplit
 from app.services.budget_logic import DEFAULT_CATEGORIES
+from app.services.held_alerts import place
 from app.services.plans import create_plan, member_plan_ids
-from app.services.webhook import find_account_by_last4
 from app.ws_manager import notify_plan
 from tests.conftest import (
     PLAN_URL,
@@ -167,7 +167,7 @@ class TestCurrency:
 
 
 class TestSubscriptionRequired:
-    """Q73: no active trial or subscription, no plan data."""
+    """No active trial or subscription, no plan data."""
 
     def test_nothing_works_without_a_subscription(self, client: TestClient, db: Session):
         make_user(db, subscribed=False)
@@ -363,10 +363,10 @@ class TestWorkArrivingPerUser:
         make_user(db, TEST_USER_ID_2)
         account = make_account(db, TEST_PLAN_ID_2, bank_slug="gtbank")
 
-        assert find_account_by_last4(db, TEST_USER_ID, "gtbank", "0000") is None
+        assert place(db, TEST_USER_ID, "gtbank", "7890").account is None
 
         _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
-        found = find_account_by_last4(db, TEST_USER_ID, "gtbank", "0000")
+        found = place(db, TEST_USER_ID, "gtbank", "7890").account
         assert found is not None and found.id == account
 
     def test_notify_plan_reaches_every_member(self, db: Session, _mock_redis):

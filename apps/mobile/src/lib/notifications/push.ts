@@ -1,5 +1,5 @@
 /**
- * Push notifications (Q92–Q94): the phone's permission, its Expo push token
+ * Push notifications: the phone's permission, its Expo push token
  * on the API (`PUT /devices`, with the phone's time zone, which quiet hours
  * and daily limits follow), and how a push that arrives while the app is
  * open is shown.
@@ -51,6 +51,8 @@ export type PushData = {
   /** Where the push points: a NudgeScreen. */
   screen?: string;
   category_id?: string | null;
+  /** The account it's about: opens the account. */
+  account_id?: string | null;
 };
 
 export function pushData(notification: Notifications.Notification): PushData {

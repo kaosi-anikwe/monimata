@@ -1,6 +1,6 @@
 /**
  * "Your plan is ready" (Figma 74:19496, O17): the plan exists, the trial is
- * running, and the last thing to check is the plan's currency (Q74). "Start
+ * running, and the last thing to check is the plan's currency. "Start
  * planning" saves it if it changed and opens the app.
  *
  * The art is laid out on Figma's 402 × 490 board and scaled to the screen:

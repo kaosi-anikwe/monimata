@@ -9,7 +9,7 @@
  * It also serves the API's `/plans` for the signed-in user, since whether a
  * user has a plan decides where signing in lands.
  *
- * Subscriptions (Q73): access tokens are JWT-shaped (unsigned) and carry the
+ * Subscriptions: access tokens are JWT-shaped (unsigned) and carry the
  * `acc` claim, as the real hub's do. Ada and Bayo are subscribed; users made
  * here start without access, as a new account does, until `subscribe`. The
  * API's routes answer 402 without access, and `/subscription/refresh` issues

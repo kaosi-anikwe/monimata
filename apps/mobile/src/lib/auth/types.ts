@@ -76,7 +76,7 @@ export type ResetPasswordRequest = {
   new_password: string;
 };
 
-/** The user's subscription as the hub last heard it from RevenueCat (Q73). */
+/** The user's subscription as the hub last heard it from RevenueCat. */
 export type Subscription = {
   active: boolean;
   /** When access ends (ISO); null without access. */

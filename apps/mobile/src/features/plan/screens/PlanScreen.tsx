@@ -38,7 +38,7 @@ import {
   useTheme,
 } from "@/ui";
 
-import { useBudget, useHasOpenAccount } from "../api/budget";
+import { useBudget, useHasOpenAccount, useQuietAccounts } from "../api/budget";
 import { useUndoRedo } from "../api/changes";
 import { useTopPriorities } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
@@ -77,13 +77,13 @@ type Open =
   | { sheet: "filter" }
   | { sheet: "priorities" }
   | { sheet: "overspent" }
-  /** A category's id, or null for Ready to Assign below zero (Q130). */
+  /** A category's id, or null for Ready to Assign below zero. */
   | { sheet: "cover"; categoryId: string | null }
   | null;
 
 /**
  * The Plan tab (Figma "Home screen" 42:6292): Ready to Assign for a month,
- * and the plan's categories by group (Q79).
+ * and the plan's categories by group.
  */
 export function PlanScreen() {
   const { colors } = useTheme();
@@ -133,10 +133,22 @@ export function PlanScreen() {
       groups.flatMap((group) => group.categories.filter((c) => !c.is_hidden)),
     [groups],
   );
-  const attention = useMemo(() => (shown ? attentionOf(shown) : null), [shown]);
+  const quiet = useQuietAccounts();
+  const attention = useMemo(
+    () => (shown ? attentionOf(shown, quiet) : null),
+    [shown, quiet],
+  );
   const overspent = attention?.overspent ?? [];
   const alerts = attention ? alertsOf(attention) : [];
   const [alert] = alerts;
+  // One quiet account opens it; several, the Accounts tab that lists them.
+  const openQuiet = (accounts: { id: string }[]) =>
+    accounts.length === 1
+      ? router.push({
+          pathname: "/account/[id]",
+          params: { id: accounts[0]!.id },
+        })
+      : router.push("/accounts");
   const sections = useMemo(
     () => planSections(budget.data?.groups ?? [], filter),
     [budget.data, filter],
@@ -230,6 +242,10 @@ export function PlanScreen() {
           budget.data ? (
             <SpotlightView
               budget={budget.data}
+              quiet={quiet}
+              onOpenAccount={(id) =>
+                router.push({ pathname: "/account/[id]", params: { id } })
+              }
               priorityIds={priorities.data?.category_ids}
               nudges={planNudges.data ?? []}
               currency={currency}
@@ -282,6 +298,8 @@ export function PlanScreen() {
                 setOpen({ sheet: "cover", categoryId: null });
               } else if (alert.kind === "underfunded") {
                 setOpen({ sheet: "assign" });
+              } else if (alert.kind === "quiet") {
+                openQuiet(alert.accounts);
               } else if (overspent.length === 1) {
                 setOpen({ sheet: "cover", categoryId: overspent[0]!.id });
               } else {

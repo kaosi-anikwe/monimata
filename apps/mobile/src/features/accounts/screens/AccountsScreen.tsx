@@ -1,3 +1,4 @@
+import type { HeldAlertGroup } from "@monimata/shared-types";
 import { Plus } from "@untitledui/icons/Plus";
 import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -18,6 +19,7 @@ import { useOnline } from "@/lib/query/online";
 import {
   Badge,
   Button,
+  Card,
   EmptyState,
   Icon,
   ListGroup,
@@ -30,7 +32,11 @@ import {
 } from "@/ui";
 
 import { useAccounts } from "../api/accounts";
+import { useHeldAlerts } from "../api/alerts";
 import { AccountRow } from "../components/AccountRow";
+import { BankLogo } from "../components/BankLogo";
+import { HeldAlertSheet } from "../components/HeldAlertSheet";
+import { heldLine, heldTitle } from "../describe";
 import {
   AddAccountSheet,
   type NewAccount,
@@ -39,7 +45,7 @@ import { NetWorthCard, segmentColour } from "../components/NetWorthCard";
 import { netWorthOf, sliceOf, splitOf } from "../split";
 
 /**
- * The Accounts tab (Figma 140:40250, Q183): net worth and how it's spread
+ * The Accounts tab (Figma 140:40250): net worth and how it's spread
  * across accounts, the open accounts, and the closed ones behind a row.
  */
 export function AccountsScreen() {
@@ -59,8 +65,17 @@ export function AccountsScreen() {
   const [selected, setSelected] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
+  const held = useHeldAlerts();
+  const [heldOpen, setHeldOpen] = useState<HeldAlertGroup | null>(null);
+  const [heldUp, setHeldUp] = useState(false);
   const all = useMemo(() => accounts.data ?? [], [accounts.data]);
   const open = all.filter((a) => !a.closed_at);
+  // Until any alert setup has begun, one card asks for it instead of every
+  // row saying "Alerts not set up".
+  const readable = open.filter((a) => a.alerts);
+  const neverSetUp =
+    readable.length > 0 &&
+    readable.every((a) => a.alerts?.state === "not_set_up");
   const closed = all.length - open.length;
   const slices = useMemo(() => splitOf(all), [all]);
 
@@ -118,6 +133,27 @@ export function AccountsScreen() {
         {accounts.data ? (
           open.length > 0 ? (
             <>
+              {neverSetUp ? (
+                <Card
+                  padded
+                  style={styles.setup}
+                  testID="accounts-setup-alerts"
+                >
+                  <Text variant="titleMedium">
+                    Let MoniMata read your bank alerts
+                  </Text>
+                  <Text tone="secondary">
+                    Forward your bank&apos;s alert emails from Gmail once, and
+                    every transaction arrives here on its own.
+                  </Text>
+                  <Button
+                    label="Set up alerts"
+                    size="sm"
+                    onPress={() => router.push("/bank-alerts")}
+                    style={styles.setupButton}
+                  />
+                </Card>
+              ) : null}
               <NetWorthCard
                 netWorth={netWorthOf(all)}
                 currency={currency}
@@ -142,6 +178,7 @@ export function AccountsScreen() {
                             : undefined
                         }
                         highlighted={slice != null && slice.key === selected}
+                        quietOnly={neverSetUp}
                         onPress={() =>
                           router.push({
                             pathname: "/account/[id]",
@@ -178,6 +215,30 @@ export function AccountsScreen() {
           />
         )}
 
+        {held.data && held.data.length > 0 ? (
+          <ListGroup title="Alerts waiting for an account">
+            {held.data.map((group) => (
+              <ListRow
+                key={group.key}
+                leading={
+                  <BankLogo
+                    logoUrl={group.logo_url}
+                    institution={group.bank_name}
+                  />
+                }
+                title={heldTitle(group)}
+                subtitle={heldLine(group)}
+                accessory="chevron"
+                onPress={() => {
+                  setHeldOpen(group);
+                  setHeldUp(true);
+                }}
+                testID={`held-${group.key}`}
+              />
+            ))}
+          </ListGroup>
+        ) : null}
+
         {closed > 0 ? (
           <ListGroup>
             <ListRow
@@ -192,6 +253,20 @@ export function AccountsScreen() {
         <DevLinks />
       </ScrollView>
 
+      <HeldAlertSheet
+        key={heldOpen?.key}
+        group={heldOpen}
+        isPresented={heldUp}
+        onDismiss={() => setHeldUp(false)}
+        onAdd={(group) => {
+          setHeldUp(false);
+          router.push({ pathname: "/add-account", params: heldParams(group) });
+        }}
+        onOpenAccount={(id) => {
+          setHeldUp(false);
+          router.push({ pathname: "/account/[id]", params: { id } });
+        }}
+      />
       <AddAccountSheet
         isPresented={sheetUp}
         onDismiss={closeSheet}
@@ -199,6 +274,19 @@ export function AccountsScreen() {
       />
     </>
   );
+}
+
+/** Add account's params for an account whose alerts are waiting. */
+export function heldParams(group: HeldAlertGroup): Record<string, string> {
+  return {
+    kind: "bank",
+    slug: group.bank_slug,
+    institution: group.bank_name,
+    logo: group.logo_url ?? "",
+    last4: group.account_last4 ?? "",
+    startBalance:
+      group.start_balance == null ? "" : String(group.start_balance),
+  };
 }
 
 /** The account form's route params for a choice on Add account. */
@@ -234,6 +322,8 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   title: { flexShrink: 0 },
+  setup: { gap: space[2] },
+  setupButton: { alignSelf: "flex-start", marginTop: space[1] },
   offline: { flexDirection: "row", alignItems: "center", gap: space[2] },
   loading: { marginTop: space[10] },
 });

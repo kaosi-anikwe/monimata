@@ -1,6 +1,6 @@
 /**
- * A currency picker: the plan's currency on "Your plan is ready" (Q74), an
- * account's on Add account (Q155). Every currency the API accepts, naira
+ * A currency picker: the plan's currency on "Your plan is ready", an
+ * account's on Add account. Every currency the API accepts, naira
  * first, then by name; search matches the name, the code or the symbol.
  * Picking one closes the sheet.
  */

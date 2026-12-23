@@ -1,3 +1,5 @@
+import type { Account } from "@monimata/shared-types";
+
 import { budget } from "@/test/budget";
 
 import { alertsOf, attentionOf, rowsOf } from "../attention";
@@ -32,4 +34,16 @@ test("nothing wrong, no alerts", () => {
   month.groups[0]!.categories[1]!.required_this_month = 0;
   month.groups[1]!.categories[0]!.available = 0;
   expect(alertsOf(attentionOf(month))).toEqual([]);
+});
+
+test("quiet bank alerts come after overspending, a row per account", () => {
+  const month = budget(MONTH);
+  const quiet = [{ id: "a" }, { id: "b" }] as Account[];
+  const alerts = alertsOf(attentionOf(month, quiet));
+  expect(alerts.map((a) => a.kind)).toEqual([
+    "overspent",
+    "quiet",
+    "underfunded",
+  ]);
+  expect(alerts.map(rowsOf)).toEqual([1, 2, 1]);
 });

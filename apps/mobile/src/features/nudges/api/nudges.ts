@@ -26,7 +26,7 @@ type Pages = InfiniteData<NudgeListResponse, string | null>;
 const LISTS = ["nudges", "list"] as const;
 export const nudgeListKey = (kind: NudgeKind) => [...LISTS, kind] as const;
 export const unreadQuery = apiQuery("/nudges/unread");
-/** Unread nudges about categories: category detail's and Spotlight's (Q117, Q123). */
+/** Unread nudges about categories: category detail's and Spotlight's. */
 const ABOUT = ["nudges", "about"] as const;
 export const settingsQuery = apiQuery("/nudges/settings");
 
@@ -157,7 +157,7 @@ export function useOpenNudge() {
   });
 }
 
-/** Takes a nudge off the list for good (Q95: a full swipe, no undo). */
+/** Takes a nudge off the list for good (a full swipe, no undo). */
 export function useDismissNudge() {
   const queryClient = useQueryClient();
   return useMutation({

@@ -34,7 +34,8 @@ Update this list as each step lands.
    - [x] 7h. Categories: create, rename, hide and delete categories and groups, Edit plan and reorder, snooze, filter views, income sources (Q107–Q116)
    - [x] 7i. Targets and Spotlight: every target type, category detail, Top Priorities, Needs attention, Everyday Spendings (Q117–Q127)
    - [x] 7j. Accounts: savings, current and cash accounts, bank logos, account detail, reconcile, close, net worth (Q182–Q189)
-   - [ ] 7k. Bank alerts and statements: the Gmail forwarding guide, each account's alert status, alerts MoniMata can't place, statement upload
+   - [x] 7k. Bank alerts: Set up bank alerts and the filter file, each account's alert status, alerts waiting for an account, tidied descriptions (Q190–Q206)
+   - [ ] 7k2. Statements: upload, Start Date in place of Clean Cut, duplicate matching, locked values, the correction log, the balance check
    - [ ] 7l. Transactions: the + button, add, edit, split, repeat and transfers, transaction detail, adding offline
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
@@ -56,7 +57,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] "+ Assign" in the Plan header (7g)
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
-- [ ] The Plan's banner and Spotlight's Needs attention add transactions to review, first of all (7m, Q141), and bank alerts that have gone quiet (7k) (Q130)
+- [x] The Plan's banner and Spotlight's Needs attention add bank alerts that have gone quiet (7k, Q130, Q194)
+- [ ] They add transactions to review, first of all (7m, Q141)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
 - [ ] Category detail's transactions row (7l, Q117), and Spotlight's "Review transactions" card (7m, Q123)
@@ -71,8 +73,9 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The Accounts tab (7j)
 - [ ] The Reflect tab shows only its title (7p)
 - [ ] Avatar in the Plan header opens Profile (7q)
-- [ ] "Set up alerts" on Account added, "Link to bank" in account detail's ⋯ menu, and each account's alert status (7k)
-- [ ] An alert for a closed account asks to reopen it (7k, Q171)
+- [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
+- [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
+- [ ] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
 - [ ] Tapping a transaction on account detail opens it (7l)
 - [ ] Net worth over time, from the Accounts tab (7p)
 - [ ] Opening a transaction nudge or update (a row or its push) opens the transaction (7l, Q96); today it only marks it read
