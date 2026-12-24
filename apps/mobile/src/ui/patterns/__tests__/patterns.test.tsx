@@ -122,28 +122,46 @@ test("a group's rows are containers that follow their place and choice", async (
   });
 });
 
-test("an unsegmented group is one surface, whichever row is chosen", async () => {
+test("a list on a sheet is plain: hairlines, no containers, a check alone", async () => {
   const styleOf = (id: string) =>
     StyleSheet.flatten(screen.getByTestId(id).props.style);
+  const lineOf = (id: string) =>
+    StyleSheet.flatten(
+      (
+        screen.getByTestId(id).children.at(-1) as ReturnType<
+          typeof screen.getByTestId
+        >
+      ).props.style,
+    ).borderTopWidth;
   await render(
-    <ListGroup segmented={false}>
-      <ListRow title="Never" testID="never" onPress={() => {}} />
-      <ListRow title="Weekly" accessory="check" testID="week" />
-      <ListRow title="Monthly" testID="month" />
+    <Sheet isPresented onDismiss={() => {}}>
+      <ListGroup>
+        <ListRow title="Salary" testID="first" onPress={() => {}} />
+        <ListRow title="Cash" accessory="check" testID="chosen" />
+        <SettingRow title="Ends" control={<Text>Never</Text>} testID="last" />
+      </ListGroup>
+    </Sheet>,
+  );
+  for (const id of ["first", "chosen", "last"]) {
+    expect(styleOf(id).backgroundColor).toBeUndefined();
+    expect(styleOf(id).borderTopLeftRadius).toBeUndefined();
+  }
+  expect([lineOf("first"), lineOf("chosen"), lineOf("last")]).toEqual([
+    undefined,
+    1,
+    1,
+  ]);
+});
+
+test("a plain group is one off a sheet too", async () => {
+  await render(
+    <ListGroup plain>
+      <ListRow title="Salary" testID="row" />
     </ListGroup>,
   );
-  expect(styleOf("never")).toMatchObject({
-    borderTopLeftRadius: radius.lg,
-    borderBottomLeftRadius: 0,
-  });
-  expect(styleOf("week")).toMatchObject({
-    borderTopLeftRadius: 0,
-    borderBottomLeftRadius: 0,
-  });
-  expect(styleOf("month")).toMatchObject({
-    borderTopLeftRadius: 0,
-    borderBottomLeftRadius: radius.lg,
-  });
+  expect(
+    StyleSheet.flatten(screen.getByTestId("row").props.style).backgroundColor,
+  ).toBeUndefined();
 });
 
 test("a row outside a group has no surface of its own", async () => {

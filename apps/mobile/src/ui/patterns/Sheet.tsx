@@ -3,7 +3,10 @@ import { createContext, useContext, type ReactNode } from "react";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ListPositionContext, OnSheetContext } from "../internal/ListContainer";
+import {
+  ListPositionContext,
+  PlainListContext,
+} from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, space } from "../tokens";
@@ -29,6 +32,15 @@ export type SheetProps = {
   size?: "fit" | "tall";
   testID?: string;
 };
+
+/**
+ * For a ScrollView or FlatList on a sheet: as wide as the sheet, so its rows
+ * can show they're pressed from edge to edge.
+ */
+export const sheetScroll = StyleSheet.create({
+  view: { marginHorizontal: -layout.screenPadding },
+  content: { paddingHorizontal: layout.screenPadding },
+});
 
 const SheetEndContext = createContext<number>(space[6]);
 
@@ -92,7 +104,7 @@ export function Sheet({
             </View>
           ) : null}
           {children ? (
-            <OnSheetContext.Provider value>
+            <PlainListContext.Provider value>
               <ListPositionContext.Provider value={null}>
                 <SheetEndContext.Provider
                   value={toEdge ? bottom + space[6] : space[6]}
@@ -100,7 +112,7 @@ export function Sheet({
                   <View style={tall ? styles.fill : undefined}>{children}</View>
                 </SheetEndContext.Provider>
               </ListPositionContext.Provider>
-            </OnSheetContext.Provider>
+            </PlainListContext.Provider>
           ) : null}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>

@@ -40,7 +40,7 @@ Update this list as each step lands.
    - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
    - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240); then the same contained rows in every other grouped list (Q241), a fade under the clock on the tabs, and the snackbar fading in above the + (Q242–Q243)
    - [x] Sign-ins: one per device, 90 days, and pushes that end with them (Q244–Q245)
-   - [x] iOS polish: sheets that scroll, header buttons that are the platform's own, the segmented control in lime glass, `ListGroup segmented={false}` (Q246–Q247)
+   - [x] iOS polish: sheets that scroll, header buttons that are the platform's own, the segmented control in lime glass, plain lists on sheets (Q246–Q247)
    - [ ] Smoother scrolling, Transactions first (Q248)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key

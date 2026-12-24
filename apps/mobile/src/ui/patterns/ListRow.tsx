@@ -26,7 +26,10 @@ export type ListRowProps = {
   trailing?: ReactNode;
   /** `chevron` for navigation rows, `check` for the selected row in a picker. */
   accessory?: "chevron" | "check";
-  /** Tinted, as the chosen or pointed-out one. A `check` row always is. */
+  /**
+   * Tinted, as the chosen or pointed-out one. A `check` row always is, but on
+   * a sheet, where the check alone says so.
+   */
   selected?: boolean;
   /** Its place in its group, where a FlatList lays the rows out. */
   position?: ListPosition;
@@ -40,8 +43,9 @@ export type ListRowProps = {
 
 /**
  * A row of details, settings or choices: leading tile, title and subtitle,
- * trailing value. In a ListGroup it's a contained row; elsewhere (a card
- * with more than a list in it) it has no surface of its own. Pressable when
+ * trailing value. In a ListGroup it's a contained row, or a plain one with
+ * hairlines on a sheet; elsewhere (a card with more than a list in it) it has
+ * neither. Pressable when
  * given `onPress`; it reads as one element to screen readers.
  */
 export function ListRow({
@@ -65,7 +69,6 @@ export function ListRow({
   const stacked = useStacked();
   const content = (
     <>
-      {leading}
       <View style={styles.text}>
         <Text variant="bodyLarge">{title}</Text>
         {typeof subtitle === "string" ? (
@@ -97,6 +100,7 @@ export function ListRow({
         <ListContainer
           position={place}
           selected={selected}
+          leading={leading}
           onPress={onPress}
           accessibilityLabel={onPress ? label : accessibilityLabel}
           accessibilityHint={accessibilityHint}
@@ -116,6 +120,7 @@ export function ListRow({
         testID={testID}
         style={[styles.row, style]}
       >
+        {leading}
         {content}
       </View>
     );
@@ -132,6 +137,7 @@ export function ListRow({
       testID={testID}
       style={[styles.row, style]}
     >
+      {leading}
       {content}
     </FeedbackPressable>
   );

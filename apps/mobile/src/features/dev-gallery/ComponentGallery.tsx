@@ -209,7 +209,7 @@ export function ComponentGallery({
             onPress={() => {}}
           />
         </ListGroup>
-        <ListGroup title="One surface" segmented={false}>
+        <ListGroup title="Plain, as on a sheet" plain>
           <ListRow
             leading={<IconTile icon={Bank} />}
             title="GTBank Current"

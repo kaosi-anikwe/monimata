@@ -1,10 +1,10 @@
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, useContext, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import {
   LIST_GAP,
-  ListJoinedContext,
   ListPositionContext,
+  PlainListContext,
   positionOf,
 } from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
@@ -16,10 +16,11 @@ export type ListGroupProps = {
   /** Trailing element beside the title ("View detail"). */
   titleAccessory?: ReactNode;
   /**
-   * True (default): a gap between rows, each its own container. False: one
-   * unbroken surface, for a few rows that read as one thing.
+   * Rows straight on what's behind them, with hairlines between, in place of
+   * containers with gaps. A group on a sheet always is, since the sheet is a
+   * container already.
    */
-  segmented?: boolean;
+  plain?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
@@ -27,16 +28,18 @@ export type ListGroupProps = {
 /**
  * A group of rows with an optional section title. Each row is its own
  * container with a gap to the next, as Material 3 lays out a contained list,
- * unless `segmented` is false; the rows (`ListRow`, `SettingRow`) learn their place here, which their
- * corners follow.
+ * or in a `plain` group has none. The rows (`ListRow`, `SettingRow`) learn
+ * their place here, which their corners and hairlines follow.
  */
 export function ListGroup({
   title,
   titleAccessory,
-  segmented = true,
+  plain = false,
   children,
   style,
 }: ListGroupProps) {
+  const inherited = useContext(PlainListContext);
+  const isPlain = plain || inherited;
   const rows = Children.toArray(children).filter(isValidElement);
   return (
     <View style={[styles.section, style]}>
@@ -48,8 +51,8 @@ export function ListGroup({
           {titleAccessory}
         </View>
       ) : null}
-      <ListJoinedContext.Provider value={!segmented}>
-        <View style={segmented ? styles.rows : undefined}>
+      <PlainListContext.Provider value={isPlain}>
+        <View style={isPlain ? undefined : styles.rows}>
           {rows.map((row, i) => (
             <ListPositionContext.Provider
               key={row.key ?? i}
@@ -59,7 +62,7 @@ export function ListGroup({
             </ListPositionContext.Provider>
           ))}
         </View>
-      </ListJoinedContext.Provider>
+      </PlainListContext.Provider>
     </View>
   );
 }

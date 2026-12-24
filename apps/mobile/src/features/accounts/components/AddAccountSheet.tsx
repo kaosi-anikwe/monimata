@@ -11,6 +11,7 @@ import {
   SearchField,
   Sheet,
   SheetEnd,
+  sheetScroll,
   Text,
   space,
   useTheme,
@@ -70,10 +71,10 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
           testID="add-account-search"
         />
         <ScrollView
-          style={styles.list}
+          style={[styles.list, sheetScroll.view]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, sheetScroll.content]}
         >
           {!typed || "cash".includes(typed.toLowerCase()) ? (
             <ListGroup>

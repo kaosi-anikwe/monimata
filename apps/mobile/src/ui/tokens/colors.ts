@@ -15,7 +15,7 @@ const light = {
     subtle: p.grey50, // icon tiles, stat tiles, settings profile card
     track: p.grey100, // progress tracks
     container: p.grey100, // rows of a list, on the screen
-    containerOnSheet: p.grey100, // the same on a sheet
+    tile: p.grey100, // the circle that leads a plain row
     headerTop: "#FBFFF8", // the Plan's wash (gradient.headerWash) at its top
     brandTint: p.green100, // selected options, outflow field, success cards
     inverse: p.green900,
@@ -161,7 +161,7 @@ const dark: ColorTokens = {
     subtle: p.night850,
     track: p.night800,
     container: p.night900,
-    containerOnSheet: p.night800,
+    tile: p.night800,
     headerTop: "#18181A",
     brandTint: "rgba(168, 224, 99, 0.12)",
     inverse: p.night100,

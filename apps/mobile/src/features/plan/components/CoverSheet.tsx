@@ -16,6 +16,7 @@ import {
   ProgressBar,
   SearchField,
   Sheet,
+  sheetScroll,
   Text,
   radius,
   space,
@@ -232,8 +233,8 @@ export function CoverSheet({
               placeholder="Search categories"
             />
             <ScrollView
-              style={styles.flex}
-              contentContainerStyle={styles.sources}
+              style={[styles.flex, sheetScroll.view]}
+              contentContainerStyle={[styles.sources, sheetScroll.content]}
               keyboardShouldPersistTaps="handled"
             >
               <ListGroup>
@@ -253,7 +254,7 @@ export function CoverSheet({
                         variant="bodyLarge"
                       />
                     }
-                    selected={s.id === selected}
+                    accessory={s.id === selected ? "check" : undefined}
                     accessibilityLabel={`${s.name}, ${formatMoney(s.available, currency)} available`}
                     onPress={() => setSelected(s.id)}
                     testID={`cover-from-${s.id}`}
