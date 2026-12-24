@@ -33,6 +33,8 @@ config.resolver.nodeModulesPaths = [
 // Since packages are hoisted to monorepoRoot, this relative path doesn't exist
 // in apps/mobile/node_modules/. Intercept these paths and rewrite them as bare
 // module names so nodeModulesPaths is consulted and the hoisted package is found.
+// The app's own entry (index.js) arrives the same way, as "./apps/mobile/index".
+const appFromWorkspace = `./${path.relative(monorepoRoot, projectRoot)}/`;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   if (
     moduleName.startsWith("./node_modules/") ||
@@ -40,6 +42,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   ) {
     const bareName = moduleName.replace(/^(\.\/)?node_modules\//, "");
     return context.resolveRequest(context, bareName, platform);
+  }
+  if (moduleName.startsWith(appFromWorkspace)) {
+    const fromApp = `./${moduleName.slice(appFromWorkspace.length)}`;
+    return context.resolveRequest(context, fromApp, platform);
   }
   return context.resolveRequest(context, moduleName, platform);
 };

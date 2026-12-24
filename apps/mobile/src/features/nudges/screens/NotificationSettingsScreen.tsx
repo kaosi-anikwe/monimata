@@ -154,7 +154,7 @@ export function NotificationSettingsScreen() {
             <ListGroup title="Nudges">
               <SettingRow
                 title="Daily limit"
-                description="How many nudges can reach your phone in a day. The rest wait on the Nudges page. Updates don't count."
+                description="How many nudges can reach your phone in a day. The rest wait on the Nudges page. Transactions and updates don't count."
                 inactive={!s.enabled}
                 control={
                   <ChoiceMenu
@@ -168,7 +168,7 @@ export function NotificationSettingsScreen() {
               />
               <SettingRow
                 title="Voice"
-                description="How nudges and updates talk to you."
+                description="How MoniMata talks to you."
                 control={
                   <ChoiceMenu
                     value={s.language}

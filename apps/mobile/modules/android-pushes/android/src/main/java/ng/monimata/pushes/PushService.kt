@@ -5,6 +5,7 @@ import android.content.Intent
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import expo.modules.notifications.service.NotificationsService
+import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
 import expo.modules.notifications.service.delegates.FirebaseMessagingDelegate
 
 /**
@@ -17,7 +18,10 @@ class PushService : ExpoFirebaseMessagingService() {
 
   override fun handleIntent(intent: Intent) {
     val extras = intent.extras
-    if (extras != null && MARKERS.any { extras.getString(it) == "1" }) {
+    // On screen, Firebase leaves it to expo-notifications as it is, which asks
+    // the app whether to show it, but only if it has the marker.
+    val onScreen = ExpoHandlingDelegate(this).isAppInForeground()
+    if (!onScreen && extras != null && MARKERS.any { extras.getString(it) == "1" }) {
       // Without the marker Firebase takes it for data and leaves it to us.
       // expo-notifications then reads these from the data.
       MARKERS.forEach(intent::removeExtra)

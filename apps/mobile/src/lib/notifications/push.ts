@@ -62,7 +62,7 @@ const BUTTONS: Record<string, readonly { id: PushButton; title: string }[]> = {
   tx_assign: [{ id: "assign", title: "Assign" }],
 };
 
-/** What the API puts in a push's `data` (docs/NUDGE_DSL.md, "Push shape"). */
+/** What the API puts in a push's `data` (docs/NUDGE_DSL.md, "Push Data Shape"). */
 export type PushData = {
   nudge_id?: string;
   user_id?: string;
