@@ -16,6 +16,7 @@ import {
   ListSubheader,
   SearchField,
   Sheet,
+  SheetEnd,
   Text,
   positionOf,
   space,
@@ -159,6 +160,7 @@ export function CategoryPicker({
               />
             )
           }
+          ListFooterComponent={SheetEnd}
           ListEmptyComponent={
             budget.data ? (
               <Text tone="secondary" style={styles.empty}>
@@ -174,6 +176,6 @@ export function CategoryPicker({
 
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
-  list: { gap: LIST_GAP, paddingBottom: space[6] },
+  list: { gap: LIST_GAP },
   empty: { textAlign: "center", marginTop: space[6] },
 });

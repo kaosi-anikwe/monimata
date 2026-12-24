@@ -209,6 +209,20 @@ export function ComponentGallery({
             onPress={() => {}}
           />
         </ListGroup>
+        <ListGroup title="One surface" segmented={false}>
+          <ListRow
+            leading={<IconTile icon={Bank} />}
+            title="GTBank Current"
+            accessory="chevron"
+            onPress={() => {}}
+          />
+          <ListRow
+            leading={<IconTile icon={PiggyBank01} />}
+            title="Kuda Savings"
+            accessory="chevron"
+            onPress={() => {}}
+          />
+        </ListGroup>
       </Section>
 
       <Section title="Avatars">

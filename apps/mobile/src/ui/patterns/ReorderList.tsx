@@ -1,7 +1,13 @@
 import { Host, List, Section, Text } from "@expo/ui/swift-ui";
-import { environment, font } from "@expo/ui/swift-ui/modifiers";
+import {
+  environment,
+  font,
+  listRowBackground,
+  scrollContentBackground,
+} from "@expo/ui/swift-ui/modifiers";
 import { StyleSheet } from "react-native";
 
+import { useTheme } from "../theme/ThemeProvider";
 import { fonts } from "../tokens";
 import type { ReorderListProps } from "./ReorderList.types";
 
@@ -11,9 +17,16 @@ import type { ReorderListProps } from "./ReorderList.types";
  * section; Android's version (`ReorderList.android.tsx`) does the same.
  */
 export function ReorderList({ sections, onMove, testID }: ReorderListProps) {
+  const { colors } = useTheme();
   return (
     <Host style={styles.host} testID={testID}>
-      <List modifiers={[environment("editMode", "active")]}>
+      <List
+        modifiers={[
+          environment("editMode", "active"),
+          // The screen's own colour shows behind the rows.
+          scrollContentBackground("hidden"),
+        ]}
+      >
         {sections.map((section) => (
           <Section key={section.id} title={section.title}>
             <List.ForEach
@@ -28,7 +41,12 @@ export function ReorderList({ sections, onMove, testID }: ReorderListProps) {
               }}
             >
               {({ item }) => (
-                <Text modifiers={[font({ family: fonts.regular, size: 17 })]}>
+                <Text
+                  modifiers={[
+                    font({ family: fonts.regular, size: 17 }),
+                    listRowBackground(colors.background.container),
+                  ]}
+                >
                   {item.emoji ? `${item.emoji}  ${item.label}` : item.label}
                 </Text>
               )}

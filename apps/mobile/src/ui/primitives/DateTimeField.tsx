@@ -2,10 +2,11 @@ import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { Calendar } from "@untitledui/icons/Calendar";
 import { Clock } from "@untitledui/icons/Clock";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 
 import { useStacked } from "../hooks/useStacked";
 import { selectionFeedback } from "../internal/feedback";
+import { OpenedPicker } from "../internal/OpenedPicker";
 import { useTheme } from "../theme/ThemeProvider";
 import { space } from "../tokens";
 import { formatDay, parseDay, showDayShort } from "./DateField.types";
@@ -34,6 +35,8 @@ export function DateTimeField({
   const [open, setOpen] = useState<"date" | "time" | null>(null);
   const toggle = (which: "date" | "time") => {
     selectionFeedback();
+    // Its room is the picker's now.
+    Keyboard.dismiss();
     setOpen((now) => (now === which ? null : which));
   };
   return (
@@ -60,28 +63,30 @@ export function DateTimeField({
         </View>
       </View>
       {open === "date" ? (
-        <DateTimePicker
-          key="date"
-          mode="date"
-          display="inline"
-          value={parseDay(day)}
-          maximumDate={maximumDate}
-          testID={testID ? `${testID}-picker` : undefined}
-          onValueChange={(_event, date) => onChangeDay(formatDay(date))}
-          accentColor={colors.text.brand}
-          themeVariant={scheme}
-        />
+        <OpenedPicker key="date">
+          <DateTimePicker
+            mode="date"
+            display="inline"
+            value={parseDay(day)}
+            maximumDate={maximumDate}
+            testID={testID ? `${testID}-picker` : undefined}
+            onValueChange={(_event, date) => onChangeDay(formatDay(date))}
+            accentColor={colors.text.brand}
+            themeVariant={scheme}
+          />
+        </OpenedPicker>
       ) : open === "time" ? (
-        <DateTimePicker
-          key="time"
-          mode="time"
-          display="spinner"
-          value={timeToDate(time)}
-          testID={testID ? `${testID}-picker` : undefined}
-          onValueChange={(_event, date) => onChangeTime(dateToTime(date))}
-          accentColor={colors.text.brand}
-          themeVariant={scheme}
-        />
+        <OpenedPicker key="time">
+          <DateTimePicker
+            mode="time"
+            display="spinner"
+            value={timeToDate(time)}
+            testID={testID ? `${testID}-picker` : undefined}
+            onValueChange={(_event, date) => onChangeTime(dateToTime(date))}
+            accentColor={colors.text.brand}
+            themeVariant={scheme}
+          />
+        </OpenedPicker>
       ) : null}
     </View>
   );

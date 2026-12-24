@@ -18,6 +18,7 @@ import {
   ListRow,
   SearchField,
   Sheet,
+  SheetEnd,
   Text,
   TextField,
   space,
@@ -336,6 +337,7 @@ function CategoryChoice({
             No category called “{query.trim()}”
           </Text>
         ) : null}
+        <SheetEnd />
       </ScrollView>
     </View>
   );
@@ -344,7 +346,7 @@ function CategoryChoice({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   choice: { flex: 1, gap: space[3] },
-  list: { gap: space[3], paddingBottom: space[4] },
+  list: { gap: space[3] },
   none: { textAlign: "center", marginTop: space[6] },
   amount: { gap: space[4] },
   chosen: { flexDirection: "row", alignItems: "center", gap: space[3] },

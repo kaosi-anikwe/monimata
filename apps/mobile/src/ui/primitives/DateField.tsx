@@ -1,8 +1,9 @@
 import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { Calendar } from "@untitledui/icons/Calendar";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Keyboard, StyleSheet, View } from "react-native";
 
+import { OpenedPicker } from "../internal/OpenedPicker";
 import { useTheme } from "../theme/ThemeProvider";
 import { space } from "../tokens";
 import {
@@ -46,20 +47,25 @@ export function DateField({
         placeholder={placeholder}
         icon={Calendar}
         error={error}
-        onPress={() => setOpen((o) => !o)}
+        onPress={() => {
+          Keyboard.dismiss();
+          setOpen((o) => !o);
+        }}
         testID={testID}
       />
       {open ? (
-        <DateTimePicker
-          mode="date"
-          display="inline"
-          value={value ? parseDay(value) : (minimumDate ?? new Date())}
-          minimumDate={minimumDate}
-          maximumDate={maximumDate}
-          onValueChange={(_event, date) => onChange(formatDay(date))}
-          accentColor={colors.text.brand}
-          themeVariant={scheme}
-        />
+        <OpenedPicker>
+          <DateTimePicker
+            mode="date"
+            display="inline"
+            value={value ? parseDay(value) : (minimumDate ?? new Date())}
+            minimumDate={minimumDate}
+            maximumDate={maximumDate}
+            onValueChange={(_event, date) => onChange(formatDay(date))}
+            accentColor={colors.text.brand}
+            themeVariant={scheme}
+          />
+        </OpenedPicker>
       ) : null}
       {optional && value ? (
         <ClearDate

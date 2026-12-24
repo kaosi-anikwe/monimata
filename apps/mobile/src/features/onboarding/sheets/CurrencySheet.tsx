@@ -14,7 +14,16 @@ import {
   flag,
   type Currency,
 } from "@/lib/money/currencies";
-import { Icon, layout, Sheet, space, Text, TextField, useTheme } from "@/ui";
+import {
+  Icon,
+  layout,
+  Sheet,
+  SheetEnd,
+  space,
+  Text,
+  TextField,
+  useTheme,
+} from "@/ui";
 
 /** Naira first (MoniMata's home), then A to Z by name. */
 const ORDERED: readonly Currency[] = [
@@ -78,6 +87,7 @@ export function CurrencySheet({
           keyExtractor={(c) => c.code}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          ListFooterComponent={SheetEnd}
           ListEmptyComponent={
             <Text tone="secondary" style={styles.empty}>
               No currency matches “{query.trim()}”.

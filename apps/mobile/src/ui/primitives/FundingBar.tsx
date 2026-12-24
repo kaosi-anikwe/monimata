@@ -4,7 +4,7 @@ import Animated, {
   useReducedMotion,
   type CSSTransitionProperties,
 } from "react-native-reanimated";
-import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 
 import { cssEasing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
@@ -99,7 +99,13 @@ export function FundingBar({
   );
 }
 
-const STRIPE = 3;
+const TILE = 8;
+/**
+ * One "/" stripe and the corner of the next, so tiles join up. The diagonals
+ * are in the tile itself: iOS clips a pattern that `patternTransform` rotates
+ * into a row of triangles.
+ */
+const STRIPES = `M0 ${TILE}L${TILE} 0H${TILE / 2}L0 ${TILE / 2}ZM${TILE} ${TILE}V${TILE / 2}L${TILE / 2} ${TILE}Z`;
 
 /** Diagonal stripes of `color` over the track, filling the parent. */
 function Stripes({ color }: { color: string }) {
@@ -111,11 +117,10 @@ function Stripes({ color }: { color: string }) {
         <Pattern
           id={id}
           patternUnits="userSpaceOnUse"
-          width={STRIPE * 2}
-          height={STRIPE * 2}
-          patternTransform="rotate(45)"
+          width={TILE}
+          height={TILE}
         >
-          <Rect width={STRIPE} height={STRIPE * 2} fill={color} />
+          <Path d={STRIPES} fill={color} />
         </Pattern>
       </Defs>
       <Rect width="100%" height="100%" fill={`url(#${id})`} />

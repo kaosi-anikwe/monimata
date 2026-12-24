@@ -86,7 +86,7 @@ export function ReconcileSheet({ isPresented, onDismiss, account }: Props) {
           amount={account.balance}
           currency={account.currency}
           variant="headlineMedium"
-          tone="positive"
+          tone={account.balance < 0 ? "danger" : "positive"}
           style={styles.figure}
         />
       )}

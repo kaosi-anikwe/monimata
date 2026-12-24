@@ -10,6 +10,7 @@ import {
   ListRow,
   SearchField,
   Sheet,
+  SheetEnd,
   Text,
   space,
   useTheme,
@@ -134,6 +135,7 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
               />
             </ListGroup>
           ) : null}
+          <SheetEnd />
         </ScrollView>
       </View>
     </Sheet>
@@ -143,6 +145,6 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
   list: { flex: 1 },
-  listContent: { gap: space[4], paddingBottom: space[6] },
+  listContent: { gap: space[4] },
   banks: { gap: space[2] },
 });

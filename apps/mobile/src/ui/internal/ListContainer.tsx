@@ -37,6 +37,9 @@ const PRESSED = 0.1;
 /** A row's place in the ListGroup around it; null outside one. */
 export const ListPositionContext = createContext<ListPosition | null>(null);
 
+/** Whether the group is one surface, its rows with no gap or corners between. */
+export const ListJoinedContext = createContext(false);
+
 /** Whether rows are on a sheet, whose own colour hides theirs in dark mode. */
 export const OnSheetContext = createContext(false);
 
@@ -57,11 +60,10 @@ export function useLeadingTile(): ViewStyle | null {
 }
 
 /** A row's corners: wide at its group's ends, tight between rows. */
-export function listItemShape(position: ListPosition) {
-  const top =
-    position === "first" || position === "only" ? radius.lg : radius.xs;
-  const bottom =
-    position === "last" || position === "only" ? radius.lg : radius.xs;
+export function listItemShape(position: ListPosition, joined = false) {
+  const inner = joined ? 0 : radius.xs;
+  const top = position === "first" || position === "only" ? radius.lg : inner;
+  const bottom = position === "last" || position === "only" ? radius.lg : inner;
   return {
     borderTopLeftRadius: top,
     borderTopRightRadius: top,
@@ -89,7 +91,8 @@ type Props = {
 /**
  * The container Material 3 gives each row of a contained list: its own
  * surface, `LIST_GAP` from the next, with wide corners at the ends of its
- * group. Pressing it, or choosing it, rounds all its corners.
+ * group. Pressing it, or choosing it, rounds all its corners. In a joined
+ * group it keeps to the one surface instead.
  */
 export function ListContainer({
   position,
@@ -104,6 +107,7 @@ export function ListContainer({
 }: Props) {
   const { colors } = useTheme();
   const onSheet = useContext(OnSheetContext);
+  const joined = useContext(ListJoinedContext);
   const [pressed, setPressed] = useState(false);
   const { container, containerOnSheet, brandTint } = colors.background;
   const surface = [
@@ -115,7 +119,7 @@ export function ListContainer({
           ? containerOnSheet
           : container,
     },
-    listItemShape(pressed || selected ? "only" : position),
+    listItemShape(!joined && (pressed || selected) ? "only" : position, joined),
     transition,
     style,
   ];

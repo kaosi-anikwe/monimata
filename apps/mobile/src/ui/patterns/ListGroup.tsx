@@ -3,6 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import {
   LIST_GAP,
+  ListJoinedContext,
   ListPositionContext,
   positionOf,
 } from "../internal/ListContainer";
@@ -14,19 +15,25 @@ export type ListGroupProps = {
   title?: string;
   /** Trailing element beside the title ("View detail"). */
   titleAccessory?: ReactNode;
+  /**
+   * True (default): a gap between rows, each its own container. False: one
+   * unbroken surface, for a few rows that read as one thing.
+   */
+  segmented?: boolean;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 };
 
 /**
  * A group of rows with an optional section title. Each row is its own
- * container with a gap to the next, as Material 3 lays out a contained list;
- * the rows (`ListRow`, `SettingRow`) learn their place here, which their
+ * container with a gap to the next, as Material 3 lays out a contained list,
+ * unless `segmented` is false; the rows (`ListRow`, `SettingRow`) learn their place here, which their
  * corners follow.
  */
 export function ListGroup({
   title,
   titleAccessory,
+  segmented = true,
   children,
   style,
 }: ListGroupProps) {
@@ -41,16 +48,18 @@ export function ListGroup({
           {titleAccessory}
         </View>
       ) : null}
-      <View style={styles.rows}>
-        {rows.map((row, i) => (
-          <ListPositionContext.Provider
-            key={row.key ?? i}
-            value={positionOf(i, rows.length)}
-          >
-            {row}
-          </ListPositionContext.Provider>
-        ))}
-      </View>
+      <ListJoinedContext.Provider value={!segmented}>
+        <View style={segmented ? styles.rows : undefined}>
+          {rows.map((row, i) => (
+            <ListPositionContext.Provider
+              key={row.key ?? i}
+              value={positionOf(i, rows.length)}
+            >
+              {row}
+            </ListPositionContext.Provider>
+          ))}
+        </View>
+      </ListJoinedContext.Provider>
     </View>
   );
 }

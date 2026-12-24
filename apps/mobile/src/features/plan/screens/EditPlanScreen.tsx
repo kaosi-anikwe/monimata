@@ -1,5 +1,4 @@
 import type { BudgetCategory, BudgetGroup } from "@monimata/shared-types";
-import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { Plus } from "@untitledui/icons/Plus";
 import { SwitchVertical01 } from "@untitledui/icons/SwitchVertical01";
 import { Stack, useRouter } from "expo-router";
@@ -416,7 +415,6 @@ function GroupCard({
         </View>
         <Menu
           accessibilityLabel={`${group.name} options`}
-          icon={DotsVertical}
           sections={[
             {
               items: [
