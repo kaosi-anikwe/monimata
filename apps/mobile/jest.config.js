@@ -1,7 +1,7 @@
 const expoPreset = require("jest-expo/jest-preset");
 
-// MSW and some of its dependencies ship only as ES modules, so Babel
-// compiles them for Jest along with the React Native packages jest-expo lists.
+// FlashList, MSW and some of MSW's dependencies ship only as ES modules, so
+// Babel compiles them for Jest along with the React Native packages jest-expo lists.
 const esmPackages = [
   "msw",
   "@msw",
@@ -11,6 +11,7 @@ const esmPackages = [
   "until-async",
   "cookie",
   "openapi-msw",
+  "@shopify/flash-list",
 ];
 const [nodeModules, ...otherIgnores] = expoPreset.transformIgnorePatterns;
 
@@ -18,7 +19,8 @@ const [nodeModules, ...otherIgnores] = expoPreset.transformIgnorePatterns;
 module.exports = {
   preset: "jest-expo",
   testEnvironment: "<rootDir>/jest.environment.js",
-  setupFiles: ["<rootDir>/jest.setup.js"],
+  // FlashList's gives its lists and rows a size, without which it renders none.
+  setupFiles: ["<rootDir>/jest.setup.js", "@shopify/flash-list/jestSetup"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
   },

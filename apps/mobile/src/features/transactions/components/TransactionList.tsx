@@ -1,10 +1,11 @@
 import type { Transaction } from "@monimata/shared-types";
+import { FlashList } from "@shopify/flash-list";
 import { useMemo, useState, type ReactElement } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   RefreshControl,
   StyleSheet,
+  View,
 } from "react-native";
 
 import { useCategoryLabels } from "@/features/plan";
@@ -44,6 +45,11 @@ type Item =
   | { key: string; day: string }
   | { key: string; tx: Transaction; position: ListPosition };
 
+/** Between rows, which FlashList places itself, so a `gap` does nothing. */
+function Gap() {
+  return <View style={styles.gap} />;
+}
+
 /** Transactions under their days, newest first, more as the user scrolls. */
 export function TransactionList({
   filters,
@@ -75,8 +81,17 @@ export function TransactionList({
   );
 
   return (
-    <FlatList
+    <FlashList
       data={items}
+      // A row that scrolls off is used again for one with the same corners:
+      // otherwise they'd animate to their new shape in the middle of a scroll.
+      getItemType={(item) => ("day" in item ? "day" : item.position)}
+      // About a screen ahead. Less leaves gaps in a fast fling; more keeps
+      // JavaScript too busy to fill them.
+      drawDistance={800}
+      // Kept, a transaction added at the top would land out of sight above it.
+      maintainVisibleContentPosition={{ disabled: true }}
+      ItemSeparatorComponent={Gap}
       keyExtractor={(item) => item.key}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
@@ -159,7 +174,8 @@ export function TransactionList({
 }
 
 const styles = StyleSheet.create({
-  list: { paddingHorizontal: layout.screenPadding, gap: LIST_GAP },
+  list: { paddingHorizontal: layout.screenPadding },
+  gap: { height: LIST_GAP },
   empty: { marginTop: space[10] },
   more: { marginVertical: space[4] },
 });
