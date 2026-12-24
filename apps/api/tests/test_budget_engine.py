@@ -256,12 +256,13 @@ class TestRoutesCountOnce:
         assert _food_activity(client, food, "2026-02") == 0
         assert _food_activity(client, rent, "2026-02") == -7_000
 
-    def test_confirm_category(self, client: TestClient, db: Session):
+    def test_filed_in_review(self, client: TestClient, db: Session):
         account, food, _ = _setup(db)
         tx_id = _spend(db, account, None, 5_000, JAN)  # type: ignore[arg-type]
 
         resp = client.post(
-            f"{PLAN_URL}/transactions/{tx_id}/confirm-category", json={"category_id": food}
+            f"{PLAN_URL}/review/categorise",
+            json={"transaction_ids": [tx_id], "category_id": food},
         )
         assert resp.status_code == 200
         assert _food_activity(client, food) == -5_000

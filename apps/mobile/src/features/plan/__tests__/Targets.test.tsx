@@ -132,6 +132,9 @@ beforeEach(async () => {
         members: [],
       }),
     ),
+    api.get("/plans/{plan_id}/review/count", ({ response }) =>
+      response(200).json({ count: 0 }),
+    ),
     api.get("/nudges/unread", ({ response }) =>
       response(200).json({ nudges: 0, updates: 0 }),
     ),
@@ -210,6 +213,30 @@ async function spotlight() {
   await screen.findByText("Rent");
   await fireEvent.press(screen.getByRole("tab", { name: "Spotlight" }));
 }
+
+describe("Transactions to review", () => {
+  beforeEach(() => {
+    server.use(
+      api.get("/plans/{plan_id}/review/count", ({ response }) =>
+        response(200).json({ count: 12 }),
+      ),
+    );
+  });
+
+  test("lead the Plan's banner, with the problems behind them", async () => {
+    await show(<PlanScreen />);
+    expect(await screen.findByText("12 transactions to review")).toBeTruthy();
+    expect(screen.getByText("2 more need attention")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("attention-banner-review"));
+    expect(router.calls).toEqual([["push", "/review"]]);
+  });
+
+  test("and Spotlight's Needs attention", async () => {
+    await spotlight();
+    await fireEvent.press(await screen.findByTestId("attention-review"));
+    expect(router.calls).toEqual([["push", "/review"]]);
+  });
+});
 
 describe("Spotlight", () => {
   test("shows what needs attention and where the money's going, and is kept per plan", async () => {

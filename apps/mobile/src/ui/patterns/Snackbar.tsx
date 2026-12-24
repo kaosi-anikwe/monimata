@@ -226,10 +226,13 @@ export function Snackbar({
 export function SnackbarSlot({
   children,
   aboveFab = false,
+  above,
 }: {
   children?: React.ReactNode;
   /** The screen has a floating button: the message sits above it. */
   aboveFab?: boolean;
+  /** The height of the buttons along the bottom edge, which it sits above. */
+  above?: number;
 }) {
   // The tabs already keep clear of the system's bar at the bottom.
   const { bottom } = useSafeAreaInsets();
@@ -238,7 +241,7 @@ export function SnackbarSlot({
       pointerEvents="box-none"
       style={[
         styles.slot,
-        { bottom: aboveFab ? FAB_CLEARANCE : bottom + space[4] },
+        { bottom: aboveFab ? FAB_CLEARANCE : (above ?? bottom + space[4]) },
       ]}
     >
       <AboveFabContext.Provider value={aboveFab}>

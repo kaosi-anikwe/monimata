@@ -14,23 +14,23 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Transactions MoniMata wrote down before the bank reported them.
+"""Transactions here before the bank reported them.
 
-A Transfer's recorded half, and one added from a repeat, stand in for something
-the bank is going to report. Its alert or statement row takes their place
-instead of being added beside them.
+A Transfer's recorded half, one added from a repeat, and one the user added by
+hand all stand for something the bank is going to report. Its alert or statement
+row takes their place instead of being added beside them.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import exists, or_
+from sqlalchemy.orm import Session, aliased
 
 from app.core import clock
 from app.models.bank_account import BankAccount
-from app.models.transaction import Transaction, TransactionSource
+from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
 
 # Banks can report a Transfer's two halves a day apart.
 HALF_DAYS_APART = 1
@@ -90,6 +90,76 @@ def expected_for(
         ),
         key=lambda t: abs(t.date - when),
         default=None,
+    )
+
+
+def _nearby(
+    db: Session, account: BankAccount, *, amount: int, when: datetime, narration: str | None
+) -> list[Transaction]:
+    """Transactions of ``amount`` in the account within a day of ``when``, on
+    the same day when there are any, that don't name another merchant. Nearest
+    first."""
+    start, end = near(when, HALF_DAYS_APART)
+    found = [
+        t
+        for t in db.query(Transaction).filter(
+            Transaction.account_id == account.id,
+            Transaction.amount == amount,
+            Transaction.date >= start,
+            Transaction.date < end,
+            Transaction.source != TransactionSource.system,
+            Transaction.narration != STARTING_BALANCE,
+        )
+        if not other_merchant(t, narration)
+    ]
+    day = clock.local_date(when)
+    same_day = [t for t in found if clock.local_date(t.date) == day]
+    return sorted(same_day or found, key=lambda t: abs(t.date - when))
+
+
+def stand_in_for(
+    db: Session, account: BankAccount, *, amount: int, when: datetime, narration: str | None
+) -> tuple[Transaction | None, Transaction | None]:
+    """What gives way to what the bank is now reporting. When it could be any
+    of several the user added, none does: the second is the likeliest, for
+    Review to ask about."""
+    expected = expected_for(db, account, amount=amount, when=when, narration=narration)
+    if expected is not None:
+        return expected, None
+    added = [
+        t
+        for t in _nearby(db, account, amount=amount, when=when, narration=narration)
+        if t.source == TransactionSource.manual
+        and t.statement_ref is None
+        and not t.recorded_half
+        and not t.from_repeat
+    ]
+    if len(added) == 1:
+        return added[0], None
+    return None, added[0] if added else None
+
+
+def reported_already(db: Session, tx: Transaction) -> Transaction | None:
+    """What the bank had reported before the user added ``tx`` by hand, that
+    may be the same. One that another was already asked about isn't."""
+    asked = aliased(Transaction)
+    taken = {
+        str(i)
+        for (i,) in db.query(Transaction.id).filter(
+            Transaction.account_id == tx.account_id,
+            Transaction.amount == tx.amount,
+            exists().where(asked.possible_duplicate_of == Transaction.id),
+        )
+    }
+    return next(
+        (
+            t
+            for t in _nearby(db, tx.account, amount=tx.amount, when=tx.date, narration=tx.narration)
+            if t.source != TransactionSource.manual
+            and str(t.id) != str(tx.id)
+            and str(t.id) not in taken
+        ),
+        None,
     )
 
 

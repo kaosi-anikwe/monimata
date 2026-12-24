@@ -38,7 +38,7 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.recurring_rule import RecurringRule
-from app.models.transaction import Transaction, TransactionSource, TransactionSplit
+from app.models.transaction import Transaction, TransactionSource
 from app.services import transfers
 from app.services.categorization import merchant_name
 from app.services.expected import REPEAT_DAYS_APART
@@ -155,11 +155,10 @@ def _file_like(tx: Transaction, last: Transaction) -> None:
     tx.category_id = last.category_id
     tx.categorization_source = last.categorization_source
     tx.category_confidence = last.category_confidence
+    tx.confirmed_at = clock.now() if last.confirmed_at else None
+    tx.possible_refund = False
     tx.is_split = last.is_split
-    tx.splits = [
-        TransactionSplit(category_id=s.category_id, amount=s.amount, memo=s.memo)
-        for s in last.splits
-    ]
+    tx.splits = transfers.copy_splits(last)
     tx.memo = tx.memo or last.memo
 
 

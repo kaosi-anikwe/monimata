@@ -258,48 +258,6 @@ export interface paths {
     /** List Transactions */
     get: operations["list_transactions_plans__plan_id__transactions_get"];
   };
-  "/plans/{plan_id}/transactions/clusters": {
-    /**
-     * List Clusters
-     * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
-     *
-     * Use this during onboarding to present a card-stack of merchant groups so the
-     * user can categorise hundreds of transactions in a handful of taps.
-     */
-    get: operations["list_clusters_plans__plan_id__transactions_clusters_get"];
-  };
-  "/plans/{plan_id}/transactions/clusters/{cluster_key}": {
-    /**
-     * List Cluster Transactions
-     * @description Return paginated transactions belonging to a specific cluster.
-     *
-     * The server re-derives cluster membership by finding all unique
-     * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
-     * then returns matching uncategorised transactions.
-     */
-    get: operations["list_cluster_transactions_plans__plan_id__transactions_clusters__cluster_key__get"];
-  };
-  "/plans/{plan_id}/transactions/clusters/categorize": {
-    /**
-     * Categorize Cluster
-     * @description Batch-assign a category to every uncategorised transaction in a cluster.
-     *
-     * The server re-derives cluster membership by finding all unique
-     * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
-     * batch-updates the matching transactions and writes a UserCategoryRule.
-     */
-    post: operations["categorize_cluster_plans__plan_id__transactions_clusters_categorize_post"];
-  };
-  "/plans/{plan_id}/transactions/review-queue": {
-    /**
-     * Get Review Queue
-     * @description Return the next uncategorised transaction with top-3 category suggestions.
-     *
-     * Oldest first. History, from before an account started, isn't in it.
-     * Returns null when the queue is empty.
-     */
-    get: operations["get_review_queue_plans__plan_id__transactions_review_queue_get"];
-  };
   "/plans/{plan_id}/transactions/suggest-category": {
     /**
      * Suggest Category
@@ -327,16 +285,6 @@ export interface paths {
      * and account, and the Description of anything that came from the bank.
      */
     patch: operations["patch_transaction_plans__plan_id__transactions__tx_id__patch"];
-  };
-  "/plans/{plan_id}/transactions/{tx_id}/confirm-category": {
-    /**
-     * Confirm Category
-     * @description Confirm or override a category suggestion for a transaction.
-     *
-     * Upserts a UserCategoryRule so future transactions with the same
-     * cleaned_narration are categorised immediately at Tier 1.
-     */
-    post: operations["confirm_category_plans__plan_id__transactions__tx_id__confirm_category_post"];
   };
   "/plans/{plan_id}/transactions/{tx_id}/split": {
     /**
@@ -380,7 +328,8 @@ export interface paths {
     /**
      * Unmark Transfer
      * @description Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
-     * so the transaction returned is one that's left.
+     * so the transaction returned is one that's left. What's left is filed like
+     * any other, and Review doesn't ask whether it's a Transfer again.
      */
     delete: operations["unmark_transfer_plans__plan_id__transactions__tx_id__transfer_delete"];
   };
@@ -404,6 +353,72 @@ export interface paths {
      * @description Stop a repeat. The transactions it added stay.
      */
     delete: operations["stop_repeat_plans__plan_id__transactions__tx_id__repeat_delete"];
+  };
+  "/plans/{plan_id}/review": {
+    /**
+     * Get Review
+     * @description What waits for the user: groups to confirm together, then cards for the
+     * rest, newest first. At most 50 cards; ask again once they're answered.
+     */
+    get: operations["get_review_plans__plan_id__review_get"];
+  };
+  "/plans/{plan_id}/review/count": {
+    /** Count Review */
+    get: operations["count_review_plans__plan_id__review_count_get"];
+  };
+  "/plans/{plan_id}/review/confirm": {
+    /**
+     * Confirm
+     * @description Their Predictions are right. Money in without one is Income. Money out
+     * without one is left.
+     */
+    post: operations["confirm_plans__plan_id__review_confirm_post"];
+  };
+  "/plans/{plan_id}/review/categorise": {
+    /**
+     * Categorise
+     * @description They belong in this Category. With ``add``, the Plan gets the Category
+     * first, and others waiting for it are predicted. With neither, they're
+     * Income: money in only.
+     */
+    post: operations["categorise_plans__plan_id__review_categorise_post"];
+  };
+  "/plans/{plan_id}/review/others": {
+    /**
+     * File Others
+     * @description File the same Merchant's others in Review like this Transaction.
+     */
+    post: operations["file_others_plans__plan_id__review_others_post"];
+  };
+  "/plans/{plan_id}/review/transfer": {
+    /**
+     * Is Transfer
+     * @description It's half of a Transfer: with ``match_id``, or to ``account_id``, where
+     * MoniMata records the other half.
+     */
+    post: operations["is_transfer_plans__plan_id__review_transfer_post"];
+  };
+  "/plans/{plan_id}/review/not-transfer": {
+    /**
+     * Not A Transfer
+     * @description It isn't a Transfer. It stays in Review, now asking for its Category.
+     */
+    post: operations["not_a_transfer_plans__plan_id__review_not_transfer_post"];
+  };
+  "/plans/{plan_id}/review/duplicate": {
+    /**
+     * Answer Duplicate
+     * @description ``same``: the two are one payment, and the bank's record stays with what
+     * the user said about either. Otherwise both happened.
+     */
+    post: operations["answer_duplicate_plans__plan_id__review_duplicate_post"];
+  };
+  "/plans/{plan_id}/review/undo/{undo_id}": {
+    /**
+     * Undo Answer
+     * @description Put back what an answer changed. 409 when it has changed since.
+     */
+    post: operations["undo_answer_plans__plan_id__review_undo__undo_id__post"];
   };
   "/plans/{plan_id}/budget": {
     /**
@@ -1363,6 +1378,11 @@ export interface components {
       categories: components["schemas"]["CategoryResponse"][];
     };
     /**
+     * CategoryKind
+     * @enum {string}
+     */
+    CategoryKind: "rent" | "electricity" | "internet" | "bank_charges" | "utilities" | "groceries" | "fuel" | "car_maintenance" | "ride_hailing" | "transport" | "health" | "shopping" | "date_night" | "school_fees" | "kids" | "family_support" | "pet_care" | "car_loan" | "student_loan" | "credit_card" | "personal_loan" | "owed_to_family" | "emergency_fund" | "something_big" | "investments" | "guilt_free" | "eating_out" | "events" | "travel" | "gifts" | "streaming" | "gaming" | "hobbies" | "beauty" | "fashion" | "gym" | "betting";
+    /**
      * CategoryLayout
      * @description Every group of the plan, top to bottom, each with every one of its
      * categories. A category listed under another group moves there.
@@ -1524,6 +1544,18 @@ export interface components {
       /** Reason */
       reason?: string | null;
     };
+    /**
+     * CategoryToAdd
+     * @description A Category the Plan doesn't have, that this Merchant's Transactions
+     * belong in. Filing under it adds it.
+     */
+    CategoryToAdd: {
+      kind: components["schemas"]["CategoryKind"];
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji: string;
+    };
     /** CategoryTrendPoint */
     CategoryTrendPoint: {
       /** Month */
@@ -1576,44 +1608,6 @@ export interface components {
        * @default false
        */
       adjust?: boolean;
-    };
-    /** ClusterCategorizeRequest */
-    ClusterCategorizeRequest: {
-      /** Cluster Key */
-      cluster_key: string;
-      /**
-       * Category Id
-       * Format: uuid
-       */
-      category_id: string;
-    };
-    /** ClusterCategorizeResponse */
-    ClusterCategorizeResponse: {
-      /** Updated Count */
-      updated_count: number;
-    };
-    /** ClusterItem */
-    ClusterItem: {
-      /** Key */
-      key: string;
-      /** Member Narrations */
-      member_narrations: string[];
-      /** Count */
-      count: number;
-      /** Total Amount */
-      total_amount: number;
-    };
-    /** ClustersResponse */
-    ClustersResponse: {
-      /** Clusters */
-      clusters: components["schemas"]["ClusterItem"][];
-      /** Total Uncategorised */
-      total_uncategorised: number;
-    };
-    /** ConfirmCategoryRequest */
-    ConfirmCategoryRequest: {
-      /** Category Id */
-      category_id?: string | null;
     };
     /**
      * DSLNudgeContext
@@ -2458,13 +2452,131 @@ export interface components {
        */
       only_one?: boolean;
     };
-    /** ReviewQueueItem */
-    ReviewQueueItem: {
-      transaction: components["schemas"]["TransactionResponse"];
+    /**
+     * ReviewCard
+     * @description One Transaction and what to ask about it.
+     */
+    ReviewCard: {
+      category: components["schemas"]["ReviewCategory"] | null;
       /** Suggestions */
-      suggestions: components["schemas"]["CategorySuggestion"][];
-      /** Remaining Count */
-      remaining_count: number;
+      suggestions: components["schemas"]["ReviewCategory"][];
+      add: components["schemas"]["CategoryToAdd"] | null;
+      /**
+       * Ask
+       * @enum {string}
+       */
+      ask: "category" | "transfer" | "refund" | "duplicate";
+      transaction: components["schemas"]["TransactionResponse"];
+      /** Halves */
+      halves: components["schemas"]["TransactionResponse"][];
+      /** To Account Id */
+      to_account_id: string | null;
+      duplicate_of: components["schemas"]["TransactionResponse"] | null;
+    };
+    /**
+     * ReviewCategorise
+     * @description Where they belong: a Category, one to add, or neither for Income.
+     */
+    ReviewCategorise: {
+      /** Transaction Ids */
+      transaction_ids: string[];
+      /** Category Id */
+      category_id?: string | null;
+      add?: components["schemas"]["CategoryKind"] | null;
+    };
+    /** ReviewCategory */
+    ReviewCategory: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji: string | null;
+    };
+    /** ReviewConfirm */
+    ReviewConfirm: {
+      /** Transaction Ids */
+      transaction_ids: string[];
+    };
+    /** ReviewCount */
+    ReviewCount: {
+      /** Count */
+      count: number;
+    };
+    /**
+     * ReviewDone
+     * @description What an answer did. ``undo_id`` is None when it changed nothing.
+     */
+    ReviewDone: {
+      /** Undo Id */
+      undo_id: string | null;
+      /** Changed */
+      changed: number;
+      category: components["schemas"]["ReviewCategory"] | null;
+    };
+    /** ReviewDuplicate */
+    ReviewDuplicate: {
+      /**
+       * Transaction Id
+       * Format: uuid
+       */
+      transaction_id: string;
+      /** Same */
+      same: boolean;
+    };
+    /**
+     * ReviewGroup
+     * @description Money out to one Merchant, all with the same Prediction or none.
+     */
+    ReviewGroup: {
+      category: components["schemas"]["ReviewCategory"] | null;
+      /** Suggestions */
+      suggestions: components["schemas"]["ReviewCategory"][];
+      add: components["schemas"]["CategoryToAdd"] | null;
+      /** Name */
+      name: string;
+      /** Total */
+      total: number;
+      /** Transactions */
+      transactions: components["schemas"]["TransactionResponse"][];
+    };
+    /** ReviewOne */
+    ReviewOne: {
+      /**
+       * Transaction Id
+       * Format: uuid
+       */
+      transaction_id: string;
+    };
+    /** ReviewResponse */
+    ReviewResponse: {
+      /** Count */
+      count: number;
+      /** Held */
+      held: number;
+      /** Groups */
+      groups: components["schemas"]["ReviewGroup"][];
+      /** Cards */
+      cards: components["schemas"]["ReviewCard"][];
+    };
+    /**
+     * ReviewTransfer
+     * @description Which Transaction is the other half, or the account where MoniMata
+     * records it.
+     */
+    ReviewTransfer: {
+      /**
+       * Transaction Id
+       * Format: uuid
+       */
+      transaction_id: string;
+      /** Match Id */
+      match_id?: string | null;
+      /** Account Id */
+      account_id?: string | null;
     };
     /** SpendingByCategoryResponse */
     SpendingByCategoryResponse: {
@@ -2592,6 +2704,16 @@ export interface components {
        * @default true
        */
       counts?: boolean;
+      /**
+       * To Review
+       * @default false
+       */
+      to_review?: boolean;
+      /**
+       * Predicted
+       * @default false
+       */
+      predicted?: boolean;
       /** Possible Duplicate Of */
       possible_duplicate_of?: string | null;
       /** Created By */
@@ -2623,11 +2745,110 @@ export interface components {
        */
       updated_at: string;
       /** Categorization Source */
-      categorization_source: ("exact_match" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "manual") | null;
+      categorization_source: ("exact_match" | "last_choice" | "bank_charge" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "reversal" | "manual") | null;
       /** Category Confidence */
       category_confidence: number;
       other_half?: components["schemas"]["OtherHalf"] | null;
       repeat?: components["schemas"]["RepeatResponse"] | null;
+    };
+    /** TransactionEditedResponse */
+    TransactionEditedResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Account Id
+       * Format: uuid
+       */
+      account_id: string;
+      /**
+       * Date
+       * Format: date-time
+       */
+      date: string;
+      /** Amount */
+      amount: number;
+      /** Narration */
+      narration: string;
+      /**
+       * Display Name
+       * @default
+       */
+      display_name?: string;
+      /** Type */
+      type: string;
+      /** Balance After */
+      balance_after: number | null;
+      /** Category Id */
+      category_id: string | null;
+      /** Memo */
+      memo: string | null;
+      /** Is Split */
+      is_split: boolean;
+      source: components["schemas"]["TransactionSource"];
+      /**
+       * Locked
+       * @default false
+       */
+      locked?: boolean;
+      /**
+       * Counts
+       * @default true
+       */
+      counts?: boolean;
+      /**
+       * To Review
+       * @default false
+       */
+      to_review?: boolean;
+      /**
+       * Predicted
+       * @default false
+       */
+      predicted?: boolean;
+      /** Possible Duplicate Of */
+      possible_duplicate_of?: string | null;
+      /** Created By */
+      created_by?: string | null;
+      /** Recurrence Id */
+      recurrence_id: string | null;
+      /** Transfer Id */
+      transfer_id?: string | null;
+      /**
+       * Recorded Half
+       * @default false
+       */
+      recorded_half?: boolean;
+      /**
+       * From Repeat
+       * @default false
+       */
+      from_repeat?: boolean;
+      /** Splits */
+      splits: components["schemas"]["TransactionSplitResponse"][];
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Categorization Source */
+      categorization_source: ("exact_match" | "last_choice" | "bank_charge" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "reversal" | "manual") | null;
+      /** Category Confidence */
+      category_confidence: number;
+      other_half?: components["schemas"]["OtherHalf"] | null;
+      repeat?: components["schemas"]["RepeatResponse"] | null;
+      /**
+       * Others To Review
+       * @default 0
+       */
+      others_to_review?: number;
     };
     /** TransactionListResponse */
     TransactionListResponse: {
@@ -2710,6 +2931,16 @@ export interface components {
        * @default true
        */
       counts?: boolean;
+      /**
+       * To Review
+       * @default false
+       */
+      to_review?: boolean;
+      /**
+       * Predicted
+       * @default false
+       */
+      predicted?: boolean;
       /** Possible Duplicate Of */
       possible_duplicate_of?: string | null;
       /** Created By */
@@ -2741,7 +2972,7 @@ export interface components {
        */
       updated_at: string;
       /** Categorization Source */
-      categorization_source: ("exact_match" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "manual") | null;
+      categorization_source: ("exact_match" | "last_choice" | "bank_charge" | "global_merchant" | "keyword" | "vector" | "heuristic" | "llm" | "reversal" | "manual") | null;
       /** Category Confidence */
       category_confidence: number;
     };
@@ -3854,8 +4085,6 @@ export interface operations {
         start_date?: string | null;
         /** @description YYYY-MM-DD */
         end_date?: string | null;
-        /** @description Only money out that still needs a category */
-        to_review?: boolean;
         type?: components["schemas"]["TransactionTypeFilter"];
         /** @description Search descriptions, memos and category names */
         q?: string | null;
@@ -3870,134 +4099,6 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["TransactionListResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * List Clusters
-   * @description Return Levenshtein-clustered merchant groups for all uncategorised transactions.
-   *
-   * Use this during onboarding to present a card-stack of merchant groups so the
-   * user can categorise hundreds of transactions in a handful of taps.
-   */
-  list_clusters_plans__plan_id__transactions_clusters_get: {
-    parameters: {
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ClustersResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * List Cluster Transactions
-   * @description Return paginated transactions belonging to a specific cluster.
-   *
-   * The server re-derives cluster membership by finding all unique
-   * cleaned_narrations within Levenshtein threshold of ``cluster_key``,
-   * then returns matching uncategorised transactions.
-   */
-  list_cluster_transactions_plans__plan_id__transactions_clusters__cluster_key__get: {
-    parameters: {
-      query?: {
-        page?: number;
-        limit?: number;
-      };
-      path: {
-        cluster_key: string;
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionListResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Categorize Cluster
-   * @description Batch-assign a category to every uncategorised transaction in a cluster.
-   *
-   * The server re-derives cluster membership by finding all unique
-   * cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
-   * batch-updates the matching transactions and writes a UserCategoryRule.
-   */
-  categorize_cluster_plans__plan_id__transactions_clusters_categorize_post: {
-    parameters: {
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ClusterCategorizeRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ClusterCategorizeResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Review Queue
-   * @description Return the next uncategorised transaction with top-3 category suggestions.
-   *
-   * Oldest first. History, from before an account started, isn't in it.
-   * Returns null when the queue is empty.
-   */
-  get_review_queue_plans__plan_id__transactions_review_queue_get: {
-    parameters: {
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["ReviewQueueItem"] | null;
         };
       };
       /** @description Validation Error */
@@ -4118,42 +4219,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TransactionDetailResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Confirm Category
-   * @description Confirm or override a category suggestion for a transaction.
-   *
-   * Upserts a UserCategoryRule so future transactions with the same
-   * cleaned_narration are categorised immediately at Tier 1.
-   */
-  confirm_category_plans__plan_id__transactions__tx_id__confirm_category_post: {
-    parameters: {
-      path: {
-        tx_id: string;
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["ConfirmCategoryRequest"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["TransactionResponse"];
+          "application/json": components["schemas"]["TransactionEditedResponse"];
         };
       };
       /** @description Validation Error */
@@ -4327,7 +4393,8 @@ export interface operations {
   /**
    * Unmark Transfer
    * @description Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
-   * so the transaction returned is one that's left.
+   * so the transaction returned is one that's left. What's left is filed like
+   * any other, and Review doesn't ask whether it's a Transfer again.
    */
   unmark_transfer_plans__plan_id__transactions__tx_id__transfer_delete: {
     parameters: {
@@ -4434,6 +4501,302 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["TransactionDetailResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Review
+   * @description What waits for the user: groups to confirm together, then cards for the
+   * rest, newest first. At most 50 cards; ask again once they're answered.
+   */
+  get_review_plans__plan_id__review_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Count Review */
+  count_review_plans__plan_id__review_count_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewCount"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Confirm
+   * @description Their Predictions are right. Money in without one is Income. Money out
+   * without one is left.
+   */
+  confirm_plans__plan_id__review_confirm_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewConfirm"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Categorise
+   * @description They belong in this Category. With ``add``, the Plan gets the Category
+   * first, and others waiting for it are predicted. With neither, they're
+   * Income: money in only.
+   */
+  categorise_plans__plan_id__review_categorise_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewCategorise"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * File Others
+   * @description File the same Merchant's others in Review like this Transaction.
+   */
+  file_others_plans__plan_id__review_others_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewOne"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Is Transfer
+   * @description It's half of a Transfer: with ``match_id``, or to ``account_id``, where
+   * MoniMata records the other half.
+   */
+  is_transfer_plans__plan_id__review_transfer_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewTransfer"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Not A Transfer
+   * @description It isn't a Transfer. It stays in Review, now asking for its Category.
+   */
+  not_a_transfer_plans__plan_id__review_not_transfer_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewOne"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Answer Duplicate
+   * @description ``same``: the two are one payment, and the bank's record stays with what
+   * the user said about either. Otherwise both happened.
+   */
+  answer_duplicate_plans__plan_id__review_duplicate_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReviewDuplicate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewDone"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Undo Answer
+   * @description Put back what an answer changed. 409 when it has changed since.
+   */
+  undo_answer_plans__plan_id__review_undo__undo_id__post: {
+    parameters: {
+      path: {
+        undo_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
         };
       };
       /** @description Validation Error */

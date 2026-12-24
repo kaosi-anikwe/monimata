@@ -65,13 +65,17 @@ apps/api/
 │   │   ├── nudge_engine.py         # Nudge trigger evaluation, quiet hours, fatigue limits
 │   │   ├── push_service.py         # Expo push notification delivery
 │   │   ├── email.py                # Transactional email (registration, alerts)
-│   │   ├── llm.py                  # BYOK LLM client for Tier 4 categorisation + nudge copy
+│   │   ├── llm.py                  # BYOK LLM client for the last categorisation tier + nudge copy
 │   │   ├── categorization/
-│   │   │   ├── __init__.py         # clean_narration() + the full tiered categorisation pipeline
+│   │   │   ├── kinds.py            # Category Kinds: what a category is for, whatever it's called
+│   │   │   ├── merchants.py        # Reading a description: its merchant, bank charges, reversals
+│   │   │   ├── rules.py            # The user's rules, worked out from their choices
+│   │   │   ├── pipeline.py         # The tiers, suggestions, money in
 │   │   │   ├── embeddings.py       # all-MiniLM-L6-v2 vector embeddings helper
-│   │   │   ├── clustering.py       # Levenshtein / substring batch clustering (onboarding)
-│   │   │   ├── scoring.py          # Heuristic scoring engine (Tier 3)
-│   │   │   └── global_merchants.json  # Community keyword → category mapping
+│   │   │   ├── scoring.py          # Heuristic scoring engine
+│   │   │   └── global_merchants.json  # The merchant list: text → kind and display name
+│   │   ├── review.py               # What waits in Review, and the answers to it
+│   │   ├── review_undo.py          # Putting an answer back as it was
 │   │   └── ingestion/
 │   │       ├── base.py             # ParsedTransaction + Parser Protocols
 │   │       ├── registry.py         # Bank registry, iter_email_parsers() etc.
@@ -158,7 +162,7 @@ docker compose up --build                     # API on http://localhost:8000
 docker compose --profile worker up --build    # plus the Celery worker and beat
 ```
 
-- **Database:** the container runs `alembic upgrade head` on start, after waiting for the hub to create `users` ([`scripts/wait_for_users.py`](scripts/wait_for_users.py)). The hub owns that table; the API's tables refer to it. A database made before migrations were committed (by the old `create_tables` script) is already at the first two revisions: mark it once with `docker compose exec api uv run alembic stamp c06ab866a5ea`.
+- **Database:** the container runs `alembic upgrade head` on start, after waiting for the hub to create `users` ([`scripts/wait_for_users.py`](scripts/wait_for_users.py)), then [`scripts/refresh_merchants.py`](scripts/refresh_merchants.py). The hub owns that table; the API's tables refer to it. A database made before migrations were committed (by the old `create_tables` script) is already at the first two revisions: mark it once with `docker compose exec api uv run alembic stamp c06ab866a5ea`.
 - **Images:** the API runs a light image built with `EMBEDDINGS=false`, without PyTorch or the embedding model, because only the Celery worker loads the model. The worker image is the full production build, several GB larger.
 - **Code changes:** `app/` is mounted into the container and uvicorn reloads on change.
 - **The phone:** for a development build on a USB-connected Android device, `adb reverse tcp:8000 tcp:8000` and `adb reverse tcp:8001 tcp:8001` make the API and the hub reachable at `localhost`.
@@ -279,71 +283,28 @@ Reconciling records what was missing as one adjustment. When a statement brings 
 
 ## 6. Categorisation Pipeline
 
-Every transaction that arrives without a pre-assigned category is passed through a five-tier pipeline. The pipeline short-circuits as soon as any tier reaches a result, so most transactions never reach the expensive tiers.
+Money out goes through tiers, surest first, and stops at the first that gives a category:
 
 ```
-Transaction arrives (cleaned_narration already set)
-│
-├─ Tier 1 ── UserCategoryRule exact match        → confidence 100, source: exact_match
-│            (cleaned_narration indexed lookup)
-│
-├─ Tier 2a ─ Global merchant registry            → confidence 90,  source: global_merchant
-│            (global_merchants.json substring match on cleaned_narration)
-│
-├─ Tier 2b ─ Keyword rules                       → confidence 75,  source: keyword
-│
-├─ Tier 2c ─ Vector similarity                   → confidence 70–95, source: vector
-│            (all-MiniLM-L6-v2 cosine distance against user's past transaction embeddings)
-│
-├─ Tier 3 ── Heuristic scoring engine            → confidence variable, source: heuristic
-│            (rapidfuzz fuzzy match + rule matrix)
-│
-└─ Tier 4 ── BYOK LLM fallback (opt-in)          → confidence variable, source: llm
-             (user's own OpenAI / Gemini key, zero cost to MoniMata)
-
-             If all tiers fail → category_id = NULL, flagged for manual review
+1. The user's own rule for the merchant   → exact_match (settled), or last_choice when their choices differ
+2. A bank's charge, by its words          → bank_charge (settled)
+3. The merchant list, by Category Kind    → global_merchant
+4. Keywords, by Category Kind             → keyword
+5. Vector similarity (all-MiniLM-L6-v2)   → vector
+6. Heuristic scoring (rapidfuzz + rules)  → heuristic
+7. The user's own AI key, in a later task → llm
 ```
 
-### Tier 1 — UserCategoryRule exact match
+What isn't settled is a **Prediction**: it counts at once and waits in Review ([ADR 0007](../../docs/adr/0007-predictions-count-before-confirmation.md)). Money in is income unless it looks like a refund, which Review asks about.
 
-When a user manually categorises a transaction (or confirms a suggestion), an atomic row is written to `user_category_rules (plan_id, cleaned_narration, category_id)`. Future transactions from the same merchant hit this index with a single `O(1)` query and are categorised instantly with 100% confidence. `hit_count` and `last_triggered` track rule usage for analytics.
+- **The merchant** is read from the description (`merchant_key()`) and kept on the transaction. Rules and Review's groups go by it. Similar spelling never joins two.
+- **Kinds, not names:** the merchant list and the keywords say `eating_out`, and the plan's category of that kind gets it, whatever the user calls it. When a plan has none, Review offers to add it.
+- **Rules are worked out** from the choices that stand, never written by hand, so correcting or undoing one corrects the rule.
+- **After changing the merchant list**, or how a description is read, `python -m scripts.refresh_merchants` reads every transaction again. The container runs it on start, and it does nothing when neither changed.
 
-### Tier 2a — Global merchant registry
+**Review** (`app/services/review.py`, routes under `/plans/{plan_id}/review`) arranges what waits into groups of one merchant and cards that ask one thing each. Every answer returns an `undo_id`.
 
-`global_merchants.json` is a version-controlled, community-maintained file mapping common Nigerian merchant patterns (regex or substring) to standard category names. It is loaded once at process startup. Entries cover high-frequency universals:
-
-| Pattern                                 | Default category |
-| --------------------------------------- | ---------------- |
-| `MTN VTU` / `AIRTEL TOPUP` / `GLO COMS` | Airtime & Data   |
-| `DSTV MULTICHOICE` / `GOTV`             | Subscriptions    |
-| `IKEDC` / `EKEDC` / `AEDC_PREPAID`      | Electricity      |
-| `UBERTRIP` / `BOLTRIDE` / `INDRIVE`     | Transport        |
-
-### Tier 2c — Vector similarity
-
-User transactions with a confirmed category are embedded using `all-MiniLM-L6-v2` (a lightweight sentence transformer) and stored as pgvector float arrays. When a new transaction passes through Tier 2b without a match, its `cleaned_narration` is embedded and compared against the user's stored vectors using cosine similarity. This catches spelling variants and abbreviations that substring rules miss — e.g., `CHICKEN REPUBLIK IJA` correctly matches past `CHICKEN REPUBLIC LEKKI` assignments.
-
-### Tier 3 — Heuristic scoring engine
-
-`app/services/categorization/scoring.py` implements a **modular strategy pattern**. Each scoring rule is an independent `ScoringComponent` class that returns a signed integer modifier. The engine:
-
-1. Generates candidate categories via `rapidfuzz` `token_sort_ratio` (threshold 60) against the user's category names.
-2. Runs every registered component against each candidate.
-3. Commits the winner if the combined score crosses **75**.
-
-The three built-in rules:
-
-| Rule                  | Logic                                                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `TransactionTypeRule` | Debit transactions score −100 against income-bucket categories (Salary, Dividends, Refunds)                         |
-| `AmountBracketRule`   | Validates amount scale against the category — airtime purchase of ₦350,000 scores −60                               |
-| `TemporalPatternRule` | If a similar amount occurred in this category within the past 28–31 days, score +40 (recurring subscription anchor) |
-
-Adding a new rule requires implementing `ScoringComponent.calculate_score()` and appending an instance to `HeuristicEngine.components`. No other files change.
-
-### Tier 4 — BYOK LLM fallback
-
-If the user has stored an API key under `/ai/credentials`, the pipeline decrypts it in-memory, batches any unresolved transactions, and sends them to the user's chosen provider (OpenAI, Gemini, or Anthropic). Because the key belongs to the user, MoniMata bears zero API cost and no data liability. After a successful LLM response, the result is written as a `UserCategoryRule` so future identical narrations never reach Tier 4.
+[`docs/CATEGORISATION.md`](../../docs/CATEGORISATION.md) has the whole system: confidences, scoring rules, what the AI provider is sent, and how to extend it.
 
 ---
 

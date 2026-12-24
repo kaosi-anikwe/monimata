@@ -30,11 +30,19 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.models.bank_account import BankAccount
-from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
+from app.models.transaction import (
+    PREDICTED,
+    STARTING_BALANCE,
+    Transaction,
+    TransactionSource,
+    TransactionSplit,
+    counts_in_plan,
+)
 from app.services.categorization import clean_narration
 from app.services.expected import HALF_DAYS_APART, REPEAT_DAYS_APART, near
 
@@ -46,16 +54,26 @@ def _name(account: BankAccount) -> str:
 def filed_by_user(tx: Transaction) -> bool:
     """Whether the user chose its category, here or for others like it."""
     return tx.is_split or (
-        tx.category_id is not None and tx.categorization_source in (None, "manual", "exact_match")
+        tx.category_id is not None
+        and (tx.confirmed_at is not None or tx.categorization_source in (None, "exact_match"))
     )
 
 
-def _clear_category(tx: Transaction) -> None:
+def clear_category(tx: Transaction) -> None:
     tx.category_id = None
     tx.categorization_source = None
     tx.category_confidence = 0
+    tx.confirmed_at = None
+    tx.possible_refund = False
+    tx.possible_duplicate_of = None
     tx.splits.clear()
     tx.is_split = False
+
+
+def copy_splits(tx: Transaction) -> list[TransactionSplit]:
+    return [
+        TransactionSplit(category_id=s.category_id, amount=s.amount, memo=s.memo) for s in tx.splits
+    ]
 
 
 def other_half(db: Session, tx: Transaction) -> Transaction | None:
@@ -97,10 +115,78 @@ def matches(
     return sorted(query.all(), key=lambda t: abs(t.date - when))
 
 
-def cash_account(db: Session, plan_id: str, currency: str, since: datetime) -> BankAccount:
-    """The Plan's open cash account, or a new empty one that starts on the day
-    of ``since``."""
-    account = (
+def could_be_half(tx: Transaction) -> bool:
+    """Whether money out may be the half of a Transfer that left: nobody has
+    settled what it is, and it wasn't spent with a Merchant MoniMata knows."""
+    from app.services.categorization.merchants import is_bank_charge, known_kinds
+
+    unsettled = tx.category_id is None or (
+        tx.categorization_source in PREDICTED and tx.categorization_source != "global_merchant"
+    )
+    return (
+        tx.type == "debit"
+        and unsettled
+        and tx.confirmed_at is None
+        and tx.transfer_id is None
+        and not tx.is_split
+        and not tx.not_transfer
+        and tx.possible_duplicate_of is None
+        and tx.source != TransactionSource.system
+        and tx.narration != STARTING_BALANCE
+        and tx.counts
+        and not is_bank_charge(tx)
+        and not known_kinds(tx)
+    )
+
+
+def possible_halves(
+    db: Session, plan_id: str, txs: list[Transaction]
+) -> dict[str, list[Transaction]]:
+    """For each of ``txs``, what could be its other half: the same amount the
+    other way in another account within a day, that nobody has settled. By id,
+    nearest first; one without any is left out."""
+    if not txs:
+        return {}
+    start, _ = near(min(t.date for t in txs), HALF_DAYS_APART)
+    _, end = near(max(t.date for t in txs), HALF_DAYS_APART)
+    by_amount: dict[int, list[Transaction]] = {}
+    for other in (
+        db.query(Transaction)
+        .join(BankAccount, BankAccount.id == Transaction.account_id)
+        .filter(
+            Transaction.plan_id == plan_id,
+            Transaction.amount.in_({-t.amount for t in txs}),
+            Transaction.date >= start,
+            Transaction.date < end,
+            Transaction.transfer_id.is_(None),
+            Transaction.confirmed_at.is_(None),
+            Transaction.is_split.is_(False),
+            Transaction.source != TransactionSource.system,
+            Transaction.narration != STARTING_BALANCE,
+            # Money in with a Category is a Refund, or follows the user's rule.
+            or_(Transaction.type == "debit", Transaction.category_id.is_(None)),
+            counts_in_plan(),
+        )
+    ):
+        by_amount.setdefault(other.amount, []).append(other)
+    found = {}
+    for tx in txs:
+        first, last = near(tx.date, HALF_DAYS_APART)
+        halves = sorted(
+            (
+                other
+                for other in by_amount.get(-tx.amount, [])
+                if other.account_id != tx.account_id and first <= other.date < last
+            ),
+            key=lambda other: abs(other.date - tx.date),
+        )
+        if halves:
+            found[str(tx.id)] = halves
+    return found
+
+
+def open_cash_account(db: Session, plan_id: str) -> BankAccount | None:
+    return (
         db.query(BankAccount)
         .filter(
             BankAccount.plan_id == plan_id,
@@ -110,6 +196,12 @@ def cash_account(db: Session, plan_id: str, currency: str, since: datetime) -> B
         .order_by(BankAccount.created_at)
         .first()
     )
+
+
+def cash_account(db: Session, plan_id: str, currency: str, since: datetime) -> BankAccount:
+    """The Plan's open cash account, or a new empty one that starts on the day
+    of ``since``."""
+    account = open_cash_account(db, plan_id)
     if account is None:
         account = BankAccount(
             plan_id=plan_id,
@@ -162,20 +254,21 @@ def _record_half(
 
 def mark(
     db: Session, tx: Transaction, account: BankAccount, match: Transaction | None, user_id: str
-) -> None:
+) -> Transaction:
     """Make ``tx`` half of a Transfer with ``account``: with ``match``, or with
-    a half recorded there. Flushes."""
+    a half recorded there. Returns that half. Flushes."""
     transfer_id = str(uuid.uuid4())
-    _clear_category(tx)
+    clear_category(tx)
     tx.transfer_id = transfer_id
     # A repeat goes on as the whole Transfer.
     if match is not None:
         tx.recurrence_id = match.recurrence_id = tx.recurrence_id or match.recurrence_id
     if match is not None:
-        _clear_category(match)
+        clear_category(match)
         match.transfer_id = transfer_id
+        other = match
     else:
-        _record_half(
+        other = _record_half(
             db,
             account,
             tx.account,
@@ -186,6 +279,7 @@ def mark(
             repeat_id=tx.recurrence_id,
         )
     db.flush()
+    return other
 
 
 def add(
@@ -223,7 +317,7 @@ def add(
             None,
         )
         if reported is not None:
-            _clear_category(reported)
+            clear_category(reported)
             reported.transfer_id = transfer_id
             reported.memo = memo or reported.memo
             reported.recurrence_id = repeat_id or reported.recurrence_id
@@ -249,8 +343,8 @@ def add(
 
 def unmark(db: Session, tx: Transaction) -> Transaction:
     """Undo a Transfer. A half from the bank stays, as an ordinary transaction;
-    a recorded one goes. When both were recorded, ``tx`` stays. Returns a
-    transaction that's left. Flushes."""
+    a recorded one goes. When both were recorded, ``tx`` stays. Review doesn't
+    ask about them again. Returns a transaction that's left. Flushes."""
     other = other_half(db, tx)
     keep, drop = (
         (other, tx) if other and tx.recorded_half and not other.recorded_half else (tx, other)
@@ -260,7 +354,9 @@ def unmark(db: Session, tx: Transaction) -> Transaction:
     elif drop is not None:
         drop.transfer_id = None
         drop.recurrence_id = None
+        drop.not_transfer = True
     keep.transfer_id = None
+    keep.not_transfer = True
     keep.recorded_half = False
     db.flush()
     return keep

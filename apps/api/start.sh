@@ -28,6 +28,8 @@ set -e
 uv run python -m scripts.wait_for_users
 echo "==> Running database migrations…"
 uv run alembic upgrade head
+# Does nothing unless the merchant list, or how a Description is read, changed.
+uv run python -m scripts.refresh_merchants
 
 echo "==> Starting API server…"
 if [ "${UVICORN_RELOAD:-false}" = "true" ]; then

@@ -29,9 +29,11 @@ from sqlalchemy.orm import Session
 from app.models.budget import BudgetMonth
 from app.models.budget_change import BudgetMove
 from app.models.category import Category, CategoryGroup
+from app.models.target import CategoryTarget
 from app.models.transaction import Transaction, TransactionSplit
 from app.models.user_category_rule import UserCategoryRule
 from app.services.budget_engine import assignment_row
+from app.services.categorization.rules import refresh_unsettled
 
 
 def has_history(db: Session, plan_id: str, category_id: str) -> bool:
@@ -57,13 +59,27 @@ def has_history(db: Session, plan_id: str, category_id: str) -> bool:
     )
 
 
+def in_use(db: Session, plan_id: str, category_id: str) -> bool:
+    """Whether anything depends on the category: its history, or a target."""
+    return (
+        has_history(db, plan_id, category_id)
+        or db.query(CategoryTarget.id).filter(CategoryTarget.category_id == category_id).first()
+        is not None
+    )
+
+
 def merge(db: Session, plan_id: str, source: Category, into: Category) -> None:
     """Give ``into`` everything ``source`` has: its transactions and split
-    lines, every month's Assigned, its moves in the history and its payee
-    rules. Each month's figures for the two together stay the same. The
-    caller deletes ``source`` afterwards; its target and snoozes go with it.
+    lines, every month's Assigned, its moves in the history, the user's rules
+    and its kind, unless ``into`` has its own. Each month's figures for the two
+    together stay the same. The caller deletes ``source`` afterwards; its target
+    and snoozes go with it.
     """
     src, dst = str(source.id), str(into.id)
+    if source.kind is not None and into.kind is None:
+        kind, source.kind = source.kind, None
+        db.flush()  # a plan has one of each kind
+        into.kind = kind
     db.query(Transaction).filter(
         Transaction.plan_id == plan_id, Transaction.category_id == src
     ).update({Transaction.category_id: dst}, synchronize_session=False)
@@ -96,6 +112,7 @@ def merge(db: Session, plan_id: str, source: Category, into: Category) -> None:
         UserCategoryRule.plan_id == plan_id, UserCategoryRule.category_id == src
     ).update({UserCategoryRule.category_id: dst}, synchronize_session=False)
     db.flush()
+    refresh_unsettled(db, plan_id)
 
 
 def move_categories(db: Session, plan_id: str, group: CategoryGroup, into: CategoryGroup) -> None:

@@ -15,6 +15,8 @@ const QUERIES: Record<string, readonly (readonly string[])[]> = {
   transactions: [
     apiKey("/plans/{plan_id}/transactions"),
     apiKey("/plans/{plan_id}/transactions/{tx_id}"),
+    apiKey("/plans/{plan_id}/review"),
+    apiKey("/plans/{plan_id}/review/count"),
   ],
   budget: [apiKey("/plans/{plan_id}/budget")],
   accounts: [apiKey("/plans/{plan_id}/accounts")],

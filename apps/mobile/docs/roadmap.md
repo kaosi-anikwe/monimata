@@ -80,7 +80,7 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 - **Deleting (Q229), `127:40040`:** a sheet confirms it, without the illustration. For an **Account** whose **Statements** MoniMata reads it adds "If it's on your next statement, it will come back."
 - **Transfers (Q142, Q230, Q231):** marking one links the matching **Transaction** in the other **Account** (same amount, opposite direction, within a day), asks when there are several, and records that half when there's none. "Withdrawn to cash" creates a cash **Account** when there isn't one. A **Bank Alert** or **Statement** row takes a recorded half's place. Deleting or unmarking a **Transfer** removes a half MoniMata recorded; one from the bank stays as an ordinary **Transaction**.
 - **How a Merchant is shown (Q162):** a row's title is the merchant list's display name when it knows the **Merchant**, otherwise the bank-cleaned **Description**; transaction detail shows the full **Description**. **Merchants** can't be renamed (that would bring Payees back); the user's own words go in the **Memo**. The merchant list gains its display names here rather than in 7m.
-- **Every transaction in one list (Q137, Q240):** search, and All, To review, In, Out, by account. First a screen from the Accounts tab, now the Transactions tab; account and category detail show their own.
+- **Every transaction in one list (Q137, Q240):** search, and All, In, Out, by account. What waits in **Review** has a card at the top (Q255). First a screen from the Accounts tab, now the Transactions tab; account and category detail show their own.
 - **Nudge detail (Q138):** bring back legacy's detail sheet: tapping a nudge shows why it was sent and what to do, with a button to the screen it's about.
 - **Live updates (Q97):** the API tells the app over a WebSocket what changed. The access token is the connection's first message, not part of its address, which servers log.
 - **Legacy:** add transaction, transaction detail, split transaction, category transactions, `useJobEvents`.
@@ -117,6 +117,7 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 
 - **Each device has its own (Q244):** the auth hub kept one refresh token per user, so signing in on a second phone signed both out, and erased what was waiting to be sent. Now each sign-in is a session of its own, with nothing stored about the device. Signing out ends one; a password reset ends them all, which is also what to do about a lost phone.
 - **How long it lasts (Q245):** 90 days after the app last refreshed it, since MoniMata works without being opened. The web console keeps 7, for its admin access.
+- **Kept through a crash (Q249):** Redis, where the hub keeps sign-ins, writes them to disk as they change, so a crash or a restart signs nobody out (monimata-admin#9).
 - **A lost answer:** when the hub's answer to a refresh doesn't arrive, the old refresh token still works, so a bad connection no longer signs anyone out.
 - **Pushes end with the sign-in:** at any sign-out, an expired one included, the phone gives up its push token. The API can't be told once a sign-in has expired, so its pushes used to keep coming. Signed out offline, the phone does it at its next start.
 
@@ -137,15 +138,30 @@ Found by running the app in iDroid. The rule behind it: lean on the platform's o
 
 The core loop, and MoniMata's main departure from YNAB: **Transactions** arrive on their own with a **Prediction**, and the user confirms them quickly in **Review** (Q160). **Review** holds **Predictions** to confirm, uncategorised **Transactions**, possible **Transfers**, **Refunds** and duplicates, and alerts to place. It must feel effortless and a little like a game: haptics, motion and a sense of progress throughout.
 
-- **Always visible (Q141, Q240):** a badge on the Transactions tab with how many there are to review, the Plan's banner, first of all its problems ("N transactions to review"), Spotlight's Review transactions card (Figma `106:23268`), a nudge, and the widget (7s).
-- **Grouped review:** transactions with the same **Merchant** form a group, shown with its **Prediction** and confirmed in one tap; tapping the group shows its transactions. "Confirm all" confirms every **Prediction** at once.
-- **Card deck:** when nothing groups any more, one card at a time with its **Prediction**: swipe right confirms, swipe left sends it to the back, and the category can be chosen by hand.
+Three pull requests (Q250): **7m** is Review itself, **7m2** the pushes and the nudge, **7m3** the Streak.
+
+### 7m: Review itself (Q250–Q256)
+
+- **Always visible (Q141, Q240, Q255):** a badge on the Transactions tab with how many there are to review; a "12 to review" card at the top of that tab, in place of the To review filter; the Plan's banner, before its problems; and the first row of Spotlight's Needs attention, in place of Figma's own card (`106:23268`). The widget comes in 7s.
+- **A full screen (Q254),** not Figma's sheet: it's a place to work through, with an end.
+- **Groups first:** **Transactions** of the same **Merchant** with the same **Prediction**, settled in one tap. Tapping one shows them, to leave some out or choose another **Category**. "Confirm all" confirms every group that has a **Prediction**. Two have the same **Merchant** when the merchant list or the cleaned **Description** says so, never because the spelling is similar.
+- **Then a deck of cards** for the rest, one question each: which **Category**, whether it's a **Transfer** or a **Refund**, whether two are the same payment. Swiping right says yes, left is for later. Buttons do the same, and screen readers have only those. A line above the deck says cards can be swiped until the user has done it, and the first card that goes both ways leans each way once.
+- **Everything can be undone,** for a day, and a wrong tap corrected later replaces that choice, so the user's rule is worked out from what stands.
+- **A Category the Plan doesn't have (Q252):** when a **Merchant**'s **Category Kind** is missing, Review offers to add it. Nothing is made until it's tapped. If the user files that kind's **Merchants** under one **Category** of their own ("Chop money"), that is where the next one is predicted instead.
+- **Added by hand, then reported (Q251):** a **Bank Alert** takes the place of a **Transaction** added by hand with the same **Account**, amount and direction within a day, unless the two name different **Merchants**. The user's **Category**, **Memo** and words stay. When several could match, or the alert came first, Review asks "Is this the same payment?".
+- **Refunds (Q253):** a reversal goes back where it was spent, as a **Prediction**. Other money in from someone the user has paid stays in Ready to Assign while Review asks.
+- **Cash withdrawn (Q256):** a **Transfer** is suggested only when the Plan has a cash **Account**. Otherwise it's spending like any other.
+- **Outside Review:** a **Prediction** reads "Eating out?" in lists. A **Transaction**'s own screen confirms it, or opens Review at its card. Changing a **Category** there offers to file the same **Merchant**'s others.
+- **The merchant list (Q162, Q167):** stays a hand-edited file grown by pull request, from what we notice ourselves and from support. Its entries have a **Category Kind** and a display name. No report reads across users' **Descriptions**.
+
+### 7m2: Pushes and the nudge
+
 - **Pushes (Q148, Q163, Q168, Q177):** every **Transaction** sends a push, so the user knows MoniMata is working even when the app is closed. Its actions follow its state: Confirm and Change for a **Prediction** or an uncategorised one, Assign for **Income**, Change for one filed by the user's rule or as a bank charge; a **Transfer**'s says where the money went. Pushes for the same account within a minute stack under one notification (a group on Android, a thread on iOS). Each phone tells the API its hide-amounts setting with its push token, and while it's on, that phone's pushes leave amounts out. Acting from a push counts towards the **Streak**.
-- **Streak (Q135, Q160, Q169):** counts the days that end with nothing in **Review**, **Predictions** included (a day with no new **Transactions** counts too), never days the app was opened, since MoniMata works without being opened. Forgiving: one missed day a week is covered. Tapping it anywhere (Review's finishing moment, Profile, the widget) opens a Streak sheet: what counts as a day, the day a week it forgives, this week's days and the best streak; the sheet opens by itself the first time a streak starts. A nudge when it's about to break.
-- **The merchant list (Q162, Q167):** stays a hand-edited file grown by pull request, from what we notice ourselves and from support. Its entries move to **Category Kinds** and gain a display name. No report reads across users' **Descriptions**.
-- **Legacy:** `categorize-blitz` (grouped review), `cluster-detail`, `categorize-queue` (card deck), `CategorizationProgress`.
-- **API:** exists (`/transactions/clusters`, `/clusters/categorize`, `/review-queue`, `/{id}/confirm-category`, the categorisation tiers in `services/categorization`). New: the **Prediction** state and what enters **Review** (today only uncategorised debits do), the consistency check on the user's rules, bank charges, **Category Kinds**, the template's "Bank charges" **Category**, push actions and stacking, hide amounts per push device, and the **Streak** (`users.streak` exists, nothing updates it).
-- **Decision:** a **Transaction** added by hand, then reported by its bank. Today both stay, because only a recorded half of a **Transfer** gives way to a **Bank Alert**. Either the alert takes its place, or **Review** asks (`possible_duplicate_of`).
+- **A nudge** when **Transactions** wait in Review (Q141).
+
+### 7m3: Streak
+
+- **Streak (Q135, Q160, Q169):** counts the days that end with nothing in **Review**, **Predictions** included (a day with no new **Transactions** counts too), never days the app was opened, since MoniMata works without being opened. Forgiving: one missed day a week is covered. Tapping it anywhere (Review's finishing moment, Profile, the widget) opens a Streak sheet: what counts as a day, the day a week it forgives, this week's days and the best streak; the sheet opens by itself the first time a streak starts. A nudge when it's about to break. `users.streak` exists; nothing updates it.
 
 ## 7n. AI categorisation
 
@@ -231,7 +247,7 @@ Every legacy screen, and where it lands. The legacy app is at `../monimata-v1/ap
 | `(auth)/onboarding`, `budget-seed`                                        | Done (7c)                                |
 | `(tabs)/budget`, `(budget)/budget-edit`, `(budget)/target/[categoryId]`   | Done (7e–7i)                             |
 | `(tabs)/nudges`, `(profile)/notification-settings`                        | Done (7f); the nudge detail sheet (Q138) |
-| `(tabs)/index`: home dashboard (balance, month in and out, streak card)   | Plan and Reflect; streak in 7m           |
+| `(tabs)/index`: home dashboard (balance, month in and out, streak card)   | Plan and Reflect; streak in 7m3          |
 | `(tabs)/accounts`, `(profile)/bank-accounts`                              | 7j, statement upload in 7k2              |
 | `(profile)/gmail-filter`                                                  | 7k                                       |
 | `(tabs)/transactions`: every transaction, search and filters              | 7l (Q137); a tab (Q240)                  |

@@ -262,11 +262,8 @@ class TestCounting:
         account = db.get(BankAccount, make_account(db, start_date=date(2026, 5, 10)))
         assert account is not None
         _import(db, account, _statement(_row(-300, _at(9), "R1")))
-        assert client.get(f"{PLAN_URL}/transactions/review-queue").json() is None
-        assert client.get(f"{PLAN_URL}/transactions/clusters").json() == {
-            "clusters": [],
-            "total_uncategorised": 0,
-        }
+        assert client.get(f"{PLAN_URL}/review").json()["cards"] == []
+        assert client.get(f"{PLAN_URL}/review/count").json() == {"count": 0}
 
     def test_the_closing_balance_is_the_banks_last_word(self, db: Session, account: BankAccount):
         _import(db, account, _statement(_row(900, _at(10), "R1"), closing=1000))

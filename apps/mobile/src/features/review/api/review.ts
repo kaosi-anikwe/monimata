@@ -1,0 +1,233 @@
+/**
+ * Review: what waits for the user, their answers, and undoing one. An answer
+ * moves the budget, so each refreshes the rest too.
+ */
+import type {
+  CategoryToAdd,
+  Review,
+  ReviewCard,
+  ReviewDone,
+  ReviewGroup,
+  TransactionEdited,
+} from "@monimata/shared-types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { refreshTransactions } from "@/features/transactions/api/transactions";
+import { say } from "@/features/transactions/notice";
+import { apiQuery, apiRequest } from "@/lib/api/client";
+import { errorMessage } from "@/lib/api/errors";
+import { useSession } from "@/lib/auth/session";
+import { queryClient } from "@/lib/query/queryClient";
+
+function usePlanId(): string {
+  return useSession((state) => state.planId) ?? "";
+}
+
+const inPlan = (planId: string) => ({
+  params: { path: { plan_id: planId } },
+});
+
+const reviewQuery = (planId: string) =>
+  apiQuery("/plans/{plan_id}/review", inPlan(planId));
+
+export function useReview() {
+  const planId = usePlanId();
+  return useQuery({ ...reviewQuery(planId), enabled: planId !== "" });
+}
+
+/** How many transactions wait in Review; 0 until it's known. */
+export function useReviewCount(): number {
+  const planId = usePlanId();
+  const { data } = useQuery({
+    ...apiQuery("/plans/{plan_id}/review/count", inPlan(planId)),
+    enabled: planId !== "",
+  });
+  return data?.count ?? 0;
+}
+
+/** What the user can say about transactions in Review. */
+export type Answer =
+  | { kind: "confirm"; ids: string[] }
+  /** A null category is Income. */
+  | { kind: "categorise"; ids: string[]; categoryId: string | null }
+  /** Files them under a Category the Plan doesn't have yet, adding it. */
+  | { kind: "add"; ids: string[]; category: CategoryToAdd }
+  | { kind: "transfer"; id: string; matchId: string }
+  | { kind: "transferTo"; id: string; accountId: string }
+  | { kind: "notTransfer"; id: string }
+  | { kind: "duplicate"; id: string; same: boolean }
+  /** The same Merchant's others go where this one is. */
+  | { kind: "others"; id: string };
+
+function send(planId: string, answer: Answer): Promise<ReviewDone> {
+  const plan = inPlan(planId);
+  switch (answer.kind) {
+    case "confirm":
+      return apiRequest("post", "/plans/{plan_id}/review/confirm", {
+        ...plan,
+        body: { transaction_ids: answer.ids },
+      });
+    case "categorise":
+      return apiRequest("post", "/plans/{plan_id}/review/categorise", {
+        ...plan,
+        body: { transaction_ids: answer.ids, category_id: answer.categoryId },
+      });
+    case "add":
+      return apiRequest("post", "/plans/{plan_id}/review/categorise", {
+        ...plan,
+        body: { transaction_ids: answer.ids, add: answer.category.kind },
+      });
+    case "transfer":
+      return apiRequest("post", "/plans/{plan_id}/review/transfer", {
+        ...plan,
+        body: { transaction_id: answer.id, match_id: answer.matchId },
+      });
+    case "transferTo":
+      return apiRequest("post", "/plans/{plan_id}/review/transfer", {
+        ...plan,
+        body: { transaction_id: answer.id, account_id: answer.accountId },
+      });
+    case "notTransfer":
+      return apiRequest("post", "/plans/{plan_id}/review/not-transfer", {
+        ...plan,
+        body: { transaction_id: answer.id },
+      });
+    case "duplicate":
+      return apiRequest("post", "/plans/{plan_id}/review/duplicate", {
+        ...plan,
+        body: { transaction_id: answer.id, same: answer.same },
+      });
+    case "others":
+      return apiRequest("post", "/plans/{plan_id}/review/others", {
+        ...plan,
+        body: { transaction_id: answer.id },
+      });
+  }
+}
+
+/** What the snackbar says an answer did. `name` is the one transaction's. */
+function outcome(answer: Answer, done: ReviewDone, name?: string): string {
+  const what = done.changed === 1 && name ? name : `${done.changed}`;
+  switch (answer.kind) {
+    case "confirm":
+      return done.changed === 1 && name
+        ? `${name} confirmed`
+        : `${done.changed} confirmed`;
+    case "add":
+      return `Added ${answer.category.name} for ${what}`;
+    case "categorise":
+    case "others":
+      return done.category
+        ? `${what} filed under ${done.category.name}`
+        : `${what} stays in Ready to Assign`;
+    case "transfer":
+    case "transferTo":
+      return "Marked as a transfer";
+    case "notTransfer":
+      return "Not a transfer";
+    case "duplicate":
+      return answer.same ? "Kept as one payment" : "Kept both";
+  }
+}
+
+async function undo(planId: string, undoId: string): Promise<void> {
+  try {
+    await apiRequest("post", "/plans/{plan_id}/review/undo/{undo_id}", {
+      params: { path: { plan_id: planId, undo_id: undoId } },
+    });
+    say("Undone");
+  } catch (error) {
+    say(errorMessage(error));
+  }
+  void refreshTransactions(queryClient);
+}
+
+/** Says what an answer did, with Undo. */
+function sayDone(
+  planId: string,
+  answer: Answer,
+  done: ReviewDone,
+  name?: string,
+): void {
+  const undoId = done.undo_id;
+  if (!undoId) return say("Already reviewed");
+  say(outcome(answer, done, name), {
+    label: "Undo",
+    run: () => void undo(planId, undoId),
+  });
+}
+
+/**
+ * After the user files a transaction outside Review: offers to file the same
+ * Merchant's others that wait there. Says nothing when there are none.
+ */
+export function offerOthers(planId: string, tx: TransactionEdited): boolean {
+  const others = tx.others_to_review ?? 0;
+  if (others === 0) return false;
+  const file = async () => {
+    const answer: Answer = { kind: "others", id: tx.id };
+    try {
+      sayDone(planId, answer, await send(planId, answer));
+    } catch (error) {
+      say(errorMessage(error));
+    }
+    void refreshTransactions(queryClient);
+  };
+  const name = tx.display_name || tx.narration;
+  say(`${others} more from ${name} to review`, {
+    label: others === 1 ? "File it too" : "File them too",
+    run: () => void file(),
+  });
+  return true;
+}
+
+/** Tells a group or a card from the others, and from the next question about
+ * the same transaction. */
+export const groupKey = (group: ReviewGroup): string =>
+  `${group.transactions[0]?.id}-${group.category?.id ?? "none"}`;
+export const cardKey = (card: ReviewCard): string =>
+  `${card.ask}-${card.transaction.id}`;
+
+/** The review without what was just answered. */
+function without(review: Review, keys: readonly string[]): Review {
+  return {
+    ...review,
+    groups: review.groups.filter((g) => !keys.includes(groupKey(g))),
+    cards: review.cards.filter((c) => !keys.includes(cardKey(c))),
+  };
+}
+
+/**
+ * Sends answers, and says what each did with Undo. What's answered (`keys`)
+ * leaves the screen at once, and comes back if it didn't go through.
+ */
+export function useAnswer() {
+  const client = useQueryClient();
+  const planId = usePlanId();
+  const [answering, setAnswering] = useState<readonly string[]>([]);
+
+  const answer = async (
+    next: Answer,
+    { keys = [], name }: { keys?: readonly string[]; name?: string } = {},
+  ): Promise<boolean> => {
+    setAnswering((now) => [...now, ...keys]);
+    let went = false;
+    try {
+      const done = await send(planId, next);
+      sayDone(planId, next, done, name);
+      client.setQueryData(
+        reviewQuery(planId).queryKey,
+        (review: Review | undefined) => review && without(review, keys),
+      );
+      went = true;
+    } catch (error) {
+      say(errorMessage(error));
+    }
+    setAnswering((now) => now.filter((key) => !keys.includes(key)));
+    void refreshTransactions(client);
+    return went;
+  };
+
+  return { answer, answering };
+}

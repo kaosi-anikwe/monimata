@@ -1,6 +1,7 @@
 import { AlertCircle } from "@untitledui/icons/AlertCircle";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import { BellOff01 } from "@untitledui/icons/BellOff01";
+import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Target04 } from "@untitledui/icons/Target04";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -18,15 +19,29 @@ import {
   sizes,
   space,
   useTheme,
+  type UntitledIcon,
 } from "@/ui";
 
 import type { Alert } from "../attention";
 
+/** Reviewing isn't a problem, so it has the brand's colour, not a warning's. */
+const LOOKS: Record<
+  Alert["kind"],
+  { icon: UntitledIcon; tone: "brand" | "danger" | "warning" }
+> = {
+  review: { icon: HelpCircle, tone: "brand" },
+  overAssigned: { icon: AlertCircle, tone: "danger" },
+  overspent: { icon: AlertCircle, tone: "danger" },
+  quiet: { icon: BellOff01, tone: "warning" },
+  underfunded: { icon: Target04, tone: "warning" },
+};
+
 /**
- * The most urgent problem this month, above the Plan's categories:
- * assigning more than there is, overspending (Figma 109:24545), bank alerts
- * that stopped arriving, or targets short of money. One at a time; when there are more, a second row opens
- * Spotlight's Needs attention, which lists them all.
+ * What most needs the user this month, above the Plan's categories:
+ * transactions to review, assigning more than there is, overspending (Figma
+ * 109:24545), bank alerts that stopped arriving, or targets short of money.
+ * One at a time; when there are more, a second row opens Spotlight's Needs
+ * attention, which lists them all.
  */
 export function AttentionBanner({
   alert,
@@ -46,7 +61,7 @@ export function AttentionBanner({
   const hidden = useAmountsHidden((state) => state.hidden);
   const spoken = (amount: number) =>
     hidden ? "amount hidden" : spokenMoney(amount, currency);
-  const danger = alert.kind === "overAssigned" || alert.kind === "overspent";
+  const { icon, tone } = LOOKS[alert.kind];
   const amount = (value: number) => (
     <Amount amount={value} currency={currency} variant="bodyLarge" />
   );
@@ -54,6 +69,10 @@ export function AttentionBanner({
   let message: ReactNode;
   let label: string;
   switch (alert.kind) {
+    case "review":
+      message =
+        label = `${alert.count} ${alert.count === 1 ? "transaction" : "transactions"} to review`;
+      break;
     case "overAssigned":
       message = <>You assigned {amount(alert.amount)} more than you have</>;
       label = `You assigned ${spoken(alert.amount)} more than you have`;
@@ -86,9 +105,11 @@ export function AttentionBanner({
       style={[
         styles.banner,
         {
-          backgroundColor: danger
-            ? colors.status.dangerTint
-            : colors.status.warningTint,
+          backgroundColor: {
+            brand: colors.background.brandTint,
+            danger: colors.status.dangerTint,
+            warning: colors.status.warningTint,
+          }[tone],
           borderColor: colors.border.default,
         },
       ]}
@@ -104,17 +125,7 @@ export function AttentionBanner({
         <View
           style={[styles.badge, { backgroundColor: colors.background.card }]}
         >
-          <Icon
-            icon={
-              danger
-                ? AlertCircle
-                : alert.kind === "quiet"
-                  ? BellOff01
-                  : Target04
-            }
-            size="sm"
-            tone={danger ? "danger" : "warning"}
-          />
+          <Icon icon={icon} size="sm" tone={tone} />
         </View>
         <Text variant="bodyLarge" style={styles.text}>
           {message}

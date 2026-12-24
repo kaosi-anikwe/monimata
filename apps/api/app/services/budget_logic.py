@@ -36,6 +36,7 @@ from sqlalchemy.orm import Session
 from app.core.currencies import DEFAULT_CURRENCY
 from app.core.money import round_up
 from app.models.category import Category, CategoryGroup
+from app.services.categorization.kinds import CategoryKind as Kind
 
 if TYPE_CHECKING:
     from app.services.budget_engine import CategoryMonth
@@ -209,67 +210,74 @@ def category_progress(target, bm: CategoryMonth, required: int | None) -> Progre
 
 # Standard category groups and categories seeded into every new plan.
 # Keep category names concise and recognizable for Nigerians.
-# A plan made without the questionnaire starts with these: (emoji, name).
-DEFAULT_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
+# A category to create: (emoji, name, kind).
+SeedCategory = tuple[str, str, Kind | None]
+
+# A plan made without the questionnaire starts with these: (emoji, name, kind).
+DEFAULT_CATEGORIES: list[tuple[str, list[SeedCategory]]] = [
     (
         "Monthly Bills",
         [
-            ("🏠", "Rent / Housing"),
-            ("💡", "Electricity"),
-            ("📶", "Internet"),
-            ("💧", "Water"),
-            ("🛡️", "Insurance"),
+            ("🏠", "Rent / Housing", Kind.rent),
+            ("💡", "Electricity", Kind.electricity),
+            ("📶", "Internet", None),
+            ("🏦", "Bank charges", Kind.bank_charges),
+            ("💧", "Water", Kind.utilities),
+            ("🛡️", "Insurance", None),
         ],
     ),
     (
         "Everyday Expenses",
         [
-            ("🛒", "Food & Groceries"),
-            ("🚌", "Transport"),
-            ("📱", "Airtime & Data"),
-            ("⛽", "Fuel"),
+            ("🛒", "Food & Groceries", Kind.groceries),
+            ("🚌", "Transport", Kind.transport),
+            ("📱", "Airtime & Data", Kind.internet),
+            ("⛽", "Fuel", Kind.fuel),
         ],
     ),
     (
         "Financial Goals",
         [
-            ("🐷", "Savings"),
-            ("🛟", "Emergency Fund"),
-            ("📈", "Investments"),
-            ("💳", "Loan Repayment"),
+            ("🐷", "Savings", None),
+            ("🛟", "Emergency Fund", Kind.emergency_fund),
+            ("📈", "Investments", Kind.investments),
+            ("💳", "Loan Repayment", Kind.personal_loan),
         ],
     ),
     (
         "Personal",
         [
-            ("💊", "Health & Pharmacy"),
-            ("👕", "Clothing"),
-            ("🎬", "Entertainment"),
-            ("📺", "Subscriptions"),
-            ("🛍️", "Shopping"),
+            ("💊", "Health & Pharmacy", Kind.health),
+            ("👕", "Clothing", Kind.fashion),
+            ("🎬", "Entertainment", None),
+            ("📺", "Subscriptions", Kind.streaming),
+            ("🛍️", "Shopping", Kind.shopping),
         ],
     ),
     (
         "Family & Giving",
-        [("🎒", "School Fees"), ("👪", "Family Support"), ("🙏", "Giving / Offerings")],
+        [
+            ("🎒", "School Fees", Kind.school_fees),
+            ("👪", "Family Support", Kind.family_support),
+            ("🙏", "Giving / Offerings", None),
+        ],
     ),
     (
         "Irregular Expenses",
         [
-            ("🔧", "Car Maintenance"),
-            ("🔨", "Home Repairs"),
-            ("✈️", "Travel"),
-            ("🧾", "Taxes"),
+            ("🔧", "Car Maintenance", Kind.car_maintenance),
+            ("🔨", "Home Repairs", None),
+            ("✈️", "Travel", Kind.travel),
+            ("🧾", "Taxes", None),
         ],
     ),
 ]
 
 
 def seed_categories(
-    db: Session, plan_id: str, groups: list[tuple[str, list[tuple[str, str]]]]
+    db: Session, plan_id: str, groups: list[tuple[str, list[SeedCategory]]]
 ) -> None:
-    """Create category groups and their categories, (emoji, name), in a plan,
-    in the order given.
+    """Create category groups and their categories in a plan, in the order given.
 
     Flushes but does not commit; the caller owns the transaction.
     """
@@ -278,13 +286,14 @@ def seed_categories(
         db.add(group)
         db.flush()  # get group.id
 
-        for cat_order, (emoji, cat_name) in enumerate(categories):
+        for cat_order, (emoji, cat_name, kind) in enumerate(categories):
             db.add(
                 Category(
                     plan_id=plan_id,
                     group_id=str(group.id),
                     name=cat_name,
                     emoji=emoji,
+                    kind=kind,
                     sort_order=cat_order,
                 )
             )

@@ -711,8 +711,9 @@ sudo -u monimata git pull origin main
 cd apps/api
 sudo -u monimata uv sync
 
-# 3. Run database migrations
+# 3. Run database migrations, then read merchants again if how that's done changed
 sudo -u monimata uv run alembic upgrade head
+sudo -u monimata uv run python -m scripts.refresh_merchants
 
 # 4. Restart all application processes
 sudo systemctl restart monimata-api monimata-worker monimata-beat

@@ -61,7 +61,7 @@ def create_plan(
         seed_categories(
             db,
             plan.id,
-            [(g.name, [(c.emoji, c.name) for c in g.categories]) for g in template],
+            [(g.name, [(c.emoji, c.name, c.kind) for c in g.categories]) for g in template],
         )
     return plan
 

@@ -55,13 +55,18 @@ export function TransactionRow({
   const { kind, label } = kindOf(tx, category?.name);
   const title = tx.display_name || tx.narration;
   const line = account ? `${label} · ${account}` : label;
+  // Heard, a question mark is easy to miss.
+  const said =
+    tx.predicted && kind === "category"
+      ? `probably ${category?.name ?? "a category"}, to review`
+      : label;
   return (
     <ListItem
       icon={kindIcon(kind, category)}
       position={position}
       title={title}
       supporting={line}
-      accessibilityLabel={`${title}, ${spoken(tx.amount, currency)}, ${line}`}
+      accessibilityLabel={`${title}, ${spoken(tx.amount, currency)}, ${[said, account].filter(Boolean).join(" · ")}`}
       trailing={
         <Amount
           amount={tx.amount}

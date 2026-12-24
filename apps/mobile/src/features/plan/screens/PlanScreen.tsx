@@ -20,6 +20,7 @@ import {
   useNudgeSheet,
 } from "@/features/nudges";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import { useReviewCount } from "@/features/review/api/review";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -136,9 +137,10 @@ export function PlanScreen() {
     [groups],
   );
   const quiet = useQuietAccounts();
+  const toReview = useReviewCount();
   const attention = useMemo(
-    () => (shown ? attentionOf(shown, quiet) : null),
-    [shown, quiet],
+    () => (shown ? attentionOf(shown, quiet, toReview) : null),
+    [shown, quiet, toReview],
   );
   const overspent = attention?.overspent ?? [];
   const alerts = attention ? alertsOf(attention) : [];
@@ -245,6 +247,8 @@ export function PlanScreen() {
             <SpotlightView
               budget={budget.data}
               quiet={quiet}
+              toReview={toReview}
+              onReview={() => router.push("/review")}
               onOpenAccount={(id) =>
                 router.push({ pathname: "/account/[id]", params: { id } })
               }
@@ -289,7 +293,9 @@ export function PlanScreen() {
             more={alerts.slice(1).reduce((sum, a) => sum + rowsOf(a), 0)}
             currency={currency}
             onPress={() => {
-              if (alert.kind === "overAssigned") {
+              if (alert.kind === "review") {
+                router.push("/review");
+              } else if (alert.kind === "overAssigned") {
                 setOpen({ sheet: "cover", categoryId: null });
               } else if (alert.kind === "underfunded") {
                 setOpen({ sheet: "assign" });

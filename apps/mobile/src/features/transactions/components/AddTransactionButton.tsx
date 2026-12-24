@@ -1,4 +1,5 @@
 import { useIsFocused, useRouter } from "expo-router";
+import type { ComponentProps } from "react";
 
 import { Fab, Snackbar, SnackbarSlot, type HeaderAction } from "@/ui";
 
@@ -52,12 +53,14 @@ export function useAddTransactionAction({
 }
 
 /** What was just added, changed or deleted, on whichever screen is in front. */
-export function TransactionSnackbar({ aboveFab }: { aboveFab?: boolean }) {
+export function TransactionSnackbar(
+  place: Pick<ComponentProps<typeof SnackbarSlot>, "aboveFab" | "above">,
+) {
   const notice = useTransactionNotice((state) => state.notice);
   const focused = useIsFocused();
   return (
     <>
-      <SnackbarSlot aboveFab={aboveFab}>
+      <SnackbarSlot {...place}>
         {notice && focused ? (
           <Snackbar
             key={notice.key}

@@ -47,36 +47,25 @@ def categorize_transactions(self, transaction_ids: list[str]) -> None:
 
     Triggered by the bank-alert webhook after new transactions are inserted.
     """
-    from app.services.categorization import categorize_transaction
+    from app.models.transaction import Transaction
+    from app.services.categorization import Filed, file_transactions
     from app.services.nudge_engine import evaluate_transaction_nudges
     from app.ws_manager import notify_plan
 
     db = SessionLocal()
     try:
-        from app.models.transaction import Transaction
-
-        plan_ids: set[str] = set()
-        # (user whose AI key to use, plan) → transactions Tiers 1-3 left uncategorised
+        txs = db.query(Transaction).filter(Transaction.id.in_(transaction_ids)).all()
+        plan_ids = {str(tx.plan_id) for tx in txs}
+        done = file_transactions(db, txs)
+        # (user whose AI key to use, plan) → money out nothing here could place
         unresolved: dict[tuple[str, str], list[str]] = {}
-        for tx_id in transaction_ids:
-            tx = db.get(Transaction, tx_id)
-            if tx and tx.category_id is None and tx.transfer_id is None and not tx.is_split:
-                category_id = categorize_transaction(db, tx)
-                if category_id:
-                    tx.category_id = category_id
-                    db.flush()
-                    try:
-                        evaluate_transaction_nudges(db, tx)
-                    except Exception:
-                        logger.exception("evaluate_transaction_nudges failed for tx=%s", tx_id)
-                else:
-                    # Tier 1-3 all failed — queue for the LLM fallback, with the
-                    # AI key of the member the transaction came from.
-                    if tx.created_by:
-                        key = (str(tx.created_by), str(tx.plan_id))
-                        unresolved.setdefault(key, []).append(tx_id)
-            if tx:
-                plan_ids.add(str(tx.plan_id))
+        for tx in txs:
+            filed = done.get(str(tx.id))
+            if filed is Filed.filed and tx.type == "debit":
+                evaluate_transaction_nudges(db, tx)
+            elif filed is Filed.unknown and tx.created_by:
+                key = (str(tx.created_by), str(tx.plan_id))
+                unresolved.setdefault(key, []).append(str(tx.id))
         db.commit()
 
         # One LLM batch per (user, plan): categories are the plan's own.
@@ -112,13 +101,15 @@ def generate_recurring_transactions() -> None:
 @celery_app.task(name="app.worker.tasks.check_bank_alerts")
 def check_bank_alerts() -> None:
     """Beat: tell users about accounts gone quiet, and forget alerts held for
-    30 days."""
+    30 days and what can no longer be undone in Review."""
+    from app.services import review_undo
     from app.services.held_alerts import purge, tell_quiet_accounts
 
     db = SessionLocal()
     try:
         quiet = tell_quiet_accounts(db)
         gone = purge(db)
+        review_undo.purge(db)
         logger.info("check_bank_alerts: quiet=%d purged=%d", quiet, gone)
     finally:
         db.close()
@@ -205,6 +196,7 @@ def run_llm_categorization(
                 Transaction.id.in_(tx_ids),
                 Transaction.plan_id == plan_id,
                 Transaction.plan_id.in_(member_plan_ids(user_id)),
+                Transaction.type == "debit",
                 needs_category(),
             )
             .all()
@@ -415,8 +407,7 @@ def embed_category_rule(self, rule_id: str) -> None:  # type: ignore[misc]
     Routed to the 'embeddings' queue whose worker must be started with
     --concurrency=1 to prevent concurrent PyTorch matrix operations.
 
-    Enqueued automatically when a UserCategoryRule is created or its
-    cleaned_narration is updated (see _upsert_narration_map in transactions.py).
+    Enqueued when a UserCategoryRule is created (``refresh_rules``).
     """
     from app.models.user_category_rule import UserCategoryRule
     from app.services.categorization.embeddings import encode
@@ -427,7 +418,7 @@ def embed_category_rule(self, rule_id: str) -> None:  # type: ignore[misc]
         if rule is None:
             logger.warning("embed_category_rule: rule %s not found — skipping", rule_id)
             return
-        rule.embedding = encode(rule.cleaned_narration)
+        rule.embedding = encode(rule.merchant)
         db.commit()
         logger.info("embed_category_rule: embedded rule %s", rule_id)
     except Exception as exc:

@@ -11,13 +11,16 @@ import {
   useTransactionNudges,
 } from "@/features/nudges";
 import { useCategoryNames } from "@/features/plan";
+import { offerOthers, useAnswer } from "@/features/review/api/review";
 import { errorMessage } from "@/lib/api/errors";
+import { useSession } from "@/lib/auth/session";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import { dayLabel, timeLabel } from "@/lib/time/day";
 import {
   LIST_GAP,
   positionOf,
   Amount,
+  Button,
   Card,
   EmptyState,
   KeyboardScrollView,
@@ -71,6 +74,7 @@ export function TransactionDetailScreen() {
     if (next) setOpenings((n) => n + 1);
     setOpenState(next);
   };
+  const planId = useSession((state) => state.planId) ?? "";
   const currency = usePlanCurrency();
   const account = accounts.data?.find((a) => a.id === tx?.account_id);
 
@@ -183,6 +187,7 @@ export function TransactionDetailScreen() {
           onChooseCategory={() => setOpen("category")}
           onSplit={splitIt}
         />
+        <Asked tx={tx} />
         {edit.isError ? (
           <Text tone="danger" accessibilityLiveRegion="polite">
             {errorMessage(edit.error)}
@@ -226,7 +231,10 @@ export function TransactionDetailScreen() {
         onPick={(categoryId) => {
           if (categoryId === tx.category_id && !tx.is_split) return;
           selectionFeedback();
-          edit.mutate({ category_id: categoryId });
+          edit.mutate(
+            { category_id: categoryId },
+            { onSuccess: (edited) => void offerOthers(planId, edited) },
+          );
         }}
         none={tx.type === "credit" ? "income" : undefined}
         onSplit={tx.type === "debit" ? splitIt : undefined}
@@ -400,6 +408,55 @@ function Filed({
   );
 }
 
+/** What Review asks about it: a Prediction is confirmed here, the rest there. */
+function Asked({ tx }: { tx: TransactionDetail }) {
+  const router = useRouter();
+  const { answer, answering } = useAnswer();
+  const confirms = tx.predicted && !tx.possible_duplicate_of;
+  // Spending with no category is asked by the empty field above.
+  const asks = confirms || tx.possible_duplicate_of || tx.type === "credit";
+  if (!tx.to_review || !asks) return null;
+  return (
+    <Card
+      padded
+      variant="filled"
+      style={styles.asked}
+      testID="transaction-asked"
+    >
+      <Text style={styles.askedText}>
+        {confirms
+          ? "MoniMata predicted this category."
+          : tx.possible_duplicate_of
+            ? "This may be in your plan twice."
+            : "Is this a refund, or income?"}
+      </Text>
+      {confirms ? (
+        <Button
+          label="Confirm"
+          size="sm"
+          disabled={answering.length > 0}
+          onPress={() =>
+            void answer(
+              { kind: "confirm", ids: [tx.id] },
+              { keys: [tx.id], name: tx.display_name || tx.narration },
+            )
+          }
+          testID="transaction-confirm"
+        />
+      ) : (
+        <Button
+          label="Review"
+          size="sm"
+          onPress={() =>
+            router.push({ pathname: "/review", params: { first: tx.id } })
+          }
+          testID="transaction-review"
+        />
+      )}
+    </Card>
+  );
+}
+
 /** The memo, saved when the user leaves it. */
 function Memo({
   memo,
@@ -507,6 +564,8 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   summary: { gap: space[1] },
+  asked: { flexDirection: "row", alignItems: "center", gap: space[4] },
+  askedText: { flex: 1 },
   repeat: { gap: space[1.5] },
   section: { gap: space[3] },
 });

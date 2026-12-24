@@ -32,13 +32,16 @@ from sqlalchemy import (
     String,
     Text,
     and_,
+    event,
     func,
+    inspect,
     or_,
     text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core import clock
 from app.core.database import Base
@@ -52,6 +55,20 @@ if TYPE_CHECKING:
 # What MoniMata calls the transactions it writes for a balance.
 STARTING_BALANCE = "Starting balance"
 RECONCILIATION = "Reconciliation adjustment"
+
+
+# Sources of a Category that MoniMata chose and the user hasn't confirmed: it
+# counts, and waits in Review. The user's own rule (``exact_match``) and a
+# bank's charge (``bank_charge``) are settled without asking.
+PREDICTED = (
+    "last_choice",
+    "global_merchant",
+    "keyword",
+    "vector",
+    "heuristic",
+    "llm",
+    "reversal",
+)
 
 
 class TransactionSource(StrEnum):
@@ -72,6 +89,7 @@ class Transaction(Base):
             unique=True,
             postgresql_where=text("statement_ref IS NOT NULL"),
         ),
+        Index("ix_transactions_plan_merchant", "plan_id", "merchant"),
     )
 
     id: Mapped[str] = mapped_column(
@@ -146,12 +164,26 @@ class Transaction(Base):
     possible_duplicate_of: Mapped[str | None] = mapped_column(
         UUID(as_uuid=False), ForeignKey("transactions.id", ondelete="SET NULL"), nullable=True
     )
-    # Categorisation pipeline fields — populated at ingestion time.
-    # cleaned_narration: protocol-stripped, lowercase, max-255-char version of
-    #   narration used for O(1) cache lookups and Levenshtein clustering.
-    # categorization_source: which tier assigned the category
-    #   ("exact_match", "global_merchant", "heuristic", "vector", "llm", "manual").
-    # category_confidence: 0–100 score set by the assigning tier.
+    # Who it was with, as Transactions of the same Merchant share it. Follows
+    # the Description, account and source by itself (see ``_follow_merchant``).
+    merchant: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # When the user said this is right: they chose its Category, confirmed the
+    # Prediction, split it, or said it's Income. Null until then.
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Money in that may be a Refund. It stays Income while Review asks.
+    possible_refund: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    # The user said it isn't half of a Transfer, so Review doesn't ask again.
+    not_transfer: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
+    # Categorisation pipeline fields.
+    # cleaned_narration: the Description without protocol words, for search and
+    #   the AI tier.
+    # categorization_source: which tier gave the Category (``PREDICTED``,
+    #   ``exact_match``, ``bank_charge``), or ``manual`` for the user.
+    # category_confidence: 0–100, from that tier.
     cleaned_narration: Mapped[str | None] = mapped_column(String(255), nullable=True)
     categorization_source: Mapped[str | None] = mapped_column(String(30), nullable=True)
     category_confidence: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -188,6 +220,34 @@ class Transaction(Base):
         if self.source == TransactionSource.manual:
             return clock.local_date(self.date) >= account.start_date
         return self.date >= account.starts_at
+
+    @property
+    def predicted(self) -> bool:
+        """Whether its Category is a Prediction the user hasn't confirmed."""
+        return (
+            self.category_id is not None
+            and self.confirmed_at is None
+            and self.categorization_source in PREDICTED
+            and self.counts
+        )
+
+    @property
+    def to_review(self) -> bool:
+        """Whether it waits in Review (``in_review`` in Python)."""
+        if (
+            self.source == TransactionSource.system
+            or self.narration == STARTING_BALANCE
+            or self.transfer_id is not None
+            or not self.counts
+        ):
+            return False
+        if self.possible_duplicate_of is not None:
+            return True
+        if self.confirmed_at is not None or self.is_split:
+            return False
+        if self.category_id is not None:
+            return self.categorization_source in PREDICTED
+        return self.type == "debit" or self.possible_refund
 
     @property
     def display_name(self) -> str:
@@ -242,6 +302,32 @@ def needs_category() -> ColumnElement[bool]:
     )
 
 
+def in_review() -> ColumnElement[bool]:
+    """SQL: whether a transaction waits in Review. The query must join
+    ``BankAccount``. History never does, and neither does a Transfer."""
+    return and_(
+        counts_in_plan(),
+        Transaction.source != TransactionSource.system,
+        Transaction.narration != STARTING_BALANCE,
+        Transaction.transfer_id.is_(None),
+        or_(
+            Transaction.possible_duplicate_of.is_not(None),
+            and_(
+                Transaction.confirmed_at.is_(None),
+                Transaction.is_split.is_(False),
+                or_(
+                    and_(Transaction.category_id.is_(None), Transaction.type == "debit"),
+                    and_(Transaction.category_id.is_(None), Transaction.possible_refund),
+                    and_(
+                        Transaction.category_id.is_not(None),
+                        Transaction.categorization_source.in_(PREDICTED),
+                    ),
+                ),
+            ),
+        ),
+    )
+
+
 class TransactionSplit(Base):
     __tablename__ = "transaction_splits"
 
@@ -262,3 +348,29 @@ class TransactionSplit(Base):
     # relationships
     transaction: Mapped[Transaction] = relationship(back_populates="splits")
     category: Mapped[Category] = relationship()
+
+
+@event.listens_for(Session, "before_flush")
+def _follow_merchant(session: Session, *_: object) -> None:
+    """Keep ``merchant`` true to what it's read from, wherever that changes."""
+    from app.services.categorization.merchants import merchant_key
+
+    with session.no_autoflush:
+        for tx in [*session.new, *session.dirty]:
+            if not isinstance(tx, Transaction):
+                continue
+            state = inspect(tx)
+            if state.transient or not (
+                state.pending
+                or any(
+                    state.attrs[name].history.has_changes()
+                    for name in ("narration", "source", "account_id", "account")
+                )
+            ):
+                continue
+            if tx.account is None and tx.account_id is not None:
+                # Added by its account's id alone.
+                account = session.get(BankAccount, tx.account_id)
+                if account is not None:
+                    set_committed_value(tx, "account", account)
+            tx.merchant = merchant_key(tx)

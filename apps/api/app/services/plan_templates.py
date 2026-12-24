@@ -32,6 +32,17 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TypeVar
 
+from app.services.categorization.kinds import (
+    BILLS,
+    DEBT,
+    EVERYDAY,
+    FAMILY,
+    FUN,
+    KINDS,
+    SAVINGS,
+)
+from app.services.categorization.kinds import CategoryKind as Kind
+
 E = TypeVar("E", bound=StrEnum)
 
 
@@ -96,6 +107,7 @@ class Fun(StrEnum):
 class TemplateCategory:
     name: str
     emoji: str
+    kind: Kind
 
 
 @dataclass
@@ -104,73 +116,56 @@ class TemplateGroup:
     categories: list[TemplateCategory] = field(default_factory=list)
 
 
-def _c(emoji: str, name: str) -> TemplateCategory:
-    return TemplateCategory(name=name, emoji=emoji)
-
-
 # Groups in the order the plan shows them.
-BILLS, EVERYDAY, FAMILY, DEBT, SAVINGS, FUN = (
-    "Bills",
-    "Everyday",
-    "Family",
-    "Debt",
-    "Savings",
-    "Fun",
-)
 GROUP_ORDER = [BILLS, EVERYDAY, FAMILY, DEBT, SAVINGS, FUN]
 
-ESSENTIALS: list[tuple[str, TemplateCategory]] = [
-    (BILLS, _c("🏠", "Rent")),
-    (BILLS, _c("💡", "Electricity")),
-    (BILLS, _c("📶", "Internet & data")),
-    (EVERYDAY, _c("🛒", "Groceries")),
-]
+ESSENTIALS = [Kind.rent, Kind.electricity, Kind.internet, Kind.bank_charges, Kind.groceries]
 
-TRANSPORT: dict[Transport, list[TemplateCategory]] = {
-    Transport.own_car: [_c("⛽", "Fuel"), _c("🔧", "Car maintenance")],
-    Transport.ride_hailing: [_c("🚕", "Bolt or Uber")],
-    Transport.bus: [_c("🚌", "Transport")],
-    Transport.keke_or_okada: [_c("🚌", "Transport")],
-    Transport.train: [_c("🚌", "Transport")],
+TRANSPORT: dict[Transport, list[Kind]] = {
+    Transport.own_car: [Kind.fuel, Kind.car_maintenance],
+    Transport.ride_hailing: [Kind.ride_hailing],
+    Transport.bus: [Kind.transport],
+    Transport.keke_or_okada: [Kind.transport],
+    Transport.train: [Kind.transport],
     Transport.walk: [],
 }
 
-HOUSEHOLD: dict[Household, list[TemplateCategory]] = {
+HOUSEHOLD: dict[Household, list[Kind]] = {
     Household.just_me: [],
-    Household.partner: [_c("💞", "Date night")],
-    Household.children: [_c("🎒", "School fees"), _c("🧸", "Kids")],
-    Household.family_support: [_c("👪", "Family support")],
-    Household.pets: [_c("🐾", "Pet care")],
+    Household.partner: [Kind.date_night],
+    Household.children: [Kind.school_fees, Kind.kids],
+    Household.family_support: [Kind.family_support],
+    Household.pets: [Kind.pet_care],
 }
 
-DEBTS: dict[Debt, list[TemplateCategory]] = {
-    Debt.car_loan: [_c("🚗", "Car loan")],
-    Debt.student_loan: [_c("🎓", "Student loan")],
-    Debt.credit_card: [_c("💳", "Credit card")],
-    Debt.personal_loan: [_c("📱", "Personal loan")],
-    Debt.owed_to_family: [_c("🤝", "Money owed to family")],
+DEBTS: dict[Debt, list[Kind]] = {
+    Debt.car_loan: [Kind.car_loan],
+    Debt.student_loan: [Kind.student_loan],
+    Debt.credit_card: [Kind.credit_card],
+    Debt.personal_loan: [Kind.personal_loan],
+    Debt.owed_to_family: [Kind.owed_to_family],
     Debt.none: [],
 }
 
-GOALS: dict[Goal, list[tuple[str, TemplateCategory]]] = {
-    Goal.paycheck_to_paycheck: [(SAVINGS, _c("🛟", "Emergency fund"))],
+GOALS: dict[Goal, list[Kind]] = {
+    Goal.paycheck_to_paycheck: [Kind.emergency_fund],
     Goal.pay_off_debt: [],  # the debt question adds a category per debt
-    Goal.save_for_something_big: [(SAVINGS, _c("🎯", "Something big"))],
-    Goal.less_money_stress: [(SAVINGS, _c("🛟", "Emergency fund"))],
-    Goal.guilt_free_spending: [(FUN, _c("🛍️", "Guilt-free spending"))],
+    Goal.save_for_something_big: [Kind.something_big],
+    Goal.less_money_stress: [Kind.emergency_fund],
+    Goal.guilt_free_spending: [Kind.guilt_free],
 }
 
-FUN_CATEGORIES: dict[Fun, TemplateCategory] = {
-    Fun.eating_out: _c("🍲", "Eating out"),
-    Fun.owambe: _c("🎊", "Owambe & events"),
-    Fun.travel: _c("✈️", "Travel"),
-    Fun.gifts: _c("🎁", "Gifts"),
-    Fun.streaming: _c("📺", "Streaming"),
-    Fun.gaming: _c("🎮", "Gaming"),
-    Fun.hobbies: _c("🎨", "Hobbies"),
-    Fun.hair_and_beauty: _c("💅", "Hair & beauty"),
-    Fun.fashion: _c("👗", "Fashion"),
-    Fun.gym: _c("🏋️", "Gym"),
+FUN_CATEGORIES: dict[Fun, Kind] = {
+    Fun.eating_out: Kind.eating_out,
+    Fun.owambe: Kind.events,
+    Fun.travel: Kind.travel,
+    Fun.gifts: Kind.gifts,
+    Fun.streaming: Kind.streaming,
+    Fun.gaming: Kind.gaming,
+    Fun.hobbies: Kind.hobbies,
+    Fun.hair_and_beauty: Kind.beauty,
+    Fun.fashion: Kind.fashion,
+    Fun.gym: Kind.gym,
 }
 
 
@@ -193,27 +188,16 @@ def build_template(
     they arrive in, so the same answers always give the same plan. Groups
     left empty are dropped.
     """
+    kinds: list[Kind] = [
+        *ESSENTIALS,
+        *(k for t in _picked(Transport, transport) for k in TRANSPORT[t]),
+        *(k for h in _picked(Household, household) for k in HOUSEHOLD[h]),
+        *(k for d in _picked(Debt, debts) for k in DEBTS[d]),
+        *(k for goal in _picked(Goal, goals) for k in GOALS[goal]),
+        *(FUN_CATEGORIES[f] for f in _picked(Fun, fun)),
+    ]
     groups = {name: TemplateGroup(name) for name in GROUP_ORDER}
-
-    def add(group: str, category: TemplateCategory) -> None:
-        if all(c.name != category.name for g in groups.values() for c in g.categories):
-            groups[group].categories.append(category)
-
-    for group, category in ESSENTIALS:
-        add(group, category)
-    for t in _picked(Transport, transport):
-        for category in TRANSPORT[t]:
-            add(EVERYDAY, category)
-    for h in _picked(Household, household):
-        for category in HOUSEHOLD[h]:
-            add(FAMILY, category)
-    for d in _picked(Debt, debts):
-        for category in DEBTS[d]:
-            add(DEBT, category)
-    for goal in _picked(Goal, goals):
-        for group, category in GOALS[goal]:
-            add(group, category)
-    for f in _picked(Fun, fun):
-        add(FUN, FUN_CATEGORIES[f])
-
+    for kind in dict.fromkeys(kinds):  # two answers can ask for the same one
+        info = KINDS[kind]
+        groups[info.group].categories.append(TemplateCategory(info.name, info.emoji, kind))
     return [g for g in groups.values() if g.categories]

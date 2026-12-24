@@ -50,8 +50,9 @@ from app.schemas.categories import (
     CategoryUpdate,
 )
 from app.schemas.errors import ErrorDetail
-from app.services import category_admin
+from app.services import category_admin, review
 from app.services.budget_engine import parse_month
+from app.services.categorization.kinds import kind_named
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +205,20 @@ def _get_category_or_404(db: Session, category_id: str, plan_id: str) -> Categor
     return c
 
 
+def _name_kind(db: Session, cat: Category) -> None:
+    """Give a category of the user's own its kind when its name says what it's
+    for, so its merchants are filed there. One that has a kind keeps it."""
+    kind = kind_named(cat.name)
+    if cat.kind is not None or kind is None:
+        return
+    taken = db.query(Category.id).filter(Category.plan_id == cat.plan_id, Category.kind == kind)
+    if taken.first() is not None:
+        return
+    cat.kind = kind
+    db.flush()
+    review.predict_all(db, str(cat.plan_id))
+
+
 @router.get("", response_model=list[CategoryGroupWithCategories])
 def list_categories(
     plan: CurrentPlan = Depends(get_current_plan),
@@ -248,6 +263,7 @@ def create_category(
         sort_order=sort_order,
     )
     db.add(cat)
+    _name_kind(db, cat)
     db.commit()
     db.refresh(cat)
     return cat
@@ -263,6 +279,7 @@ def update_category(
     cat = _get_category_or_404(db, str(category_id), plan.id)
     if body.name is not None:
         cat.name = body.name
+        _name_kind(db, cat)
     if "emoji" in body.model_fields_set:
         cat.emoji = body.emoji or None
     if body.group_id is not None:

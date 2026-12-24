@@ -13,6 +13,8 @@ import {
   useTheme,
 } from "@/ui";
 
+import { ReviewPrompt } from "@/features/review/components/ReviewPrompt";
+
 import { usePlanAccounts, type Show } from "../api/transactions";
 import { AddTransactionButton } from "../components/AddTransactionButton";
 import { TransactionList } from "../components/TransactionList";
@@ -20,7 +22,6 @@ import { WaitingList } from "../components/WaitingList";
 
 const SHOWS = [
   { value: "all", label: "All", testID: "show-all" },
-  { value: "review", label: "To review", testID: "show-review" },
   { value: "in", label: "In", testID: "show-in" },
   { value: "out", label: "Out", testID: "show-out" },
 ] as const satisfies readonly { value: Show; label: string; testID: string }[];
@@ -31,10 +32,6 @@ const EMPTY = {
   none: {
     title: "No transactions yet",
     body: "Add one with the + button, or forward your bank alerts.",
-  },
-  reviewed: {
-    title: "Nothing to review",
-    body: "Everything you've spent has a category.",
   },
   narrowed: {
     title: "Nothing matches",
@@ -78,11 +75,9 @@ function Transactions() {
         }}
         accountNames={accountId === EVERY ? names : undefined}
         empty={
-          show === "review" && !searching
-            ? EMPTY.reviewed
-            : show !== "all" || accountId !== EVERY || searching
-              ? EMPTY.narrowed
-              : EMPTY.none
+          show !== "all" || accountId !== EVERY || searching
+            ? EMPTY.narrowed
+            : EMPTY.none
         }
         top={space[12]}
         clearance={FAB_CLEARANCE}
@@ -95,6 +90,7 @@ function Transactions() {
               >
                 Transactions
               </Text>
+              <ReviewPrompt />
               <SearchField
                 value={search}
                 onChangeText={setSearch}
@@ -123,7 +119,7 @@ function Transactions() {
                 </View>
               ) : null}
             </View>
-            {/* What's waiting can't be searched, and isn't to review yet. */}
+            {/* What's waiting can't be searched. */}
             {show === "all" && !searching ? (
               <WaitingList
                 accountId={accountId === EVERY ? undefined : accountId}

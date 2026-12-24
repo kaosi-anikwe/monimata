@@ -28,8 +28,8 @@ function usePlanId(): string {
   return useSession((state) => state.planId) ?? "";
 }
 
-/** What a list shows: everything, what waits for a category, or one way. */
-export type Show = "all" | "review" | "in" | "out";
+/** What a list shows: everything, or one way. */
+export type Show = "all" | "in" | "out";
 
 export type Filters = {
   show?: Show;
@@ -43,7 +43,6 @@ export type Filters = {
 
 const TYPES = {
   all: "all",
-  review: "all",
   in: "credit",
   out: "debit",
 } as const satisfies Record<Show, "all" | "credit" | "debit">;
@@ -54,7 +53,6 @@ export function useTransactions(filters: Filters) {
   const show = filters.show ?? "all";
   const query = {
     type: TYPES[show],
-    to_review: show === "review" ? true : undefined,
     account_id: filters.accountId ?? undefined,
     category_id: filters.categoryId ?? undefined,
     q: filters.search?.trim() || undefined,
@@ -115,6 +113,8 @@ export function refreshTransactions(queryClient: QueryClient) {
       apiKey("/plans/{plan_id}/transactions/{tx_id}"),
       apiKey("/plans/{plan_id}/accounts"),
       apiKey("/plans/{plan_id}/budget"),
+      apiKey("/plans/{plan_id}/review"),
+      apiKey("/plans/{plan_id}/review/count"),
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }

@@ -1,4 +1,13 @@
-import { groupDigits, dayOf, momentOn, timeOf, typed } from "../describe";
+import type { Transaction } from "@monimata/shared-types";
+
+import {
+  groupDigits,
+  dayOf,
+  kindOf,
+  momentOn,
+  timeOf,
+  typed,
+} from "../describe";
 import { leftToSplit, linesReady, newLine } from "../components/SplitLines";
 import { daysOf } from "@/features/plan/month";
 
@@ -39,4 +48,21 @@ test("a split is ready when every line is filled in and nothing is left", () => 
 test("a month's days run to its last", () => {
   expect(daysOf("2026-02")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
   expect(daysOf("2026-12")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+});
+
+test("a row asks what Review will, until the user has answered", () => {
+  const tx = (more: Partial<Transaction>) =>
+    ({ amount: -5_000_000, counts: true, ...more }) as Transaction;
+  const label = (more: Partial<Transaction>) => kindOf(tx(more), "Fuel").label;
+  const waits = { to_review: true };
+  expect(label({ ...waits, category_id: "fuel", predicted: true })).toBe(
+    "Fuel?",
+  );
+  expect(label({ category_id: "fuel" })).toBe("Fuel");
+  expect(label(waits)).toBe("To review");
+  expect(label({ ...waits, amount: 5_000_000 })).toBe("Refund or income?");
+  expect(label({ amount: 5_000_000 })).toBe("Ready to Assign");
+  expect(
+    label({ ...waits, category_id: "fuel", possible_duplicate_of: "t0" }),
+  ).toBe("Added twice?");
 });

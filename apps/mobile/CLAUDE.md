@@ -42,7 +42,9 @@ Update this list as each step lands.
    - [x] Sign-ins: one per device, 90 days, and pushes that end with them (Q244–Q245)
    - [x] iOS polish: sheets that scroll, header buttons that are the platform's own, the segmented control in lime glass, plain lists on sheets (Q246–Q247)
    - [x] Smoother scrolling: a wait before a row shows as pressed, no corner masks on iOS, `FlashList` for Transactions (Q248)
-   - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
+   - [x] 7m. Review: grouped review, the card deck, undo, what waits shown on the tabs, the Plan and Spotlight, categories by kind (Q250–Q256)
+   - [ ] 7m2. Transaction pushes with actions, and the nudge to review
+   - [ ] 7m3. The Streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
@@ -63,12 +65,13 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Overspent banner on the Plan, opening Overspent categories (7g)
 - [x] The Plan's banner shows the most urgent problem: assigned more than there is, then overspent, then underfunded targets, with "N more need attention" opening Spotlight (7i, Q130)
 - [x] The Plan's banner and Spotlight's Needs attention add bank alerts that have gone quiet (7k, Q130, Q194)
-- [ ] They add transactions to review, first of all (7m, Q141)
-- [ ] A badge on the Transactions tab with how many there are to review (7m, Q240)
+- [x] They add transactions to review, first of all (7m, Q141)
+- [x] A badge on the Transactions tab with how many there are to review (7m, Q240)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
 - [x] Category detail's transactions row (7l, Q117)
-- [ ] Spotlight's "Review transactions" card (7m, Q123)
+- [x] Spotlight's "Review transactions" card (7m, Q123): the first row of Needs attention instead
+- [ ] iOS: check that swiping a Review card right doesn't go back, and that swiping from the edge still does (7m)
 - [x] Add target and Edit target on Edit plan's rows (7i, Q127); the Everyday Spendings gauge is in Spotlight, not Edit plan (Q124)
 - [x] Snooze from category detail, through its Edit category sheet (7i, Q116)
 - [x] Categories / Spotlight pill on the Plan (7i)
@@ -88,7 +91,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
 - [x] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
-- [ ] Review asks about possible duplicates a statement added (`possible_duplicate_of`) (7m, Q212)
+- [x] Review asks about possible duplicates a statement added (`possible_duplicate_of`) (7m, Q212)
 - [x] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
 - [x] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
 - [x] Tapping a transaction on account detail opens it (7l)

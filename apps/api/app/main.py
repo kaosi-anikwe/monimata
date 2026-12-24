@@ -88,6 +88,7 @@ from app.routers import (  # noqa: E402
     plans,
     priorities,
     reports,
+    review,
     transactions,
     uploads,
     webhooks,
@@ -182,6 +183,7 @@ app.include_router(ai.usage_router, prefix="/ai", tags=["ai"], dependencies=ACCE
 PLAN = "/plans/{plan_id}"
 app.include_router(accounts.router, prefix=f"{PLAN}/accounts", tags=["accounts"])
 app.include_router(transactions.router, prefix=f"{PLAN}/transactions", tags=["transactions"])
+app.include_router(review.router, prefix=f"{PLAN}/review", tags=["review"])
 app.include_router(budget.router, prefix=f"{PLAN}/budget", tags=["budget"])
 app.include_router(income.router, prefix=f"{PLAN}/income", tags=["plans"])
 app.include_router(priorities.router, prefix=f"{PLAN}/top-priorities", tags=["plans"])
