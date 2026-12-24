@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.currencies import DEFAULT_CURRENCY
 from app.core.money import format_money
+from app.models.user import DAILY_NUDGES
 
 if TYPE_CHECKING:
     from app.models.category import Category
@@ -419,7 +420,7 @@ def _today_str(zone: tzinfo = WAT) -> str:
 
 
 def filter_rules_by_gid_rate_limit(
-    rules: list[dict], user_id: str, fatigue_limit: int = 3, zone: tzinfo = WAT
+    rules: list[dict], user_id: str, fatigue_limit: int = DAILY_NUDGES, zone: tzinfo = WAT
 ) -> list[dict]:
     """
     Remove rules whose gid has already reached *fatigue_limit* fires

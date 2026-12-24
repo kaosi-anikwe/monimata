@@ -31,6 +31,7 @@ from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
 from app.models.review_undo import ReviewUndo
+from app.models.streak_day import StreakDay
 from app.models.subscription import Subscription
 from app.models.target import CategoryTarget
 from app.models.top_priority import TopPriority
@@ -71,6 +72,7 @@ __all__ = [
     "NudgeRule",
     "NudgeStat",
     "PushDevice",
+    "StreakDay",
     "WaitingPush",
     "Article",
 ]

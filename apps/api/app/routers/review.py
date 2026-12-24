@@ -51,6 +51,7 @@ from app.schemas.review import (
     ReviewResponse,
     ReviewTransfer,
 )
+from app.schemas.streak import StreakResponse
 from app.schemas.transactions import TransactionResponse
 from app.services import review, transfers
 from app.services.categorization.kinds import KINDS
@@ -102,8 +103,7 @@ def _done(
     """Commit, and tell the plan's members' phones."""
     changed = list(txs)
     undo_id = change.save()
-    if undo_id is not None:
-        reviewed(db, plan.user_id)
+    streak = reviewed(db, plan.user_id) if undo_id is not None else None
     filed = evaluate_filed(db, changed)
     db.commit()
     if undo_id is not None:
@@ -113,6 +113,7 @@ def _done(
         undo_id=UUID(undo_id) if undo_id else None,
         changed=len(changed),
         category=ReviewCategory.model_validate(category) if category else None,
+        streak=StreakResponse.model_validate(streak) if streak else None,
     )
 
 

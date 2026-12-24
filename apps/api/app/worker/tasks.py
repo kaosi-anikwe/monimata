@@ -24,6 +24,7 @@ from the request path or needs a scheduled trigger.
   generate_recurring_transactions  — beat: daily, 00:05 WAT
   deliver_queued_nudges            — beat: every 10 minutes
   nudge_to_review                  — beat: every 15 minutes
+  settle_streaks                   — beat: every 15 minutes
 """
 
 from __future__ import annotations
@@ -183,6 +184,18 @@ def nudge_to_review() -> None:
         logger.info("nudge_to_review: nudged %d users", len(users))
         for uid in users:
             notify_user(uid, ["nudges"])
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.worker.tasks.settle_streaks")
+def settle_streaks() -> None:
+    """Beat: what yesterday did for each running Streak, once it's over."""
+    from app.services import streak
+
+    db = SessionLocal()
+    try:
+        logger.info("settle_streaks: settled %d users", streak.close_all(db))
     finally:
         db.close()
 

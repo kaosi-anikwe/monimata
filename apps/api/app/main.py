@@ -89,6 +89,7 @@ from app.routers import (  # noqa: E402
     priorities,
     reports,
     review,
+    streak,
     transactions,
     uploads,
     webhooks,
@@ -174,6 +175,7 @@ app.include_router(nudges.devices_router, prefix="/devices", tags=["nudges"])
 ACCESS = [Depends(require_access)]
 app.include_router(plans.router, prefix="/plans", tags=["plans"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"], dependencies=ACCESS)
+app.include_router(streak.router, prefix="/streak", tags=["streak"], dependencies=ACCESS)
 app.include_router(content.router, prefix="/content", tags=["content"], dependencies=ACCESS)
 app.include_router(ai.router, prefix="/ai/credentials", tags=["ai"], dependencies=ACCESS)
 app.include_router(ai.usage_router, prefix="/ai", tags=["ai"], dependencies=ACCESS)

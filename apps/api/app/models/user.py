@@ -30,10 +30,13 @@ if TYPE_CHECKING:
     from app.models.nudge import Nudge
     from app.models.push_device import PushDevice
 
+# How many nudges a day reach the user, unless they choose otherwise.
+DAILY_NUDGES = 5
+
 DEFAULT_NUDGE_SETTINGS = {
     "quiet_hours_start": "23:00",
     "quiet_hours_end": "07:00",
-    "fatigue_limit": 3,
+    "fatigue_limit": DAILY_NUDGES,
     "enabled": True,
     "updates_push": True,
     "transactions_push": True,
@@ -57,8 +60,6 @@ class User(Base):
         JSONB, nullable=False, default=DEFAULT_NUDGE_SETTINGS
     )
     onboarded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    last_streak_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     # How many evening nudges to review came since the user last reviewed
     # something, and the day of the latest, on their clock.
     review_nudges: Mapped[int] = mapped_column(

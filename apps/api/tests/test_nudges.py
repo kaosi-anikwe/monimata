@@ -217,7 +217,7 @@ class TestSettings:
             "transactions_push": True,
             "quiet_hours_start": "23:00",
             "quiet_hours_end": "07:00",
-            "fatigue_limit": 3,
+            "fatigue_limit": 5,
             "language": "pidgin",
         }
 

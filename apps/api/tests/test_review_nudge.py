@@ -13,6 +13,7 @@ from app.models.nudge import Nudge
 from app.models.push_device import PushDevice
 from app.models.user import User
 from app.services.review_nudge import nudge_to_review
+from app.services.streak import count_today
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
@@ -77,6 +78,37 @@ def test_it_says_how_many(db: Session, waiting: str):
     nudge_to_review(db, EVENING)
     [nudge] = _nudges(db)
     assert nudge.title == "2 transactions to review"
+
+
+def test_it_names_a_running_streak(db: Session, waiting: str):
+    for days in (2, 1):
+        count_today(db, TEST_USER_ID, EVENING - timedelta(days=days))
+    db.commit()
+    nudge_to_review(db, EVENING)
+    [nudge] = _nudges(db)
+    assert nudge.title == "1 transaction to review"
+    assert nudge.message == "Reviewing one is enough to keep your 2-day streak."
+
+
+def test_not_when_they_already_reviewed_today(db: Session, waiting: str):
+    count_today(db, TEST_USER_ID, EVENING - timedelta(hours=3))
+    db.commit()
+    assert nudge_to_review(db, EVENING) == []
+    assert nudge_to_review(db, EVENING + timedelta(days=1)) == [TEST_USER_ID]
+
+
+def test_it_gets_through_after_the_days_limit(db: Session, waiting: str, _no_pushes):
+    db.add(PushDevice(token="phone", user_id=TEST_USER_ID, platform="android"))
+    db.commit()
+    db.expire_all()
+    with (
+        patch("app.services.nudge_engine.is_quiet", return_value=False),
+        patch("app.services.nudge_engine._take_push_slot", return_value=False) as slot,
+    ):
+        nudge_to_review(db, EVENING)
+    _no_pushes.assert_called_once()
+    # Nor does it use one up.
+    slot.assert_not_called()
 
 
 def test_once_an_evening(db: Session, waiting: str):

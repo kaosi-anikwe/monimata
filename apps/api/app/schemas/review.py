@@ -21,6 +21,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.schemas.streak import StreakResponse
 from app.schemas.transactions import TransactionResponse
 from app.services.categorization.kinds import CategoryKind
 
@@ -133,3 +134,6 @@ class ReviewDone(BaseModel):
     undo_id: UUID | None
     changed: int
     category: ReviewCategory | None
+    streak: StreakResponse | None = Field(
+        None, description="Set when this is what made today count for the user's Streak"
+    )
