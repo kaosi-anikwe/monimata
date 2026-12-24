@@ -508,6 +508,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     from app.services.dsl_engine import (
         filter_rules_by_gid_rate_limit,
         hydrate_context,
+        in_last_days,
         record_rule_hit,
         run_dsl_rules,
         set_gid_rate_limit,
@@ -529,6 +530,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         return
 
     # One history query covers all surviving rules — use the largest window.
+    # Each rule then counts only its own days of it.
     max_days_back = max(r.get("days_back", 0) for r in rules)
     history: list[TxModel] = []
     if max_days_back > 0:
@@ -556,8 +558,13 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
 
     # Categorised events bind the nudge to the category for dedup purposes.
     cid = tx.category_id if evt_type.endswith("_cat") else None
+    looked_back = context["hist"].txs
+    matched: list[tuple[dict, int]] = []
+    for rule in rules:
+        context["hist"].txs = in_last_days(looked_back, rule.get("days_back", 0))
+        matched += run_dsl_rules([rule], context)
     # Most urgent first; rules of equal priority keep their order.
-    matched = sorted(run_dsl_rules(rules, context), key=lambda m: -m[0].get("priority", 50))
+    matched.sort(key=lambda m: -m[0].get("priority", 50))
 
     for i, (rule, match_count) in enumerate(matched):
         slug = rule["slug"]

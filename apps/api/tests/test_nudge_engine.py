@@ -3,7 +3,7 @@ and which rules run for a plan's currency."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -301,6 +301,38 @@ class TestEvaluate:
         [nudge] = self._nudges(db)
         assert nudge.message == "₦60,000.00 don comot."
         assert nudge.plan_id == TEST_PLAN_ID
+
+    def test_a_rule_counts_only_its_own_days(self, db: Session):
+        """A rule about today isn't misled by another that looks back a month."""
+
+        def counting(slug: str, days: int, at_least: int) -> dict:
+            debits = {"fact": "tx.type", "op": "eq", "val": "debit"}
+            count = {"filter": debits, "cond": {"op": "gte", "val": at_least}}
+            return {
+                **self.RULE,
+                "slug": slug,
+                "days_back": days,
+                "conds": {
+                    "op": "AND",
+                    "rules": [{"fact": "hist.txs", "op": "count_where", "val": count}],
+                },
+                "action": {
+                    "tmpls": {"formal": [slug + ": {hist.match_count}"]},
+                    "screen": "transactions",
+                },
+            }
+
+        _user(db, language="formal")
+        tx = self._debit(db)
+        now = datetime.now(UTC)
+        for days_ago in (0, 0, 5, 6, 7):
+            make_transaction(
+                db, TEST_PLAN_ID, tx.account_id, amount=-1_000, date=now - timedelta(days=days_ago)
+            )
+        busy, month = counting("busy_day", 1, 3), counting("busy_month", 30, 5)
+        with patch(LOAD_RULES, return_value=[busy, month]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["busy_month: 5"]
 
     def test_skips_a_naira_threshold_in_another_currency(self, db: Session):
         from app.models.plan import Plan
