@@ -52,7 +52,7 @@ curl -X POST http://localhost:8000/plans/<PLAN_ID>/transactions/manual \
 ```
 
 Amounts are milliunits (₦45,000 is `45000000`). Each rule group fires at most
-`fatigue_limit` times a day per user (default 3); flush the counters with
+`fatigue_limit` times a day per user (default 5); flush the counters with
 `redis-cli --scan --pattern 'rl:nudge_gid:*' | xargs redis-cli del` to try again.
 
 Bank alerts and imported statements are categorised by the Celery worker, which

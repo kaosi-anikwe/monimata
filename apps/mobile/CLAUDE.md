@@ -44,7 +44,7 @@ Update this list as each step lands.
    - [x] Smoother scrolling: a wait before a row shows as pressed, no corner masks on iOS, `FlashList` for Transactions (Q248)
    - [x] 7m. Review: grouped review, the card deck, undo, what waits shown on the tabs, the Plan and Spotlight, categories by kind (Q250–Q256)
    - [x] 7m2. Transaction pushes with actions, the native module that draws them on Android, and the evening nudge to review (Q257–Q262)
-   - [ ] 7m3. The Streak
+   - [x] 7m3. The Streak: counted by reviewing, a free day a week, its celebrations in Review, and its sheet (Q263–Q268)
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
@@ -89,6 +89,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p, Q232)
 - [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
 - [ ] Avatar in the Plan header opens Profile (7q)
+- [ ] Profile shows the Streak and opens `StreakSheet`, which is on `/dev/streak` until then (7q, Q267); the widget with transactions to review does too (7s)
+- [ ] iOS: check the Streak's moment, finish and sheet (7m3)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
 - [x] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
@@ -145,7 +147,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.
 - **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, the eye on the Plan, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`); a screen-reader label that speaks an amount says "amount hidden" instead while it's on.
-- **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone.
+- **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone, and `/dev/streak` replays the Streak's celebrations, which otherwise come once a day.
 
 ## API changes
 
