@@ -1,0 +1,65 @@
+# Builds an unsigned .ipa for a real arm64 device, without Apple credentials.
+#
+# iOS itself refuses to install it. It is for tools that sign an app when they
+# install it, such as iDroid (iOS on an Android phone). These are the steps EAS
+# runs for a build without credentials, except that EAS would then build for
+# the simulator: this archives for a device with code signing off, and packages
+# the .ipa by hand because Xcode only exports signed ones.
+build:
+  name: Unsigned iOS device build
+  steps:
+    - eas/checkout
+
+    - eas/use_npm_token
+
+    - eas/install_node_modules
+
+    - eas/resolve_build_config
+
+    - eas/prebuild
+
+    - run:
+        name: Install pods
+        working_directory: ./ios
+        command: pod install
+
+    # ENABLE_DEBUG_DYLIB=NO keeps the app's code in its main executable. Debug
+    # builds otherwise move it to a separate library for Xcode's previews.
+    - eas/generate_gymfile_from_template:
+        inputs:
+          template: |
+            suppress_xcode_output(true)
+            clean(<%- CLEAN %>)
+
+            scheme("<%- SCHEME %>")
+            <% if (BUILD_CONFIGURATION) { %>
+            configuration("<%- BUILD_CONFIGURATION %>")
+            <% } %>
+
+            destination("generic/platform=iOS")
+            skip_codesigning(true)
+            skip_package_ipa(true)
+            archive_path("./build/unsigned.xcarchive")
+            xcargs("ENABLE_DEBUG_DYLIB=NO")
+
+            derived_data_path("<%- DERIVED_DATA_PATH %>")
+
+            disable_xcpretty(true)
+            buildlog_path("<%- LOGS_DIRECTORY %>")
+
+            result_bundle(true)
+            result_bundle_path("<%- RESULT_BUNDLE_PATH %>")
+
+    - eas/run_fastlane
+
+    - run:
+        name: Package the unsigned .ipa
+        working_directory: ./ios/build
+        command: |
+          set -euo pipefail
+          mkdir Payload
+          cp -R unsigned.xcarchive/Products/Applications/*.app Payload/
+          zip -qry unsigned.ipa Payload
+          ls -lh unsigned.ipa
+
+    - eas/find_and_upload_build_artifacts
