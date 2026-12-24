@@ -358,13 +358,18 @@ Rules are written in the auth hub's admin console (`monimata-admin`), which owns
 
 ## Nudges and updates
 
-The `nudges` table holds two kinds of row. **Nudges** (`trigger_type = "nudge"`) come from these rules. **Updates** (every other `trigger_type`: bank alerts, statements, receipts, AI categorisation) are MoniMata's operational messages, written in `app/services/update_copy.py` in both voices. Updates are never rate-limited. In `nudge_settings`, `enabled` turns Nudges off, and `updates_push` stops only the push for updates (they are still listed). The app lists the two kinds on separate tabs of the Nudges page.
+The `nudges` table holds two kinds of row. **Nudges** (`trigger_type = "nudge"`) come from these rules. **Updates** (every other `trigger_type`: statements, receipts, bank alerts that need the user, AI categorisation) are MoniMata's operational messages, written in `app/services/update_copy.py` in both voices. Updates are never rate-limited. In `nudge_settings`, `enabled` turns Nudges off, and `updates_push` stops only the push for updates (they are still listed). The app lists the two kinds on separate tabs of the Nudges page.
 
 Every row has the `plan_id` of the plan it is about, or none for updates about the account itself.
 
+Two things are neither:
+
+- **A transaction's push** (`app/services/transaction_push.py`) has no row: the transaction itself is the record. It has a switch of its own, `transactions_push`.
+- **The evening nudge to review** (`app/services/review_nudge.py`) is a nudge no rule sends. At 19:00 on the user's clock, once a day at most, it says how many transactions wait in Review. It stops after three evenings without an answer, until the user next reviews something.
+
 ## Push Data Shape
 
-Pushes go to every phone in the user's `push_devices` (the app registers its phone with `PUT /devices` at sign-in and removes it with `DELETE /devices/{token}` at sign-out, when it also gives up its push token). Android shows them in the `nudges` or `updates` channel. When a nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
+Pushes go to every phone in the user's `push_devices` (the app registers its phone with `PUT /devices` at sign-in and removes it with `DELETE /devices/{token}` at sign-out, when it also gives up its push token). Android shows them in the `nudges`, `updates` or `transactions` channel. A phone that hides amounts (`hide_amounts` on `PUT /devices`) gets the text without them. When a nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
 
 ```json
 {
@@ -391,6 +396,34 @@ Pushes go to every phone in the user's `push_devices` (the app registers its pho
 ```
 
 The client can render a rich nudge card immediately from the push data — no follow-up `GET` required. The same context is also available via `GET /nudges?kind=nudge|update` for the in-app list. The app ignores a push whose `user_id` isn't the signed-in user's.
+
+### A transaction's push
+
+```json
+{
+  "kind": "transaction",
+  "user_id": "user-1",
+  "plan_id": "plan-1",
+  "screen": "transaction",
+  "transaction_id": "tx-789",
+  "account_id": "acc-1",
+  "category_id": "cat-456"
+}
+```
+
+`category_id` is where the push says the transaction was filed, which is what Confirm files it under. `screen` is `review` when it has a question only Review can ask (a transfer, a refund, a duplicate), and `transaction_id` is then the card to open on. The buttons are a set the app knows, sent as `categoryId`:
+
+| Set          | Buttons         | For                                                       |
+| ------------ | --------------- | --------------------------------------------------------- |
+| `tx_confirm` | Confirm, Change | A prediction                                              |
+| `tx_choose`  | Choose category | Spending with no category                                 |
+| `tx_change`  | Change          | One filed by the user's own rule, or a bank charge        |
+| `tx_assign`  | Assign          | Income                                                    |
+| none         |                 | One with a question, a transfer, the morning's summary    |
+
+Pushes about one account stack together (`threadId`). What comes in during quiet hours waits in `waiting_pushes` and goes out as one push when they end, with no `transaction_id`: `screen` is `review` or `transactions`.
+
+On Android, `apps/mobile/modules/android-pushes` has expo-notifications draw every push. While the app isn't on screen Firebase would draw it instead, with no buttons and no stacking.
 
 ---
 
@@ -675,7 +708,7 @@ When `categorize_transactions` finishes processing a transaction:
 
 3. **GID rate-limit filtering** — `filter_rules_by_gid_rate_limit(rules, user_id, fatigue_limit)` does a single `MGET` across all unique GIDs to check fire counts. Rules in groups that have hit the limit are dropped. Suppressed hits are recorded in Redis for metrics.
 
-4. **History loading** — If any surviving rule needs historical context (`days_back > 0`), a single query fetches all transactions within the largest lookback window.
+4. **History loading** — If any surviving rule needs historical context (`days_back > 0`), a single query fetches all transactions within the largest lookback window. Each rule then counts only its own `days_back` of them.
 
 5. **Context hydration** — `hydrate_context(tx, cat, bm, history, target)` builds the runtime context tree with all computed fields (spend ratios, time ratios, Money formatting in the plan's currency, etc.).
 
