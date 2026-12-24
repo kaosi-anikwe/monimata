@@ -17,6 +17,17 @@ The app uses native modules, so it runs in a development build, not Expo Go.
 3. Install a development build on a device or simulator, either built locally (`npm run android` / `npm run ios`, which need the Android SDK or Xcode) or with EAS (`eas build --profile development`).
 4. Start Metro: `npm start`.
 
+### Testing on iOS with iDroid
+
+[iDroid](https://github.com/tiann/iDroid) runs iOS as an app on an Android phone. It installs unsigned device builds, so this needs neither a Mac nor an Apple account. Simulator builds don't run in it.
+
+1. From `apps/mobile`, build the app: `eas build -p ios --profile development-unsigned`. Download the IPA from the build page and install it in iDroid.
+2. On Android 17 and later, turn on iDroid's **Settings → Hardware and permissions → Local network**. Without it, the phone's browser can reach your computer but iDroid can't.
+3. In `.env`, set `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CONSOLE_URL` to your computer's address on the network it shares with the phone, then start Metro with `npm start -- --clear`. Do this again whenever the address changes.
+4. In the app's launcher, enter `http://<your computer's address>:8081`. If it doesn't connect, open `/status` at that address in Safari inside iDroid; it should say `packager-status:running`.
+
+Build again only after a native change, such as a new native package, an Expo upgrade or an app config change. Other changes reach the installed app through Metro.
+
 ## Checks
 
 ```bash
