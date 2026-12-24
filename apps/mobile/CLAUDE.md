@@ -40,6 +40,8 @@ Update this list as each step lands.
    - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
    - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240); then the same contained rows in every other grouped list (Q241), a fade under the clock on the tabs, and the snackbar fading in above the + (Q242–Q243)
    - [x] Sign-ins: one per device, 90 days, and pushes that end with them (Q244–Q245)
+   - [x] iOS polish: sheets that scroll, header buttons that are the platform's own, the segmented control in lime glass, `ListGroup segmented={false}` (Q246–Q247)
+   - [ ] Smoother scrolling, Transactions first (Q248)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
@@ -122,9 +124,9 @@ Take the first rung that fits the Figma component:
 
 Wrap a group of related native controls (a form section, a settings list) in a single `<Host>`. Repeating rows in long lists are React Native views; a `<Host>` there is reserved for the interactive control or overlay a row opens.
 
-Styling reads from `src/ui/tokens` through `useTheme()`, so every colour, size and spacing value has a token name. Tokens start from the Figma "MoniMata Brand" variables plus the values the screens actually use. Figma has light mode only; the dark set is ours to design, keeping the brand greens and meeting contrast. Dark surfaces, borders and grey text are near-neutral (no green tint), so green marks only brand text, money states, selection and progress. Text colours meet WCAG AA, so some design text colours are swapped for darker brand values (overspent amber text uses `text.warning`, green text uses `text.positive`); the bright colours stay for fills, bars and rings. Text uses Manrope on both platforms, through `<Text variant tone>`; the variants are Material 3's type scale and nothing else, chosen by role, not by the Figma size (`docs/typography.md` maps Figma's text to them, Q99). Icons go through `<Icon>`, backed by Untitled UI icons imported one per path (`import { Home05 } from "@untitledui/icons/Home05"`); categories show the emoji the user picked; SF Symbols and Material icons appear only inside native menus and sheets.
+Styling reads from `src/ui/tokens` through `useTheme()`, so every colour, size and spacing value has a token name. Tokens start from the Figma "MoniMata Brand" variables plus the values the screens actually use. Figma has light mode only; the dark set is ours to design, keeping the brand greens and meeting contrast. Dark surfaces, borders and grey text are near-neutral (no green tint), so green marks only brand text, money states, selection and progress. Text colours meet WCAG AA, so some design text colours are swapped for darker brand values (overspent amber text uses `text.warning`, green text uses `text.positive`); the bright colours stay for fills, bars and rings. Text uses Manrope on both platforms, through `<Text variant tone>`; the variants are Material 3's type scale and nothing else, chosen by role, not by the Figma size (`docs/typography.md` maps Figma's text to them, Q99). Icons go through `<Icon>`, backed by Untitled UI icons imported one per path (`import { Home05 } from "@untitledui/icons/Home05"`); categories show the emoji the user picked; SF Symbols and Material icons appear only inside native menus and sheets. A header's buttons come from `headerActions`, never a hand-written `headerRight`: native bar items on iOS, which draws its own glass around them, and Material's plain icon buttons on Android. Their icons are the same Untitled UI ones, drawn as images by `scripts/native-icons.mjs`; run it after adding one.
 
-A component is done when it appears in `/dev/ui-gallery`, has been checked on iOS and Android in light and dark mode and at the largest text size, and has a component test.
+A component is done when it appears in `/dev/ui-gallery`, has been checked on Android in light and dark mode and at the largest text size, and has a component test. On iOS it is checked when it could differ there in a way tests can't show (native controls, `.ios` files, sheets, headers, the keyboard, gestures).
 
 ## Data and state
 
@@ -156,7 +158,7 @@ An API change lands in the same PR as the screen that needs it: the FastAPI rout
 Figma is the starting point, not the last word. Every screen keeps the app's minimalist look (few surfaces, key figures as body-size label–amount rows, colour only where it means something) and follows Material 3's principles: its type scale, an 8 dp spacing grid, touch targets of at least 48 dp, one clear hierarchy per screen, and motion that explains a change. Where a frame conflicts with these, the screen follows them and the PR says so.
 
 - it matches its Figma frame, or departs from it for a reason the PR states (link the node in the PR),
-- it is checked on iOS and Android, in light and dark mode, and at the largest text size,
+- it is checked on Android, and on iOS where it could differ there, in light and dark mode, and at the largest text size,
 - loading, empty, error and offline states are handled,
 - controls have accessibility labels,
 - it animates where motion helps the user follow what changed (Reanimated, haptics),

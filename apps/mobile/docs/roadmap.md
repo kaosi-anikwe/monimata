@@ -120,6 +120,16 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 - **A lost answer:** when the hub's answer to a refresh doesn't arrive, the old refresh token still works, so a bad connection no longer signs anyone out.
 - **Pushes end with the sign-in:** at any sign-out, an expired one included, the phone gives up its push token. The API can't be told once a sign-in has expired, so its pushes used to keep coming. Signed out offline, the phone does it at its next start.
 
+## iOS polish (Q246–Q248)
+
+Found by running the app in iDroid. The rule behind it: lean on the platform's own controls, and keep our branding where they allow it.
+
+- **Header buttons (Q246):** the platform's own, icons only, with no circle of ours (`headerActions`). iOS puts a header's buttons in one glass pill, which our outlined circles fought with. The icons stay Untitled UI. Android has Material's plain icon buttons. The Plan's own header isn't a navigation bar and keeps its outlined ones.
+- **The segmented control on iOS (Q247):** ours, on liquid glass, the chosen segment tinted lime. Apple's own would force its font and a white label on lime. Where there is no glass (before iOS 26, and on the first iOS 26 betas) it is flat, as on Android.
+- **Lists in one surface:** `ListGroup segmented={false}` joins the rows, for lists where the gaps don't help.
+- **The Plan greets by first name:** the full name was cut short, and too formal.
+- **Scrolling (Q248):** in iDroid, Transactions scrolls at about 46 frames a second, against 88 for a list of Apple's. Its own PR, before 7m.
+
 ## 7m. Review
 
 The core loop, and MoniMata's main departure from YNAB: **Transactions** arrive on their own with a **Prediction**, and the user confirms them quickly in **Review** (Q160). **Review** holds **Predictions** to confirm, uncategorised **Transactions**, possible **Transfers**, **Refunds** and duplicates, and alerts to place. It must feel effortless and a little like a game: haptics, motion and a sense of progress throughout.
