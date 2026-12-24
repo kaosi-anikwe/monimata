@@ -13,11 +13,11 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { FeedbackPressable } from "../internal/FeedbackPressable";
-import { hitSlopFor, impactFeedback } from "../internal/feedback";
+import { hitSlopFor, impactFeedback, pressedColor } from "../internal/feedback";
 import { easing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
 import { motion, radius, sizes } from "../tokens";
-import { Icon, type UntitledIcon } from "./Icon";
+import { Icon, type IconProps, type UntitledIcon } from "./Icon";
 
 export type IconButtonProps = {
   icon: UntitledIcon;
@@ -25,6 +25,9 @@ export type IconButtonProps = {
   accessibilityLabel: string;
   onPress?: (event: GestureResponderEvent) => void;
   disabled?: boolean;
+  /** No circle around it, and larger: a button in Android's top app bar. */
+  plain?: boolean;
+  tone?: IconProps["tone"];
   /** A small dot on the button's corner: something new behind it. */
   dot?: boolean;
   /**
@@ -36,6 +39,7 @@ export type IconButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+const BAR_SLOP = (48 - sizes.barButton) / 2;
 const DOT = 9;
 // Degrees, swinging out and settling: a bell being struck.
 const RING = [-16, 13, -9, 5, 0];
@@ -46,6 +50,8 @@ export function IconButton({
   accessibilityLabel,
   onPress,
   disabled = false,
+  plain = false,
+  tone,
   dot = false,
   ringKey,
   testID,
@@ -97,23 +103,35 @@ export function IconButton({
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
-      hitSlop={hitSlopFor(sizes.iconButton)}
+      hitSlop={plain ? BAR_SLOP : hitSlopFor(sizes.iconButton)}
+      pressedScale={plain ? 1 : undefined}
+      android_ripple={
+        plain
+          ? {
+              color: pressedColor(colors.text.primary),
+              borderless: true,
+              radius: sizes.barButton / 2,
+            }
+          : undefined
+      }
       onPress={(event) => {
         impactFeedback();
         onPress?.(event);
       }}
       testID={testID}
       style={[
-        styles.base,
-        {
-          backgroundColor: colors.background.card,
-          borderColor: colors.border.default,
-        },
+        plain ? styles.plain : styles.base,
+        plain
+          ? undefined
+          : {
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.default,
+            },
         style,
       ]}
     >
       <Animated.View style={iconStyle}>
-        <Icon icon={icon} size="md" />
+        <Icon icon={icon} size={plain ? "lg" : "md"} tone={tone} />
       </Animated.View>
       <Animated.View
         pointerEvents="none"
@@ -137,6 +155,12 @@ const styles = StyleSheet.create({
     height: sizes.iconButton,
     borderRadius: radius.full,
     borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  plain: {
+    width: sizes.barButton,
+    height: sizes.barButton,
     alignItems: "center",
     justifyContent: "center",
   },

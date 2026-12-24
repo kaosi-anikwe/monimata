@@ -98,6 +98,11 @@ export {
 } from "./patterns/ReorderList.types";
 export { Sheet, SheetEnd, type SheetProps } from "./patterns/Sheet";
 export { KeyboardScrollView } from "./patterns/KeyboardScrollView";
+export {
+  headerActions,
+  type HeaderAction,
+  type HeaderIcon,
+} from "./patterns/headerActions";
 export { stackHeader } from "./patterns/stackHeader";
 export {
   Snackbar,

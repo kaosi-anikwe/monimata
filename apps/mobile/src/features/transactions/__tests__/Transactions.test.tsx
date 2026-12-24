@@ -36,7 +36,7 @@ import {
 import { Button, ThemeProvider } from "@/ui";
 
 import {
-  AddTransactionAction,
+  useAddTransactionAction,
   AddTransactionButton,
   TransactionSnackbar,
 } from "../components/AddTransactionButton";
@@ -427,13 +427,14 @@ describe("Adding", () => {
   });
 
   test("the snackbar's Undo takes it back", async () => {
-    await show(
-      <>
-        <AddTransactionAction categoryId="rent" />
-        <TransactionSnackbar />
-      </>,
-    );
-    await press("add-transaction");
+    let add: () => void = () => {};
+    const Screen = () => {
+      const action = useAddTransactionAction({ categoryId: "rent" });
+      if ("onPress" in action) add = action.onPress;
+      return <TransactionSnackbar />;
+    };
+    await show(<Screen />);
+    await act(async () => add());
     expect(router.calls).toEqual([
       ["push", { pathname: "/add-transaction", params: { category: "rent" } }],
     ]);

@@ -30,6 +30,7 @@ import {
   space,
   useTheme,
   Divider,
+  headerActions,
   stackHeader,
 } from "@/ui";
 
@@ -109,18 +110,14 @@ export function EditPlanScreen() {
       <Stack.Screen
         options={{
           ...stackHeader(colors, "Edit plan"),
-          headerRight: () => (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.back()}
-              hitSlop={space[2]}
-              testID="edit-plan-done"
-            >
-              <Text variant="labelLarge" tone="brand">
-                Done
-              </Text>
-            </Pressable>
-          ),
+          ...headerActions(colors, [
+            {
+              icon: "check",
+              accessibilityLabel: "Done",
+              onPress: () => router.back(),
+              testID: "edit-plan-done",
+            },
+          ]),
         }}
       />
       {budget.data ? (

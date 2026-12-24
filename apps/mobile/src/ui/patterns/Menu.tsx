@@ -18,6 +18,7 @@ export type { MenuItem, MenuProps, MenuSection } from "./Menu.types";
 export function Menu({
   icon = DotsHorizontal,
   trigger,
+  plain,
   accessibilityLabel,
   sections,
   onSelect,
@@ -51,7 +52,11 @@ export function Menu({
           {trigger}
         </View>
       ) : (
-        <MenuTrigger icon={icon} accessibilityLabel={accessibilityLabel} />
+        <MenuTrigger
+          icon={icon}
+          accessibilityLabel={accessibilityLabel}
+          plain={plain}
+        />
       )}
     </MenuView>
   );

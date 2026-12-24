@@ -26,6 +26,8 @@ export type MenuProps = {
    * a settings row's current value and a chevron. The menu handles the press.
    */
   trigger?: ReactNode;
+  /** The trigger without its circle: a button in Android's top app bar. */
+  plain?: boolean;
   /** What the trigger opens, for screen readers ("Plan options", "Daily limit, 3 a day"). */
   accessibilityLabel: string;
   sections: MenuSection[];

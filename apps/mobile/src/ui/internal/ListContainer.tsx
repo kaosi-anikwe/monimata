@@ -13,6 +13,7 @@ import Animated, {
 
 import { useTheme } from "../theme/ThemeProvider";
 import { motion, radius, space } from "../tokens";
+import { PRESSED, pressedColor } from "./feedback";
 import { cssEasing } from "./motion";
 
 /** Where a row is in its group, which its corners follow. */
@@ -31,8 +32,6 @@ export const LIST_GAP = 2;
 export const LEADING = 40;
 export const ONE_LINE = 56;
 export const TWO_LINE = 72;
-/** How strongly the content's colour shows over a pressed row. */
-const PRESSED = 0.1;
 
 /** A row's place in the ListGroup around it; null outside one. */
 export const ListPositionContext = createContext<ListPosition | null>(null);
@@ -145,7 +144,10 @@ export function ListContainer({
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      android_ripple={{ color: fade(colors.text.primary), foreground: true }}
+      android_ripple={{
+        color: pressedColor(colors.text.primary),
+        foreground: true,
+      }}
       testID={testID}
       style={surface}
     >
@@ -161,13 +163,6 @@ export function ListContainer({
       ) : null}
     </AnimatedPressable>
   );
-}
-
-/** A "#RRGGBB" colour at the pressed state's strength. */
-function fade(hex: string): string {
-  return `${hex}${Math.round(PRESSED * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
 }
 
 /**

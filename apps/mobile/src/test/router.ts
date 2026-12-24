@@ -5,10 +5,12 @@
  *   jest.mock("expo-router", () => require("@/test/router").routerMock());
  *
  * `router.calls` records where the screen went; `router.params` are its
- * search params. A screen's `Stack.Screen` renders its `headerRight`, so the
- * header's buttons can be pressed.
+ * search params. A screen's `Stack.Screen` renders its header's buttons, so
+ * they can be pressed: Android's `headerRight`, or a stand-in for each of
+ * iOS's native bar items, a menu with its actions as rows.
  */
 import { createElement, Fragment, useEffect, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 
 type Call = [method: string, href: unknown];
 
@@ -21,6 +23,46 @@ export const router = (g.__router ??= { calls: [], params: {} });
 export function resetRouter(): void {
   router.calls = [];
   router.params = {};
+}
+
+type BarItem = {
+  type: string;
+  label: string;
+  identifier?: string;
+  accessibilityLabel?: string;
+  onPress?: () => void;
+  items?: BarItem[];
+  menu?: { items: BarItem[] };
+};
+
+type HeaderOptions = {
+  headerRight?: () => ReactNode;
+  unstable_headerRightItems?: () => BarItem[];
+};
+
+function barItem(item: BarItem): ReactNode {
+  const actions = (items: BarItem[]): BarItem[] =>
+    items.flatMap((i) => (i.items ? actions(i.items) : [i]));
+  return createElement(
+    View,
+    { key: item.identifier },
+    createElement(Pressable, {
+      accessibilityRole: "button",
+      accessibilityLabel: item.accessibilityLabel,
+      onPress: item.onPress,
+      testID: item.identifier,
+    }),
+    item.menu
+      ? actions(item.menu.items).map((action) =>
+          createElement(Pressable, {
+            key: action.label,
+            accessibilityRole: "menuitem",
+            accessibilityLabel: action.label,
+            onPress: action.onPress,
+          }),
+        )
+      : null,
+  );
 }
 
 export function routerMock() {
@@ -49,10 +91,13 @@ export function routerMock() {
       useEffect(effect, [effect]);
     },
     Stack: {
-      Screen: ({ options }: { options?: { headerRight?: () => ReactNode } }) =>
-        options?.headerRight
-          ? createElement(Fragment, null, options.headerRight())
-          : null,
+      Screen: ({ options }: { options?: HeaderOptions }) =>
+        createElement(
+          Fragment,
+          null,
+          options?.headerRight?.(),
+          options?.unstable_headerRightItems?.().map(barItem),
+        ),
     },
   };
 }

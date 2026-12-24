@@ -1,7 +1,6 @@
-import { Plus } from "@untitledui/icons/Plus";
 import { useIsFocused, useRouter } from "expo-router";
 
-import { Fab, IconButton, Snackbar, SnackbarSlot } from "@/ui";
+import { Fab, Snackbar, SnackbarSlot, type HeaderAction } from "@/ui";
 
 import { hush, useTransactionNotice } from "../notice";
 import { ReportSheet } from "./ReportSheet";
@@ -26,33 +25,30 @@ export function AddTransactionButton() {
 }
 
 /**
- * The same from a screen without the tab bar: a + in its header, with what
+ * The same from a screen without the tab bar: a + for its header, with what
  * the screen is about filled in. Its screen renders `TransactionSnackbar`.
  */
-export function AddTransactionAction({
+export function useAddTransactionAction({
   accountId,
   categoryId,
 }: {
   accountId?: string;
   categoryId?: string;
-}) {
+}): HeaderAction {
   const router = useRouter();
-  return (
-    <IconButton
-      icon={Plus}
-      accessibilityLabel="Add transaction"
-      onPress={() =>
-        router.push({
-          pathname: "/add-transaction",
-          params: {
-            ...(accountId ? { account: accountId } : {}),
-            ...(categoryId ? { category: categoryId } : {}),
-          },
-        })
-      }
-      testID="add-transaction"
-    />
-  );
+  return {
+    icon: "plus",
+    accessibilityLabel: "Add transaction",
+    onPress: () =>
+      router.push({
+        pathname: "/add-transaction",
+        params: {
+          ...(accountId ? { account: accountId } : {}),
+          ...(categoryId ? { category: categoryId } : {}),
+        },
+      }),
+    testID: "add-transaction",
+  };
 }
 
 /** What was just added, changed or deleted, on whichever screen is in front. */

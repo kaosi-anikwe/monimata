@@ -19,9 +19,9 @@ import { Fragment, useState } from "react";
 import { DotsVertical } from "@untitledui/icons/DotsVertical";
 import { Pressable, View } from "react-native";
 
-import { impactFeedback } from "../internal/feedback";
+import { impactFeedback, pressedColor } from "../internal/feedback";
 import { useTheme } from "../theme/ThemeProvider";
-import { textStyles } from "../tokens";
+import { sizes, space, textStyles } from "../tokens";
 import type { MenuItem, MenuProps } from "./Menu.types";
 import { MenuTrigger } from "./MenuTrigger";
 
@@ -48,6 +48,7 @@ const ITEM_TEXT = {
 export function Menu({
   icon = DotsVertical,
   trigger,
+  plain,
   accessibilityLabel,
   sections,
   onSelect,
@@ -89,6 +90,16 @@ export function Menu({
                 setOpen(true);
               }}
               android_disableSound
+              hitSlop={plain ? space[1] : undefined}
+              android_ripple={
+                plain
+                  ? {
+                      color: pressedColor(colors.text.primary),
+                      borderless: true,
+                      radius: sizes.barButton / 2,
+                    }
+                  : undefined
+              }
             >
               {trigger ? (
                 <View
@@ -102,6 +113,7 @@ export function Menu({
                 <MenuTrigger
                   icon={icon}
                   accessibilityLabel={accessibilityLabel}
+                  plain={plain}
                 />
               )}
             </Pressable>

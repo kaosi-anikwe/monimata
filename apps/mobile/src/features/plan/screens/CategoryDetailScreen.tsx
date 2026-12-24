@@ -21,7 +21,7 @@ import {
 } from "@/features/nudges";
 import { useTransactions } from "@/features/transactions/api/transactions";
 import {
-  AddTransactionAction,
+  useAddTransactionAction,
   TransactionSnackbar,
 } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
@@ -50,6 +50,8 @@ import {
   type UntitledIcon,
   useStacked,
   Divider,
+  headerActions,
+  stackHeader,
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
@@ -58,7 +60,6 @@ import { useTarget } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
-import { stackHeader } from "@/ui";
 import { daysOf, longMonthLabel, monthName, parseMonth } from "../month";
 import { categoryLook, type CategoryState } from "../status";
 import { usePlanView } from "../store";
@@ -105,28 +106,26 @@ export function CategoryDetailScreen() {
     [groups],
   );
 
+  const add = useAddTransactionAction({ categoryId: id });
+
   const header = (
     <Stack.Screen
       options={{
         ...stackHeader(colors, category?.name ?? ""),
-        headerRight: category
-          ? () => (
-              <View style={styles.headerActions}>
-                <AddTransactionAction categoryId={id} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit ${category.name}`}
-                  onPress={() => setOpen("edit")}
-                  hitSlop={space[2]}
-                  testID="category-edit"
-                >
-                  <Text variant="labelLarge" tone="brand">
-                    Edit
-                  </Text>
-                </Pressable>
-              </View>
-            )
-          : undefined,
+        ...headerActions(
+          colors,
+          category
+            ? [
+                add,
+                {
+                  icon: "edit",
+                  accessibilityLabel: `Edit ${category.name}`,
+                  onPress: () => setOpen("edit"),
+                  testID: "category-edit",
+                },
+              ]
+            : [],
+        ),
       }}
     />
   );
@@ -557,7 +556,6 @@ function TargetLine({
 
 const styles = StyleSheet.create({
   nudges: { gap: LIST_GAP },
-  headerActions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   screen: { flex: 1 },
   content: {
     padding: layout.screenPadding,

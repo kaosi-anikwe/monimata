@@ -1,5 +1,4 @@
 import type { Nudge, NudgeKind } from "@monimata/shared-types";
-import { Settings01 } from "@untitledui/icons/Settings01";
 import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -27,7 +26,8 @@ import { useOnline } from "@/lib/query/online";
 import {
   EmptyState,
   Icon,
-  IconButton,
+  headerActions,
+  stackHeader,
   LIST_GAP,
   ListSubheader,
   SegmentedPill,
@@ -38,7 +38,6 @@ import {
   motion,
   selectionFeedback,
   space,
-  textStyles,
   useTheme,
 } from "@/ui";
 
@@ -154,24 +153,15 @@ export function NudgesScreen() {
     >
       <Stack.Screen
         options={{
-          headerShown: true,
-          title: "Nudges",
-          headerShadowVisible: false,
-          headerStyle: { backgroundColor: colors.background.screen },
-          headerTintColor: colors.text.primary,
-          headerTitleStyle: {
-            fontFamily: textStyles.titleLarge.fontFamily,
-            fontSize: textStyles.titleLarge.fontSize,
-          },
-          headerBackButtonDisplayMode: "minimal",
-          headerRight: () => (
-            <IconButton
-              icon={Settings01}
-              accessibilityLabel="Notification settings"
-              onPress={() => router.push("/notification-settings")}
-              testID="nudges-settings"
-            />
-          ),
+          ...stackHeader(colors, "Nudges"),
+          ...headerActions(colors, [
+            {
+              icon: "settings",
+              accessibilityLabel: "Notification settings",
+              onPress: () => router.push("/notification-settings"),
+              testID: "nudges-settings",
+            },
+          ]),
         }}
       />
       <View style={styles.top}>

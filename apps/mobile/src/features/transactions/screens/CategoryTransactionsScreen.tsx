@@ -4,11 +4,18 @@ import { StyleSheet, View } from "react-native";
 
 import { useCategoryNames } from "@/features/plan";
 import { daysOf, longMonthLabel } from "@/features/plan/month";
-import { SearchField, Text, space, stackHeader, useTheme } from "@/ui";
+import {
+  SearchField,
+  Text,
+  headerActions,
+  space,
+  stackHeader,
+  useTheme,
+} from "@/ui";
 
 import { usePlanAccounts } from "../api/transactions";
 import {
-  AddTransactionAction,
+  useAddTransactionAction,
   TransactionSnackbar,
 } from "../components/AddTransactionButton";
 import { TransactionList } from "../components/TransactionList";
@@ -20,6 +27,7 @@ export function CategoryTransactionsScreen() {
     id: string;
     month?: string;
   }>();
+  const add = useAddTransactionAction({ categoryId: id });
   const names = useCategoryNames();
   const accounts = usePlanAccounts();
   const [search, setSearch] = useState("");
@@ -35,7 +43,7 @@ export function CategoryTransactionsScreen() {
       <Stack.Screen
         options={{
           ...stackHeader(colors, names.get(id) ?? "Transactions"),
-          headerRight: () => <AddTransactionAction categoryId={id} />,
+          ...headerActions(colors, [add]),
         }}
       />
       <TransactionList
