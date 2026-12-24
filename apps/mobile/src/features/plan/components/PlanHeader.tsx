@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * The Plan's header (Figma 42:6303): avatar, greeting and name, "+ Assign",
+ * The Plan's header (Figma 42:6303): avatar, greeting and first name, "+ Assign",
  * the bell (the Nudges page), and the ⋯ menu: undo and redo of this
  * session's changes, Recent moves, Edit plan and Filter
  * (7h), and rings or bars.
@@ -34,14 +34,15 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
     { id: "moves", title: "Recent moves" },
   ];
   const { data: me } = useCurrentUser();
-  const name =
+  const fullName =
     [me?.first_name, me?.last_name].filter(Boolean).join(" ") ||
     me?.username ||
     "";
+  const name = me?.first_name || me?.username || "";
   return (
     <View style={styles.header}>
       <View style={styles.person}>
-        <Avatar name={name || "You"} />
+        <Avatar name={fullName || "You"} />
         <View accessible style={styles.text}>
           <Text variant="bodySmall" tone="secondary">
             {greeting()}
