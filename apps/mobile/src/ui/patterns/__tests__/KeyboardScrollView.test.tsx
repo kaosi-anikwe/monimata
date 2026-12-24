@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { ScrollView, Text, TextInput } from "react-native";
+import { ScrollView, Text, TextInput, View } from "react-native";
 
+import { OpenedPicker } from "../../internal/OpenedPicker";
 import { KeyboardScrollView } from "../KeyboardScrollView";
 
 /** A focused field whose layout in the scroll content is `y` and `height`. */
@@ -53,4 +54,37 @@ test("leaves a field that's already in view alone", async () => {
   focusAt(100, 56);
   await fireEvent(screen.getByTestId("scroll"), "layout", layout(300));
   expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test("scrolls a picker that opens under its field into view", async () => {
+  const scrollTo = jest.fn();
+  jest
+    .spyOn(
+      ScrollView.prototype as unknown as { scrollTo: () => void },
+      "scrollTo",
+    )
+    .mockImplementation(scrollTo);
+  jest
+    .spyOn(
+      View.prototype as unknown as {
+        measureLayout: (
+          to: unknown,
+          done: (x: number, y: number, w: number, h: number) => void,
+        ) => void;
+      },
+      "measureLayout",
+    )
+    .mockImplementation((_to, done) => done(0, 400, 300, 330));
+  await render(
+    <KeyboardScrollView testID="scroll">
+      <OpenedPicker>
+        <Text>December 2026</Text>
+      </OpenedPicker>
+    </KeyboardScrollView>,
+  );
+  await fireEvent(screen.getByTestId("scroll"), "layout", layout(500));
+  scrollTo.mockClear();
+  // SwiftUI has laid the calendar out.
+  await fireEvent(screen.getByTestId("opened-picker"), "layout", layout(330));
+  expect(scrollTo).toHaveBeenCalledWith({ y: 400 + 330 + 16 - 500 });
 });

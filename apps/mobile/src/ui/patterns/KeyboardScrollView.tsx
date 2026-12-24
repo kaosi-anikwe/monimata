@@ -1,4 +1,10 @@
-import { useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  type ComponentRef,
+  type ReactNode,
+} from "react";
 import {
   Keyboard,
   ScrollView,
@@ -10,16 +16,20 @@ import {
   type ScrollViewProps,
 } from "react-native";
 
+import { RevealContext } from "../internal/OpenedPicker";
 import { space } from "../tokens";
 
 /** Room kept between the focused field and the edge it would hide behind. */
 const MARGIN = space[4];
 
+type Measurable = Pick<ComponentRef<typeof View>, "measureLayout">;
+
 /**
  * A ScrollView for forms: when one of its text fields gains focus, or the
  * view shrinks for the keyboard (a sheet resizing above it) or its content
- * grows, it scrolls that field fully into view. React Native leaves a field under the keyboard or
- * a sheet's footer otherwise.
+ * grows, it scrolls that field fully into view. React Native leaves a field
+ * under the keyboard or a sheet's footer otherwise. A date or time picker
+ * that opens under its field is scrolled into view too.
  */
 export function KeyboardScrollView({
   children,
@@ -34,10 +44,9 @@ export function KeyboardScrollView({
   const offset = useRef(0);
   const height = useRef(0);
 
-  const reveal = () => {
-    const input = TextInput.State.currentlyFocusedInput();
-    if (!input || !content.current || !height.current) return;
-    input.measureLayout(content.current, (_x, y, _w, h) => {
+  const revealView = useCallback((target: Measurable) => {
+    if (!content.current || !height.current) return;
+    target.measureLayout(content.current, (_x, y, _w, h) => {
       const top = offset.current;
       const bottom = top + height.current;
       if (y + h + MARGIN > bottom) {
@@ -46,12 +55,16 @@ export function KeyboardScrollView({
         scroll.current?.scrollTo({ y: Math.max(0, y - MARGIN) });
       }
     });
-  };
+  }, []);
+  const reveal = useCallback(() => {
+    const input = TextInput.State.currentlyFocusedInput();
+    if (input) revealView(input);
+  }, [revealView]);
 
   useEffect(() => {
     const shown = Keyboard.addListener("keyboardDidShow", reveal);
     return () => shown.remove();
-  }, []);
+  }, [reveal]);
 
   return (
     <ScrollView
@@ -84,7 +97,9 @@ export function KeyboardScrollView({
         testID={props.testID ? `${props.testID}-content` : undefined}
         onFocus={reveal}
       >
-        {children}
+        <RevealContext.Provider value={revealView}>
+          {children}
+        </RevealContext.Provider>
       </View>
     </ScrollView>
   );

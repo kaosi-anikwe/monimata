@@ -120,7 +120,7 @@ test("shows Ready to Assign for this month and greets the user", async () => {
     screen.getByText(`Ready to Assign · ${shortMonthLabel(TODAY)}`),
   ).toBeTruthy();
   expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeTruthy();
-  expect(screen.getByText("Ada Obi")).toBeTruthy();
+  expect(screen.getByText("Ada")).toBeTruthy();
   expect(requestedMonths).toEqual([TODAY]);
 });
 

@@ -42,6 +42,8 @@ export const sizes = {
   /** `provider`: the "Continue with Google / Apple" pills. */
   button: { lg: 48, provider: 44, md: 40, sm: 36, xs: 32 },
   iconButton: 36,
+  /** Material's icon button in a top app bar, 48 to the touch. */
+  barButton: 40,
   field: 60,
   searchField: 44,
   row: 60,

@@ -1,8 +1,12 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
-import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { createContext, useContext, type ReactNode } from "react";
+import { Platform, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ListPositionContext, OnSheetContext } from "../internal/ListContainer";
+import {
+  ListPositionContext,
+  PlainListContext,
+} from "../internal/ListContainer";
 import { Text } from "../primitives/Text";
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, space } from "../tokens";
@@ -30,6 +34,27 @@ export type SheetProps = {
 };
 
 /**
+ * For a ScrollView or FlatList on a sheet: as wide as the sheet, so its rows
+ * can show they're pressed from edge to edge.
+ */
+export const sheetScroll = StyleSheet.create({
+  view: { marginHorizontal: -layout.screenPadding },
+  content: { paddingHorizontal: layout.screenPadding },
+});
+
+const SheetEndContext = createContext<number>(space[6]);
+
+/**
+ * The last thing in a list that fills a tall sheet without a footer. On iOS
+ * such a list runs to the bottom of the screen, and this lets its last row
+ * scroll clear of the home indicator.
+ */
+export function SheetEnd() {
+  const height = useContext(SheetEndContext);
+  return <View style={{ height }} testID="sheet-end" />;
+}
+
+/**
  * A bottom sheet: the platform's own (SwiftUI's sheet on iOS, Material 3's
  * modal bottom sheet on Android, through `@expo/ui`), with its drag handle,
  * scrim, back gesture and keyboard handling. Its content is ours: title,
@@ -49,7 +74,9 @@ export function Sheet({
   testID,
 }: SheetProps) {
   const { colors } = useTheme();
+  const { bottom } = useSafeAreaInsets();
   const tall = size === "tall";
+  const toEdge = ios && tall && !footer;
   return (
     <BottomSheet
       isPresented={isPresented}
@@ -61,7 +88,13 @@ export function Sheet({
     >
       {/* Fitted: as tall as the content. Tall: the sheet's full height. */}
       <RNHostView matchContents={tall ? false : { vertical: true }}>
-        <View style={[styles.content, tall && styles.fill]}>
+        <View
+          style={[
+            styles.content,
+            tall && styles.tall,
+            toEdge && { bottom: -bottom, paddingBottom: 0 },
+          ]}
+        >
           {title ? (
             <View style={styles.header}>
               <Text variant="titleLarge" accessibilityRole="header">
@@ -70,12 +103,16 @@ export function Sheet({
               {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
             </View>
           ) : null}
-          {children !== undefined ? (
-            <OnSheetContext.Provider value>
+          {children ? (
+            <PlainListContext.Provider value>
               <ListPositionContext.Provider value={null}>
-                <View style={tall ? styles.fill : undefined}>{children}</View>
+                <SheetEndContext.Provider
+                  value={toEdge ? bottom + space[6] : space[6]}
+                >
+                  <View style={tall ? styles.fill : undefined}>{children}</View>
+                </SheetEndContext.Provider>
               </ListPositionContext.Provider>
-            </OnSheetContext.Provider>
+            </PlainListContext.Provider>
           ) : null}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
@@ -84,14 +121,21 @@ export function Sheet({
   );
 }
 
+const ios = Platform.OS === "ios";
+
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: layout.screenPadding,
-    paddingTop: space[2],
+    // iOS draws its handle over the content; Android's has a row of its own.
+    paddingTop: ios ? space[6] : space[2],
     paddingBottom: space[6],
     gap: layout.sectionGap,
   },
   fill: { flex: 1 },
+  // iOS lays a closed sheet out before it has a height, and Yoga keeps the
+  // content's own height from that pass as its flex basis, so with `flex: 1` a
+  // long list never shrinks to scroll. Pinned to the edges, it does.
+  tall: ios ? StyleSheet.absoluteFill : { flex: 1 },
   header: { gap: space[2] },
   footer: { gap: space[2] },
 });

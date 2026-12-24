@@ -18,6 +18,8 @@ import {
   ListRow,
   SearchField,
   Sheet,
+  SheetEnd,
+  sheetScroll,
   Text,
   TextField,
   space,
@@ -290,12 +292,12 @@ function CategoryChoice({
         placeholder="Search categories"
       />
       <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.list}
+        style={[styles.flex, sheetScroll.view]}
+        contentContainerStyle={sheetScroll.content}
         keyboardShouldPersistTaps="handled"
       >
-        {fill && !query ? (
-          <ListGroup>
+        <ListGroup>
+          {fill && !query ? (
             <ListRow
               title={fill.busy ? "Filling…" : "Fill what targets need"}
               subtitle={
@@ -305,9 +307,7 @@ function CategoryChoice({
               onPress={fill.busy ? undefined : fill.run}
               testID="assign-fill"
             />
-          </ListGroup>
-        ) : null}
-        <ListGroup>
+          ) : null}
           {shown.map((c) => (
             <ListRow
               key={c.id}
@@ -336,6 +336,7 @@ function CategoryChoice({
             No category called “{query.trim()}”
           </Text>
         ) : null}
+        <SheetEnd />
       </ScrollView>
     </View>
   );
@@ -344,7 +345,6 @@ function CategoryChoice({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   choice: { flex: 1, gap: space[3] },
-  list: { gap: space[3], paddingBottom: space[4] },
   none: { textAlign: "center", marginTop: space[6] },
   amount: { gap: space[4] },
   chosen: { flexDirection: "row", alignItems: "center", gap: space[3] },

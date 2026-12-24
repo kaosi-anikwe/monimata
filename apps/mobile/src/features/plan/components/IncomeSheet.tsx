@@ -11,6 +11,7 @@ import {
   ListGroup,
   ListRow,
   Sheet,
+  sheetScroll,
   Text,
   TextField,
   space,
@@ -136,7 +137,10 @@ export function IncomeSheet({
       title="Monthly income"
       footer={<Button label="Done" onPress={onDismiss} testID="income-done" />}
     >
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView
+        style={sheetScroll.view}
+        contentContainerStyle={[styles.body, sheetScroll.content]}
+      >
         <Amount
           amount={total}
           currency={currency}

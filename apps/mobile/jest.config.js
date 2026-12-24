@@ -22,7 +22,7 @@ module.exports = {
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
   },
-  testMatch: ["<rootDir>/src/**/*.test.ts", "<rootDir>/src/**/*.test.tsx"],
+  testMatch: ["<rootDir>/src/**/*.test.{js,ts,tsx}"],
   // jest-expo compiles .js/.ts only; some of those packages ship .mjs.
   transform: {
     ...expoPreset.transform,

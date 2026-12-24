@@ -23,7 +23,7 @@ import {
   KeyboardScrollView,
   ListGroup,
   ListRow,
-  Menu,
+  headerActions,
   SelectField,
   Text,
   TextField,
@@ -138,40 +138,36 @@ export function TransactionDetailScreen() {
       <Stack.Screen
         options={{
           ...stackHeader(colors, "Transaction"),
-          headerRight: () => (
-            <View style={styles.actions}>
-              {canEdit(tx) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Edit transaction"
-                  onPress={() =>
-                    router.push({
-                      pathname: "/edit-transaction/[id]",
-                      params: { id },
-                    })
-                  }
-                  hitSlop={space[3]}
-                  testID="transaction-edit"
-                >
-                  <Text variant="labelLarge" tone="brand">
-                    Edit
-                  </Text>
-                </Pressable>
-              ) : null}
-              {menu.length > 0 ? (
-                <Menu
-                  accessibilityLabel="Transaction options"
-                  sections={[{ items: menu }]}
-                  onSelect={(item) => {
-                    if (item === "split") splitIt();
-                    else if (item === "unmark") unmark();
-                    else setOpen(item as Open);
-                  }}
-                  testID="transaction-menu"
-                />
-              ) : null}
-            </View>
-          ),
+          ...headerActions(colors, [
+            ...(canEdit(tx)
+              ? [
+                  {
+                    icon: "edit" as const,
+                    accessibilityLabel: "Edit transaction",
+                    onPress: () =>
+                      router.push({
+                        pathname: "/edit-transaction/[id]",
+                        params: { id },
+                      }),
+                    testID: "transaction-edit",
+                  },
+                ]
+              : []),
+            ...(menu.length > 0
+              ? [
+                  {
+                    accessibilityLabel: "Transaction options",
+                    sections: [{ items: menu }],
+                    onSelect: (item: string) => {
+                      if (item === "split") splitIt();
+                      else if (item === "unmark") unmark();
+                      else setOpen(item as Open);
+                    },
+                    testID: "transaction-menu",
+                  },
+                ]
+              : []),
+          ]),
         }}
       />
       <KeyboardScrollView
@@ -505,7 +501,6 @@ const styles = StyleSheet.create({
   nudges: { gap: LIST_GAP },
   screen: { flex: 1 },
   empty: { marginTop: space[12], marginHorizontal: layout.screenPadding },
-  actions: { flexDirection: "row", alignItems: "center", gap: space[4] },
   content: {
     padding: layout.screenPadding,
     paddingBottom: space[12],

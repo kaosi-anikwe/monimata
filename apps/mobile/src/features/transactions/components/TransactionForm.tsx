@@ -1,5 +1,6 @@
 import type { TransactionDetail } from "@monimata/shared-types";
-import { useMemo, useRef, useState, type ComponentRef } from "react";
+import { HeaderHeightContext } from "expo-router/react-navigation";
+import { useContext, useMemo, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, StyleSheet, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -129,10 +130,10 @@ export function TransactionForm({
   const currency = account?.currency ?? open[0]?.currency ?? "NGN";
   const amount = parseAmount(text, currency) ?? 0;
 
-  // How far down the window the form starts, under the header: the keyboard's
-  // position is the window's, and Save has to clear it.
-  const form = useRef<ComponentRef<typeof View>>(null);
-  const [top, setTop] = useState(0);
+  // The form starts under the header, and the keyboard's position is the
+  // window's: Save has to clear it. Known from the first render, since iOS
+  // brings the keyboard up before the form could be measured.
+  const top = useContext(HeaderHeightContext) ?? 0;
 
   const isTransferHalf = !!tx?.transfer_id;
   const transfer = way === "transfer";
@@ -195,12 +196,7 @@ export function TransactionForm({
       keyboardVerticalOffset={top}
       style={[styles.flex, { backgroundColor: colors.background.screen }]}
     >
-      <View
-        ref={form}
-        collapsable={false}
-        onLayout={() => form.current?.measureInWindow((_x, y) => setTop(y))}
-        style={styles.flex}
-      >
+      <View style={styles.flex}>
         <KeyboardScrollView
           style={styles.flex}
           contentContainerStyle={styles.content}

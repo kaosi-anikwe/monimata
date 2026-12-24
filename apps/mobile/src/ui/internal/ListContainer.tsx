@@ -12,7 +12,8 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useTheme } from "../theme/ThemeProvider";
-import { motion, radius, space } from "../tokens";
+import { layout, motion, radius, space } from "../tokens";
+import { PRESSED, pressedColor } from "./feedback";
 import { cssEasing } from "./motion";
 
 /** Where a row is in its group, which its corners follow. */
@@ -31,28 +32,27 @@ export const LIST_GAP = 2;
 export const LEADING = 40;
 export const ONE_LINE = 56;
 export const TWO_LINE = 72;
-/** How strongly the content's colour shows over a pressed row. */
-const PRESSED = 0.1;
 
 /** A row's place in the ListGroup around it; null outside one. */
 export const ListPositionContext = createContext<ListPosition | null>(null);
 
-/** Whether rows are on a sheet, whose own colour hides theirs in dark mode. */
-export const OnSheetContext = createContext(false);
+/**
+ * Whether rows sit straight on what's behind them, with a hairline between
+ * them in place of containers. Always so on a sheet, itself a container.
+ */
+export const PlainListContext = createContext(false);
 
-/** What a contained row's leading icon, emoji or logo sits on. */
+/** What the leading icon, emoji or logo of a group's row sits on. */
 export function useLeadingTile(): ViewStyle | null {
   const { colors } = useTheme();
-  const onSheet = useContext(OnSheetContext);
+  const plain = useContext(PlainListContext);
   const position = useContext(ListPositionContext);
   if (position === null) return null;
   return {
     width: LEADING,
     height: LEADING,
     borderRadius: radius.full,
-    backgroundColor: onSheet
-      ? colors.background.sheet
-      : colors.background.screen,
+    backgroundColor: plain ? colors.background.tile : colors.background.screen,
   };
 }
 
@@ -74,8 +74,13 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 type Props = {
   position: ListPosition;
-  /** The chosen one: tinted, with all its corners wide. */
+  /**
+   * The chosen one: tinted, with all its corners wide. In a plain list only
+   * its check says so.
+   */
   selected?: boolean;
+  /** Before the rest of the row, whose hairline starts after it. */
+  leading?: ReactNode;
   onPress?: () => void;
   /** False when what's inside is reached on its own, such as a switch. */
   accessible?: boolean;
@@ -90,10 +95,15 @@ type Props = {
  * The container Material 3 gives each row of a contained list: its own
  * surface, `LIST_GAP` from the next, with wide corners at the ends of its
  * group. Pressing it, or choosing it, rounds all its corners.
+ *
+ * In a plain list it has no surface: it runs past the margins to the edges,
+ * so its pressed state does too, and a hairline starting at its text sets it
+ * off from the row above.
  */
 export function ListContainer({
   position,
   selected = false,
+  leading,
   onPress,
   accessible = true,
   accessibilityLabel,
@@ -103,22 +113,42 @@ export function ListContainer({
   children,
 }: Props) {
   const { colors } = useTheme();
-  const onSheet = useContext(OnSheetContext);
+  const plain = useContext(PlainListContext);
   const [pressed, setPressed] = useState(false);
-  const { container, containerOnSheet, brandTint } = colors.background;
-  const surface = [
-    styles.row,
-    {
-      backgroundColor: selected
-        ? brandTint
-        : onSheet
-          ? containerOnSheet
-          : container,
-    },
-    listItemShape(pressed || selected ? "only" : position),
-    transition,
-    style,
-  ];
+  const { container, brandTint } = colors.background;
+  const surface = plain
+    ? [styles.plain, style]
+    : [
+        styles.row,
+        styles.contained,
+        { backgroundColor: selected ? brandTint : container },
+        listItemShape(pressed || selected ? "only" : position),
+        transition,
+        style,
+      ];
+  const divided = position === "middle" || position === "last";
+  const content = plain ? (
+    <>
+      {leading}
+      <View
+        style={[
+          styles.row,
+          styles.beside,
+          divided && {
+            borderTopWidth: 1,
+            borderTopColor: colors.border.default,
+          },
+        ]}
+      >
+        {children}
+      </View>
+    </>
+  ) : (
+    <>
+      {leading}
+      {children}
+    </>
+  );
   if (!onPress) {
     return (
       <Animated.View
@@ -127,7 +157,7 @@ export function ListContainer({
         testID={testID}
         style={surface}
       >
-        {children}
+        {content}
       </Animated.View>
     );
   }
@@ -141,11 +171,14 @@ export function ListContainer({
       onPress={onPress}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      android_ripple={{ color: fade(colors.text.primary), foreground: true }}
+      android_ripple={{
+        color: pressedColor(colors.text.primary),
+        foreground: true,
+      }}
       testID={testID}
       style={surface}
     >
-      {children}
+      {content}
       {pressed && Platform.OS !== "android" ? (
         <View
           pointerEvents="none"
@@ -157,13 +190,6 @@ export function ListContainer({
       ) : null}
     </AnimatedPressable>
   );
-}
-
-/** A "#RRGGBB" colour at the pressed state's strength. */
-function fade(hex: string): string {
-  return `${hex}${Math.round(PRESSED * 255)
-    .toString(16)
-    .padStart(2, "0")}`;
 }
 
 /**
@@ -186,9 +212,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space[3],
-    paddingHorizontal: space[4],
     paddingVertical: space[2.5],
+  },
+  contained: {
+    paddingHorizontal: space[4],
     borderCurve: "continuous",
     overflow: "hidden",
   },
+  plain: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    marginHorizontal: -layout.screenPadding,
+    paddingHorizontal: layout.screenPadding,
+  },
+  beside: { flex: 1, alignSelf: "stretch" },
 });

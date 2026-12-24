@@ -14,8 +14,8 @@ export type IconTileProps = {
 };
 
 /**
- * Holds a row's icon or emoji: a 36pt grey rounded square, or in a contained
- * row Material's round 40 on the screen's colour. Decorative.
+ * Holds a row's icon or emoji: a 36pt grey rounded square, or in a ListGroup's
+ * row Material's round 40. Decorative.
  */
 export function IconTile({ icon, style }: IconTileProps) {
   const { colors } = useTheme();

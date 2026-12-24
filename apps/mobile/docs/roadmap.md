@@ -105,7 +105,7 @@ Adding and editing a transaction, its detail, and transactions inside the screen
   - Android names every tab, not only the selected one, and keeps the names' size at large text, as Material's own bar and iOS's do.
   - "To review" leaves out the adjustments MoniMata records itself, which belong to Ready to Assign.
 - **Lists (Q238):** **Transactions**, what's waiting to be sent, Nudges and Updates, and Spotlight's Needs attention (its problems, then its Nudges, as one list) follow Material 3's contained list (`ListItem`), since its guideline is "use gaps for contained lists" and dividers only for uncontained ones: each row is its own container, 2 from the next, with 16 corners at the ends of a day and 4 between its rows, all rounding to 16 while pressed. A round 40 container leads each (the **Category**'s emoji, or an icon for a **Transfer**, a split, Ready to Assign and what's to review), and rows are at least 72 high with two lines and 88 with three. Text is cut to those lines; a tap shows all of it. Amounts stay at body size, where Material's trailing text is 11.
-- **Every other grouped list (Q241):** accounts, details, settings, pickers, Edit plan, Recent moves and Reorder have the same contained rows (`ListRow` and `SettingRow` in a `ListGroup`), in place of outlined cards with dividers. Their text isn't cut short. The chosen row of a picker, and the account picked out in the net worth bar, is tinted with wide corners all round, Material's selected state. On a sheet in dark mode the rows are a step lighter, or they'd vanish into it. What isn't only a list stays an outlined card: the Plan's categories and Top priorities with their progress bars, the net worth bar, the spending gauge, and how Available adds up.
+- **Every other grouped list (Q241):** accounts, details, settings, pickers, Edit plan, Recent moves and Reorder have the same contained rows (`ListRow` and `SettingRow` in a `ListGroup`), in place of outlined cards with dividers. Their text isn't cut short. The chosen row of a picker, and the account picked out in the net worth bar, is tinted with wide corners all round, Material's selected state. On a sheet, lists are plain (see "iOS polish"). What isn't only a list stays an outlined card: the Plan's categories and Top priorities with their progress bars, the net worth bar, the spending gauge, and how Available adds up.
 - **Under the clock (Q242):** on the four tabs, which have no header bar, what scrolls under the status bar fades into the screen's colour (`StatusBarFade`), 1.2 times the bar's height, as Android's guide draws it for Compose. Android's own view for it (`GradientProtection`) has no React Native package. iOS 26 is said to draw its own only under a bar, so iOS gets the same fade.
 - **The snackbar above the + (Q243):** it stays above the button, as Material places it, but no longer rises past it: it fades in where it sits, growing from 80%, and goes the same way. Without a floating button under it, it still rises from the bottom edge.
 - **Switching to dark:** list rows change colour with the screen behind them; they used to fade on their own and turn dark first.
@@ -119,6 +119,16 @@ Adding and editing a transaction, its detail, and transactions inside the screen
 - **How long it lasts (Q245):** 90 days after the app last refreshed it, since MoniMata works without being opened. The web console keeps 7, for its admin access.
 - **A lost answer:** when the hub's answer to a refresh doesn't arrive, the old refresh token still works, so a bad connection no longer signs anyone out.
 - **Pushes end with the sign-in:** at any sign-out, an expired one included, the phone gives up its push token. The API can't be told once a sign-in has expired, so its pushes used to keep coming. Signed out offline, the phone does it at its next start.
+
+## iOS polish (Q246–Q248)
+
+Found by running the app in iDroid. The rule behind it: lean on the platform's own controls, and keep our branding where they allow it.
+
+- **Header buttons (Q246):** the platform's own, icons only, with no circle of ours (`headerActions`). iOS puts a header's buttons in one glass pill, which our outlined circles fought with. The icons stay Untitled UI. Android has Material's plain icon buttons. The Plan's own header isn't a navigation bar and keeps its outlined ones.
+- **The segmented control on iOS (Q247):** ours, on liquid glass, the chosen segment tinted lime. Apple's own would force its font and a white label on lime. Where there is no glass (before iOS 26, and on the first iOS 26 betas) it is flat, as on Android.
+- **Plain lists on sheets:** a sheet is a container already, so a list on one has none of its own: rows run from edge to edge, with hairlines that start at the text, and the chosen one has a check but no tint. The sheet sees to it, for every `ListGroup` and `ListRow` on it. On a screen, `<ListGroup plain>` does the same.
+- **The Plan greets by first name:** the full name was cut short, and too formal.
+- **Scrolling (Q248):** in iDroid, Transactions scrolls at about 46 frames a second, against 88 for a list of Apple's. Its own PR, before 7m.
 
 ## 7m. Review
 

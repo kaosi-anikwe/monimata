@@ -10,7 +10,7 @@ import Animated, {
 
 import { useCategoryLabels } from "@/features/plan";
 import {
-  AddTransactionAction,
+  useAddTransactionAction,
   TransactionSnackbar,
 } from "@/features/transactions/components/AddTransactionButton";
 import { TransactionRow } from "@/features/transactions/components/TransactionRow";
@@ -24,7 +24,7 @@ import {
   EmptyState,
   LIST_GAP,
   ListSubheader,
-  Menu,
+  headerActions,
   SearchField,
   SegmentedPill,
   Snackbar,
@@ -76,6 +76,9 @@ export function AccountDetailScreen() {
     if (next) setOpenings((n) => n + 1);
     setOpenState(next);
   };
+  const add = useAddTransactionAction({
+    accountId: account && !account.closed_at ? account.id : undefined,
+  });
   const statement = useUploadStatement(id);
   useStatementRead(account);
   const [problem, setProblem] = useState<{ key: number; text: string }>();
@@ -91,15 +94,14 @@ export function AccountDetailScreen() {
     <Stack.Screen
       options={{
         ...stackHeader(colors, account?.name ?? ""),
-        headerRight: account
-          ? () => (
-              <View style={styles.actions}>
-                <AddTransactionAction
-                  accountId={account.closed_at ? undefined : account.id}
-                />
-                <Menu
-                  accessibilityLabel={`${account.name} options`}
-                  sections={[
+        ...headerActions(
+          colors,
+          account
+            ? [
+                add,
+                {
+                  accessibilityLabel: `${account.name} options`,
+                  sections: [
                     {
                       items: [
                         ...(account.reads_statements &&
@@ -114,17 +116,17 @@ export function AccountDetailScreen() {
                         { id: "edit", title: "Edit account" },
                       ],
                     },
-                  ]}
-                  onSelect={(item) => {
+                  ],
+                  onSelect: (item) => {
                     if (item === "alerts") router.push("/bank-alerts");
                     else if (item === "statement") uploadStatement();
                     else setOpen(item as Open);
-                  }}
-                  testID="account-menu"
-                />
-              </View>
-            )
-          : undefined,
+                  },
+                  testID: "account-menu",
+                },
+              ]
+            : [],
+        ),
       }}
     />
   );
@@ -435,7 +437,6 @@ const styles = StyleSheet.create({
   reading: { flexDirection: "row", alignItems: "center", gap: space[2] },
   section: { gap: space[3] },
   alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   day: { gap: LIST_GAP },
   more: { marginTop: space[4] },
 });

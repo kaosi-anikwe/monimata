@@ -23,8 +23,8 @@ export type SettingRowProps = {
 };
 
 /**
- * A row in a settings list (contained in a ListGroup, plain outside one): title and description on
- * the left, its control on the right. Unlike ListRow it isn't one element to
+ * A row in a settings list, looking as its ListGroup does and bare outside
+ * one: title and description on the left, its control on the right. Unlike ListRow it isn't one element to
  * screen readers, so the control stays reachable; give the control a label
  * that names the setting.
  */

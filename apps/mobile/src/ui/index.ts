@@ -96,8 +96,18 @@ export {
   type ReorderListProps,
   type ReorderSection,
 } from "./patterns/ReorderList.types";
-export { Sheet, type SheetProps } from "./patterns/Sheet";
+export {
+  Sheet,
+  SheetEnd,
+  sheetScroll,
+  type SheetProps,
+} from "./patterns/Sheet";
 export { KeyboardScrollView } from "./patterns/KeyboardScrollView";
+export {
+  headerActions,
+  type HeaderAction,
+  type HeaderIcon,
+} from "./patterns/headerActions";
 export { stackHeader } from "./patterns/stackHeader";
 export {
   Snackbar,

@@ -10,6 +10,8 @@ import {
   ListRow,
   SearchField,
   Sheet,
+  SheetEnd,
+  sheetScroll,
   Text,
   space,
   useTheme,
@@ -69,10 +71,10 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
           testID="add-account-search"
         />
         <ScrollView
-          style={styles.list}
+          style={[styles.list, sheetScroll.view]}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[styles.listContent, sheetScroll.content]}
         >
           {!typed || "cash".includes(typed.toLowerCase()) ? (
             <ListGroup>
@@ -134,6 +136,7 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
               />
             </ListGroup>
           ) : null}
+          <SheetEnd />
         </ScrollView>
       </View>
     </Sheet>
@@ -143,6 +146,6 @@ export function AddAccountSheet({ isPresented, onDismiss, onPick }: Props) {
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
   list: { flex: 1 },
-  listContent: { gap: space[4], paddingBottom: space[6] },
+  listContent: { gap: space[4] },
   banks: { gap: space[2] },
 });

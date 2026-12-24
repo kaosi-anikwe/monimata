@@ -14,7 +14,7 @@ import Animated, {
 
 import { selectionFeedback } from "../internal/feedback";
 import { easing } from "../internal/motion";
-import { useTheme } from "../theme/ThemeProvider";
+import { PillSurface } from "../internal/PillSurface";
 import { motion, radius, sizes } from "../tokens";
 import { Text } from "./Text";
 
@@ -34,7 +34,8 @@ const INSET = (sizes.segmented - sizes.chip) / 2;
 
 /**
  * Branded segmented control (Categories / Spotlight, Outflow / Incoming).
- * Equal-width segments; the lime indicator slides to the selected one.
+ * Equal-width segments; the lime indicator slides to the selected one. On iOS
+ * both are liquid glass (`PillSurface`).
  *
  * The indicator clips a dark copy of the labels, counter-shifted so they line
  * up with the grey labels underneath. Text therefore changes colour exactly
@@ -48,7 +49,6 @@ export function SegmentedPill<T extends string>({
   testID,
   style,
 }: SegmentedPillProps<T>) {
-  const { colors } = useTheme();
   const index = Math.max(
     0,
     options.findIndex((o) => o.value === value),
@@ -89,15 +89,9 @@ export function SegmentedPill<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      style={[
-        styles.track,
-        {
-          backgroundColor: colors.background.card,
-          borderColor: colors.border.default,
-        },
-        style,
-      ]}
+      style={[styles.track, style]}
     >
+      <PillSurface part="track" />
       <View
         style={styles.inner}
         onLayout={(e) => width.set(e.nativeEvent.layout.width)}
@@ -127,12 +121,9 @@ export function SegmentedPill<T extends string>({
           pointerEvents="none"
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
-          style={[
-            styles.indicator,
-            { backgroundColor: colors.accent.lime },
-            indicator,
-          ]}
+          style={[styles.indicator, indicator]}
         >
+          <PillSurface part="selected" />
           <Animated.View style={[styles.selectedLabels, selectedLabels]}>
             {options.map((option) => (
               <View key={option.value} style={styles.segment}>
@@ -152,8 +143,7 @@ const styles = StyleSheet.create({
   track: {
     minHeight: sizes.segmented,
     borderRadius: radius.full,
-    borderWidth: 1,
-    padding: INSET - 1,
+    padding: INSET,
   },
   inner: { flex: 1, flexDirection: "row" },
   indicator: {

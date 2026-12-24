@@ -11,9 +11,12 @@ import { radius, sizes } from "../tokens";
 export function MenuTrigger({
   icon,
   accessibilityLabel,
+  plain = false,
 }: {
   icon: UntitledIcon;
   accessibilityLabel: string;
+  /** No circle around it, as in IconButton. */
+  plain?: boolean;
 }) {
   const { colors } = useTheme();
   return (
@@ -22,19 +25,27 @@ export function MenuTrigger({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       style={[
-        styles.trigger,
-        {
-          backgroundColor: colors.background.card,
-          borderColor: colors.border.default,
-        },
+        plain ? styles.plain : styles.trigger,
+        plain
+          ? undefined
+          : {
+              backgroundColor: colors.background.card,
+              borderColor: colors.border.default,
+            },
       ]}
     >
-      <Icon icon={icon} size="md" />
+      <Icon icon={icon} size={plain ? "lg" : "md"} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  plain: {
+    width: sizes.barButton,
+    height: sizes.barButton,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   trigger: {
     width: sizes.iconButton,
     height: sizes.iconButton,

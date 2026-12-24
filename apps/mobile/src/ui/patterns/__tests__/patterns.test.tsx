@@ -5,13 +5,14 @@ import {
   screen,
   within,
 } from "@testing-library/react-native";
-import { Dimensions, StyleSheet } from "react-native";
+import { Dimensions, StyleSheet, type ViewProps } from "react-native";
+import * as SafeArea from "react-native-safe-area-context";
 import { useState } from "react";
 
 import { Amount } from "../../primitives/Amount";
 import { Button } from "../../primitives/Button";
 import { Text } from "../../primitives/Text";
-import { radius } from "../../tokens";
+import { radius, space } from "../../tokens";
 import { AvatarStack } from "../AvatarStack";
 import { ChipGroup } from "../ChipGroup";
 import { EmptyState } from "../EmptyState";
@@ -19,7 +20,7 @@ import { ListGroup } from "../ListGroup";
 import { ListRow } from "../ListRow";
 import { Menu } from "../Menu";
 import { SettingRow } from "../SettingRow";
-import { Sheet } from "../Sheet";
+import { Sheet, SheetEnd } from "../Sheet";
 
 const options = [
   { value: "rent", label: "Rent", emoji: "🏠" },
@@ -119,6 +120,48 @@ test("a group's rows are containers that follow their place and choice", async (
     borderTopLeftRadius: radius.xs,
     borderBottomLeftRadius: radius.lg,
   });
+});
+
+test("a list on a sheet is plain: hairlines, no containers, a check alone", async () => {
+  const styleOf = (id: string) =>
+    StyleSheet.flatten(screen.getByTestId(id).props.style);
+  const lineOf = (id: string) =>
+    StyleSheet.flatten(
+      (
+        screen.getByTestId(id).children.at(-1) as ReturnType<
+          typeof screen.getByTestId
+        >
+      ).props.style,
+    ).borderTopWidth;
+  await render(
+    <Sheet isPresented onDismiss={() => {}}>
+      <ListGroup>
+        <ListRow title="Salary" testID="first" onPress={() => {}} />
+        <ListRow title="Cash" accessory="check" testID="chosen" />
+        <SettingRow title="Ends" control={<Text>Never</Text>} testID="last" />
+      </ListGroup>
+    </Sheet>,
+  );
+  for (const id of ["first", "chosen", "last"]) {
+    expect(styleOf(id).backgroundColor).toBeUndefined();
+    expect(styleOf(id).borderTopLeftRadius).toBeUndefined();
+  }
+  expect([lineOf("first"), lineOf("chosen"), lineOf("last")]).toEqual([
+    undefined,
+    1,
+    1,
+  ]);
+});
+
+test("a plain group is one off a sheet too", async () => {
+  await render(
+    <ListGroup plain>
+      <ListRow title="Salary" testID="row" />
+    </ListGroup>,
+  );
+  expect(
+    StyleSheet.flatten(screen.getByTestId("row").props.style).backgroundColor,
+  ).toBeUndefined();
 });
 
 test("a row outside a group has no surface of its own", async () => {
@@ -254,3 +297,42 @@ test.each([
     }
   },
 );
+
+test("a tall sheet's list runs to the edge and ends clear of the home indicator", async () => {
+  jest
+    .spyOn(SafeArea, "useSafeAreaInsets")
+    .mockReturnValue({ top: 47, bottom: 34, left: 0, right: 0 });
+  const sheet = (footer?: string) => (
+    <Sheet
+      isPresented
+      onDismiss={() => {}}
+      size="tall"
+      footer={footer ? <Text>{footer}</Text> : undefined}
+      testID="sheet"
+    >
+      <SheetEnd />
+    </Sheet>
+  );
+  const content = () =>
+    StyleSheet.flatten(
+      (screen.getByTestId("sheet").children[0] as { props: ViewProps }).props
+        .style,
+    );
+  const end = () =>
+    StyleSheet.flatten(screen.getByTestId("sheet-end").props.style).height;
+
+  const view = await render(sheet());
+  // Pinned, not flex: 1, or a long list wouldn't scroll on iOS.
+  expect(content()).toMatchObject({
+    position: "absolute",
+    top: 0,
+    bottom: -34,
+  });
+  expect(end()).toBe(34 + space[6]);
+
+  // A footer has the bottom to itself.
+  await view.rerender(sheet("Save"));
+  expect(content()).toMatchObject({ position: "absolute", bottom: 0 });
+  expect(end()).toBe(space[6]);
+  jest.restoreAllMocks();
+});

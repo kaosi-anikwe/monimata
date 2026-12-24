@@ -3,16 +3,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
   EmptyState,
-  Text,
   layout,
   space,
+  headerActions,
   stackHeader,
   successFeedback,
   useTheme,
@@ -137,21 +137,20 @@ export function AddTransactionScreen() {
             colors,
             waiting ? "Edit transaction" : "Add transaction",
           ),
-          headerRight: waiting
-            ? () => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Delete transaction"
-                  onPress={() => remove(waiting)}
-                  hitSlop={space[3]}
-                  testID="waiting-delete"
-                >
-                  <Text variant="labelLarge" tone="danger">
-                    Delete
-                  </Text>
-                </Pressable>
-              )
-            : undefined,
+          ...headerActions(
+            colors,
+            waiting
+              ? [
+                  {
+                    icon: "trash",
+                    accessibilityLabel: "Delete transaction",
+                    destructive: true,
+                    onPress: () => remove(waiting),
+                    testID: "waiting-delete",
+                  },
+                ]
+              : [],
+          ),
         }}
       />
       {accounts.data ? (

@@ -10,12 +10,13 @@ import { currentMonth } from "@/features/plan/month";
 import {
   Amount,
   IconTile,
-  LIST_GAP,
   ListGroup,
   ListRow,
   ListSubheader,
   SearchField,
   Sheet,
+  SheetEnd,
+  sheetScroll,
   Text,
   positionOf,
   space,
@@ -100,7 +101,8 @@ export function CategoryPicker({
           data={items}
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.list}
+          style={sheetScroll.view}
+          contentContainerStyle={sheetScroll.content}
           ListHeaderComponent={
             query ? undefined : (
               <ListGroup>
@@ -159,6 +161,7 @@ export function CategoryPicker({
               />
             )
           }
+          ListFooterComponent={SheetEnd}
           ListEmptyComponent={
             budget.data ? (
               <Text tone="secondary" style={styles.empty}>
@@ -174,6 +177,5 @@ export function CategoryPicker({
 
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
-  list: { gap: LIST_GAP, paddingBottom: space[6] },
   empty: { textAlign: "center", marginTop: space[6] },
 });
