@@ -92,8 +92,22 @@ export function NotificationSettingsScreen() {
                 }
               />
               <SettingRow
+                title="Transactions"
+                description="Each one your bank tells us about, and where it was filed. What comes in overnight arrives as one."
+                control={
+                  <Switch
+                    value={s.transactions_push}
+                    onValueChange={(transactions_push) =>
+                      save({ transactions_push })
+                    }
+                    accessibilityLabel="Transactions"
+                    testID="setting-transactions"
+                  />
+                }
+              />
+              <SettingRow
                 title="Updates"
-                description="Bank alerts, statements and receipts. They're listed on the Nudges page either way."
+                description="Statements, receipts and bank alerts that need you. They're listed on the Nudges page either way."
                 control={
                   <Switch
                     value={s.updates_push}

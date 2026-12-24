@@ -1,6 +1,6 @@
 import { Plus } from "@untitledui/icons/Plus";
 import { WifiOff } from "@untitledui/icons/WifiOff";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -86,7 +86,8 @@ type Open =
 
 /**
  * The Plan tab (Figma "Home screen" 42:6292): Ready to Assign for a month,
- * and the plan's categories by group.
+ * and the plan's categories by group. `assign`, the moment a push's Assign
+ * button was pressed, opens it on assigning.
  */
 export function PlanScreen() {
   const { colors } = useTheme();
@@ -128,6 +129,12 @@ export function PlanScreen() {
   // The month on show, once its own figures have arrived (not the previous
   // month's, kept on screen while it loads).
   const shown = budget.data?.month === month ? budget.data : undefined;
+  const { assign } = useLocalSearchParams<{ assign?: string }>();
+  const [assigned, setAssigned] = useState<string>();
+  if (shown && assign !== assigned) {
+    setAssigned(assign);
+    if (assign) setOpen({ sheet: "assign" });
+  }
   const groups = (budget.data?.groups ?? []).filter(
     (group) => !group.is_hidden,
   );

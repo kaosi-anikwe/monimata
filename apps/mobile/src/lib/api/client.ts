@@ -50,6 +50,15 @@ export const uploadFetch = createAuthFetch({
   timeoutMs: 120_000,
 });
 
+/**
+ * For a change made while the app isn't on screen. Android tells an app in the
+ * background that it's offline, so this one always tries.
+ */
+export const backgroundFetch = createAuthFetch({
+  ...authOptions,
+  isOnline: () => true,
+});
+
 const client = createClient<paths>({ baseUrl: apiUrl ?? "", fetch: authFetch });
 
 export type ApiPath<M extends HttpMethod> = PathsWithMethod<paths, M>;

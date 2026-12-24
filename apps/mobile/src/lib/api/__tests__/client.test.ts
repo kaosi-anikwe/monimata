@@ -103,6 +103,7 @@ describe("apiRequest", () => {
         return response(200).json({
           enabled: false,
           updates_push: true,
+          transactions_push: true,
           quiet_hours_start: "22:00",
           quiet_hours_end: "07:00",
           fatigue_limit: 3,

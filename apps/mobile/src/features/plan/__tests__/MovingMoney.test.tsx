@@ -21,6 +21,7 @@ import { queryClient } from "@/lib/query/queryClient";
 import { userStorage } from "@/lib/storage/storage";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
+import { resetRouter, router } from "@/test/router";
 import {
   api,
   AUTH_URL,
@@ -78,6 +79,7 @@ function saved(body: BudgetChangePayload, undone = false): BudgetChange {
 }
 
 beforeEach(async () => {
+  resetRouter();
   userStorage(ada.id).clearAll();
   queryClient.clear();
   sent = [];
@@ -201,6 +203,12 @@ test("+ Assign gives a category what it needs, and the snackbar undoes it", asyn
   await waitFor(() =>
     expect(steps).toEqual(["undo change-1", "redo change-1"]),
   );
+});
+
+test("a push's Assign button opens the Plan on assigning", async () => {
+  router.params = { assign: "1" };
+  await show();
+  expect(await screen.findByTestId("assign-to-internet")).toBeTruthy();
 });
 
 test("taking from a category makes it a move, up to its Available", async () => {

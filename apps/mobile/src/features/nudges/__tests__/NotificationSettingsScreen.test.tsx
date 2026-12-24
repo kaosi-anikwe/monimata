@@ -52,6 +52,7 @@ beforeEach(async () => {
   stored = {
     enabled: true,
     updates_push: true,
+    transactions_push: true,
     quiet_hours_start: "22:00",
     quiet_hours_end: "07:00",
     fatigue_limit: 3,
@@ -96,6 +97,13 @@ test("turning Updates off saves it", async () => {
   const updates = await screen.findByTestId("setting-updates");
   fireEvent(updates, "onValueChange", false);
   await waitFor(() => expect(patches).toEqual([{ updates_push: false }]));
+});
+
+test("turning Transactions off saves it", async () => {
+  await show();
+  const transactions = await screen.findByTestId("setting-transactions");
+  fireEvent(transactions, "onValueChange", false);
+  await waitFor(() => expect(patches).toEqual([{ transactions_push: false }]));
 });
 
 test("picking a voice saves it", async () => {

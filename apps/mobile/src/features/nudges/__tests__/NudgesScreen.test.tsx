@@ -96,10 +96,10 @@ beforeEach(async () => {
     update: [
       nudge("alert", {
         kind: "update",
-        trigger_type: "transaction_received",
-        title: "Money don land",
-        message: "₦5,000 from GTBank",
-        context: { nudge_type: "transaction_received", screen: "transaction" },
+        trigger_type: "statement_processed",
+        title: "Statement don enter",
+        message: "42 transactions from GTBank",
+        context: { nudge_type: "statement_processed", screen: "transactions" },
       }),
     ],
   };
@@ -178,14 +178,14 @@ test("Updates is the other tab", async () => {
   await show();
   await screen.findByText("Food don almost finish");
   fireEvent.press(screen.getByText("Updates (1)"));
-  expect(await screen.findByText("Money don land")).toBeTruthy();
+  expect(await screen.findByText("Statement don enter")).toBeTruthy();
   expect(screen.queryByText("Food don almost finish")).toBeNull();
 });
 
 test("a push can open the page on Updates", async () => {
   router.params = { tab: "update" };
   await show();
-  expect(await screen.findByText("Money don land")).toBeTruthy();
+  expect(await screen.findByText("Statement don enter")).toBeTruthy();
 });
 
 test("a nudge opens in its sheet, marked read, with a way to its category", async () => {
@@ -230,11 +230,25 @@ test("an update opens the transaction it's about, marked read", async () => {
   };
   router.params = { tab: "update" };
   await show();
-  fireEvent.press(await screen.findByText("Money don land"));
+  fireEvent.press(await screen.findByText("Statement don enter"));
   await waitFor(() => expect(opened).toEqual(["alert"]));
   expect(router.calls).toEqual([
     ["push", { pathname: "/transaction/[id]", params: { id: "tx-1" } }],
   ]);
+});
+
+test("the evening's nudge leads to Review", async () => {
+  rows.nudge.unshift(
+    nudge("evening", {
+      title: "3 to review",
+      message: "3 transactions are waiting for you.",
+      context: { nudge_type: "review_waiting", screen: "review" },
+    }),
+  );
+  await show();
+  fireEvent.press(await screen.findByText("3 to review"));
+  await fireEvent.press(await screen.findByTestId("nudge-go"));
+  expect(router.calls).toEqual([["push", "/review"]]);
 });
 
 test("Mark all as read clears the tab's unread", async () => {

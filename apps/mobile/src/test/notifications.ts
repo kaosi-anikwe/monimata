@@ -1,8 +1,9 @@
 /**
  * A fake expo-notifications for tests, registered in jest.setup.js. The
  * phone's permission starts undecided; `notifications.answer` is what the
- * phone's prompt answers. `deliver` and `tap` play a push arriving and the
- * user tapping one.
+ * phone's prompt answers. `deliver`, `tap` and `press` play a push arriving,
+ * the user tapping one, and pressing one of its buttons; `pressInBackground`
+ * presses one on Android while the app isn't on screen.
  */
 type Data = Record<string, unknown>;
 type Status = "granted" | "denied" | "undetermined";
@@ -23,18 +24,38 @@ export type FakeNotifications = {
   /** Whether Expo renews the token's registration by itself. */
   autoRegister: boolean;
   channels: string[];
+  /** The buttons of each set, by its name. */
+  buttons: Record<string, Button[]>;
+  /** The id of the push that `tap` and `press` play. */
+  pushId: string;
+  /** Pushes the app took off the phone, and ones it put there itself. */
+  dismissed: string[];
+  shown: Shown[];
   /** A push that started the app, read once. */
-  lastResponse: { notification: Notification } | null;
+  lastResponse: Response | null;
 };
 
-type Notification = { request: { content: { data: Data } } };
+type Button = {
+  identifier: string;
+  buttonTitle: string;
+  options?: { opensAppToForeground?: boolean };
+};
+type Content = { title: string | null; data: Data; dataString?: string };
+type Notification = { request: { identifier: string; content: Content } };
+type Response = { actionIdentifier: string; notification: Notification };
+type Shown = {
+  identifier: string;
+  content: { title: string | null; body: string; data: Data };
+};
+type Task = (event: { data: Response | object }) => Promise<void>;
 
 const g = globalThis as unknown as {
   __notifications?: FakeNotifications;
   __pushListeners?: {
     received: Set<(n: Notification) => void>;
-    responded: Set<(r: { notification: Notification }) => void>;
+    responded: Set<(r: Response) => void>;
   };
+  __tasks?: Record<string, Task>;
 };
 
 export const notifications: FakeNotifications = (g.__notifications ??= {
@@ -48,6 +69,10 @@ export const notifications: FakeNotifications = (g.__notifications ??= {
   tokenWait: null,
   autoRegister: false,
   channels: [],
+  buttons: {},
+  pushId: "push-1",
+  dismissed: [],
+  shown: [],
   lastResponse: null,
 });
 
@@ -57,6 +82,7 @@ const { received, responded } = (g.__pushListeners ??= {
   received: new Set(),
   responded: new Set(),
 });
+const tasks = (g.__tasks ??= {});
 
 export function resetNotifications(): void {
   Object.assign(notifications, {
@@ -69,13 +95,27 @@ export function resetNotifications(): void {
     tokenWait: null,
     autoRegister: false,
     channels: [],
+    buttons: {},
+    pushId: "push-1",
+    dismissed: [],
+    shown: [],
     lastResponse: null,
   });
 }
 
+const DEFAULT_ACTION = "expo.modules.notifications.actions.DEFAULT";
+
 const asNotification = (data: Data): Notification => ({
-  request: { content: { data } },
+  request: {
+    identifier: notifications.pushId,
+    content: { title: "₦5,000.00 at Shoprite", data },
+  },
 });
+
+/** The user's answer to a push: a tap on it, or one of its buttons. */
+export function response(data: Data, button = DEFAULT_ACTION): Response {
+  return { actionIdentifier: button, notification: asNotification(data) };
+}
 
 /** A push arrives while the app is open. */
 export function deliver(data: Data): void {
@@ -84,9 +124,34 @@ export function deliver(data: Data): void {
 
 /** The user taps a push. */
 export function tap(data: Data): void {
-  for (const listener of responded) {
-    listener({ notification: asNotification(data) });
-  }
+  for (const listener of responded) listener(response(data));
+}
+
+/** The user presses a button on a push while the app is open. */
+export function press(button: string, data: Data): void {
+  for (const listener of responded) listener(response(data, button));
+}
+
+/**
+ * Android: the user presses a button while the app isn't on screen. The data
+ * comes as text there, and only then.
+ */
+export async function pressInBackground(
+  button: string,
+  data: Data,
+): Promise<void> {
+  const pressed = response({}, button);
+  pressed.notification.request.content.dataString = JSON.stringify(data);
+  for (const task of Object.values(tasks)) await task({ data: pressed });
+}
+
+/** Expo's task manager, which runs the app's code with no screen. */
+export function taskManagerMock() {
+  return {
+    defineTask: (name: string, task: Task) => {
+      tasks[name] = task;
+    },
+  };
 }
 
 export function notificationsMock() {
@@ -132,8 +197,19 @@ export function notificationsMock() {
     addNotificationReceivedListener: (listener: (n: Notification) => void) =>
       subscribe(received, listener),
     addNotificationResponseReceivedListener: (
-      listener: (r: { notification: Notification }) => void,
+      listener: (r: Response) => void,
     ) => subscribe(responded, listener),
+    setNotificationCategoryAsync: async (set: string, buttons: Button[]) => {
+      notifications.buttons[set] = buttons;
+    },
+    registerTaskAsync: async () => null,
+    dismissNotificationAsync: async (id: string) => {
+      notifications.dismissed.push(id);
+    },
+    scheduleNotificationAsync: async (notification: Shown) => {
+      notifications.shown.push(notification);
+      return notification.identifier;
+    },
     getLastNotificationResponse: () => notifications.lastResponse,
     clearLastNotificationResponse: () => {
       notifications.lastResponse = null;

@@ -59,12 +59,16 @@ type Open = "category" | "repeat" | "transfer" | "delete" | null;
 /**
  * One transaction (Figma 127:39688). Its category and memo change here;
  * Edit has the rest, and the menu splits it, marks it as a Transfer or
- * deletes it.
+ * deletes it. `choose`, the moment a push's Change button was pressed, opens
+ * it on its categories.
  */
 export function TransactionDetailScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const { id = "", choose } = useLocalSearchParams<{
+    id: string;
+    choose?: string;
+  }>();
   const { data: tx, isError, error, refetch } = useTransaction(id);
   const accounts = usePlanAccounts();
   const { edit, setRepeat, unmarkTransfer } = useTransactionActions(id);
@@ -74,6 +78,11 @@ export function TransactionDetailScreen() {
     if (next) setOpenings((n) => n + 1);
     setOpenState(next);
   };
+  const [chose, setChose] = useState<string>();
+  if (tx && choose !== chose) {
+    setChose(choose);
+    if (choose && !tx.transfer_id) setOpen("category");
+  }
   const planId = useSession((state) => state.planId) ?? "";
   const currency = usePlanCurrency();
   const account = accounts.data?.find((a) => a.id === tx?.account_id);

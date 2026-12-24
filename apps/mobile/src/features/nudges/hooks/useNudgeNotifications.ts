@@ -1,32 +1,49 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useEffectEvent } from "react";
+import { Platform } from "react-native";
 
+import { currentMonth } from "@/features/plan/month";
+import { selectMonth } from "@/features/plan/store";
 import {
+  dismissPush,
   isForSignedInUser,
-  onPushOpened,
+  onPushAnswered,
   onPushReceived,
   registerDevice,
-  type PushData,
+  type AnsweredPush,
 } from "@/lib/notifications/push";
+import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 import { refreshNudges, useOpenNudge } from "../api/nudges";
+import { buttonDestination, confirmFromPush } from "../buttons";
 import { destinationOf } from "../destination";
 
 /**
  * Pushes while the user is in the app (mount once, in the signed-in
- * layout): gives the API this phone's token, refreshes the bell and the
- * list when a push arrives, and opens what a tapped push is about,
- * marking it read. A push with nowhere of its own to go opens the Nudges
- * page on its tab.
+ * layout): gives the API this phone's token and whether it hides amounts,
+ * refreshes the bell and the list when a push arrives, and opens what a tapped
+ * push is about, marking it read, or does what its button says. A push with
+ * nowhere of its own to go opens the Nudges page on its tab.
  */
 export function useNudgeNotifications(): void {
   const router = useRouter();
   const queryClient = useQueryClient();
   const open = useOpenNudge();
   // The listeners are set once; this always sees the latest router and mutation.
-  const openPush = useEffectEvent((data: PushData) => {
+  const openPush = useEffectEvent((push: AnsweredPush) => {
+    const { data, button } = push;
     if (!isForSignedInUser(data)) return;
+    if (button && data.transaction_id) {
+      if (button === "confirm") void confirmFromPush(push);
+      else void dismissPush(push.id);
+      // Android confirms wherever the user is.
+      if (button === "confirm" && Platform.OS === "android") return;
+      // Money to assign is this month's.
+      if (button === "assign") selectMonth(currentMonth());
+      router.navigate(buttonDestination(button, data.transaction_id));
+      return;
+    }
     const kind = data.kind === "update" ? "update" : "nudge";
     if (data.nudge_id) {
       open.mutate({ id: data.nudge_id, kind, is_opened: false });
@@ -44,14 +61,32 @@ export function useNudgeNotifications(): void {
   });
 
   useEffect(() => {
-    registerDevice().catch(() => {});
+    // Pushes hide amounts when the app does, so a change that didn't reach
+    // the API goes again once the phone is online.
+    let told = false;
+    const tell = () => {
+      told = false;
+      registerDevice().then(
+        () => (told = true),
+        () => {},
+      );
+    };
+    tell();
+    const onHide = useAmountsHidden.subscribe(tell);
+    const onOnline = onlineManager.subscribe((online) => {
+      if (online && !told) tell();
+    });
+    return () => {
+      onHide();
+      onOnline();
+    };
   }, []);
 
   useEffect(() => {
     const received = onPushReceived((data) => {
       if (isForSignedInUser(data)) void refreshNudges(queryClient);
     });
-    const opened = onPushOpened(openPush);
+    const opened = onPushAnswered(openPush);
     return () => {
       received();
       opened();

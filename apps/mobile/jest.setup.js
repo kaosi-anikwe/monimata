@@ -196,6 +196,9 @@ jest.mock("react-native-purchases", () =>
 jest.mock("expo-notifications", () =>
   require("./src/test/notifications").notificationsMock(),
 );
+jest.mock("expo-task-manager", () =>
+  require("./src/test/notifications").taskManagerMock(),
+);
 
 // The native bottom sheet (SwiftUI / Compose) can't run under Jest: the
 // stand-in shows its React Native content while presented. The rest of

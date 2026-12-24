@@ -33,3 +33,10 @@ test("one about a transaction opens it; others go to their tab", () => {
   expect(stacks(list!)).toBe(false);
   expect(stacks("/accounts")).toBe(false);
 });
+
+test("what's waiting for the user opens Review, on its card", () => {
+  expect(destinationOf("review")).toBe("/review");
+  const card = destinationOf("review", { transactionId: "tx-1" });
+  expect(card).toEqual({ pathname: "/review", params: { first: "tx-1" } });
+  expect(stacks(card!)).toBe(true);
+});
