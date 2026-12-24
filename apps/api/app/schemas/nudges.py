@@ -29,7 +29,6 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 class NudgeTriggerType(StrEnum):
     nudge = "nudge"
     system = "system"
-    transaction_received = "transaction_received"
     statement_received = "statement_received"
     statement_processed = "statement_processed"
     receipt_received = "receipt_received"
@@ -50,6 +49,7 @@ class NudgeScreen(StrEnum):
 
     transactions = "transactions"
     transaction = "transaction"
+    review = "review"
     budget = "budget"
     target = "target"
     nudges = "nudges"
@@ -169,6 +169,9 @@ class UnreadCounts(BaseModel):
 class NudgeSettingsUpdate(BaseModel):
     enabled: bool | None = Field(None, description="Nudges on or off")
     updates_push: bool | None = Field(None, description="Push updates (they are always listed)")
+    transactions_push: bool | None = Field(
+        None, description="Push each transaction that arrives by itself"
+    )
     quiet_hours_start: str | None = Field(
         None,
         pattern=r"^([01]\d|2[0-3]):[0-5]\d$",
@@ -186,6 +189,7 @@ class NudgeSettingsUpdate(BaseModel):
 class NudgeSettingsResponse(BaseModel):
     enabled: bool
     updates_push: bool
+    transactions_push: bool
     quiet_hours_start: str
     quiet_hours_end: str
     fatigue_limit: int
@@ -201,6 +205,7 @@ class RegisterDeviceRequest(BaseModel):
     )
     platform: Literal["ios", "android"]
     time_zone: str = Field("Africa/Lagos", max_length=64, description="The phone's IANA time zone")
+    hide_amounts: bool = Field(False, description="Leave amounts out of this phone's pushes")
 
     @field_validator("time_zone")
     @classmethod

@@ -138,7 +138,7 @@ class TestUnread:
         _make_nudge(db, is_opened=True)
         _make_nudge(db, is_dismissed=True)
         # Kept for after quiet hours: in the list, and unread.
-        _make_nudge(db, trigger_type="transaction_received", delivered_at=None)
+        _make_nudge(db, trigger_type="receipt_received", delivered_at=None)
 
         assert client.get("/nudges/unread").json() == {"nudges": 2, "updates": 2}
 
@@ -214,6 +214,7 @@ class TestSettings:
         assert client.get("/nudges/settings").json() == {
             "enabled": True,
             "updates_push": True,
+            "transactions_push": True,
             "quiet_hours_start": "23:00",
             "quiet_hours_end": "07:00",
             "fatigue_limit": 3,
@@ -254,6 +255,7 @@ class TestDevices:
         )
         assert resp.status_code == 204
         [device] = self._devices(db)
+        assert device.hide_amounts is False
         assert (device.user_id, device.platform, device.time_zone) == (
             TEST_USER_ID,
             "android",
@@ -264,10 +266,16 @@ class TestDevices:
         make_user(db)
         client.put("/devices", json={"token": TOKEN, "platform": "ios"})
         client.put(
-            "/devices", json={"token": TOKEN, "platform": "ios", "time_zone": "America/New_York"}
+            "/devices",
+            json={
+                "token": TOKEN,
+                "platform": "ios",
+                "time_zone": "America/New_York",
+                "hide_amounts": True,
+            },
         )
         [device] = self._devices(db)
-        assert device.time_zone == "America/New_York"
+        assert (device.time_zone, device.hide_amounts) == ("America/New_York", True)
 
     def test_a_token_moves_to_whoever_signs_in(self, client: TestClient, db: Session):
         from app.models.push_device import PushDevice

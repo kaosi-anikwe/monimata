@@ -387,6 +387,8 @@ def handle_email_alert(
     # What was here ahead of the bank gives way to its alert.
     tx, maybe = stand_in_for(db, account, amount=signed_amount, when=tx_date, narration=narration)
     was_expected = tx is not None
+    # A repeat had its push the day MoniMata added it.
+    told_already = tx is not None and tx.from_repeat
     if tx is None:
         tx = Transaction(
             plan_id=account.plan_id,
@@ -424,33 +426,15 @@ def handle_email_alert(
 
     db.refresh(tx)
 
-    # Send immediate transaction push.
+    # File it, then push it, so the push says where it went.
     try:
-        from app.services.nudge_engine import send_transaction_received_push
+        from app.worker.tasks import categorize_transactions
 
-        send_transaction_received_push(
-            db,
-            user,
-            plan_id=str(account.plan_id),
-            transaction_id=str(tx.id),
-            bank_name=bank_info.display_name,
-            amount=alert.amount,
-            transaction_type=alert.transaction_type,
-            narration=narration,
-            balance=alert.balance,
+        categorize_transactions.delay(  # type: ignore[attr-defined]
+            [tx.id], push_to=None if told_already else str(user.id)
         )
     except Exception:
-        logger.exception("handle_email_alert: send_transaction_received_push failed")
-
-    # Enqueue categorisation. A Transfer has no category, and a repeat has the
-    # one before's.
-    if tx.transfer_id is None and tx.category_id is None and not tx.is_split:
-        try:
-            from app.worker.tasks import categorize_transactions
-
-            categorize_transactions.delay([tx.id])  # type: ignore[attr-defined]
-        except Exception:
-            logger.exception("handle_email_alert: failed to enqueue categorize_transactions")
+        logger.exception("handle_email_alert: failed to enqueue categorize_transactions")
 
     # Push WebSocket invalidation.
     notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])

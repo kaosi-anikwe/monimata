@@ -173,11 +173,12 @@ def _is_next(tx: Transaction, last: Transaction) -> bool:
     return merchant is None or merchant == merchant_name(tx.narration)
 
 
-def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> None:
+def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Transaction | None:
+    """Returns the one MoniMata wrote, or None when the bank had reported it."""
     when = clock.day_start(due)
     other = transfers.other_half(db, last)
     if other is not None:
-        transfers.add(
+        out = transfers.add(
             db,
             last.account,
             other.account,
@@ -187,7 +188,7 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> None
             user_id=None,
             repeat_id=rule.id,
         )
-        return
+        return next((h for h in _halves(db, out) if h.from_repeat), None)
     reported = next(
         (
             t
@@ -210,50 +211,60 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> None
             reported.cleaned_narration = last.cleaned_narration
         if not transfers.filed_by_user(reported):
             _file_like(reported, last)
-    else:
-        tx = Transaction(
-            plan_id=rule.plan_id,
-            account_id=last.account_id,
-            date=when,
-            amount=last.amount,
-            narration=last.narration,
-            cleaned_narration=last.cleaned_narration,
-            type=last.type,
-            source=TransactionSource.manual,
-            recurrence_id=rule.id,
-            from_repeat=True,
-        )
-        _file_like(tx, last)
-        db.add(tx)
+        db.flush()
+        return None
+    tx = Transaction(
+        plan_id=rule.plan_id,
+        account_id=last.account_id,
+        date=when,
+        amount=last.amount,
+        narration=last.narration,
+        cleaned_narration=last.cleaned_narration,
+        type=last.type,
+        source=TransactionSource.manual,
+        recurrence_id=rule.id,
+        from_repeat=True,
+    )
+    _file_like(tx, last)
+    db.add(tx)
     db.flush()
+    return tx
 
 
-def generate_for_rule(db: Session, rule: RecurringRule, today: date) -> int:
-    """Add every transaction of the repeat due by ``today``. Returns how many.
+def generate_for_rule(
+    db: Session, rule: RecurringRule, today: date
+) -> tuple[int, list[Transaction]]:
+    """Add every transaction of the repeat due by ``today``. Returns how many
+    were due, and those the bank hadn't reported yet.
 
     Deletes the repeat once its end has passed, or when there's nothing left to
     copy: its transactions were deleted, or an account it uses is closed.
     Flushes.
     """
-    added = 0
+    due = 0
+    new: list[Transaction] = []
     while rule.next_due <= today and not (rule.ends_on and rule.next_due > rule.ends_on):
         last = latest(db, rule)
         if last is None or any(h.account.closed_at is not None for h in _halves(db, last)):
             db.delete(rule)
             db.flush()
-            return added
-        _add(db, rule, last, rule.next_due)
-        added += 1
+            return due, new
+        tx = _add(db, rule, last, rule.next_due)
+        due += 1
+        if tx is not None:
+            new.append(tx)
         rule.next_due = due_after(rule.frequency, rule.starts_on, rule.next_due)
     if rule.ends_on and rule.next_due > rule.ends_on:
         db.delete(rule)
     db.flush()
-    return added
+    return due, new
 
 
 def generate_due_transactions(db: Session, today: date | None = None) -> int:
-    """Add what every repeat has due. Commits one repeat at a time, so one that
-    fails is logged without stopping the others."""
+    """Add what every repeat has due, and push what's new. Commits one repeat at
+    a time, so one that fails is logged without stopping the others."""
+    from app.services.transaction_push import tell_members
+
     today = today or clock.today()
     rule_ids = [
         rid for (rid,) in db.query(RecurringRule.id).filter(RecurringRule.next_due <= today).all()
@@ -265,7 +276,7 @@ def generate_due_transactions(db: Session, today: date | None = None) -> int:
             continue
         plan_id = rule.plan_id
         try:
-            added = generate_for_rule(db, rule, today)
+            added, new = generate_for_rule(db, rule, today)
             db.commit()
         except Exception:
             db.rollback()
@@ -274,4 +285,5 @@ def generate_due_transactions(db: Session, today: date | None = None) -> int:
         total += added
         if added:
             notify_plan(db, plan_id, ["transactions", "budget", "accounts"])
+        tell_members(db, str(plan_id), new)
     return total

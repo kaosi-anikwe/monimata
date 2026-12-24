@@ -56,6 +56,7 @@ from app.services import review, transfers
 from app.services.categorization.kinds import KINDS
 from app.services.held_alerts import held_groups
 from app.services.nudge_engine import evaluate_filed
+from app.services.review_nudge import reviewed
 from app.services.review_undo import ChangedSince, Undoable, undo
 from app.ws_manager import notify_plan
 
@@ -101,6 +102,8 @@ def _done(
     """Commit, and tell the plan's members' phones."""
     changed = list(txs)
     undo_id = change.save()
+    if undo_id is not None:
+        reviewed(db, plan.user_id)
     filed = evaluate_filed(db, changed)
     db.commit()
     if undo_id is not None:

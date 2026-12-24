@@ -15,8 +15,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-What MoniMata says in an update: the operational messages about bank alerts,
-statements, receipts and AI categorisation, in the user's voice.
+What MoniMata says in a push about a Transaction, and in an update: the
+operational messages about bank alerts, statements, receipts and AI
+categorisation, in the user's voice.
 
 Nudges written as rules carry their own templates; these are MoniMata's own.
 Amounts arrive already formatted.
@@ -31,8 +32,6 @@ VOICES: tuple[Voice, ...] = ("formal", "pidgin")
 DEFAULT_VOICE: Voice = "pidgin"
 
 TITLES: dict[str, str] = {
-    "transaction_received_credit": "Credit alert",
-    "transaction_received_debit": "Debit alert",
     "statement_processed": "Statement imported",
     "statement_failed": "Statement not imported",
     "receipt_received": "Receipt received",
@@ -48,14 +47,6 @@ TITLES: dict[str, str] = {
 }
 
 MESSAGES: dict[str, dict[Voice, str]] = {
-    "transaction_received_credit": {
-        "formal": "{amount} was credited to your account: {narration}. Balance: {balance}.",
-        "pidgin": "{amount} don enter your account: {narration}. Balance na {balance}.",
-    },
-    "transaction_received_debit": {
-        "formal": "{amount} was debited from your account: {narration}. Balance: {balance}.",
-        "pidgin": "{amount} don comot from your account: {narration}. Balance na {balance}.",
-    },
     "statement_processed": {
         "formal": "Your {bank_name} statement: {summary}.",
         "pidgin": "Your {bank_name} statement don enter: {summary}.",
@@ -179,6 +170,104 @@ MESSAGES: dict[str, dict[Voice, str]] = {
     "llm_categorization_unmatched": {
         "formal": " {failed} couldn't be matched and are still waiting for review.",
         "pidgin": " {failed} no match, dem still dey wait for review.",
+    },
+}
+
+
+# A Transaction's push. Its title says the amount and who it was with; a phone
+# that hides amounts gets the second one.
+TRANSACTION_TITLES: dict[str, tuple[str, str]] = {
+    "at": ("{amount} at {name}", "Spent at {name}"),
+    "to": ("{amount} to {name}", "Sent to {name}"),
+    "for": ("{amount} for {name}", "Paid for {name}"),
+    "spent": ("{amount} spent", "Money spent"),
+    "charge": ("{amount} bank charge", "Bank charge"),
+    "withdrawn": ("{amount} withdrawn", "Cash withdrawn"),
+    "from": ("{amount} from {name}", "Money in from {name}"),
+    "received": ("{amount} received", "Money received"),
+    "moved": ("{amount} moved to {name}", "Money moved to {name}"),
+}
+
+MESSAGES |= {
+    # A Prediction, asking.
+    "tx_predicted": {
+        "formal": "{category}? {left} left this month.",
+        "pidgin": "{category}? {left} remain this month.",
+    },
+    "tx_predicted_over": {
+        "formal": "{category}? It's {left} over this month.",
+        "pidgin": "{category}? E don pass by {left} this month.",
+    },
+    "tx_predicted_hidden": {"formal": "{category}?", "pidgin": "{category}?"},
+    # Filed by the user's rule, or a bank charge.
+    "tx_filed": {
+        "formal": "{category}. {left} left this month.",
+        "pidgin": "{category}. {left} remain this month.",
+    },
+    "tx_filed_over": {
+        "formal": "{category}. It's {left} over this month.",
+        "pidgin": "{category}. E don pass by {left} this month.",
+    },
+    "tx_filed_hidden": {"formal": "{category}.", "pidgin": "{category}."},
+    "tx_no_category": {
+        "formal": "Which category is this?",
+        "pidgin": "Which category be this?",
+    },
+    "tx_split": {
+        "formal": "Split between {n} categories.",
+        "pidgin": "We share am into {n} categories.",
+    },
+    "tx_income": {
+        "formal": "You have {ready} ready to assign.",
+        "pidgin": "You get {ready} wey ready to assign.",
+    },
+    "tx_income_hidden": {
+        "formal": "It's in Ready to Assign.",
+        "pidgin": "E dey Ready to Assign.",
+    },
+    "tx_refund_predicted": {
+        "formal": "A refund to {category}?",
+        "pidgin": "Na refund to {category}?",
+    },
+    "tx_refund_filed": {
+        "formal": "A refund to {category}.",
+        "pidgin": "Na refund to {category}.",
+    },
+    "tx_transferred": {"formal": "From {account}.", "pidgin": "E comot from {account}."},
+    # Questions only Review can put.
+    "tx_ask_refund": {
+        "formal": "Is this income or a refund?",
+        "pidgin": "Na income abi na refund?",
+    },
+    "tx_ask_transfer": {
+        "formal": "Did this move between your accounts?",
+        "pidgin": "This one move between your accounts?",
+    },
+    "tx_ask_duplicate": {
+        "formal": "Is this the same as one you already have?",
+        "pidgin": "This one na the same one wey you don get before?",
+    },
+    # Before any of these, when MoniMata recorded it.
+    "tx_repeat": {
+        "formal": "It repeats, so we added it. ",
+        "pidgin": "E dey repeat, so we add am. ",
+    },
+    # The morning after.
+    "tx_overnight_waiting": {
+        "formal": "{n} to review.",
+        "pidgin": "{n} dey wait for review.",
+    },
+    "tx_overnight_filed": {
+        "formal": "All filed. Nothing to review.",
+        "pidgin": "We don file all. Nothing to review.",
+    },
+    "review_waiting": {
+        "formal": "Check where they're filed, so your plan stays right.",
+        "pidgin": "Check where we put dem, make your plan dey correct.",
+    },
+    "review_waiting_one": {
+        "formal": "Check where it's filed, so your plan stays right.",
+        "pidgin": "Check where we put am, make your plan dey correct.",
     },
 }
 

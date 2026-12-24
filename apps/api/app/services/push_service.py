@@ -19,54 +19,79 @@ Push notifications, through Expo's push API
 (https://exp.host/--/api/v2/push/send).
 
 A user's phones are their ``push_devices``. Android shows each push in
-the channel the app registered for its kind: ``nudges`` or ``updates``.
+the channel the app registered for its kind: ``nudges``, ``updates`` or
+``transactions``. A phone that hides amounts gets the push without them.
 """
 
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Literal
 
 import httpx
+
+from app.core.money import hide_amounts
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
+    from app.models.push_device import PushDevice
     from app.models.user import User
 
 logger = logging.getLogger(__name__)
 
 EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send"
 
+Channel = Literal["nudges", "updates", "transactions"]
 
-def send_push_notification(
-    tokens: list[str],
-    title: str,
-    body: str,
-    data: dict | None = None,
-    channel_id: str = "nudges",
-) -> list[str]:
-    """Send one notification to each token.
+
+@dataclass(frozen=True)
+class Push:
+    title: str
+    body: str
+    channel: Channel
+    data: dict[str, Any] = field(default_factory=dict)
+    # What a phone that hides amounts says instead: the same with its amounts
+    # blanked, unless there's something better to say.
+    title_hidden: str | None = None
+    body_hidden: str | None = None
+    # Which of the app's sets of buttons it has.
+    buttons: str | None = None
+    # Pushes that share one are stacked together.
+    stack: str | None = None
+
+    def message(self, device: PushDevice) -> dict[str, Any]:
+        """What Expo is sent for one phone."""
+        title, body = self.title, self.body
+        if device.hide_amounts:
+            title = hide_amounts(title) if self.title_hidden is None else self.title_hidden
+            body = hide_amounts(body) if self.body_hidden is None else self.body_hidden
+        message = {
+            "to": device.token,
+            "sound": "default",
+            "title": title,
+            "body": body,
+            "data": self.data,
+            "priority": "high",
+            "channelId": self.channel,
+        }
+        if self.buttons:
+            message["categoryId"] = self.buttons
+        if self.stack:
+            message["threadId"] = self.stack
+        return message
+
+
+def send_push_notifications(messages: list[dict[str, Any]]) -> list[str]:
+    """Send each message to its phone.
 
     Returns the tokens Expo reports as ``DeviceNotRegistered`` (the app was
     uninstalled, or the token was replaced), which the caller should forget.
     Never raises: other failures are logged and swallowed.
     """
-    if not tokens:
+    if not messages:
         return []
-
-    messages = [
-        {
-            "to": token,
-            "sound": "default",
-            "title": title,
-            "body": body,
-            "data": data or {},
-            "priority": "high",
-            "channelId": channel_id,
-        }
-        for token in tokens
-    ]
 
     gone: list[str] = []
     try:
@@ -84,9 +109,10 @@ def send_push_notification(
             if isinstance(tickets, dict):
                 tickets = [tickets]
             # Expo answers with one ticket per message, in order.
-            for token, ticket in zip(tokens, tickets, strict=False):
+            for message, ticket in zip(messages, tickets, strict=False):
                 if ticket.get("status") != "error":
                     continue
+                token = message["to"]
                 err = (ticket.get("details") or {}).get("error", "")
                 if err == "DeviceNotRegistered":
                     logger.warning("push_service: DeviceNotRegistered token=%s...", token[:30])
@@ -95,25 +121,17 @@ def send_push_notification(
                     logger.warning("push_service: Expo delivery error: %s", ticket.get("message"))
     except Exception:
         logger.warning(
-            "push_service: failed to deliver %d notification(s)", len(tokens), exc_info=True
+            "push_service: failed to deliver %d notification(s)", len(messages), exc_info=True
         )
     return gone
 
 
-def push_to_user(
-    db: Session,
-    user: User,
-    title: str,
-    body: str,
-    data: dict | None = None,
-    channel_id: str = "nudges",
-) -> None:
-    """Send a notification to every phone ``user`` is signed in on, and
-    forget the phones Expo no longer knows."""
+def push_to_user(db: Session, user: User, push: Push) -> None:
+    """Send a push to every phone ``user`` is signed in on, and forget the
+    phones Expo no longer knows."""
     from app.models.push_device import PushDevice
 
-    tokens = [device.token for device in user.push_devices]
-    gone = send_push_notification(tokens, title, body, data, channel_id)
+    gone = send_push_notifications([push.message(device) for device in user.push_devices])
     if gone:
         db.query(PushDevice).filter(PushDevice.token.in_(gone)).delete(synchronize_session=False)
         db.expire(user, ["push_devices"])

@@ -95,6 +95,36 @@ class Review:
     cards: list[Card]
 
 
+class Questions:
+    """What Review asks about each of some Transactions that wait in it."""
+
+    def __init__(self, db: Session, plan_id: str, txs: list[Transaction]) -> None:
+        self.halves = transfers.possible_halves(
+            db,
+            plan_id,
+            [t for t in txs if t.category_id is None and transfers.could_be_half(t)],
+        )
+        self.cash = (
+            transfers.open_cash_account(db, plan_id)
+            if any(is_withdrawal(t) and not t.not_transfer for t in txs)
+            else None
+        )
+
+    def about(self, tx: Transaction) -> Ask:
+        if tx.possible_duplicate_of is not None:
+            return "duplicate"
+        if tx.type == "credit":
+            return "refund"
+        withdrawn = (
+            self.cash is not None
+            and self.cash.id != tx.account_id
+            and tx.category_id is None
+            and not tx.not_transfer
+            and is_withdrawal(tx)
+        )
+        return "transfer" if withdrawn or str(tx.id) in self.halves else "category"
+
+
 def _offer(categoriser: Categoriser, tx: Transaction) -> Offer:
     predicted = categoriser.categories.get(str(tx.category_id)) if tx.category_id else None
     others = [c for c in categoriser.suggestions(tx, limit=4) if c is not predicted]
@@ -115,35 +145,13 @@ def read(db: Session, plan_id: str) -> Review:
         .all()
     )
     categoriser = Categoriser(db, plan_id)
-    halves = transfers.possible_halves(
-        db,
-        plan_id,
-        [t for t in txs if t.category_id is None and transfers.could_be_half(t)],
-    )
-    cash = (
-        transfers.open_cash_account(db, plan_id)
-        if any(is_withdrawal(t) and not t.not_transfer for t in txs)
-        else None
-    )
-
-    def ask(tx: Transaction) -> Ask:
-        if tx.possible_duplicate_of is not None:
-            return "duplicate"
-        if tx.type == "credit":
-            return "refund"
-        withdrawn = (
-            cash is not None
-            and cash.id != tx.account_id
-            and tx.category_id is None
-            and not tx.not_transfer
-            and is_withdrawal(tx)
-        )
-        return "transfer" if withdrawn or str(tx.id) in halves else "category"
+    questions = Questions(db, plan_id, txs)
+    halves, cash = questions.halves, questions.cash
 
     single: list[tuple[Ask, Transaction]] = []
     alike: dict[tuple[str, str | None], list[Transaction]] = {}
     for tx in txs:
-        about = ask(tx)
+        about = questions.about(tx)
         if about == "category":
             alike.setdefault((tx.merchant or str(tx.id), tx.category_id), []).append(tx)
         else:

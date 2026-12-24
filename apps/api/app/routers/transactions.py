@@ -60,6 +60,7 @@ from app.schemas.transactions import (
 from app.services import expected, recurring, review, transfers
 from app.services.categorization import Categoriser, clean_narration, file_transactions
 from app.services.categorization.rules import refresh_rules
+from app.services.review_nudge import reviewed
 from app.services.statements import resize_splits
 from app.ws_manager import notify_plan
 
@@ -399,6 +400,7 @@ def patch_transaction(
     if "memo" in sent:
         tx.memo = (body.memo or "").strip() or None
 
+    asked = tx.to_review
     filed = False
     if body.splits:
         _set_splits(db, plan, tx, body.splits)
@@ -422,6 +424,8 @@ def patch_transaction(
 
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx, merchants)
+    if asked and not tx.to_review:
+        reviewed(db, plan.user_id)
     db.commit()
     db.refresh(tx)
     if filed and tx.type == "debit":
@@ -446,9 +450,12 @@ def split_transaction(
     """File money out under two or more categories. The lines' amounts add up
     to the transaction's, and replace any lines or category it had."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
+    asked = tx.to_review
     _set_splits(db, plan, tx, body.splits)
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
+    if asked and not tx.to_review:
+        reviewed(db, plan.user_id)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)

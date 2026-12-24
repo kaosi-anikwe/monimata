@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.core.currencies import DECIMALS, is_supported
-from app.core.money import format_money, from_kobo, round_up, step
+from app.core.money import format_money, from_kobo, hide_amounts, round_up, step
 from app.services.budget_logic import required_this_month
 from app.services.dsl_engine import Money, hydrate_context
 from app.services.ingestion.base import ParsedTransaction
@@ -104,6 +104,20 @@ class TestNudgeText:
         )
         ctx = hydrate_context(tx, None, None, [], currency="USD")  # type: ignore[arg-type]
         assert str(ctx["tx"].amt) == "$35,000.00"
+
+
+@pytest.mark.parametrize(
+    ("text", "hidden"),
+    [
+        ("₦45,000.00 of ₦50,000.00 (90%).", "₦•••••• of ₦•••••• (90%)."),
+        ("CA$12.50, then KSh1,000.00", "CA$••••••, then KSh••••••"),
+        ("KWD 1.250 and ¥500", "KWD •••••• and ¥••••••"),
+        # Numbers that aren't money stay.
+        ("3 to review at R2D2 on 12 May", "3 to review at R2D2 on 12 May"),
+    ],
+)
+def test_hiding_amounts(text: str, hidden: str):
+    assert hide_amounts(text) == hidden
 
 
 def test_the_app_offers_the_same_currencies():

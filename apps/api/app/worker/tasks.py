@@ -23,54 +23,88 @@ from the request path or needs a scheduled trigger.
   categorize_transactions          — enqueued by bank-alert webhook after upsert
   generate_recurring_transactions  — beat: daily, 00:05 WAT
   deliver_queued_nudges            — beat: every 10 minutes
+  nudge_to_review                  — beat: every 15 minutes
 """
 
 from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import app.worker.beat_schedule as _beat_schedule  # noqa: F401 — registers beat schedule
 from app.core.database import SessionLocal
 from app.worker.celery_app import CeleryTask, celery_app
 
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from app.models.user_ai_credential import UserAiCredential
+
 logger = logging.getLogger(__name__)
+
+
+def _ai_key(db: Session, user_id: str) -> UserAiCredential | None:
+    """The user's own AI key, when they have one that works: the latest."""
+    from app.models.user_ai_credential import UserAiCredential
+
+    return (
+        db.query(UserAiCredential)
+        .filter(UserAiCredential.user_id == user_id, UserAiCredential.is_active.is_(True))
+        .order_by(UserAiCredential.created_at.desc())
+        .first()
+    )
 
 
 # ── categorize_transactions ───────────────────────────────────────────────────
 
 
 @celery_app.task(name="app.worker.tasks.categorize_transactions", bind=True)
-def categorize_transactions(self, transaction_ids: list[str]) -> None:
+def categorize_transactions(self, transaction_ids: list[str], push_to: str | None = None) -> None:
     """Run the categorization pipeline for a list of transaction IDs.
 
     Triggered by the bank-alert webhook after new transactions are inserted.
+    ``push_to`` is the user to tell about each once it's filed; what's left for
+    their AI key is told after that.
     """
     from app.models.transaction import Transaction
     from app.services.categorization import Filed, file_transactions
     from app.services.nudge_engine import evaluate_transaction_nudges
+    from app.services.transaction_push import tell
     from app.ws_manager import notify_plan
 
     db = SessionLocal()
     try:
         txs = db.query(Transaction).filter(Transaction.id.in_(transaction_ids)).all()
         plan_ids = {str(tx.plan_id) for tx in txs}
-        done = file_transactions(db, txs)
+        try:
+            done = file_transactions(db, txs)
+            db.commit()
+        except Exception:
+            # They're in the Plan all the same, waiting in Review.
+            db.rollback()
+            logger.exception("categorize_transactions: filing failed")
+            done = {}
         # (user whose AI key to use, plan) → money out nothing here could place
         unresolved: dict[tuple[str, str], list[str]] = {}
         for tx in txs:
-            filed = done.get(str(tx.id))
-            if filed is Filed.filed and tx.type == "debit":
-                evaluate_transaction_nudges(db, tx)
-            elif filed is Filed.unknown and tx.created_by:
+            if done.get(str(tx.id)) is Filed.unknown and tx.created_by:
                 key = (str(tx.created_by), str(tx.plan_id))
                 unresolved.setdefault(key, []).append(str(tx.id))
+        for_ai = {
+            tx_id for (uid, _), ids in unresolved.items() if _ai_key(db, uid) for tx_id in ids
+        }
+        if push_to is not None:
+            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai])
+        for tx in txs:
+            if done.get(str(tx.id)) is Filed.filed and tx.type == "debit":
+                evaluate_transaction_nudges(db, tx)
         db.commit()
 
         # One LLM batch per (user, plan): categories are the plan's own.
         for (uid, pid), ids in unresolved.items():
-            cast(CeleryTask, run_llm_categorization).delay(uid, pid, ids)
+            if for_ai.issuperset(ids):
+                cast(CeleryTask, run_llm_categorization).delay(uid, pid, ids, push_to=push_to)
 
         for pid in plan_ids:
             notify_plan(db, pid, ["transactions", "budget", "nudges"])
@@ -120,15 +154,33 @@ def check_bank_alerts() -> None:
 
 @celery_app.task(name="app.worker.tasks.deliver_queued_nudges")
 def deliver_queued_nudges() -> None:
-    """Push the nudges and updates kept during each user's quiet hours, once
-    those hours are over on the user's clock."""
+    """Push the nudges, updates and transactions kept during each user's quiet
+    hours, once those hours are over on the user's clock."""
     from app.services.nudge_engine import deliver_queued
+    from app.services.transaction_push import deliver_waiting
     from app.ws_manager import notify_user
 
     db = SessionLocal()
     try:
         users = deliver_queued(db)
         logger.info("deliver_queued_nudges: delivered to %d users", len(users))
+        for uid in users:
+            notify_user(uid, ["nudges"])
+        deliver_waiting(db)
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.worker.tasks.nudge_to_review")
+def nudge_to_review() -> None:
+    """Beat: the evening nudge, for users with transactions to review."""
+    from app.services import review_nudge
+    from app.ws_manager import notify_user
+
+    db = SessionLocal()
+    try:
+        users = review_nudge.nudge_to_review(db)
+        logger.info("nudge_to_review: nudged %d users", len(users))
         for uid in users:
             notify_user(uid, ["nudges"])
     finally:
@@ -144,7 +196,12 @@ def deliver_queued_nudges() -> None:
     max_retries=3,
 )
 def run_llm_categorization(
-    self, user_id: str, plan_id: str, tx_ids: list[str], notify_on_completion: bool = False
+    self,
+    user_id: str,
+    plan_id: str,
+    tx_ids: list[str],
+    notify_on_completion: bool = False,
+    push_to: str | None = None,
 ) -> None:  # type: ignore[misc]
     """Batch-categorise one plan's transactions using a member's BYOK LLM credential.
 
@@ -159,11 +216,14 @@ def run_llm_categorization(
 
     When ``notify_on_completion=True`` (manual trigger), a push nudge is sent
     on success with categorisation stats, and on final retry failure.
+
+    ``push_to`` is the user to tell about each transaction. They're told after
+    the first try, whatever came of it: news doesn't wait for a provider to
+    recover.
     """
     from app.core.security import decrypt_api_key
     from app.models.category import Category
     from app.models.transaction import Transaction, needs_category
-    from app.models.user_ai_credential import UserAiCredential
     from app.models.user_ai_usage_log import UserAiUsageLog
     from app.services.llm import LlmHttpError, call_llm
     from app.services.nudge_engine import create_nudge
@@ -172,16 +232,7 @@ def run_llm_categorization(
 
     db = SessionLocal()
     try:
-        # Find the user's active credential (prefer gemini for cost).
-        credential = (
-            db.query(UserAiCredential)
-            .filter(
-                UserAiCredential.user_id == user_id,
-                UserAiCredential.is_active.is_(True),
-            )
-            .order_by(UserAiCredential.created_at.desc())
-            .first()
-        )
+        credential = _ai_key(db, user_id)
         if credential is None:
             logger.info("run_llm_categorization: no active credential for user=%s", user_id)
             return
@@ -388,6 +439,11 @@ def run_llm_categorization(
                 logger.exception("run_llm_categorization: failed to send failure nudge")
         raise self.retry(exc=exc, countdown=60 * (2**self.request.retries))
     finally:
+        if push_to is not None and self.request.retries == 0:
+            from app.services.transaction_push import tell
+
+            db.rollback()
+            tell(db, push_to, db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all())
         db.close()
 
 

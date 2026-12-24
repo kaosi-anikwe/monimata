@@ -70,9 +70,10 @@ export interface paths {
   "/devices": {
     /**
      * Register this phone
-     * @description Push the user's nudges and updates to this phone. A token that
-     * belonged to someone else (who signed out offline) moves to this user.
-     * The phone's time zone sets the user's clock for quiet hours.
+     * @description Push the user's nudges, updates and transactions to this phone. A token
+     * that belonged to someone else (who signed out offline) moves to this user.
+     * The phone's time zone sets the user's clock for quiet hours. Sent again
+     * when the user hides or shows amounts on it.
      */
     put: operations["register_device_devices_put"];
   };
@@ -2023,13 +2024,15 @@ export interface components {
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen: "transactions" | "transaction" | "budget" | "target" | "nudges" | "accounts" | "settings";
+    NudgeScreen: "transactions" | "transaction" | "review" | "budget" | "target" | "nudges" | "accounts" | "settings";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
       enabled: boolean;
       /** Updates Push */
       updates_push: boolean;
+      /** Transactions Push */
+      transactions_push: boolean;
       /** Quiet Hours Start */
       quiet_hours_start: string;
       /** Quiet Hours End */
@@ -2055,6 +2058,11 @@ export interface components {
        */
       updates_push?: boolean | null;
       /**
+       * Transactions Push
+       * @description Push each transaction that arrives by itself
+       */
+      transactions_push?: boolean | null;
+      /**
        * Quiet Hours Start
        * @description HH:MM on the user's clock, e.g. '23:00'
        */
@@ -2073,7 +2081,7 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType: "nudge" | "system" | "transaction_received" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed" | "alert_held" | "alert_held_closed" | "alerts_quiet";
+    NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed" | "alert_held" | "alert_held_closed" | "alerts_quiet";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -2421,6 +2429,12 @@ export interface components {
        * @default Africa/Lagos
        */
       time_zone?: string;
+      /**
+       * Hide Amounts
+       * @description Leave amounts out of this phone's pushes
+       * @default false
+       */
+      hide_amounts?: boolean;
     };
     /** RepeatRequest */
     RepeatRequest: {
@@ -3339,9 +3353,10 @@ export interface operations {
   };
   /**
    * Register this phone
-   * @description Push the user's nudges and updates to this phone. A token that
-   * belonged to someone else (who signed out offline) moves to this user.
-   * The phone's time zone sets the user's clock for quiet hours.
+   * @description Push the user's nudges, updates and transactions to this phone. A token
+   * that belonged to someone else (who signed out offline) moves to this user.
+   * The phone's time zone sets the user's clock for quiet hours. Sent again
+   * when the user hides or shows amounts on it.
    */
   register_device_devices_put: {
     requestBody: {

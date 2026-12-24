@@ -21,7 +21,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -50,6 +50,10 @@ class PushDevice(Base):
     # The phone's IANA time zone. Quiet hours and the daily limits follow the
     # zone of the user's most recently seen phone.
     time_zone: Mapped[str] = mapped_column(Text, nullable=False, default=LAGOS_TZ)
+    # The phone hides amounts, so its pushes leave them out.
+    hide_amounts: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
+    )
     last_seen_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
     )
