@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'ng.monimata'
+version = '1.0.0'
+
+android {
+  namespace "ng.monimata.pushes"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+}
+
+def notifications = new groovy.json.JsonSlurper().parse(new File(
+  providers.exec {
+    workingDir(rootDir)
+    commandLine("node", "--print", "require.resolve('expo-notifications/package.json')")
+  }.standardOutput.asText.get().trim()
+)).version
+
+dependencies {
+  // The app's own copy, which Expo publishes ready built.
+  compileOnly "host.exp.exponent:expo.modules.notifications:$notifications"
+  // The version expo-notifications uses.
+  implementation 'com.google.firebase:firebase-messaging:25.0.1'
+}

@@ -590,6 +590,13 @@ def get_user_rule_metrics_from_redis(
 # =====================================================================
 
 
+def in_last_days(txs: list[dict], days: int) -> list[dict]:
+    """The ``hist.txs`` entries from the last ``days`` days: what a rule with
+    that ``days_back`` counts, however far back the others look."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    return [item for item in txs if _parse_dt(item["dt"]) >= since]
+
+
 def run_dsl_rules(
     rules: list[dict],
     context: dict,

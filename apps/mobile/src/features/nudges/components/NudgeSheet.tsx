@@ -44,7 +44,12 @@ export function NudgeSheet({ nudge, isPresented, onDismiss, here }: Props) {
   const currency = context?.currency ?? "NGN";
   const left = context?.budget_remaining;
   const advice = context ? adviceFor(context) : null;
-  const to = nudge && context ? placeFor(nudge, context, here) : null;
+  const to =
+    nudge?.context?.screen === "review"
+      ? ({ label: "Review now", href: "/review" } as const)
+      : nudge && context
+        ? placeFor(nudge, context, here)
+        : null;
 
   return (
     <Sheet

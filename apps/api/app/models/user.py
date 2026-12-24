@@ -20,7 +20,7 @@ import uuid
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, Date, DateTime, Integer, Text
+from sqlalchemy import Boolean, Date, DateTime, Integer, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -36,6 +36,7 @@ DEFAULT_NUDGE_SETTINGS = {
     "fatigue_limit": 3,
     "enabled": True,
     "updates_push": True,
+    "transactions_push": True,
     "language": "pidgin",
 }
 
@@ -58,6 +59,12 @@ class User(Base):
     onboarded: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     streak: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     last_streak_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # How many evening nudges to review came since the user last reviewed
+    # something, and the day of the latest, on their clock.
+    review_nudges: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0")
+    )
+    review_nudged_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # When Gmail last asked to forward to this user's address: the sign that
     # setting up bank alerts has started.
     forwarding_requested_at: Mapped[datetime | None] = mapped_column(

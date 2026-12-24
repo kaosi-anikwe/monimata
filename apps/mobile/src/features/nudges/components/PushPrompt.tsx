@@ -50,7 +50,7 @@ export function PushPrompt({ delayMs = DELAY_MS }: { delayMs?: number }) {
       isPresented={shown}
       onDismiss={close}
       title="Know when your money needs you"
-      subtitle="MoniMata gives you a nudge when a category is running low or a target falls behind, and tells you when a bank alert or statement comes in. Nothing during your quiet hours."
+      subtitle="MoniMata tells you where each payment was filed as it comes in, and gives you a nudge when a category is running low or a target falls behind. Nothing during your quiet hours."
       footer={
         <>
           <Button

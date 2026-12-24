@@ -29,6 +29,9 @@ Two kinds of row live in ``nudges``:
   alerts, statements, receipts and AI categorisation. Never limited and always
   listed; the "Updates" switch (``updates_push``) only stops their push.
 
+The nudge to review comes from ``review_nudge``, and the push for each Transaction
+from ``transaction_push``, which isn't kept here.
+
 Quiet hours, the daily limits and the clock in a rule's time conditions follow
 the time zone of the user's most recently seen phone, Lagos by default.
 A row created in quiet hours is kept with ``delivered_at = NULL`` and pushed by
@@ -63,7 +66,6 @@ NUDGE = "nudge"
 
 # Where tapping an update takes the user. Nudges carry their rule's screen.
 PUSH_SCREEN: dict[str, str] = {
-    "transaction_received": "transaction",
     "statement_processed": "accounts",
     "statement_failed": "accounts",
     "receipt_received": "transactions",
@@ -122,6 +124,10 @@ def _is_quiet_hours(
     return start <= local < end
 
 
+def is_quiet(user: User, at: datetime | None = None) -> bool:
+    return _is_quiet_hours(user.nudge_settings or {}, user_zone(user), at)
+
+
 # ── Push ──────────────────────────────────────────────────────────────────────
 
 
@@ -173,7 +179,7 @@ def _take_push_slot(user: User) -> bool:
 def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
     """Push a row to the user's phones, in the Android channel for its kind,
     unless the user turned that kind off or has had today's nudge pushes."""
-    from app.services.push_service import push_to_user
+    from app.services.push_service import Push, push_to_user
 
     if not wants_push(user, nudge.trigger_type):
         return
@@ -183,10 +189,12 @@ def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
     push_to_user(
         db,
         user,
-        title=nudge.title or "MoniMata",
-        body=nudge.message,
-        data=push_data(nudge),
-        channel_id="updates" if is_update(nudge.trigger_type) else "nudges",
+        Push(
+            title=nudge.title or "MoniMata",
+            body=nudge.message,
+            data=push_data(nudge),
+            channel="updates" if is_update(nudge.trigger_type) else "nudges",
+        ),
     )
 
 
@@ -213,7 +221,7 @@ def create_nudge(
     from app.models.nudge import Nudge
 
     now = datetime.now(UTC)
-    quiet = _is_quiet_hours(user.nudge_settings or {}, user_zone(user), now)
+    quiet = is_quiet(user, now)
 
     nudge = Nudge(
         user_id=user.id,
@@ -262,7 +270,7 @@ def deliver_queued(db: Session) -> set[str]:
         user = db.get(User, nudge.user_id)
         if user is None:
             continue
-        if _is_quiet_hours(user.nudge_settings or {}, user_zone(user), now):
+        if is_quiet(user, now):
             continue
         nudge.delivered_at = now
         push_nudge(db, user, nudge)
@@ -296,42 +304,6 @@ def _update(
     )
     db.commit()
     return nudge
-
-
-def send_transaction_received_push(
-    db: Session,
-    user: User,
-    *,
-    plan_id: str,
-    transaction_id: str,
-    amount: int,
-    transaction_type: str,
-    narration: str,
-    balance: int | None,
-    bank_name: str | None = None,
-) -> Nudge:
-    """Update: a bank alert became a transaction. ``amount`` and
-    ``balance`` are naira milliunits from the bank."""
-    direction = "credit" if transaction_type == "credit" else "debit"
-    amount_display = format_money(abs(amount), ALERT_CURRENCY)
-    return _update(
-        db,
-        user,
-        f"transaction_received_{direction}",
-        "transaction_received",
-        {
-            "transaction_id": transaction_id,
-            "amount": abs(amount),
-            "amount_display": amount_display,
-            "currency": ALERT_CURRENCY,
-            "direction": direction,
-            "bank_name": bank_name,
-        },
-        plan_id=plan_id,
-        amount=amount_display,
-        narration=narration,
-        balance=format_money(balance, ALERT_CURRENCY) if balance is not None else "unknown",
-    )
 
 
 def send_statement_processed_push(
@@ -536,6 +508,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     from app.services.dsl_engine import (
         filter_rules_by_gid_rate_limit,
         hydrate_context,
+        in_last_days,
         record_rule_hit,
         run_dsl_rules,
         set_gid_rate_limit,
@@ -557,6 +530,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
         return
 
     # One history query covers all surviving rules — use the largest window.
+    # Each rule then counts only its own days of it.
     max_days_back = max(r.get("days_back", 0) for r in rules)
     history: list[TxModel] = []
     if max_days_back > 0:
@@ -584,8 +558,13 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
 
     # Categorised events bind the nudge to the category for dedup purposes.
     cid = tx.category_id if evt_type.endswith("_cat") else None
+    looked_back = context["hist"].txs
+    matched: list[tuple[dict, int]] = []
+    for rule in rules:
+        context["hist"].txs = in_last_days(looked_back, rule.get("days_back", 0))
+        matched += run_dsl_rules([rule], context)
     # Most urgent first; rules of equal priority keep their order.
-    matched = sorted(run_dsl_rules(rules, context), key=lambda m: -m[0].get("priority", 50))
+    matched.sort(key=lambda m: -m[0].get("priority", 50))
 
     for i, (rule, match_count) in enumerate(matched):
         slug = rule["slug"]
@@ -665,9 +644,8 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
     Evaluate all active DSL nudge rules for a newly categorized transaction
     and create any applicable Nudge rows.
 
-    Called from the `categorize_transactions` Celery task after
-    `_update_budget_activity`, and from `fetch_transactions` for credit
-    transactions.
+    Called from the `categorize_transactions` Celery task, after the
+    transaction's own push.
     """
     from app.models.user import User
 

@@ -15,7 +15,7 @@ import { useState } from "react";
 
 import { refreshTransactions } from "@/features/transactions/api/transactions";
 import { say } from "@/features/transactions/notice";
-import { apiQuery, apiRequest } from "@/lib/api/client";
+import { apiQuery, apiRequest, backgroundFetch } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { queryClient } from "@/lib/query/queryClient";
@@ -118,6 +118,9 @@ function outcome(answer: Answer, done: ReviewDone, name?: string): string {
       return `Added ${answer.category.name} for ${what}`;
     case "categorise":
     case "others":
+      if (done.category && done.changed === 1 && !name) {
+        return `Filed under ${done.category.name}`;
+      }
       return done.category
         ? `${what} filed under ${done.category.name}`
         : `${what} stays in Ready to Assign`;
@@ -156,6 +159,25 @@ function sayDone(
     label: "Undo",
     run: () => void undo(planId, undoId),
   });
+}
+
+/**
+ * Files a transaction where its push said it was, for the push's Confirm
+ * button: there may be no screen open. Returns what says so on one.
+ */
+export async function confirmPushed(
+  planId: string,
+  id: string,
+  categoryId: string,
+): Promise<() => void> {
+  const done = await apiRequest("post", "/plans/{plan_id}/review/categorise", {
+    ...inPlan(planId),
+    body: { transaction_ids: [id], category_id: categoryId },
+    fetch: backgroundFetch,
+  });
+  void refreshTransactions(queryClient);
+  const answer: Answer = { kind: "categorise", ids: [id], categoryId };
+  return () => sayDone(planId, answer, done);
 }
 
 /**

@@ -264,6 +264,7 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
         try:
             from app.worker.tasks import categorize_transactions
 
+            # No push: the user has just placed them.
             categorize_transactions.delay([tx.id for tx in added])  # type: ignore[attr-defined]
         except Exception:
             logger.exception("release: failed to enqueue categorize_transactions")

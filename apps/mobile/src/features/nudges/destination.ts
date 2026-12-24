@@ -11,7 +11,7 @@ export type About = {
 /**
  * Where a nudge leads: a target nudge about a category to the category's
  * detail, budget nudges to the Plan, one about an account or a transaction
- * to it, and the others to the list they belong to. Settings has no screen
+ * to it, one with something to review to Review, and the others to the list they belong to. Settings has no screen
  * yet, so opening one of those only marks it read.
  */
 export function destinationOf(
@@ -35,6 +35,10 @@ export function destinationOf(
         ? { pathname: "/transaction/[id]", params: { id: transactionId } }
         : // The moment has the tab start afresh, not on an earlier search.
           { pathname: "/transactions", params: { at: String(Date.now()) } };
+    case "review":
+      return transactionId
+        ? { pathname: "/review", params: { first: transactionId } }
+        : "/review";
     default:
       return null;
   }

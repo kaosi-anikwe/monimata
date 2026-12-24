@@ -4,7 +4,7 @@
  * signed-in user's), sign-out takes the phone off the API, and the
  * pre-prompt sheet before the phone's own prompt.
  */
-import { QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
   fireEvent,
@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 import { signOut, useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { setUpNotifications } from "@/lib/notifications/push";
+import { setAmountsHidden } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
 import { deviceStorage } from "@/lib/storage/storage";
 import { ada, fakeJwt } from "@/test/authHub";
@@ -25,6 +26,7 @@ import {
   deliver,
   notifications,
   resetNotifications,
+  response,
   tap,
 } from "@/test/notifications";
 import { resetRouter, router } from "@/test/router";
@@ -54,7 +56,12 @@ startMswServer();
 
 afterEach(() => settleQueries(queryClient));
 
-let registered: { token: string; platform: string; time_zone: string }[];
+let registered: {
+  token: string;
+  platform: string;
+  time_zone: string;
+  hide_amounts: boolean;
+}[];
 let removed: string[];
 let opened: string[];
 let unread: number;
@@ -63,8 +70,10 @@ beforeEach(async () => {
   queryClient.clear();
   resetRouter();
   resetNotifications();
+  setAmountsHidden(false);
   deviceStorage().clearAll();
   notifications.status = "granted";
+  onlineManager.setOnline(true);
   registered = [];
   removed = [];
   opened = [];
@@ -104,14 +113,35 @@ const wrapper = ({ children }: { children: ReactNode }) => (
   <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 );
 
-test("registers the phone's token and time zone", async () => {
+test("registers the phone's token, time zone and whether it hides amounts", async () => {
   await renderHook(() => useNudgeNotifications(), { wrapper });
   await waitFor(() => expect(registered).toHaveLength(1));
   expect(registered[0]).toEqual({
     token: notifications.token,
     platform: "ios",
     time_zone: expect.any(String),
+    hide_amounts: false,
   });
+});
+
+test("hiding amounts tells the API, so pushes hide them too", async () => {
+  await renderHook(() => useNudgeNotifications(), { wrapper });
+  await waitFor(() => expect(registered).toHaveLength(1));
+  await act(async () => setAmountsHidden(true));
+  await waitFor(() => expect(registered).toHaveLength(2));
+  expect(registered[1]!.hide_amounts).toBe(true);
+});
+
+test("hiding amounts offline tells the API once online", async () => {
+  await renderHook(() => useNudgeNotifications(), { wrapper });
+  await waitFor(() => expect(registered).toHaveLength(1));
+  await act(async () => onlineManager.setOnline(false));
+  await act(async () => setAmountsHidden(true));
+  await act(async () => {});
+  expect(registered).toHaveLength(1);
+  await act(async () => onlineManager.setOnline(true));
+  await waitFor(() => expect(registered).toHaveLength(2));
+  expect(registered[1]!.hide_amounts).toBe(true);
 });
 
 test("doesn't register while pushes aren't allowed", async () => {
@@ -163,15 +193,11 @@ test("a tapped update with nowhere of its own opens Updates", async () => {
 });
 
 test("the push that started the app is opened once", async () => {
-  notifications.lastResponse = {
-    notification: {
-      request: {
-        content: {
-          data: { user_id: ada.id, nudge_id: "n9", screen: "accounts" },
-        },
-      },
-    },
-  };
+  notifications.lastResponse = response({
+    user_id: ada.id,
+    nudge_id: "n9",
+    screen: "accounts",
+  });
   await renderHook(() => useNudgeNotifications(), { wrapper });
   expect(router.calls).toEqual([["navigate", "/accounts"]]);
   expect(notifications.lastResponse).toBeNull();

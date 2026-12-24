@@ -176,6 +176,7 @@ def _settings(ns: dict) -> NudgeSettingsResponse:
     return NudgeSettingsResponse(
         enabled=ns.get("enabled", True),
         updates_push=ns.get("updates_push", True),
+        transactions_push=ns.get("transactions_push", True),
         quiet_hours_start=ns.get("quiet_hours_start", "23:00"),
         quiet_hours_end=ns.get("quiet_hours_end", "07:00"),
         fatigue_limit=int(ns.get("fatigue_limit", 3)),
@@ -314,9 +315,10 @@ def register_device(
     db: Session = Depends(get_db),
     current_user: CurrentUser = Depends(get_current_user),
 ) -> None:
-    """Push the user's nudges and updates to this phone. A token that
-    belonged to someone else (who signed out offline) moves to this user.
-    The phone's time zone sets the user's clock for quiet hours."""
+    """Push the user's nudges, updates and transactions to this phone. A token
+    that belonged to someone else (who signed out offline) moves to this user.
+    The phone's time zone sets the user's clock for quiet hours. Sent again
+    when the user hides or shows amounts on it."""
     device = db.get(PushDevice, body.token)
     if device is None:
         device = PushDevice(token=body.token)
@@ -326,6 +328,7 @@ def register_device(
     device.user_id = current_user.id
     device.platform = body.platform
     device.time_zone = body.time_zone
+    device.hide_amounts = body.hide_amounts
     device.last_seen_at = datetime.now(UTC)
     db.commit()
 

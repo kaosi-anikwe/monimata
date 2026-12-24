@@ -3,7 +3,7 @@ and which rules run for a plan's currency."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
@@ -17,13 +17,12 @@ from app.services.nudge_engine import (
     evaluate_transaction_nudges,
     runs_in,
     send_receipt_failed_push,
-    send_transaction_received_push,
     user_zone,
 )
 from app.services.update_copy import pick_template
 from tests.conftest import TEST_PLAN_ID, TEST_USER_ID, make_account, make_transaction, make_user
 
-SEND = "app.services.push_service.send_push_notification"
+SEND = "app.services.push_service.send_push_notifications"
 LOAD_RULES = "app.core.redis_client.load_rules_for_evt"
 AWAKE = {"quiet_hours_start": "00:00", "quiet_hours_end": "00:00"}
 
@@ -96,12 +95,17 @@ class TestPush:
         with patch(SEND, return_value=["ExponentPushToken[b]"]) as send:
             nudge = create_nudge(db, user, "nudge", "Title", "Body", {"screen": "budget"})
 
-        tokens, title, body, data, channel = send.call_args.args
-        assert sorted(tokens) == ["ExponentPushToken[a]", "ExponentPushToken[b]"]
-        assert (title, body, channel) == ("Title", "Body", "nudges")
-        assert data["nudge_id"] == nudge.id
-        assert data["user_id"] == TEST_USER_ID
-        assert data["kind"] == "nudge"
+        [messages] = send.call_args.args
+        assert sorted(m["to"] for m in messages) == [
+            "ExponentPushToken[a]",
+            "ExponentPushToken[b]",
+        ]
+        message = messages[0]
+        assert (message["title"], message["body"]) == ("Title", "Body")
+        assert message["channelId"] == "nudges"
+        assert message["data"]["nudge_id"] == nudge.id
+        assert message["data"]["user_id"] == TEST_USER_ID
+        assert message["data"]["kind"] == "nudge"
         assert [d.token for d in db.query(PushDevice).all()] == ["ExponentPushToken[a]"]
 
     def test_updates_in_their_own_channel(self, db: Session):
@@ -110,7 +114,22 @@ class TestPush:
         db.refresh(user)
         with patch(SEND, return_value=[]) as send:
             create_nudge(db, user, "statement_received", "T", "B", {})
-        assert send.call_args.args[4] == "updates"
+        assert send.call_args.args[0][0]["channelId"] == "updates"
+
+    def test_a_phone_that_hides_amounts_gets_them_blanked(self, db: Session):
+        from app.models.push_device import PushDevice
+
+        user = _user(db)
+        _phone(db, "ExponentPushToken[a]")
+        db.query(PushDevice).update({"hide_amounts": True})
+        db.commit()
+        db.refresh(user)
+        with patch(SEND, return_value=[]) as send:
+            nudge = create_nudge(db, user, "nudge", "90% spent", "₦4,500.00 of ₦5,000.00.", {})
+        [message] = send.call_args.args[0]
+        assert (message["title"], message["body"]) == ("90% spent", "₦•••••• of ₦••••••.")
+        # The app hides amounts by itself.
+        assert nudge.message == "₦4,500.00 of ₦5,000.00."
 
     def test_updates_switch_stops_only_the_push(self, db: Session):
         user = _user(db, updates_push=False)
@@ -172,45 +191,22 @@ class TestPush:
         _mock_redis.incr.side_effect = [1, 2]
         with patch(SEND, return_value=[]) as send:
             deliver_queued(db)
-        assert [c.args[1] for c in send.call_args_list] == ["First"]
+        assert [c.args[0][0]["title"] for c in send.call_args_list] == ["First"]
 
 
 class TestUpdates:
-    def test_bank_alert_is_an_update_in_the_users_voice(self, db: Session):
-        user = _user(db, language="formal")
-        update = send_transaction_received_push(
-            db,
-            user,
-            plan_id=TEST_PLAN_ID,
-            transaction_id="tx-1",
-            amount=-25_000_000,
-            transaction_type="debit",
-            narration="POS SHOPRITE",
-            balance=100_000_000,
+    def test_in_the_users_voice(self, db: Session):
+        from app.services.nudge_engine import send_receipt_processed_push
+
+        user = _user(db, language="pidgin")
+        update = send_receipt_processed_push(
+            db, user, "OPay", 5_000_000, "debit", "tx-1", plan_id=TEST_PLAN_ID
         )
-        assert update.trigger_type == "transaction_received"
+        assert update.trigger_type == "receipt_processed"
         assert update.plan_id == TEST_PLAN_ID
-        assert update.title == "Debit alert"
-        assert update.message == (
-            "₦25,000.00 was debited from your account: POS SHOPRITE. Balance: ₦100,000.00."
-        )
+        assert update.message == "We don record the ₦5,000.00 debit from your OPay receipt."
         assert update.context["screen"] == "transaction"
         assert update.context["transaction_id"] == "tx-1"
-
-    def test_pidgin(self, db: Session):
-        user = _user(db, language="pidgin")
-        update = send_transaction_received_push(
-            db,
-            user,
-            plan_id=TEST_PLAN_ID,
-            transaction_id="tx-1",
-            amount=5_000_000,
-            transaction_type="credit",
-            narration="Salary",
-            balance=None,
-        )
-        assert update.title == "Credit alert"
-        assert update.message.startswith("₦5,000.00 don enter your account")
 
     def test_receipt_failed_without_a_bank_says_unrecognised(self, db: Session):
         user = _user(db, language="formal")
@@ -305,6 +301,38 @@ class TestEvaluate:
         [nudge] = self._nudges(db)
         assert nudge.message == "₦60,000.00 don comot."
         assert nudge.plan_id == TEST_PLAN_ID
+
+    def test_a_rule_counts_only_its_own_days(self, db: Session):
+        """A rule about today isn't misled by another that looks back a month."""
+
+        def counting(slug: str, days: int, at_least: int) -> dict:
+            debits = {"fact": "tx.type", "op": "eq", "val": "debit"}
+            count = {"filter": debits, "cond": {"op": "gte", "val": at_least}}
+            return {
+                **self.RULE,
+                "slug": slug,
+                "days_back": days,
+                "conds": {
+                    "op": "AND",
+                    "rules": [{"fact": "hist.txs", "op": "count_where", "val": count}],
+                },
+                "action": {
+                    "tmpls": {"formal": [slug + ": {hist.match_count}"]},
+                    "screen": "transactions",
+                },
+            }
+
+        _user(db, language="formal")
+        tx = self._debit(db)
+        now = datetime.now(UTC)
+        for days_ago in (0, 0, 5, 6, 7):
+            make_transaction(
+                db, TEST_PLAN_ID, tx.account_id, amount=-1_000, date=now - timedelta(days=days_ago)
+            )
+        busy, month = counting("busy_day", 1, 3), counting("busy_month", 30, 5)
+        with patch(LOAD_RULES, return_value=[busy, month]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["busy_month: 5"]
 
     def test_skips_a_naira_threshold_in_another_currency(self, db: Session):
         from app.models.plan import Plan

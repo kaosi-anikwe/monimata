@@ -61,14 +61,15 @@ then evaluates the rules. Start it with the local stack's `worker` profile:
 
 ---
 
-## 4. Making an update
+## 4. Making a push
 
 ```bash
-podman exec monimata-api_api_1 uv run python -m scripts.send_test_update <username> [bank_alert|statement|receipt_failed]
+podman exec monimata-api_api_1 uv run python -m scripts.send_test_update <username> [transaction|statement|receipt_failed] [transaction id]
 ```
 
-It goes through the same code as a real update: a row in the Updates tab and
-a push to the user's phones, in their voice.
+It goes through the same code as a real one, in the user's voice.
+`transaction` pushes their latest transaction, or the one named, as it's filed
+now. The others also add a row to the Updates tab.
 
 ---
 

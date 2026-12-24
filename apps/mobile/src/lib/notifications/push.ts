@@ -1,8 +1,8 @@
 /**
  * Push notifications: the phone's permission, its Expo push token
  * on the API (`PUT /devices`, with the phone's time zone, which quiet hours
- * and daily limits follow), and how a push that arrives while the app is
- * open is shown.
+ * and daily limits follow, and whether it hides amounts), how a push that
+ * arrives while the app is open is shown, and the buttons on one.
  *
  * What a push opens, and the Nudges list it refreshes, belong to
  * `features/nudges`; this module only reads what a push carries.
@@ -17,6 +17,7 @@ import { apiRequest } from "../api/client";
 import { setAppHeaders } from "../api/fetch";
 import { onSignOut, useSession } from "../auth/session";
 import { apiUrl } from "../config";
+import { useAmountsHidden } from "../preferences/amounts";
 import { deviceStorage } from "../storage/storage";
 
 /** Device store key: the token this phone last gave the API. */
@@ -39,19 +40,38 @@ const CHANNELS = [
   {
     id: "updates",
     name: "Updates",
-    description: "Bank alerts, statements, receipts and categorising.",
+    description: "Statements, receipts and bank alerts that need you.",
+  },
+  {
+    id: "transactions",
+    name: "Transactions",
+    description: "Each one that comes in, and where it was filed.",
   },
 ] as const;
 
-/** What the API puts in a push's `data` (docs/NUDGE_DSL.md, "Push shape"). */
+export type PushButton = "confirm" | "change" | "assign";
+
+/** The sets of buttons a push can have, by the name the API gives each. */
+const BUTTONS: Record<string, readonly { id: PushButton; title: string }[]> = {
+  tx_confirm: [
+    { id: "confirm", title: "Confirm" },
+    { id: "change", title: "Change" },
+  ],
+  tx_choose: [{ id: "change", title: "Choose category" }],
+  tx_change: [{ id: "change", title: "Change" }],
+  tx_assign: [{ id: "assign", title: "Assign" }],
+};
+
+/** What the API puts in a push's `data` (docs/NUDGE_DSL.md, "Push Data Shape"). */
 export type PushData = {
   nudge_id?: string;
   user_id?: string;
   plan_id?: string | null;
-  kind?: "nudge" | "update";
+  kind?: "nudge" | "update" | "transaction";
   trigger_type?: string;
   /** Where the push points: a NudgeScreen. */
   screen?: string;
+  /** What it's about; for a transaction, where the push says it's filed. */
   category_id?: string | null;
   /** The account it's about: opens the account. */
   account_id?: string | null;
@@ -62,10 +82,94 @@ export function pushData(notification: Notifications.Notification): PushData {
   return (notification.request.content.data ?? {}) as PushData;
 }
 
+/** A push the user tapped, or pressed a button on. */
+export type AnsweredPush = {
+  id: string;
+  title: string | null;
+  data: PushData;
+  /** Null for a tap on the push itself. */
+  button: PushButton | null;
+};
+
+function answered(response: Notifications.NotificationResponse): AnsweredPush {
+  const { request } = response.notification;
+  const pressed = Object.values(BUTTONS)
+    .flat()
+    .find((button) => button.id === response.actionIdentifier);
+  return {
+    id: request.identifier,
+    title: request.content.title,
+    data: pushData(response.notification),
+    button: pressed?.id ?? null,
+  };
+}
+
 /** A push for whoever is signed in now, not an earlier user of the phone. */
 export function isForSignedInUser(data: PushData): boolean {
   const { status, userId } = useSession.getState();
   return status === "signedIn" && !!userId && data.user_id === userId;
+}
+
+/**
+ * Android confirms without opening the app. iOS can end an app it started for
+ * a button before the answer is sent, so there Confirm opens it.
+ */
+function worksInBackground(button: PushButton): boolean {
+  return Platform.OS === "android" && button === "confirm";
+}
+
+const BACKGROUND_TASK = "push-button";
+
+/**
+ * Android: calls `listener` when the user presses a button that leaves the app
+ * closed. Call while the app's code loads (index.js): the phone starts it with
+ * no screen to do so.
+ */
+export function onPushAnsweredInBackground(
+  listener: (push: AnsweredPush) => Promise<void>,
+): void {
+  if (Platform.OS !== "android") return;
+  // iOS builds leave this module out (package.json), so it can't be imported.
+  const { defineTask } =
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require("expo-task-manager") as typeof import("expo-task-manager");
+  defineTask<Notifications.NotificationTaskPayload>(
+    BACKGROUND_TASK,
+    async ({ data }) => {
+      if (!data || !("actionIdentifier" in data)) return;
+      // As the phone sent it: a listener would get its data parsed.
+      const { content } = data.notification.request;
+      const raw = (content as { dataString?: string }).dataString;
+      if (raw) content.data = JSON.parse(raw) as Record<string, unknown>;
+      await listener(answered(data));
+    },
+  );
+  Notifications.registerTaskAsync(BACKGROUND_TASK).catch(() => {});
+}
+
+/** Takes a push off the phone: pressing a button on Android leaves it there. */
+export async function dismissPush(id: string): Promise<void> {
+  await Notifications.dismissNotificationAsync(id).catch(() => {});
+}
+
+/** Puts a push back, now saying `body`, with a Confirm to try again. */
+export async function showPushAgain(
+  push: AnsweredPush,
+  body: string,
+): Promise<void> {
+  await Notifications.scheduleNotificationAsync({
+    identifier: push.id,
+    content: {
+      title: push.title,
+      body,
+      data: push.data,
+      categoryIdentifier: "tx_confirm",
+      ...(push.data.account_id
+        ? { threadIdentifier: `account-${push.data.account_id}` }
+        : {}),
+    },
+    trigger: { channelId: "transactions" },
+  });
 }
 
 let setUp = false;
@@ -97,6 +201,16 @@ export function setUpNotifications(): void {
         lightColor: "#2D6A2D",
       }).catch(() => {});
     }
+  }
+  for (const [set, buttons] of Object.entries(BUTTONS)) {
+    void Notifications.setNotificationCategoryAsync(
+      set,
+      buttons.map(({ id, title }) => ({
+        identifier: id,
+        buttonTitle: title,
+        options: { opensAppToForeground: !worksInBackground(id) },
+      })),
+    ).catch(() => {});
   }
   onSignOut(forgetDevice);
   // Signed out offline: the phone couldn't give up its token then.
@@ -168,9 +282,10 @@ function inTurn(job: () => Promise<void>): Promise<void> {
 }
 
 /**
- * Gives the API this phone's push token and time zone, when pushes are
- * allowed. Run at sign-in and each app start: a token can change, and the
- * API keeps the time zone of the phone used last.
+ * Gives the API this phone's push token, its time zone, and whether it hides
+ * amounts, when pushes are allowed. Run at sign-in, at each app start (a token
+ * can change, and the API keeps the time zone of the phone used last), and when
+ * the user hides or shows amounts.
  */
 export function registerDevice(): Promise<void> {
   return inTurn(async () => {
@@ -187,7 +302,12 @@ export function registerDevice(): Promise<void> {
     // `forgetDevice` is next in line, and gives this token up.
     if (signedOut()) return;
     await apiRequest("put", "/devices", {
-      body: { token, platform: Platform.OS, time_zone: phoneTimeZone() },
+      body: {
+        token,
+        platform: Platform.OS,
+        time_zone: phoneTimeZone(),
+        hide_amounts: useAmountsHidden.getState().hidden,
+      },
     });
     deviceStorage().set(TOKEN_KEY, token);
     if (!signedOut()) deviceStorage().remove(LEAVING_KEY);
@@ -239,19 +359,22 @@ export function onPushReceived(listener: (data: PushData) => void): () => void {
 }
 
 /**
- * Calls `listener` when the user taps a push: one that started the app
- * (handled once), and each one after.
+ * Calls `listener` when the user taps a push or presses one of its buttons:
+ * one that started the app (handled once), and each one after. One that
+ * `onPushAnsweredInBackground` hears about can come here too.
  */
-export function onPushOpened(listener: (data: PushData) => void): () => void {
+export function onPushAnswered(
+  listener: (push: AnsweredPush) => void,
+): () => void {
   const last = Notifications.getLastNotificationResponse();
   if (last) {
     Notifications.clearLastNotificationResponse();
-    listener(pushData(last.notification));
+    listener(answered(last));
   }
   const subscription = Notifications.addNotificationResponseReceivedListener(
     (response) => {
       Notifications.clearLastNotificationResponse();
-      listener(pushData(response.notification));
+      listener(answered(response));
     },
   );
   return () => subscription.remove();

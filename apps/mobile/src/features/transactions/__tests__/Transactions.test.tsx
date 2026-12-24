@@ -506,6 +506,19 @@ describe("One transaction", () => {
     );
   });
 
+  test("a push's Change button opens it on its categories", async () => {
+    router.params = { id: "t1", choose: "1" };
+    await show(<TransactionDetailScreen />);
+    await press("category-rent");
+    await waitFor(() =>
+      expect(sent).toEqual([["edit", { category_id: "rent" }]]),
+    );
+    // Once: it stays closed after a choice.
+    await waitFor(() =>
+      expect(screen.queryByTestId("category-rent")).toBeNull(),
+    );
+  });
+
   test("one a statement confirmed says so, and has no Edit", async () => {
     one = tx({ locked: true, source: "bank_alert" });
     await show(<TransactionDetailScreen />);

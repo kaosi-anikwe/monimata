@@ -39,6 +39,7 @@ from app.models.user import User
 from app.models.user_ai_credential import UserAiCredential
 from app.models.user_ai_usage_log import UserAiUsageLog
 from app.models.user_category_rule import UserCategoryRule
+from app.models.waiting_push import WaitingPush
 
 __all__ = [
     "BankRequest",
@@ -70,5 +71,6 @@ __all__ = [
     "NudgeRule",
     "NudgeStat",
     "PushDevice",
+    "WaitingPush",
     "Article",
 ]

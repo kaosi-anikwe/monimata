@@ -1,10 +1,9 @@
 import type { Nudge } from "@monimata/shared-types";
 import { AlertTriangle } from "@untitledui/icons/AlertTriangle";
-import { ArrowDownLeft } from "@untitledui/icons/ArrowDownLeft";
-import { ArrowUpRight } from "@untitledui/icons/ArrowUpRight";
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { File02 } from "@untitledui/icons/File02";
 import { FileCheck02 } from "@untitledui/icons/FileCheck02";
+import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Key01 } from "@untitledui/icons/Key01";
 import { Lightbulb02 } from "@untitledui/icons/Lightbulb02";
 import { Receipt } from "@untitledui/icons/Receipt";
@@ -22,11 +21,8 @@ export function nudgeIcon(nudge: Nudge): UntitledIcon {
     case "nudge":
       if (context?.screen === "target") return Target04;
       if (context?.screen === "budget") return Wallet02;
+      if (context?.screen === "review") return HelpCircle;
       return Lightbulb02;
-    case "transaction_received":
-      return context && "direction" in context && context.direction === "debit"
-        ? ArrowUpRight
-        : ArrowDownLeft;
     case "statement_received":
       return File02;
     case "statement_processed":

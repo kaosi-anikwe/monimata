@@ -154,14 +154,20 @@ Three pull requests (Q250): **7m** is Review itself, **7m2** the pushes and the 
 - **Outside Review:** a **Prediction** reads "Eating out?" in lists. A **Transaction**'s own screen confirms it, or opens Review at its card. Changing a **Category** there offers to file the same **Merchant**'s others.
 - **The merchant list (Q162, Q167):** stays a hand-edited file grown by pull request, from what we notice ourselves and from support. Its entries have a **Category Kind** and a display name. No report reads across users' **Descriptions**.
 
-### 7m2: Pushes and the nudge
+### 7m2: Pushes and the nudge (Q257–Q262)
 
-- **Pushes (Q148, Q163, Q168, Q177):** every **Transaction** sends a push, so the user knows MoniMata is working even when the app is closed. Its actions follow its state: Confirm and Change for a **Prediction** or an uncategorised one, Assign for **Income**, Change for one filed by the user's rule or as a bank charge; a **Transfer**'s says where the money went. Pushes for the same account within a minute stack under one notification (a group on Android, a thread on iOS). Each phone tells the API its hide-amounts setting with its push token, and while it's on, that phone's pushes leave amounts out. Acting from a push counts towards the **Streak**.
-- **A nudge** when **Transactions** wait in Review (Q141).
+- **Pushes (Q148, Q163, Q168, Q257):** every **Transaction** that arrives without the user sends one: **Bank Alerts**, and repeats MoniMata records. None for what the user adds, and a statement keeps its single push. Pushes for the same account stack under one notification (a group on Android, a thread on iOS).
+- **What it says (Q177, Q260):** "₦5,000.00 at Shoprite", then "Groceries? ₦35,000.00 left this month." in the user's voice, never the bank balance. Each phone tells the API its hide-amounts setting with its push token, and while it's on, that phone's pushes leave amounts out.
+- **Buttons:** Confirm and Change for a **Prediction**, Choose category for spending without one, Assign for **Income**, Change for one filed by the user's rule or as a bank charge. A **Transfer**'s says where the money went. One with a question for Review opens it at that card.
+- **Confirm (Q259):** on Android it works with the app closed; the push goes away, or says it didn't go through and can be tried again. On iPhone it opens the app at the **Transaction**, confirmed, with Undo, since iOS may end an app it started for a button before the answer is sent.
+- **Quiet hours (Q258):** what comes in during them arrives as one push when they end, which opens Review if any of it needs the user. A single one gets its own push.
+- **Not in Updates (Q261):** the **Transaction** is the record. Notifications has a "Transactions" switch.
+- **The evening nudge (Q141, Q262):** at 19:00, when **Transactions** wait in Review and at most once a day. It stops after three evenings without an answer, until the user next reviews something.
+- **On Android, a native module** (`modules/android-pushes`) has expo-notifications draw every push. While the app isn't on screen Firebase draws it instead, with no buttons and no stacking.
 
 ### 7m3: Streak
 
-- **Streak (Q135, Q160, Q169):** counts the days that end with nothing in **Review**, **Predictions** included (a day with no new **Transactions** counts too), never days the app was opened, since MoniMata works without being opened. Forgiving: one missed day a week is covered. Tapping it anywhere (Review's finishing moment, Profile, the widget) opens a Streak sheet: what counts as a day, the day a week it forgives, this week's days and the best streak; the sheet opens by itself the first time a streak starts. A nudge when it's about to break. `users.streak` exists; nothing updates it.
+- **Streak (Q135, Q160, Q169):** counts the days that end with nothing in **Review**, **Predictions** included (a day with no new **Transactions** counts too), never days the app was opened, since MoniMata works without being opened. Forgiving: one missed day a week is covered. Tapping it anywhere (Review's finishing moment, Profile, the widget) opens a Streak sheet: what counts as a day, the day a week it forgives, this week's days and the best streak; the sheet opens by itself the first time a streak starts. A nudge when it's about to break, in place of that evening's nudge to review. Acting from a push counts. `users.streak` exists; nothing updates it.
 
 ## 7n. AI categorisation
 

@@ -72,6 +72,9 @@ type Choosing = {
 export function ReviewScreen() {
   const { colors } = useTheme();
   const review = useReview();
+  // Opened from a transaction or its push, its card comes before everything
+  // else. Another push while it's open starts it afresh, on that one.
+  const { first } = useLocalSearchParams<{ first?: string }>();
   return (
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
@@ -85,7 +88,7 @@ export function ReviewScreen() {
         }}
       />
       {review.data ? (
-        <Waiting review={review.data} />
+        <Waiting key={first} review={review.data} first={first} />
       ) : (
         <>
           {review.isError || review.fetchStatus === "paused" ? (
@@ -117,7 +120,7 @@ export function ReviewScreen() {
   );
 }
 
-function Waiting({ review }: { review: Review }) {
+function Waiting({ review, first }: { review: Review; first?: string }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
@@ -127,8 +130,6 @@ function Waiting({ review }: { review: Review }) {
   const hint = useSwipeHint();
   // For later: they stay in Review, and are passed over until next time.
   const [later, setLater] = useState<readonly string[]>([]);
-  // Opened from a transaction, its card comes before everything else.
-  const { first } = useLocalSearchParams<{ first?: string }>();
   const [passedGroups, setPassedGroups] = useState(first !== undefined);
   const [answered, setAnswered] = useState(false);
   // The top card on its way out, for a button; a null answer is for later.

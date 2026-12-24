@@ -201,16 +201,16 @@ beforeEach(async () => {
 
 afterEach(() => settleQueries(queryClient));
 
-const show = () =>
-  render(
-    <GestureHandlerRootView>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          <ReviewScreen />
-        </ThemeProvider>
-      </QueryClientProvider>
-    </GestureHandlerRootView>,
-  );
+const ui = () => (
+  <GestureHandlerRootView>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <ReviewScreen />
+      </ThemeProvider>
+    </QueryClientProvider>
+  </GestureHandlerRootView>
+);
+const show = () => render(ui());
 const press = async (id: string) =>
   fireEvent.press(await screen.findByTestId(id));
 const notice = () => useTransactionNotice.getState().notice;
@@ -421,6 +421,25 @@ describe("The deck", () => {
     router.params = { first: "f" };
     await show();
     await screen.findByText("2 to go");
+    await press("review-yes");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["f"] }]]),
+    );
+  });
+
+  test("another push while Review is open brings its card up", async () => {
+    review = {
+      count: 4,
+      held: 0,
+      groups: [group("MTN", ["c", "d"], { category: bills })],
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+    const { rerender } = await show();
+    await screen.findByText("MTN");
+    // The merchants to settle together come first.
+    expect(screen.queryByTestId("review-yes")).toBeNull();
+    router.params = { first: "f" };
+    await rerender(ui());
     await press("review-yes");
     await waitFor(() =>
       expect(sent).toEqual([["confirm", { transaction_ids: ["f"] }]]),

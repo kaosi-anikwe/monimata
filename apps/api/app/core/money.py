@@ -26,9 +26,20 @@ the kobo, a share of a yen target to the yen.
 
 from __future__ import annotations
 
+import re
+
 from app.core.currencies import DECIMALS, SYMBOLS
 
 MILLIUNITS = 1000
+
+# An amount as ``format_money`` writes it, longest symbol first: CA$ before $.
+_AMOUNT = re.compile(
+    "(?<![A-Za-z])("
+    + "|".join(map(re.escape, sorted(SYMBOLS.values(), key=len, reverse=True)))
+    + "|"
+    + "|".join(f"{code} " for code in sorted(DECIMALS))
+    + r")\d+(?:,\d{3})*(?:\.\d+)?(?![A-Za-z0-9])"
+)
 
 
 def from_kobo(kobo: int) -> int:
@@ -55,3 +66,8 @@ def format_money(amount: int, currency: str) -> str:
     number = f"{abs(amount) / MILLIUNITS:,.{decimals}f}"
     symbol = SYMBOLS.get(currency)
     return f"{symbol}{number}" if symbol else f"{currency} {number}"
+
+
+def hide_amounts(text: str) -> str:
+    """``text`` with every amount in it blanked, as the app shows a hidden one."""
+    return _AMOUNT.sub(r"\1••••••", text)
