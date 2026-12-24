@@ -39,6 +39,7 @@ Update this list as each step lands.
    - [x] 7l. Transactions: the + button, add, edit, split and transfers, transaction detail, All transactions, live updates (Q221–Q231)
    - [x] 7l2. Repeating transactions, adding offline, reports of misread alerts to the admin console (Q232–Q234)
    - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240); then the same contained rows in every other grouped list (Q241), a fade under the clock on the tabs, and the snackbar fading in above the + (Q242–Q243)
+   - [x] Sign-ins: one per device, 90 days, and pushes that end with them (Q244–Q245)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
@@ -76,6 +77,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
 - [ ] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (once iOS builds work, Q239)
 - [ ] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (once iOS builds work, Q242)
+- [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (once iOS builds work, Q244)
 - [x] The Accounts tab (7j)
 - [ ] The Reflect tab shows only its title (7p)
 - [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p, Q232)

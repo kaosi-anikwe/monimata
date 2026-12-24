@@ -397,7 +397,7 @@ uv add --group dev <pkg>  # dev-only dependency
 - Account numbers stored as AES-256-GCM ciphertext; only the last 4 digits shown
 - Bank-alert webhook authenticated via constant-time shared secret comparison
 - Device-side database encrypted with SQLCipher; key stored in the OS secure keychain
-- RS256 JWT with 15-minute access tokens and 7-day rotating refresh tokens
+- RS256 JWT with 15-minute access tokens and rotating refresh tokens, one session per sign-in (90 days in the app, 7 in the web console)
 - CORS origins configured explicitly — no wildcard in production
 
 ---

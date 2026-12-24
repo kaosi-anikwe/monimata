@@ -364,7 +364,7 @@ Every row has the `plan_id` of the plan it is about, or none for updates about t
 
 ## Push Data Shape
 
-Pushes go to every phone in the user's `push_devices` (the app registers its phone with `PUT /devices` at sign-in and removes it with `DELETE /devices/{token}` at sign-out). Android shows them in the `nudges` or `updates` channel. When a nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
+Pushes go to every phone in the user's `push_devices` (the app registers its phone with `PUT /devices` at sign-in and removes it with `DELETE /devices/{token}` at sign-out, when it also gives up its push token). Android shows them in the `nudges` or `updates` channel. When a nudge fires, the push notification `data` payload contains the **full nudge context** plus canonical routing fields:
 
 ```json
 {

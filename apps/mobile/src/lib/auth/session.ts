@@ -304,14 +304,14 @@ AppState.addEventListener("change", (status) => {
   if (status === "active" && !hasAccess()) askAgain();
 });
 
-type SignOutTask = (accessToken: string) => Promise<unknown>;
+type SignOutTask = (accessToken: string | null) => Promise<unknown>;
 const signOutTasks = new Set<SignOutTask>();
 
 /**
- * Runs `task` at each sign-out, with the session's access token, for work the
- * server must hear about before the phone forgets the user (removing the
- * phone's push token). Best effort: sign-out doesn't wait for it. Returns a
- * function that stops it.
+ * Runs `task` at each sign-out, for work the server must hear about before
+ * the phone forgets the user (removing the phone's push token). It gets the
+ * session's access token, or null when the session had expired. Best effort:
+ * sign-out doesn't wait for it. Returns a function that stops it.
  */
 export function onSignOut(task: SignOutTask): () => void {
   signOutTasks.add(task);
@@ -324,7 +324,10 @@ export async function signOut(
 ): Promise<void> {
   const { status, userId } = useSession.getState();
   if (status === "signedOut") return;
-  const accessToken = await getAccessToken();
+  const [accessToken, refreshToken] = await Promise.all([
+    getAccessToken(),
+    getRefreshToken(),
+  ]);
   useSession.setState({
     status: "signedOut",
     userId: null,
@@ -334,10 +337,13 @@ export async function signOut(
   await eraseLocalSession(userId);
   void forget();
   // Best effort: the phone has already forgotten the session. An expired
-  // session's token no longer works anywhere.
-  if (accessToken && reason !== "expired") {
-    for (const task of signOutTasks) task(accessToken).catch(() => {});
-    logout(accessToken).catch(() => {});
+  // session's tokens no longer work anywhere.
+  const expired = reason === "expired";
+  for (const task of signOutTasks) {
+    task(expired ? null : accessToken).catch(() => {});
+  }
+  if (accessToken && !expired) {
+    logout(accessToken, refreshToken).catch(() => {});
   }
 }
 
