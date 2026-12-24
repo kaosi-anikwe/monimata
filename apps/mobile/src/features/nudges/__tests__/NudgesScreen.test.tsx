@@ -54,7 +54,7 @@ function nudge(id: string, fields: Partial<Nudge> = {}): Nudge {
     is_opened: false,
     is_dismissed: false,
     delivered_at: null,
-    created_at: new Date(now - HOUR).toISOString(),
+    created_at: new Date(now).toISOString(),
     kind: "nudge",
     context: null,
     ...fields,

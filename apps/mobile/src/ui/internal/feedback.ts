@@ -27,6 +27,13 @@ export function hitSlopFor(height: number, touchTarget = 44) {
   return { top: v, bottom: v, left: 0, right: 0 };
 }
 
+/**
+ * How long (ms) a touch rests on a list row before the row shows as pressed.
+ * It's Android's own wait inside anything that scrolls: by then a scroll has
+ * taken the touch over, so rows don't flash under a finger that's scrolling.
+ */
+export const PRESS_DELAY = 100;
+
 /** How strongly the content's colour shows over something pressed. */
 export const PRESSED = 0.1;
 

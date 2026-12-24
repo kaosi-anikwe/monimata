@@ -41,7 +41,7 @@ Update this list as each step lands.
    - [x] UI fixes: the Transactions tab, Material lists for transactions and nudges, date and time, the + only over the tab bar, the gauge and the amount card (Q235–Q240); then the same contained rows in every other grouped list (Q241), a fade under the clock on the tabs, and the snackbar fading in above the + (Q242–Q243)
    - [x] Sign-ins: one per device, 90 days, and pushes that end with them (Q244–Q245)
    - [x] iOS polish: sheets that scroll, header buttons that are the platform's own, the segmented control in lime glass, plain lists on sheets (Q246–Q247)
-   - [ ] Smoother scrolling, Transactions first (Q248)
+   - [x] Smoother scrolling: a wait before a row shows as pressed, no corner masks on iOS, `FlashList` for Transactions (Q248)
    - [ ] 7m. Review: grouped review, the card deck, transaction pushes, the streak
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
