@@ -13,7 +13,7 @@ import Animated, {
 
 import { useTheme } from "../theme/ThemeProvider";
 import { layout, motion, radius, space } from "../tokens";
-import { PRESSED, pressedColor } from "./feedback";
+import { PRESS_DELAY, PRESSED, pressedColor } from "./feedback";
 import { cssEasing } from "./motion";
 
 /** Where a row is in its group, which its corners follow. */
@@ -116,13 +116,16 @@ export function ListContainer({
   const plain = useContext(PlainListContext);
   const [pressed, setPressed] = useState(false);
   const { container, brandTint } = colors.background;
+  const shape = plain
+    ? null
+    : listItemShape(pressed || selected ? "only" : position);
   const surface = plain
     ? [styles.plain, style]
     : [
         styles.row,
         styles.contained,
         { backgroundColor: selected ? brandTint : container },
-        listItemShape(pressed || selected ? "only" : position),
+        shape,
         transition,
         style,
       ];
@@ -169,6 +172,7 @@ export function ListContainer({
       accessibilityHint={accessibilityHint}
       accessibilityState={selected ? { selected } : undefined}
       onPress={onPress}
+      unstable_pressDelay={PRESS_DELAY}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
       android_ripple={{
@@ -184,6 +188,7 @@ export function ListContainer({
           pointerEvents="none"
           style={[
             StyleSheet.absoluteFill,
+            shape,
             { backgroundColor: colors.text.primary, opacity: PRESSED },
           ]}
         />
@@ -217,7 +222,9 @@ const styles = StyleSheet.create({
   contained: {
     paddingHorizontal: space[4],
     borderCurve: "continuous",
-    overflow: "hidden",
+    // Only Android's ripple needs cutting to the corners. On iOS it would give
+    // every row a mask, drawn off-screen again for each frame of a scroll.
+    overflow: Platform.OS === "android" ? "hidden" : "visible",
   },
   plain: {
     flexDirection: "row",
