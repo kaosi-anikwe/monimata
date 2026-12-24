@@ -128,6 +128,28 @@ class TestQuietDays:
         assert read_streak(db, user, on(2)).days == 2
 
 
+class TestMilestones:
+    def test_on_the_day_the_review_reaches_one(self, db: Session, user: User, backlog: str):
+        _review(db, *range(6))
+        assert read_streak(db, user, on(5)).milestone is None
+        streak = count_today(db, TEST_USER_ID, on(6))
+        assert streak is not None
+        assert (streak.days, streak.milestone) == (7, 7)
+        db.commit()
+        # Not before the next day's review, nor again with it.
+        assert read_streak(db, user, on(7)).milestone is None
+        streak = count_today(db, TEST_USER_ID, on(7))
+        assert streak is not None
+        assert streak.milestone is None
+
+    def test_one_reached_on_a_quiet_day_waits_for_the_next_review(self, db: Session, user: User):
+        _review(db, 0)
+        assert read_streak(db, user, on(8)).milestone is None
+        streak = count_today(db, TEST_USER_ID, on(8))
+        assert streak is not None
+        assert (streak.days, streak.milestone) == (9, 7)
+
+
 class TestFreeDay:
     def test_it_keeps_the_streak_without_adding_to_it(self, db: Session, user: User, backlog: str):
         _review(db, 0, 1, 3)

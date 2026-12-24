@@ -1,4 +1,9 @@
-import type { Review, ReviewCard, ReviewGroup } from "@monimata/shared-types";
+import type {
+  Review,
+  ReviewCard,
+  ReviewGroup,
+  Streak,
+} from "@monimata/shared-types";
 import { CheckCircle } from "@untitledui/icons/CheckCircle";
 import { ClockRewind } from "@untitledui/icons/ClockRewind";
 import { Inbox01 } from "@untitledui/icons/Inbox01";
@@ -19,6 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { StreakFinish, StreakInReview, useStreak } from "@/features/streak";
 import { usePlanAccounts } from "@/features/transactions/api/transactions";
 import { TransactionSnackbar } from "@/features/transactions/components/AddTransactionButton";
 import { CategoryPicker } from "@/features/transactions/components/CategoryPicker";
@@ -122,16 +128,17 @@ export function ReviewScreen() {
 
 function Waiting({ review, first }: { review: Review; first?: string }) {
   const router = useRouter();
+  const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
   const { fontScale } = useWindowDimensions();
   const accounts = usePlanAccounts().data ?? [];
   const currency = usePlanCurrency();
-  const { answer, answering } = useAnswer();
+  const { answer, answering, answered, earned } = useAnswer();
+  const known = useStreak().data;
   const hint = useSwipeHint();
   // For later: they stay in Review, and are passed over until next time.
   const [later, setLater] = useState<readonly string[]>([]);
   const [passedGroups, setPassedGroups] = useState(first !== undefined);
-  const [answered, setAnswered] = useState(false);
   // The top card on its way out, for a button; a null answer is for later.
   const [leaving, setLeaving] = useState<{
     side: Side;
@@ -157,21 +164,18 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
   const predicted = groups.filter((g) => g.category);
   const ready = predicted.flatMap((g) => g.transactions.map((t) => t.id));
 
-  const say = async (
-    next: Answer,
-    about: { keys: readonly string[]; name?: string },
-  ) => {
-    if (await answer(next, about)) setAnswered(true);
-  };
+  // Not while an answer is on its way: it may come back.
+  const finished = cards.length + groups.length === 0 && answering.length === 0;
+
   const choose = (next: Choosing) => {
     setOpenings((n) => n + 1);
     setChoosing(next);
     setPicking(true);
   };
   const answerGroup = (group: ReviewGroup, next: Answer) =>
-    void say(next, { keys: [groupKey(group)], name: group.name });
+    void answer(next, { keys: [groupKey(group)], name: group.name });
   const answerCard = (card: ReviewCard, next: Answer) =>
-    void say(next, {
+    void answer(next, {
       keys: [cardKey(card)],
       name: card.transaction.display_name || card.transaction.narration,
     });
@@ -259,7 +263,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
             <Button
               label={`Confirm all ${ready.length}`}
               onPress={() =>
-                void say(
+                void answer(
                   { kind: "confirm", ids: ready },
                   { keys: predicted.map(groupKey) },
                 )
@@ -392,10 +396,24 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         </View>
       </>
     );
+  } else if (answering.length > 0) {
+    body = (
+      <Animated.View
+        entering={FadeIn.delay(motion.duration.slow)}
+        style={styles.alone}
+      >
+        <ActivityIndicator
+          accessibilityLabel="Sending your answer"
+          color={colors.text.secondary}
+        />
+      </Animated.View>
+    );
   } else {
     body = (
       <Finished
-        celebrate={answered && cards.length + groups.length === 0}
+        celebrate={answered && finished}
+        streak={earned ?? known ?? null}
+        earned={earned !== null}
         waiting={
           cards.length +
           groups.reduce((sum, g) => sum + g.transactions.length, 0)
@@ -443,6 +461,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         }
       />
       <TransactionSnackbar above={inGroups || top ? footer : undefined} />
+      <StreakInReview earned={earned} finished={finished} />
     </>
   );
 }
@@ -472,6 +491,8 @@ function Held({ count, onPress }: { count: number; onPress: () => void }) {
 /** Nothing left, or only what the user put off. */
 function Finished({
   celebrate,
+  streak,
+  earned,
   waiting,
   held,
   onAgain,
@@ -479,6 +500,9 @@ function Finished({
   onDone,
 }: {
   celebrate: boolean;
+  streak: Streak | null;
+  /** An answer in this visit made today count. */
+  earned: boolean;
   waiting: number;
   held: number;
   onAgain: () => void;
@@ -497,40 +521,46 @@ function Finished({
         contentContainerStyle={styles.finished}
         testID="review-finished"
       >
-        <Animated.View
-          entering={celebrate ? ZoomIn.springify().damping(14) : undefined}
-          style={[
-            styles.mark,
-            {
-              backgroundColor: waiting
-                ? colors.background.subtle
-                : colors.background.brandTint,
-            },
-          ]}
-        >
-          <Icon
-            icon={waiting ? ClockRewind : CheckCircle}
-            size="xl"
-            tone={waiting ? "secondary" : "brand"}
-          />
-        </Animated.View>
-        <Animated.View
-          entering={FadeIn.duration(motion.duration.slow)}
-          style={styles.words}
-        >
-          <Text
-            variant="headlineSmall"
-            accessibilityRole="header"
-            style={styles.center}
-          >
-            {waiting ? `${waiting} for later` : "All caught up"}
-          </Text>
-          <Text tone="secondary" style={styles.center}>
-            {waiting
-              ? "They stay here until you've looked at them."
-              : "Your plan shows where everything went."}
-          </Text>
-        </Animated.View>
+        {celebrate && streak?.reviewed_today ? (
+          <StreakFinish streak={streak} earned={earned} />
+        ) : (
+          <>
+            <Animated.View
+              entering={celebrate ? ZoomIn.springify().damping(14) : undefined}
+              style={[
+                styles.mark,
+                {
+                  backgroundColor: waiting
+                    ? colors.background.subtle
+                    : colors.background.brandTint,
+                },
+              ]}
+            >
+              <Icon
+                icon={waiting ? ClockRewind : CheckCircle}
+                size="xl"
+                tone={waiting ? "secondary" : "brand"}
+              />
+            </Animated.View>
+            <Animated.View
+              entering={FadeIn.duration(motion.duration.slow)}
+              style={styles.words}
+            >
+              <Text
+                variant="headlineSmall"
+                accessibilityRole="header"
+                style={styles.center}
+              >
+                {waiting ? `${waiting} for later` : "All caught up"}
+              </Text>
+              <Text tone="secondary" style={styles.center}>
+                {waiting
+                  ? "They stay here until you've looked at them."
+                  : "Your plan shows where everything went."}
+              </Text>
+            </Animated.View>
+          </>
+        )}
         {held > 0 ? (
           <View style={styles.held}>
             <Held count={held} onPress={onHeld} />

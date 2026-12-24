@@ -58,7 +58,6 @@ export type User = {
   email_verified: boolean;
   identity_verified: boolean;
   onboarded: boolean;
-  streak: number;
   /** ISO 8601. */
   created_at: string;
 };

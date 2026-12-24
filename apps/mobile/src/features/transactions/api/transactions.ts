@@ -115,6 +115,7 @@ export function refreshTransactions(queryClient: QueryClient) {
       apiKey("/plans/{plan_id}/budget"),
       apiKey("/plans/{plan_id}/review"),
       apiKey("/plans/{plan_id}/review/count"),
+      apiKey("/streak"),
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }

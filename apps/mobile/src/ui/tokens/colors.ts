@@ -78,6 +78,16 @@ const light = {
     targetCard: [p.green800, p.green700],
     progress: [p.green300, p.green500],
   },
+  /** The Streak's flame: its body, top to bottom, its core, and the sparks
+   * and glow it gives off as it lights. Without a Streak it's unlit. */
+  streak: {
+    flame: [p.green300, p.green500],
+    core: p.green100,
+    unlit: p.grey200,
+    unlitCore: p.grey50,
+    sparks: [p.green300, p.green500, p.amber500],
+    glow: p.green300,
+  },
   /** The onboarding stage: splash, Welcome and the auth header. */
   onboarding: {
     splash: p.green500, // matches the native splash (app.json)
@@ -220,6 +230,14 @@ const dark: ColorTokens = {
     headerWash: ["rgba(26, 26, 28, 0.8)", "rgba(16, 16, 17, 0.8)"],
     targetCard: [p.green800, p.green700],
     progress: [p.green300, p.green500],
+  },
+  streak: {
+    flame: [p.green300, p.green500],
+    core: p.green100,
+    unlit: p.night600,
+    unlitCore: p.night800,
+    sparks: [p.green300, p.green500, p.nightWarning],
+    glow: p.green500,
   },
   onboarding: {
     splash: p.green900, // matches the native dark splash (app.json)

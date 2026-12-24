@@ -42,4 +42,8 @@ class StreakResponse(BaseModel):
     days: int = Field(description="0 when none is running")
     best: int
     reviewed_today: bool
+    milestone: int | None = Field(
+        description="7, 30, 100 or 365, when today's review reached it or quiet days did since "
+        "the review before"
+    )
     week: list[StreakWeekDay] = Field(description="This week, Monday first")

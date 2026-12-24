@@ -2628,6 +2628,11 @@ export interface components {
       /** Reviewed Today */
       reviewed_today: boolean;
       /**
+       * Milestone
+       * @description 7, 30, 100 or 365, when today's review reached it or quiet days did since the review before
+       */
+      milestone: number | null;
+      /**
        * Week
        * @description This week, Monday first
        */

@@ -7,6 +7,7 @@ import type {
   Review,
   ReviewCard,
   ReviewGroup,
+  Streak,
   Transaction,
 } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -20,6 +21,7 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { createGestureController } from "react-native-gesture-handler/jest-utils";
 
+import { useExplained } from "@/features/streak/explained";
 import { useTransactionNotice } from "@/features/transactions/notice";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
@@ -34,6 +36,7 @@ import {
   settleQueries,
   startMswServer,
 } from "@/test/server";
+import { streak } from "@/test/streak";
 import { ThemeProvider } from "@/ui";
 
 import { ReviewScreen } from "../screens/ReviewScreen";
@@ -109,6 +112,9 @@ let review: Review;
 let sent: [string, unknown][];
 let undone: string[];
 let fails: boolean;
+/** The Streak before the first answer, and what that makes it. */
+let before: Streak;
+let after: Streak | null;
 
 const path = "/plans/{plan_id}/review" as const;
 
@@ -136,6 +142,9 @@ beforeEach(async () => {
   sent = [];
   undone = [];
   fails = false;
+  before = streak(11, { reviewed_today: false }, ["reviewed", "reviewed"]);
+  after = null;
+  useExplained.setState({ explained: true });
   useSession.setState({
     status: "signedIn",
     userId: ada.id,
@@ -147,7 +156,15 @@ beforeEach(async () => {
   );
   const done = (ids: string[], category: typeof food | null = food) => {
     settle(ids);
-    return { undo_id: `undo-${sent.length}`, changed: ids.length, category };
+    const counted = after;
+    if (after) before = after;
+    after = null;
+    return {
+      undo_id: `undo-${sent.length}`,
+      changed: ids.length,
+      category,
+      streak: counted,
+    };
   };
   server.use(
     api.get("/plans/{plan_id}", ({ response }) =>
@@ -171,6 +188,7 @@ beforeEach(async () => {
       response(200).json(budget(query.get("month") ?? "2026-12")),
     ),
     api.get(path, ({ response }) => response(200).json(review)),
+    api.get("/streak", ({ response }) => response(200).json(before)),
     api.get(`${path}/count`, ({ response }) =>
       response(200).json({ count: review.count }),
     ),
@@ -453,4 +471,75 @@ test("nothing to review, but alerts wait for an account", async () => {
   expect(await screen.findByText("All caught up")).toBeTruthy();
   await press("review-held");
   expect(router.calls).toEqual([["push", "/bank-alerts"]]);
+});
+
+describe("The Streak", () => {
+  beforeEach(() => {
+    review = {
+      ...review,
+      count: 2,
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+  });
+
+  test("the day's first answer shows it, and the next can go ahead", async () => {
+    after = streak(12);
+    await show();
+    await press("review-yes");
+    const moment = await screen.findByTestId("streak-moment");
+    expect(moment.props.accessibilityLabel).toBe("12-day streak");
+    expect(screen.getByTestId("review-card-f")).toBeTruthy();
+    fireEvent.press(moment);
+    expect(await screen.findByText("Best streak")).toBeTruthy();
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+  });
+
+  test("later answers don't", async () => {
+    await show();
+    await press("review-yes");
+    await waitFor(() => expect(notice()?.message).toBe("Uber confirmed"));
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+  });
+
+  test("the first time ever it explains itself instead", async () => {
+    useExplained.setState({ explained: false });
+    after = streak(1, {}, [null, null, null, null, "reviewed"]);
+    await show();
+    await press("review-yes");
+    expect(await screen.findByText("Got it")).toBeTruthy();
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+    expect(useExplained.getState().explained).toBe(true);
+  });
+
+  test("finishing celebrates it", async () => {
+    after = streak(12);
+    await show();
+    await press("review-yes");
+    await screen.findByTestId("review-card-f");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await press("review-yes");
+    expect(await screen.findByTestId("streak-finish")).toBeTruthy();
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+    expect(screen.getByText("You're all caught up.")).toBeTruthy();
+  });
+
+  test("not when some were left for later", async () => {
+    after = streak(12);
+    await show();
+    await press("review-yes");
+    await screen.findByTestId("review-card-f");
+    await press("review-later");
+    expect(await screen.findByText("1 for later")).toBeTruthy();
+    expect(screen.queryByTestId("streak-finish")).toBeNull();
+  });
+});
+
+test("the last answer has to go through before it's all caught up", async () => {
+  review = { ...review, count: 1, cards: [card("e", "Uber")] };
+  fails = true;
+  await show();
+  await press("review-yes");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(await screen.findByTestId("review-card-e")).toBeTruthy();
+  expect(screen.queryByText("All caught up")).toBeNull();
 });
