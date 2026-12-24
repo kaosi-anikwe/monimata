@@ -4,7 +4,13 @@ import { ClockRewind } from "@untitledui/icons/ClockRewind";
 import { Inbox01 } from "@untitledui/icons/Inbox01";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import Animated, {
   FadeIn,
   FadeOut,
@@ -47,6 +53,7 @@ import { Deck, type Side } from "../components/Deck";
 import { GroupRow } from "../components/GroupRow";
 import { GroupSheet } from "../components/GroupSheet";
 import { questionOf, type Choice } from "../questions";
+import { swipeLearned, swipeShown, useSwipeHint } from "../swipeHint";
 
 /** What the category picker is open for. */
 type Choosing = {
@@ -69,7 +76,14 @@ export function ReviewScreen() {
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
-      <Stack.Screen options={stackHeader(colors, "Review")} />
+      <Stack.Screen
+        options={{
+          ...stackHeader(colors, "Review"),
+          // iOS 26 goes back on a swipe right from anywhere, which here is a
+          // yes. Swiping from the edge still goes back.
+          fullScreenGestureEnabled: false,
+        }}
+      />
       {review.data ? (
         <Waiting review={review.data} />
       ) : (
@@ -106,9 +120,11 @@ export function ReviewScreen() {
 function Waiting({ review }: { review: Review }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
+  const { fontScale } = useWindowDimensions();
   const accounts = usePlanAccounts().data ?? [];
   const currency = usePlanCurrency();
   const { answer, answering } = useAnswer();
+  const hint = useSwipeHint();
   // For later: they stay in Review, and are passed over until next time.
   const [later, setLater] = useState<readonly string[]>([]);
   // Opened from a transaction, its card comes before everything else.
@@ -172,6 +188,7 @@ function Waiting({ review }: { review: Review }) {
   const gone = (side: Side) => {
     const swiped = side === "right" ? question?.yes?.answer : null;
     const next = leaving ? leaving.answer : swiped;
+    if (!leaving) swipeLearned();
     setLeaving(null);
     if (!top) return;
     if (next) answerCard(top, next);
@@ -264,15 +281,32 @@ function Waiting({ review }: { review: Review }) {
     body = (
       <>
         <View style={styles.cards}>
-          <Text
-            variant="bodyMedium"
-            tone="secondary"
-            accessibilityLiveRegion="polite"
-            testID="review-left"
-          >
-            {deck.length === 1 ? "Last one" : `${deck.length} left`}
-          </Text>
-          <View style={styles.deck}>
+          <View style={styles.above}>
+            <Text
+              variant="bodyMedium"
+              tone="secondary"
+              accessibilityLiveRegion="polite"
+              testID="review-left"
+            >
+              {deck.length === 1 ? "Last one" : `${deck.length} to go`}
+            </Text>
+            {hint.swiped ? null : (
+              // Not for screen readers, where a swipe moves between controls:
+              // they have the buttons.
+              <Animated.View
+                exiting={FadeOut.duration(motion.duration.fast)}
+                importantForAccessibility="no-hide-descendants"
+                accessibilityElementsHidden
+              >
+                <Text variant="bodyMedium" tone="secondary">
+                  {question.yes
+                    ? "Swipe right for yes, left for later"
+                    : "Swipe left for later"}
+                </Text>
+              </Animated.View>
+            )}
+          </View>
+          <View style={[styles.deck, { maxHeight: CARD_HEIGHT * fontScale }]}>
             <Deck
               cards={deck.slice(0, 3).map((card) => ({
                 key: cardKey(card),
@@ -304,6 +338,9 @@ function Waiting({ review }: { review: Review }) {
               left="Later"
               leaving={leaving?.side ?? null}
               onGone={gone}
+              // On a card that shows both ways.
+              teach={question.yes !== null && !hint.shown && !hint.swiped}
+              onTaught={swipeShown}
             />
           </View>
         </View>
@@ -514,6 +551,8 @@ function Finished({
   );
 }
 
+/** As tall as a card gets, for text at its usual size. */
+const CARD_HEIGHT = 480;
 const CLOSE_UP = LinearTransition.duration(motion.duration.base);
 
 const styles = StyleSheet.create({
@@ -538,8 +577,14 @@ const styles = StyleSheet.create({
     paddingTop: space[2],
     gap: space[2],
   },
+  above: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    columnGap: space[4],
+  },
   // The cards underneath show below the top one.
-  deck: { flex: 1, maxHeight: 480, marginBottom: space[5] },
+  deck: { flex: 1, marginBottom: space[5] },
   finished: {
     flexGrow: 1,
     alignItems: "center",

@@ -121,7 +121,8 @@ export function CardContent({
         </ListGroup>
       ) : null}
 
-      {question.canChoose ? (
+      {question.canChoose &&
+      (question.yes || question.categories.length > 0) ? (
         <View style={styles.chips}>
           {question.categories.map((category) => (
             <Chip
@@ -139,13 +140,16 @@ export function CardContent({
               testID={`review-suggestion-${category.id}`}
             />
           ))}
-          <Chip
-            label="Another category"
-            icon={DotsHorizontal}
-            selected={false}
-            onPress={onChoose}
-            testID="review-choose"
-          />
+          {/* With nothing to confirm, the button below the deck chooses. */}
+          {question.yes ? (
+            <Chip
+              label="Another category"
+              icon={DotsHorizontal}
+              selected={false}
+              onPress={onChoose}
+              testID="review-choose"
+            />
+          ) : null}
         </View>
       ) : null}
     </ScrollView>

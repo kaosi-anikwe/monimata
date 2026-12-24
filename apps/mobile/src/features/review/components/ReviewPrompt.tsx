@@ -14,7 +14,7 @@ export function ReviewPrompt() {
   const count = useReviewCount();
   if (count === 0) return null;
   const title = `${count} to review`;
-  const line = "Check what MoniMata thinks they were for";
+  const line = "Check MoniMata's predictions";
   return (
     <Animated.View
       entering={FadeIn.duration(motion.duration.base)}

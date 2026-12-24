@@ -80,8 +80,8 @@ export function questionOf(
       if (to) {
         return {
           ...none,
-          ask: `Is this cash in ${nameOf(to)} now?`,
-          detail: `If it is, ${nameOf(to)} gets the money, and nothing is spent yet.`,
+          ask: `Did this go into ${nameOf(to)}?`,
+          detail: "If it did, it isn't spent until you pay with it.",
           yes: {
             label: "Yes, a transfer",
             answer: { kind: "transferTo", id: tx.id, accountId: to },

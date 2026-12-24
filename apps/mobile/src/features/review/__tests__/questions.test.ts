@@ -81,7 +81,7 @@ test("a cash withdrawal goes to the cash account", () => {
     card({ ask: "transfer", to_account_id: "cash" }),
     accounts,
   );
-  expect(question.ask).toBe("Is this cash in Wallet now?");
+  expect(question.ask).toBe("Did this go into Wallet?");
   expect(question.yes?.answer).toEqual({
     kind: "transferTo",
     id: "t1",

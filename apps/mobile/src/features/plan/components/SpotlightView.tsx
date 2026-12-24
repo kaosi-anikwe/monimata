@@ -132,7 +132,7 @@ export function SpotlightView({
   const problems: Problem[] = [];
   if (toReview > 0) {
     const title = `${toReview} ${toReview === 1 ? "transaction" : "transactions"} to review`;
-    const line = "Check what MoniMata thinks they were for";
+    const line = "Check MoniMata's predictions";
     problems.push({
       key: "review",
       icon: HelpCircle,

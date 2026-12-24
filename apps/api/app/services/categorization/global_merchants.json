@@ -122,6 +122,7 @@
   "ardova": {"kind": "fuel", "name": "Ardova"},
   "oando": {"kind": "fuel", "name": "Oando"},
   "total energies": {"kind": "fuel", "name": "TotalEnergies"},
+  "nnpc": {"kind": "fuel", "name": "NNPC"},
   "nnpcl": {"kind": "fuel", "name": "NNPC"},
   "enyo": {"kind": "fuel", "name": "Enyo"},
   "rainoil": {"kind": "fuel", "name": "Rainoil"},

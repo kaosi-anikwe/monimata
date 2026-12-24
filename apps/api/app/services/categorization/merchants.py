@@ -42,7 +42,8 @@ logger = logging.getLogger(__name__)
 # ── Cleaning a Description ───────────────────────────────────────────────────
 
 _CLEAN_LEADING_RE = re.compile(
-    r"^(?:TRF\s+(?:FROM\s+)?|TRANSFER\s+FROM\s+|NIP\s+(?:TRSF\s+FRM\s+)?|"
+    r"^(?:TRF\s+(?:(?:FROM|FRM|TO)\s+)?|TRANSFER\s+(?:FROM|TO)\s+|"
+    r"NIP\s+(?:(?:TRSF|TRF|TRANSFER)\s+(?:FROM|FRM|TO)\s+)?|"
     r"POS\s+PURCHASE\s+(?:AT\s+)?|ATM\s+WITHDRAWAL\s+(?:AT\s+)?|"
     r"DEBIT\s+ALERT[:\s]*|CREDIT\s+ALERT[:\s]*|NIBSS\s+INSTANT\s+PMT\s*)",
     re.IGNORECASE,

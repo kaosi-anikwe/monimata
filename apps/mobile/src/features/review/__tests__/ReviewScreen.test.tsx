@@ -37,6 +37,7 @@ import {
 import { ThemeProvider } from "@/ui";
 
 import { ReviewScreen } from "../screens/ReviewScreen";
+import { useSwipeHint } from "../swipeHint";
 
 jest.mock("expo-router", () =>
   jest
@@ -130,6 +131,7 @@ beforeEach(async () => {
   resetRouter();
   queryClient.clear();
   useTransactionNotice.setState({ notice: null });
+  useSwipeHint.setState({ shown: false, swiped: false });
   review = { count: 0, held: 0, groups: [], cards: [] };
   sent = [];
   undone = [];
@@ -259,7 +261,7 @@ describe("A merchant's transactions together", () => {
         ["confirm", { transaction_ids: ["a", "b", "c", "d"] }],
       ]),
     );
-    expect(await screen.findByText("2 left")).toBeTruthy();
+    expect(await screen.findByText("2 to go")).toBeTruthy();
     expect(screen.getByTestId("review-card-e")).toBeTruthy();
   });
 
@@ -288,7 +290,7 @@ describe("A merchant's transactions together", () => {
   test("the cards can be done first", async () => {
     await show();
     fireEvent.press(await screen.findByText("Go to the other 2"));
-    expect(await screen.findByText("2 left")).toBeTruthy();
+    expect(await screen.findByText("2 to go")).toBeTruthy();
   });
 });
 
@@ -300,7 +302,7 @@ describe("The deck", () => {
       cards: [card("e", "Uber"), card("f", "Shoprite")],
     };
     await show();
-    expect(await screen.findByText("2 left")).toBeTruthy();
+    expect(await screen.findByText("2 to go")).toBeTruthy();
     await press("review-yes");
     await waitFor(() =>
       expect(sent).toEqual([["confirm", { transaction_ids: ["e"] }]]),
@@ -320,9 +322,9 @@ describe("The deck", () => {
       cards: [card("e", "Uber"), card("f", "Shoprite")],
     };
     await show();
-    await screen.findByText("2 left");
+    await screen.findByText("2 to go");
     await swipe(20);
-    expect(screen.getByText("2 left")).toBeTruthy();
+    expect(screen.getByText("2 to go")).toBeTruthy();
     await swipe(-500);
     expect(await screen.findByText("Last one")).toBeTruthy();
     expect(sent).toEqual([]);
@@ -333,6 +335,29 @@ describe("The deck", () => {
     expect(await screen.findByText("1 for later")).toBeTruthy();
     await press("review-again");
     expect(await screen.findByTestId("review-card-e")).toBeTruthy();
+  });
+
+  test("says cards can be swiped, until one has been", async () => {
+    review = {
+      ...review,
+      count: 2,
+      cards: [card("e", "Uber"), card("f", "Ade Bello", { category: null })],
+    };
+    await show();
+    // Hidden from screen readers, which have the buttons.
+    const hint = (text: string) =>
+      screen.queryByText(text, { includeHiddenElements: true });
+    await screen.findByText("2 to go");
+    expect(hint("Swipe right for yes, left for later")).toBeTruthy();
+    expect(useSwipeHint.getState().shown).toBe(true); // leaned each way
+    await press("review-later");
+    // A button isn't a swipe, and this card has nothing to say yes to.
+    expect(await screen.findByText("Last one")).toBeTruthy();
+    expect(hint("Swipe left for later")).toBeTruthy();
+    await swipe(-500);
+    await press("review-again");
+    await screen.findByText("2 to go");
+    expect(hint("Swipe right for yes, left for later")).toBeNull();
   });
 
   test("with nothing to say yes to, a card won't go right", async () => {
@@ -395,7 +420,7 @@ describe("The deck", () => {
     };
     router.params = { first: "f" };
     await show();
-    await screen.findByText("2 left");
+    await screen.findByText("2 to go");
     await press("review-yes");
     await waitFor(() =>
       expect(sent).toEqual([["confirm", { transaction_ids: ["f"] }]]),

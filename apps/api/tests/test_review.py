@@ -356,6 +356,18 @@ class TestMoneyIn:
         assert (card["ask"], card["category"]) == ("refund", None)
         assert card["suggestions"][0]["id"] == plan.family
 
+    @pytest.mark.parametrize(
+        ("out", "back"),
+        [
+            ("TRF TO CHIOMA EZE", "TRF FROM CHIOMA EZE"),
+            ("TRANSFER TO CHIOMA EZE", "TRANSFER FROM CHIOMA EZE"),
+            ("NIP TRANSFER TO CHIOMA EZE", "NIP TRSF FRM CHIOMA EZE"),
+        ],
+    )
+    def test_money_to_and_from_someone_is_the_same_person(self, plan: Plan, out: str, back: str):
+        plan.file(plan.alert(out, -7000), to=plan.family)
+        assert plan.card(plan.alert(back, 3000))["ask"] == "refund"
+
     def test_income_is_remembered(self, plan: Plan):
         plan.file(plan.alert("ADA OBI", -7000), to=plan.family)
         plan.file(plan.alert("ADA OBI", 3000), to=None)

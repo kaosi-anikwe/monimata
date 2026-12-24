@@ -7,6 +7,8 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSequence,
   withSpring,
   withTiming,
   type CSSTransitionProperties,
@@ -37,6 +39,9 @@ type Props = {
   leaving: Side | null;
   /** The top card has gone to that side. */
   onGone: (side: Side) => void;
+  /** Lean the top card each way, once, to show that it can be swiped. */
+  teach?: boolean;
+  onTaught?: () => void;
 };
 
 /** Share of the screen's width past which letting go sends the card off. */
@@ -48,6 +53,10 @@ const RESISTANCE = 0.15;
 const TILT = 8;
 const AWAY = { duration: motion.duration.base, easing: easing.out };
 const BACK = { duration: 400, dampingRatio: 0.8 } as const;
+/** Showing that a card can be swiped: how far it leans, and for how long. */
+const LEAN = 0.24;
+const HOLD = 500;
+const SLOWLY = { duration: motion.duration.slow, easing: easing.inOut };
 /** How far each card under the top one shows. */
 const PEEK = 10;
 
@@ -57,7 +66,15 @@ const PEEK = 10;
  * swipe; the next one comes forward. Everything a swipe does has a button
  * outside the deck, so this adds nothing for screen readers.
  */
-export function Deck({ cards, right, left, leaving, onGone }: Props) {
+export function Deck({
+  cards,
+  right,
+  left,
+  leaving,
+  onGone,
+  teach = false,
+  onTaught,
+}: Props) {
   return (
     <View style={styles.deck}>
       {cards
@@ -70,6 +87,8 @@ export function Deck({ cards, right, left, leaving, onGone }: Props) {
             left={left}
             leaving={depth === 0 ? leaving : null}
             onGone={onGone}
+            teach={depth === 0 && teach}
+            onTaught={onTaught}
           >
             {card.content}
           </DeckCard>
@@ -85,6 +104,8 @@ function DeckCard({
   left,
   leaving,
   onGone,
+  teach,
+  onTaught,
   children,
 }: {
   depth: number;
@@ -92,6 +113,8 @@ function DeckCard({
   left: string;
   leaving: Side | null;
   onGone: (side: Side) => void;
+  teach: boolean;
+  onTaught?: () => void;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -117,6 +140,32 @@ function DeckCard({
     // It leaves once: a new onGone, from a render meanwhile, isn't another.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving]);
+
+  useEffect(() => {
+    if (!teach) return;
+    // The line above the deck says it without moving anything.
+    if (!reduceMotion) {
+      const lean = width * LEAN;
+      const toLeft = [
+        withTiming(-lean, SLOWLY),
+        withDelay(HOLD, withSpring(0, BACK)),
+      ];
+      const toRight = [
+        withTiming(lean, SLOWLY),
+        withDelay(HOLD, withTiming(0, SLOWLY)),
+      ];
+      // A finger or a button takes over from it at any point.
+      x.set(
+        withDelay(
+          HOLD,
+          withSequence(...(canGoRight ? [...toRight, ...toLeft] : toLeft)),
+        ),
+      );
+    }
+    onTaught?.();
+    // Once, for the card on top when the deck opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [teach]);
 
   const pan = usePanGesture({
     enabled: depth === 0 && leaving === null,
@@ -208,6 +257,15 @@ function DeckCard({
             ]}
           >
             {children}
+            {depth > 0 ? (
+              // Only the edge of a waiting card shows: no scraps of its text.
+              <View
+                style={[
+                  styles.edge,
+                  { backgroundColor: colors.background.card },
+                ]}
+              />
+            ) : null}
             <Said label={right ?? ""} style={[styles.onLeft, yes]} accent />
             <Said label={left} style={[styles.onRight, later]} />
           </Animated.View>
@@ -265,9 +323,17 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
   },
+  edge: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: space[8],
+  },
   said: {
     position: "absolute",
-    top: space[4],
+    // Clear of the name and amount, which are what's being answered about.
+    bottom: space[4],
     paddingHorizontal: space[4],
     paddingVertical: space[2],
     borderRadius: radius.full,
