@@ -14,14 +14,11 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""UserCategoryRule — Tier 1 exact-match cache for the categorisation pipeline.
+"""UserCategoryRule — where the user files a Merchant.
 
-Each row records that a specific cleaned_narration string (per plan) maps to a
-category.  Hit count and last_triggered are updated on every cache hit so the
-data can later drive confidence weighting and staleness detection.
-
-The unique constraint on (plan_id, cleaned_narration) doubles as the composite
-B-Tree index, keeping Tier 1 lookups at O(1) as row counts grow over the years.
+Worked out from the choices that stand (``categorization.rules``), one row per
+plan and Merchant. Its Merchant is also what the vector and heuristic tiers
+compare new ones with.
 """
 
 from __future__ import annotations
@@ -30,7 +27,7 @@ import uuid
 from datetime import UTC, datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -42,8 +39,8 @@ class UserCategoryRule(Base):
     __table_args__ = (
         UniqueConstraint(
             "plan_id",
-            "cleaned_narration",
-            name="uq_user_category_rule_plan_narration",
+            "merchant",
+            name="uq_user_category_rule_plan_merchant",
         ),
     )
 
@@ -56,19 +53,17 @@ class UserCategoryRule(Base):
         nullable=False,
         index=True,
     )
-    # Cleaned, lowercase, max-255-char narration key produced by clean_narration().
-    cleaned_narration: Mapped[str] = mapped_column(String(255), nullable=False)
+    # What its Transactions share (``Transaction.merchant``).
+    merchant: Mapped[str] = mapped_column(String(255), nullable=False)
+    # The Category of the latest choice.
     category_id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), ForeignKey("categories.id", ondelete="CASCADE"), nullable=False
     )
-    # Incremented on each Tier 1 cache hit; used to surface high-confidence rules.
-    hit_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-    last_triggered: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=lambda: datetime.now(UTC),
+    # Whether every choice was that one, so the next is filed without asking.
+    agreed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
-    # 384-dim embedding of cleaned_narration produced by all-MiniLM-L6-v2.
+    # 384-dim embedding of the Merchant produced by all-MiniLM-L6-v2.
     # NULL until the Celery embed_category_rule task has run after rule creation.
     embedding: Mapped[list[float] | None] = mapped_column(Vector(384), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

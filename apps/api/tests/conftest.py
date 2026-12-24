@@ -161,6 +161,7 @@ def _create_tables():
     import app.models.plan  # noqa: F401
     import app.models.push_device  # noqa: F401
     import app.models.recurring_rule  # noqa: F401
+    import app.models.review_undo  # noqa: F401
     import app.models.subscription  # noqa: F401
     import app.models.target  # noqa: F401
     import app.models.transaction  # noqa: F401
@@ -348,6 +349,7 @@ def make_category(
     plan_id: str = TEST_PLAN_ID,
     name: str = "Test Category",
     sort_order: int = 0,
+    kind: str | None = None,
 ) -> str:
     """Create a category and return its ID."""
     from app.models.category import Category
@@ -359,6 +361,7 @@ def make_category(
         group_id=group_id,
         name=name,
         sort_order=sort_order,
+        kind=kind,
     )
     db.add(cat)
     db.commit()

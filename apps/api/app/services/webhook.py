@@ -20,7 +20,7 @@ from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
 from app.services.email import send_email
-from app.services.expected import expected_for, give_way
+from app.services.expected import give_way, stand_in_for
 from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
     UnsupportedBankError,
@@ -384,8 +384,8 @@ def handle_email_alert(
 
     from app.services.categorization import clean_narration  # avoid circular at module level
 
-    # What MoniMata wrote down ahead of the bank gives way to its alert.
-    tx = expected_for(db, account, amount=signed_amount, when=tx_date, narration=narration)
+    # What was here ahead of the bank gives way to its alert.
+    tx, maybe = stand_in_for(db, account, amount=signed_amount, when=tx_date, narration=narration)
     was_expected = tx is not None
     if tx is None:
         tx = Transaction(
@@ -397,6 +397,7 @@ def handle_email_alert(
             narration=narration,
             cleaned_narration=clean_narration(narration),
             source=TransactionSource.bank_alert,
+            possible_duplicate_of=maybe.id if maybe else None,
         )
         db.add(tx)
     else:

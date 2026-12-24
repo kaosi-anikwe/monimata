@@ -46,8 +46,7 @@ class TestListTransactions:
         listed = client.get(f"{PLAN_URL}/transactions?category_id={fuel}").json()["items"]
         assert [t["id"] for t in listed] == [tx]
         # A split has categories, so it isn't waiting for one.
-        assert client.get(f"{PLAN_URL}/transactions?to_review=true").json()["total"] == 0
-        assert client.get(f"{PLAN_URL}/transactions/review-queue").json() is None
+        assert client.get(f"{PLAN_URL}/review/count").json() == {"count": 0}
 
     def test_search_finds_memos(self, client: TestClient, db: Session):
         make_user(db)
@@ -94,24 +93,6 @@ class TestListTransactions:
         resp = client.get(f"{PLAN_URL}/transactions?account_id={acct1}")
         data = resp.json()
         assert data["total"] == 1
-
-    def test_filter_uncategorized(self, client: TestClient, db: Session):
-        make_user(db)
-        acct_id = make_account(db)
-        gid = make_group(db)
-        cid = make_category(db, gid)
-        make_transaction(db, TEST_PLAN_ID, acct_id, category_id=cid)
-        make_transaction(db, TEST_PLAN_ID, acct_id)  # no category
-        resp = client.get(f"{PLAN_URL}/transactions?to_review=true")
-        data = resp.json()
-        assert data["total"] == 1
-
-    def test_our_own_adjustments_are_not_to_review(self, client: TestClient, db: Session):
-        make_user(db)
-        account = make_account(db)
-        make_transaction(db, TEST_PLAN_ID, account, source="system")
-        resp = client.get(f"{PLAN_URL}/transactions?to_review=true")
-        assert resp.json()["total"] == 0
 
     def test_filter_by_date_range(self, client: TestClient, db: Session):
         make_user(db)
@@ -327,8 +308,8 @@ class TestManualTransaction:
         resp = client.post(f"{PLAN_URL}/transactions/manual", json=_entry(account))
         assert resp.status_code == 201
         assert resp.json()["display_name"] == "Money out"
-        waiting = client.get(f"{PLAN_URL}/transactions?to_review=true").json()
-        assert [t["id"] for t in waiting["items"]] == [resp.json()["id"]]
+        assert resp.json()["to_review"] is True
+        assert client.get(f"{PLAN_URL}/review/count").json() == {"count": 1}
 
     def test_one_without_a_description_shows_its_category(self, client: TestClient, db: Session):
         make_user(db)
@@ -537,29 +518,4 @@ class TestSplitTransaction:
         acct_id = make_account(db)
         tx_id = make_transaction(db, TEST_PLAN_ID, acct_id, amount=-10000)
         resp = client.delete(f"{PLAN_URL}/transactions/{tx_id}/split")
-        assert resp.status_code == 422
-
-
-class TestConfirmCategory:
-    def test_confirm_category(self, client: TestClient, db: Session):
-        make_user(db)
-        acct_id = make_account(db)
-        gid = make_group(db)
-        cid = make_category(db, gid)
-        tx_id = make_transaction(db, TEST_PLAN_ID, acct_id, amount=-5000, tx_type="debit")
-        resp = client.post(
-            f"{PLAN_URL}/transactions/{tx_id}/confirm-category",
-            json={"category_id": cid},
-        )
-        assert resp.status_code == 200
-        assert resp.json()["category_id"] == cid
-
-    def test_confirm_debit_without_category_rejected(self, client: TestClient, db: Session):
-        make_user(db)
-        acct_id = make_account(db)
-        tx_id = make_transaction(db, TEST_PLAN_ID, acct_id, amount=-5000, tx_type="debit")
-        resp = client.post(
-            f"{PLAN_URL}/transactions/{tx_id}/confirm-category",
-            json={"category_id": None},
-        )
         assert resp.status_code == 422

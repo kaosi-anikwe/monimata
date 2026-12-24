@@ -209,7 +209,7 @@ def hold(
 def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id: str) -> int:
     """Bring held alerts in as the account's transactions. Returns how many."""
     from app.services.categorization import clean_narration
-    from app.services.expected import expected_for, give_way
+    from app.services.expected import give_way, stand_in_for
     from app.services.statements import already_on_statement
 
     added: list[Transaction] = []
@@ -227,8 +227,8 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
         if not duplicate and not already_on_statement(
             db, account, amount=signed, when=alert.date, ref=alert.external_ref
         ):
-            # What MoniMata wrote down ahead of the bank gives way to its alert.
-            tx = expected_for(
+            # What was here ahead of the bank gives way to its alert.
+            tx, maybe = stand_in_for(
                 db, account, amount=signed, when=alert.date, narration=alert.narration
             )
             if tx is None:
@@ -241,6 +241,7 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
                     narration=alert.narration,
                     cleaned_narration=clean_narration(alert.narration),
                     source=TransactionSource.bank_alert,
+                    possible_duplicate_of=maybe.id if maybe else None,
                 )
                 db.add(tx)
             else:
@@ -271,6 +272,12 @@ def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id:
 
         notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
     return placed
+
+
+def held_groups(db: Session, user_id: str) -> int:
+    """How many rows of held alerts the user has to place."""
+    alerts = db.query(HeldAlert).filter(HeldAlert.user_id == user_id)
+    return len({group_key(alert) for alert in alerts})
 
 
 def held_for_new_account(db: Session, user_id: str, account: BankAccount) -> list[HeldAlert]:

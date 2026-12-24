@@ -30,6 +30,7 @@ from app.models.onboarding import OnboardingAnswers
 from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
+from app.models.review_undo import ReviewUndo
 from app.models.subscription import Subscription
 from app.models.target import CategoryTarget
 from app.models.top_priority import TopPriority
@@ -41,6 +42,7 @@ from app.models.user_category_rule import UserCategoryRule
 
 __all__ = [
     "BankRequest",
+    "ReviewUndo",
     "HeldAlert",
     "BudgetChange",
     "BudgetMove",

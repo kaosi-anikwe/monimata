@@ -21,11 +21,12 @@ Transactions router — list, detail, patch (re-categorize), split, manual entry
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, inspect, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -38,21 +39,15 @@ from app.models.transaction import (
     Transaction,
     TransactionSource,
     TransactionSplit,
-    counts_in_plan,
-    needs_category,
 )
 from app.schemas.transactions import (
     CategorySuggestion,
-    ClusterCategorizeRequest,
-    ClusterCategorizeResponse,
-    ClustersResponse,
-    ConfirmCategoryRequest,
     ManualTransactionRequest,
     OtherHalf,
     RepeatRequest,
     RepeatResponse,
-    ReviewQueueItem,
     TransactionDetailResponse,
+    TransactionEditedResponse,
     TransactionListResponse,
     TransactionPatchRequest,
     TransactionResponse,
@@ -62,8 +57,9 @@ from app.schemas.transactions import (
     TransferCreateRequest,
     TransferMarkRequest,
 )
-from app.services import recurring, transfers
-from app.services.categorization import clean_narration, get_category_suggestions
+from app.services import expected, recurring, review, transfers
+from app.services.categorization import Categoriser, clean_narration, file_transactions
+from app.services.categorization.rules import refresh_rules
 from app.services.statements import resize_splits
 from app.ws_manager import notify_plan
 
@@ -143,6 +139,17 @@ def _set_splits(
     tx.category_id = None
     tx.categorization_source = None
     tx.category_confidence = 0
+    tx.possible_refund = False
+    tx.confirmed_at = datetime.now(UTC)
+
+
+def _follow_choice(db: Session, tx: Transaction, merchants: Iterable[str | None] = ()) -> None:
+    """Keep the rules true to the user's choices, for this transaction's
+    merchant and any it had before, and predict the merchant's others."""
+    db.flush()
+    refresh_rules(db, str(tx.plan_id), {*merchants, tx.merchant})
+    if tx.confirmed_at is not None:
+        review.after_choice(db, str(tx.plan_id), [tx])
 
 
 def _evaluate_nudges(db: Session, tx: Transaction) -> None:
@@ -207,76 +214,6 @@ def _set_repeat(db: Session, tx: Transaction, repeat: RepeatRequest) -> None:
         raise _refuse(f"It would end before the next one, on {due}.") from e
 
 
-def _enqueue_embed(rule_id: str) -> None:
-    """Fire-and-forget: enqueue embedding generation for a UserCategoryRule."""
-    from typing import cast
-
-    from app.worker.celery_app import CeleryTask
-    from app.worker.tasks import embed_category_rule
-
-    cast(CeleryTask, embed_category_rule).delay(rule_id)
-
-
-def _upsert_narration_map(
-    db: Session, plan_id: str, narration: str, category_id: str, *, backfill: bool = True
-) -> None:
-    """Store / update the plan's narration→category mapping.
-
-    Writes to UserCategoryRule (Tier 1 exact-match cache) and, with
-    ``backfill``, categorises uncategorised transactions whose
-    cleaned_narration matches the new rule.
-    """
-    from app.models.user_category_rule import UserCategoryRule
-
-    cleaned_key = clean_narration(narration)
-    if not cleaned_key:
-        return
-
-    # ── UserCategoryRule (Tier 1 cache) ───────────────────────────────────────
-    rule = (
-        db.query(UserCategoryRule)
-        .filter(
-            UserCategoryRule.plan_id == plan_id,
-            UserCategoryRule.cleaned_narration == cleaned_key,
-        )
-        .first()
-    )
-    if rule:
-        rule.category_id = category_id
-        rule.hit_count += 1
-        rule.last_triggered = datetime.now(UTC)
-        # Re-embed if the mapping changed (category re-assignment).
-        _enqueue_embed(rule.id)
-    else:
-        new_rule = UserCategoryRule(
-            plan_id=plan_id,
-            cleaned_narration=cleaned_key,
-            category_id=category_id,
-        )
-        db.add(new_rule)
-        db.flush()  # populate new_rule.id before enqueue
-        _enqueue_embed(new_rule.id)
-
-    if not backfill:
-        return
-
-    # ── Retroactive back-fill ─────────────────────────────────────────────────
-    uncategorized = (
-        db.query(Transaction)
-        .filter(
-            Transaction.plan_id == plan_id,
-            needs_category(),
-        )
-        .all()
-    )
-    for other_tx in uncategorized:
-        other_key = other_tx.cleaned_narration or clean_narration(other_tx.narration)
-        if other_key == cleaned_key:
-            other_tx.category_id = category_id
-            other_tx.categorization_source = "exact_match"
-            other_tx.category_confidence = 100
-
-
 # ── GET /transactions ─────────────────────────────────────────────────────────
 
 
@@ -288,7 +225,6 @@ def list_transactions(
     category_id: UUID | None = Query(None),
     start_date: str | None = Query(None, description="YYYY-MM-DD"),
     end_date: str | None = Query(None, description="YYYY-MM-DD"),
-    to_review: bool = Query(False, description="Only money out that still needs a category"),
     type: TransactionTypeFilter = Query(TransactionTypeFilter.all),
     q: str | None = Query(None, description="Search descriptions, memos and category names"),
     plan: CurrentPlan = Depends(get_current_plan),
@@ -312,10 +248,6 @@ def list_transactions(
                 Transaction.category_id == str(category_id),
                 Transaction.splits.any(TransactionSplit.category_id == str(category_id)),
             )
-        )
-    if to_review:
-        query = query.join(BankAccount, BankAccount.id == Transaction.account_id).filter(
-            Transaction.type == "debit", needs_category(), counts_in_plan()
         )
     # Dates are days in Lagos; end_date is inclusive.
     if start_date:
@@ -349,253 +281,8 @@ def list_transactions(
     )
 
 
-# ── GET /transactions/{id} ────────────────────────────────────────────────────
-
-# ── GET /transactions/clusters ──────────────────────────────────────────
-# Must be defined before GET /{tx_id} so FastAPI does not interpret
-# the literal string ‘clusters’ as a tx_id path parameter.
-
-
-@router.get("/clusters", response_model=ClustersResponse)
-def list_clusters(
-    plan: CurrentPlan = Depends(get_current_plan),
-    db: Session = Depends(get_db),
-) -> ClustersResponse:
-    """Return Levenshtein-clustered merchant groups for all uncategorised transactions.
-
-    Use this during onboarding to present a card-stack of merchant groups so the
-    user can categorise hundreds of transactions in a handful of taps.
-    """
-
-    from app.schemas.transactions import ClusterItem as ClusterItemSchema
-    from app.services.categorization.clustering import (  # type: ignore[attr-defined]
-        build_clusters,
-    )
-
-    # Grouped in SQL, so many rows compress to their distinct narrations.
-    # History, from before an account started, isn't in Review.
-    waiting = (
-        db.query(Transaction)
-        .join(BankAccount, BankAccount.id == Transaction.account_id)
-        .filter(
-            Transaction.plan_id == plan.id,
-            needs_category(),
-            Transaction.type == "debit",
-            counts_in_plan(),
-        )
-    )
-    rows = (
-        waiting.filter(Transaction.cleaned_narration.is_not(None))
-        .filter(Transaction.cleaned_narration != "")
-        .with_entities(
-            Transaction.cleaned_narration.label("narration_key"),
-            func.count().label("cnt"),
-            func.sum(func.abs(Transaction.amount)).label("total"),
-        )
-        .group_by(Transaction.cleaned_narration)
-        .all()
-    )
-    total_uncategorised = waiting.count()
-
-    if not rows:
-        return ClustersResponse(clusters=[], total_uncategorised=total_uncategorised)
-
-    # 6b: in-memory Levenshtein clustering on the pre-aggregated candidates.
-    raw_tuples = [(r.narration_key, r.cnt, r.total) for r in rows]
-    clusters = build_clusters(raw_tuples)
-
-    return ClustersResponse(
-        clusters=[
-            ClusterItemSchema(
-                key=c.key,
-                member_narrations=c.member_narrations,
-                count=c.count,
-                total_amount=c.total_amount,
-            )
-            for c in clusters
-        ],
-        total_uncategorised=total_uncategorised,
-    )
-
-
-# ── GET /transactions/clusters/{key} ────────────────────────────────────────
-
-
-@router.get("/clusters/{cluster_key}", response_model=TransactionListResponse)
-def list_cluster_transactions(
-    cluster_key: str,
-    page: int = Query(1, ge=1),
-    limit: int = Query(30, ge=1, le=100),
-    plan: CurrentPlan = Depends(get_current_plan),
-    db: Session = Depends(get_db),
-) -> TransactionListResponse:
-    """Return paginated transactions belonging to a specific cluster.
-
-    The server re-derives cluster membership by finding all unique
-    cleaned_narrations within Levenshtein threshold of ``cluster_key``,
-    then returns matching uncategorised transactions.
-    """
-    from sqlalchemy import text
-
-    from app.services.categorization.clustering import find_cluster_members
-
-    # Fetch unique uncategorised narrations to compare against cluster_key.
-    unique_narrations: list[str] = [
-        r[0]
-        for r in db.execute(
-            text("""
-                SELECT DISTINCT cleaned_narration
-                FROM transactions
-                WHERE plan_id = :pid
-                  AND category_id IS NULL AND transfer_id IS NULL AND NOT is_split
-                  AND cleaned_narration IS NOT NULL
-                  AND cleaned_narration <> ''
-            """),
-            {"pid": plan.id},
-        ).fetchall()
-    ]
-
-    members = find_cluster_members(cluster_key, unique_narrations)
-    if not members:
-        return TransactionListResponse.model_validate(
-            {"items": [], "total": 0, "page": page, "limit": limit}
-        )
-
-    query = (
-        db.query(Transaction)
-        .filter(
-            Transaction.plan_id == plan.id,
-            needs_category(),
-            Transaction.cleaned_narration.in_(members),
-        )
-        .order_by(Transaction.date.desc(), Transaction.created_at.desc())
-    )
-
-    total = query.count()
-    items = query.offset((page - 1) * limit).limit(limit).all()
-
-    return TransactionListResponse.model_validate(
-        {"items": items, "total": total, "page": page, "limit": limit}
-    )
-
-
-# ── POST /transactions/clusters/categorize ──────────────────────────────────
-
-
-@router.post("/clusters/categorize", response_model=ClusterCategorizeResponse)
-def categorize_cluster(
-    body: ClusterCategorizeRequest,
-    plan: CurrentPlan = Depends(get_current_plan),
-    db: Session = Depends(get_db),
-) -> ClusterCategorizeResponse:
-    """Batch-assign a category to every uncategorised transaction in a cluster.
-
-    The server re-derives cluster membership by finding all unique
-    cleaned_narrations within Levenshtein threshold of ``cluster_key``, then
-    batch-updates the matching transactions and writes a UserCategoryRule.
-    """
-    from sqlalchemy import text
-
-    from app.services.categorization.clustering import find_cluster_members
-
-    _category(db, plan, body.category_id)
-
-    # Fetch unique uncategorised narrations to compare against cluster_key.
-    unique_narrations: list[str] = [
-        r[0]
-        for r in db.execute(
-            text("""
-                SELECT DISTINCT cleaned_narration
-                FROM transactions
-                WHERE plan_id = :pid
-                  AND category_id IS NULL AND transfer_id IS NULL AND NOT is_split
-                  AND cleaned_narration IS NOT NULL
-                  AND cleaned_narration <> ''
-            """),
-            {"pid": plan.id},
-        ).fetchall()
-    ]
-
-    members = find_cluster_members(body.cluster_key, unique_narrations)
-    if not members:
-        return ClusterCategorizeResponse(updated_count=0)
-
-    # Fetch and update matching transactions.
-    txs = (
-        db.query(Transaction)
-        .filter(
-            Transaction.plan_id == plan.id,
-            needs_category(),
-            Transaction.cleaned_narration.in_(members),
-        )
-        .all()
-    )
-
-    for tx in txs:
-        tx.category_id = str(body.category_id)
-        tx.categorization_source = "exact_match"
-        tx.category_confidence = 100
-
-    # Write UserCategoryRule for the cluster representative.
-    _upsert_narration_map(db, plan.id, body.cluster_key, str(body.category_id))
-
-    db.commit()
-    _changed(db, plan)
-    return ClusterCategorizeResponse(updated_count=len(txs))
-
-
-# ── GET /transactions/review-queue ─────────────────────────────────────────
-# Must be defined before GET /{tx_id}.
-
-
-@router.get("/review-queue", response_model=ReviewQueueItem | None)
-def get_review_queue(
-    plan: CurrentPlan = Depends(get_current_plan),
-    db: Session = Depends(get_db),
-) -> ReviewQueueItem | None:
-    """Return the next uncategorised transaction with top-3 category suggestions.
-
-    Oldest first. History, from before an account started, isn't in it.
-    Returns null when the queue is empty.
-    """
-    waiting = (
-        db.query(Transaction)
-        .join(BankAccount, BankAccount.id == Transaction.account_id)
-        .filter(
-            Transaction.plan_id == plan.id,
-            needs_category(),
-            Transaction.type == "debit",
-            counts_in_plan(),
-        )
-    )
-    tx = waiting.order_by(Transaction.date.asc()).first()
-    if tx is None:
-        return None
-
-    remaining_count = waiting.count()
-
-    raw_suggestions = get_category_suggestions(db, tx, limit=3)
-
-    return ReviewQueueItem(
-        transaction=tx,  # type: ignore[arg-type]
-        suggestions=[
-            CategorySuggestion(
-                category_id=s["category_id"],
-                category_name=s["category_name"],
-                confidence=s["confidence"],
-                source=s["source"],
-            )
-            for s in raw_suggestions
-        ],
-        remaining_count=remaining_count,
-    )
-
-
 # ── GET /transactions/suggest-category ──────────────────────────────────────
 # Must be defined before GET /{tx_id}.
-
-# Below this a guess is wrong too often to fill in for the user.
-_SURE_ENOUGH = 75
 
 
 @router.get("/suggest-category", response_model=CategorySuggestion | None)
@@ -614,10 +301,19 @@ def suggest_category(
         amount=0,
         date=clock.now(),
     )
-    found = get_category_suggestions(db, draft, limit=1)
-    if not found or found[0]["confidence"] < _SURE_ENOUGH:
+    categoriser = Categoriser(db, plan.id)
+    found = categoriser.choose(draft, vectors=False)
+    if found is None:
         return None
-    return CategorySuggestion(**found[0])
+    return CategorySuggestion(
+        category_id=UUID(found.category_id),
+        category_name=categoriser.categories[found.category_id].name,
+        confidence=found.confidence,
+        source=found.source,
+    )
+
+
+# ── GET /transactions/{id} ────────────────────────────────────────────────────
 
 
 @router.get("/{tx_id}", response_model=TransactionDetailResponse)
@@ -632,13 +328,13 @@ def get_transaction(
 # ── PATCH /transactions/{id} ──────────────────────────────────────────────────
 
 
-@router.patch("/{tx_id}", response_model=TransactionDetailResponse)
+@router.patch("/{tx_id}", response_model=TransactionEditedResponse)
 def patch_transaction(
     tx_id: UUID,
     body: TransactionPatchRequest,
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> TransactionDetailResponse:
+) -> TransactionEditedResponse:
     """Change what's in the request; what's left out stays. Null clears a
     category (of money in) or a memo.
 
@@ -647,6 +343,7 @@ def patch_transaction(
     """
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     sent = body.model_fields_set
+    merchants = {tx.merchant}
     new_type = body.type or tx.type
     size = abs(body.amount) if body.amount is not None else abs(tx.amount)
     signed = -size if new_type == "debit" else size
@@ -709,78 +406,31 @@ def patch_transaction(
         if body.category_id is not None:
             category = _category(db, plan, body.category_id)
             filed = str(tx.category_id) != str(category.id)
-            tx.splits.clear()
-            tx.is_split = False
-            tx.category_id = category.id
-            tx.categorization_source = "manual"
-            tx.category_confidence = 100
-            if filed:
-                _upsert_narration_map(db, plan.id, tx.narration, category.id)
+            review.settle(tx, str(category.id))
         elif new_type == "credit":
-            tx.category_id = None
-            tx.categorization_source = None
-            tx.category_confidence = 0
+            review.settle(tx, None)
         elif tx.category_id is not None:
             raise _refuse("Money out needs a category once it has one.")
         else:
             tx.splits.clear()
             tx.is_split = False
 
+    if tx.type == "debit":
+        tx.possible_refund = False
+        if tx.category_id is None and not tx.is_split:
+            tx.confirmed_at = None
+
     tx.updated_at = datetime.now(UTC)
+    _follow_choice(db, tx, merchants)
     db.commit()
     db.refresh(tx)
     if filed and tx.type == "debit":
         _evaluate_nudges(db, tx)
     _changed(db, plan)
-    return _detail(db, tx)
-
-
-# ── POST /transactions/{id}/confirm-category ─────────────────────────────────
-
-
-@router.post("/{tx_id}/confirm-category", response_model=TransactionResponse)
-def confirm_category(
-    tx_id: UUID,
-    body: ConfirmCategoryRequest,
-    plan: CurrentPlan = Depends(get_current_plan),
-    db: Session = Depends(get_db),
-) -> Transaction:
-    """Confirm or override a category suggestion for a transaction.
-
-    Upserts a UserCategoryRule so future transactions with the same
-    cleaned_narration are categorised immediately at Tier 1.
-    """
-    tx = _get_tx_or_404(db, str(tx_id), plan.id)
-
-    # Credits can be confirmed without a category (they feed TBB).
-    if tx.type == "credit" and body.category_id is None:
-        return tx
-
-    # Debits must always have a category.
-    if body.category_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="A category is required for debit transactions",
-        )
-
-    if tx.transfer_id is not None:
-        raise _refuse("A transfer has no category. Unmark it first.")
-    new_category_id = str(_category(db, plan, body.category_id).id)
-
-    tx.splits.clear()
-    tx.is_split = False
-    tx.category_id = new_category_id
-    tx.categorization_source = "manual"
-    tx.category_confidence = 100
-    tx.updated_at = datetime.now(UTC)
-
-    # Upsert Tier 1 cache so the same narration is auto-matched next time.
-    _upsert_narration_map(db, plan.id, tx.narration, new_category_id)
-
-    db.commit()
-    db.refresh(tx)
-    _changed(db, plan)
-    return tx
+    response = TransactionEditedResponse.model_validate(_detail(db, tx).model_dump())
+    if filed:
+        response.others_to_review = review.others_like(db, tx).count()
+    return response
 
 
 # ── Splits ────────────────────────────────────────────────────────────────────
@@ -798,6 +448,7 @@ def split_transaction(
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     _set_splits(db, plan, tx, body.splits)
     tx.updated_at = datetime.now(UTC)
+    _follow_choice(db, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -816,7 +467,9 @@ def remove_split(
         raise _refuse("Transaction is not split")
     tx.splits.clear()
     tx.is_split = False
+    tx.confirmed_at = None
     tx.updated_at = datetime.now(UTC)
+    _follow_choice(db, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -929,6 +582,7 @@ def mark_transfer(
             )
         match = found[0]
     transfers.mark(db, tx, account, match, plan.user_id)
+    _follow_choice(db, tx, [match.merchant] if match else [])
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -942,11 +596,14 @@ def unmark_transfer(
     db: Session = Depends(get_db),
 ) -> TransactionDetailResponse:
     """Undo a Transfer. A half MoniMata recorded goes, even if it's this one,
-    so the transaction returned is one that's left."""
+    so the transaction returned is one that's left. What's left is filed like
+    any other, and Review doesn't ask whether it's a Transfer again."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     if tx.transfer_id is None:
         raise _refuse("This isn't a transfer.")
+    other = transfers.other_half(db, tx)
     left = transfers.unmark(db, tx)
+    file_transactions(db, [t for t in (tx, other) if t is not None and inspect(t).persistent])
     db.commit()
     db.refresh(left)
     _changed(db, plan)
@@ -986,18 +643,22 @@ def create_manual_transaction(
         category_id=category.id if category else None,
         categorization_source="manual" if category else None,
         category_confidence=100 if category else 0,
+        confirmed_at=datetime.now(UTC) if category else None,
         memo=(body.memo or "").strip() or None,
         source=TransactionSource.manual,
     )
     if body.id:
         tx.id = str(body.id)
     db.add(tx)
+    db.flush()
     if body.splits:
         _set_splits(db, plan, tx, body.splits)
-    elif category is not None:
-        _upsert_narration_map(db, plan.id, narration, category.id, backfill=False)
+    if tx.confirmed_at is not None:
+        _follow_choice(db, tx)
+    reported = expected.reported_already(db, tx)
+    if reported is not None:
+        tx.possible_duplicate_of = str(reported.id)
     if body.repeat:
-        db.flush()
         _set_repeat(db, tx, body.repeat)
     db.commit()
     db.refresh(tx)
@@ -1065,5 +726,7 @@ def delete_transaction(
         recurring.stop(db, tx)
     transfers.let_go(db, tx)
     db.delete(tx)
+    db.flush()
+    refresh_rules(db, plan.id, [tx.merchant])
     db.commit()
     _changed(db, plan)

@@ -177,6 +177,7 @@ def trigger_llm_categorization(
         db.query(Transaction.id, Transaction.plan_id)
         .filter(
             Transaction.plan_id.in_(member_plan_ids(current_user.id)),
+            Transaction.type == "debit",
             needs_category(),
         )
         .all()

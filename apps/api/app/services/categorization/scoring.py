@@ -14,36 +14,30 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Modular heuristic scoring engine (Phase 3 -- Tier 3 of the categorisation pipeline).
+"""Modular heuristic scoring engine, the last tier that runs without an AI key.
 
-Architecture
-------------
-Each scoring rule is a self-contained ScoringComponent.  Components are
-registered in HeuristicEngine.components and receive a ScoringContext plus a
-CandidateCategory; they return a signed integer modifier.
+Candidates are the Categories of the user's rules whose Merchants look like this
+one's. Each scoring rule is a self-contained ScoringComponent that returns a
+signed modifier for a candidate.
 
-To add a new rule: implement ScoringComponent and append an instance to the
-components list in HeuristicEngine.__init__.  No changes required to models or
-the main pipeline.
-
-Public surface
---------------
-    engine = HeuristicEngine()
-    result = engine.run(db, tx, key)   # returns (category_id, confidence) | None
-
-For unit tests, the pure scoring loop is also directly callable:
-    winner = engine.evaluate(context, candidates)  # returns category_id | None
+To add a rule: implement ScoringComponent and append an instance to the
+components list in HeuristicEngine.__init__.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
-from typing import Any, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
-from sqlalchemy.orm import Session
+from rapidfuzz import fuzz
 
 from app.core.money import MILLIUNITS
+from app.services.categorization.kinds import CategoryKind
+
+if TYPE_CHECKING:
+    from app.models.category import Category
 
 # ---------------------------------------------------------------------------
 # Configuration constants
@@ -52,20 +46,36 @@ from app.core.money import MILLIUNITS
 # Minimum rapidfuzz token_sort_ratio to be surfaced as a fuzzy candidate
 _FUZZY_CANDIDATE_THRESHOLD: int = 60
 
-# Minimum combined score for a winner to be committed
-_CONFIDENCE_THRESHOLD: int = 75
-
 # Category name fragments that are income-only (debit txs should never match)
 _INCOME_FRAGMENTS: frozenset[str] = frozenset(
     {"income", "salary", "dividend", "refund", "interest"}
 )
 
-# Category name fragments for recurring monthly expenses (temporal rule applies)
+# What's paid monthly (temporal rule applies): by kind, and by name for a
+# Category the user made up.
+_RECURRING_KINDS: frozenset[str] = frozenset(
+    {
+        CategoryKind.rent,
+        CategoryKind.internet,
+        CategoryKind.streaming,
+        CategoryKind.gym,
+        CategoryKind.car_loan,
+        CategoryKind.personal_loan,
+    }
+)
 _RECURRING_FRAGMENTS: frozenset[str] = frozenset(
     {"rent", "insurance", "internet", "subscription", "streaming", "dues", "premium"}
 )
 
-# Amount bracket table: (category_fragment, min_inclusive, max_exclusive, modifier)
+# The amounts a kind of spending usually has, by the name in the table below.
+_BRACKET_OF: dict[str, str] = {
+    CategoryKind.internet: "airtime",
+    CategoryKind.eating_out: "food",
+    CategoryKind.transport: "transport",
+    CategoryKind.ride_hailing: "transport",
+}
+
+# Amount bracket table: (kind or name fragment, min_inclusive, max_exclusive, modifier)
 # in milliunits of naira: the bands describe Nigerian spending (airtime under
 # ₦10,000 is usual, over ₦50,000 isn't). First matching row wins.
 _N = MILLIUNITS  # one naira
@@ -94,6 +104,21 @@ class CandidateCategory(NamedTuple):
     category_id: str
     category_name: str
     base_weight: int  # rapidfuzz score 0–100
+    kind: str | None = None
+
+
+def fuzzy_candidates(key: str, known: Iterable[tuple[str, Category]]) -> list[CandidateCategory]:
+    """The Categories of the known Merchants that look like ``key``, each with
+    its likeliest Merchant's score."""
+    best: dict[str, CandidateCategory] = {}
+    for merchant, category in known:
+        score = int(fuzz.token_sort_ratio(key, merchant))
+        if score < _FUZZY_CANDIDATE_THRESHOLD:
+            continue
+        category_id = str(category.id)
+        if category_id not in best or score > best[category_id].base_weight:
+            best[category_id] = CandidateCategory(category_id, category.name, score, category.kind)
+    return list(best.values())
 
 
 class ScoringContext:
@@ -141,9 +166,9 @@ class AmountBracketRule(ScoringComponent):
 
     def calculate_score(self, context: ScoringContext, candidate: CandidateCategory) -> int:
         amount = abs(context.tx.amount)
-        name_lower = candidate.category_name.lower()
+        name = _BRACKET_OF.get(candidate.kind or "") or candidate.category_name.lower()
         for fragment, lo, hi, modifier in _AMOUNT_BRACKETS:
-            if fragment in name_lower and lo <= amount < hi:
+            if fragment in name and lo <= amount < hi:
                 return modifier
         return 0
 
@@ -155,7 +180,9 @@ class TemporalPatternRule(ScoringComponent):
     """
 
     def calculate_score(self, context: ScoringContext, candidate: CandidateCategory) -> int:
-        if not any(frag in candidate.category_name.lower() for frag in _RECURRING_FRAGMENTS):
+        if candidate.kind not in _RECURRING_KINDS and not any(
+            frag in candidate.category_name.lower() for frag in _RECURRING_FRAGMENTS
+        ):
             return 0
 
         target = abs(context.tx.amount)
@@ -181,18 +208,7 @@ class TemporalPatternRule(ScoringComponent):
 
 
 class HeuristicEngine:
-    """Assembles scoring components and drives the evaluation loop.
-
-    The public interface has two levels:
-
-    ``evaluate(context, candidates)``
-        Pure scoring loop.  Requires pre-built context and candidates.
-        Useful for unit tests that don't need a DB session.
-
-    ``run(db, tx, key)``
-        Full orchestration: fetches candidates and history from the DB,
-        calls evaluate, then derives the confidence score for the winner.
-    """
+    """Holds the scoring components and ranks candidates by them."""
 
     def __init__(self) -> None:
         # Extend this list to add new scoring rules -- no other changes needed.
@@ -202,88 +218,12 @@ class HeuristicEngine:
             TemporalPatternRule(),
         ]
 
-    # -- Pure scoring loop (testable without a DB) ---------------------------
-
-    def evaluate(self, context: ScoringContext, candidates: list[CandidateCategory]) -> str | None:
-        best_category: str | None = None
-        highest_score = 0
-
-        for candidate in candidates:
-            total_score = candidate.base_weight
-            for component in self.components:
-                total_score += component.calculate_score(context, candidate)
-
-            if total_score > highest_score and total_score >= _CONFIDENCE_THRESHOLD:
-                highest_score = total_score
-                best_category = candidate.category_id
-
-        return best_category
-
-    # -- DB-integrated orchestration -----------------------------------------
-
-    def run(self, db: Session, tx: Any, key: str) -> tuple[str, int] | None:
-        """Fetch candidates + history, run evaluate, return (category_id, confidence) or None."""
-        candidates = self._get_candidates(db, tx.plan_id, key)
-        if not candidates:
-            return None
-
-        history = self._get_history(db, tx.plan_id)
-        context = ScoringContext(tx=tx, history=history)
-
-        winner_id = self.evaluate(context, candidates)
-        if winner_id is None:
-            return None
-
-        # Re-derive the winner's final score for the confidence telemetry field.
-        winner = next(c for c in candidates if c.category_id == winner_id)
-        confidence = winner.base_weight + sum(
-            comp.calculate_score(context, winner) for comp in self.components
-        )
-        return winner_id, min(confidence, 100)
-
-    # -- DB helpers ----------------------------------------------------------
-
-    def _get_candidates(self, db: Session, plan_id: str, key: str) -> list[CandidateCategory]:
-        from rapidfuzz import fuzz as rfuzz
-
-        from app.models.category import Category
-        from app.models.user_category_rule import UserCategoryRule
-
-        rows = (
-            db.query(UserCategoryRule, Category)
-            .join(Category, Category.id == UserCategoryRule.category_id)
-            .filter(
-                UserCategoryRule.plan_id == plan_id,
-                ~Category.is_hidden,
-            )
-            .all()
-        )
-
-        # Deduplicate by category_id, keeping the highest fuzzy score.
-        seen: dict[str, CandidateCategory] = {}
-        for rule, cat in rows:
-            score = int(rfuzz.token_sort_ratio(key, rule.cleaned_narration))
-            if score < _FUZZY_CANDIDATE_THRESHOLD:
-                continue
-            cid = str(cat.id)
-            if cid not in seen or score > seen[cid].base_weight:
-                seen[cid] = CandidateCategory(
-                    category_id=cid,
-                    category_name=cat.name,
-                    base_weight=score,
-                )
-        return list(seen.values())
-
-    def _get_history(self, db: Session, plan_id: str) -> list[Any]:
-        from app.models.transaction import Transaction
-
-        cutoff = datetime.now(UTC) - timedelta(days=45)
-        return (
-            db.query(Transaction)
-            .filter(
-                Transaction.plan_id == plan_id,
-                Transaction.date >= cutoff,
-                Transaction.category_id.isnot(None),
-            )
-            .all()
-        )
+    def rank(
+        self, context: ScoringContext, candidates: Iterable[CandidateCategory]
+    ) -> list[tuple[CandidateCategory, int]]:
+        """Each candidate with its score, best first."""
+        scored = [
+            (c, c.base_weight + sum(rule.calculate_score(context, c) for rule in self.components))
+            for c in candidates
+        ]
+        return sorted(scored, key=lambda s: s[1], reverse=True)

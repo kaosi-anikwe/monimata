@@ -33,7 +33,7 @@ def _build(**answers):
 class TestBuildTemplate:
     def test_no_answers_gives_the_essentials(self):
         assert _names(_build()) == {
-            "Bills": ["Rent", "Electricity", "Internet & data"],
+            "Bills": ["Rent", "Electricity", "Internet & data", "Bank charges"],
             "Everyday": ["Groceries"],
         }
 
@@ -45,7 +45,7 @@ class TestBuildTemplate:
             fun=[Fun.eating_out, Fun.streaming, Fun.owambe],
         )
         assert _names(groups) == {
-            "Bills": ["Rent", "Electricity", "Internet & data"],
+            "Bills": ["Rent", "Electricity", "Internet & data", "Bank charges"],
             "Everyday": ["Groceries", "Bolt or Uber", "Transport"],
             "Debt": ["Car loan"],
             "Fun": ["Eating out", "Owambe & events", "Streaming"],

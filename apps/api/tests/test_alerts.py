@@ -15,12 +15,14 @@ from app.models.held_alert import HeldAlert
 from app.models.nudge import Nudge
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services.held_alerts import purge, quiet_days, tell_quiet_accounts
+from app.services.held_alerts import purge, quiet_days, release, tell_quiet_accounts
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
     TEST_USER_ID,
     make_account,
+    make_category,
+    make_group,
     make_transaction,
     make_user,
 )
@@ -281,3 +283,62 @@ def test_opay_dates_read_short_and_full_months():
     full = _parse_date("December 20th, 2026 11:34:04")
     assert short is not None and short == full
     assert short.isoformat() == "2026-12-20T10:34:04+00:00"
+
+
+class TestAddedByHand:
+    """What the user added before its alert came is the same payment."""
+
+    AT = datetime(2026, 12, 20, 9, tzinfo=UTC)
+
+    def _mine(self, db: Session, account: str, narration: str = "lunch", **over) -> str:
+        return make_transaction(
+            db,
+            TEST_PLAN_ID,
+            account,
+            amount=-1_500_000,
+            narration=narration,
+            **{"date": self.AT, **over},
+        )
+
+    def test_its_alert_takes_its_place(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        food = make_category(db, make_group(db))
+        mine = self._mine(db, account, category_id=food)
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        tx = db.query(Transaction).one()
+        # The bank's date, balance and reference, and everything the user said.
+        assert (str(tx.id), tx.source, tx.external_ref) == (mine, "bank_alert", "REF1")
+        assert (tx.narration, tx.category_id, tx.balance_after) == ("lunch", food, 8_500_000)
+
+    def test_a_different_merchant_is_a_different_payment(self, client: TestClient, db: Session):
+        make_user(db)
+        self._mine(db, make_account(db, bank_slug="opay"), "KFC")
+        _send(client, _opay("1,500.00", "8,500.00", "REF1", name="SHOPRITE"))
+        assert db.query(Transaction).count() == 2
+        assert not any(t.possible_duplicate_of for t in db.query(Transaction))
+
+    def test_two_days_away_is_a_different_payment(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        self._mine(db, account, date=self.AT - timedelta(days=2))
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        assert db.query(Transaction).count() == 2
+
+    def test_when_it_could_be_two_of_them_review_asks(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        mine = {self._mine(db, account), self._mine(db, account, "bus")}
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        alert = db.query(Transaction).filter(Transaction.external_ref == "REF1").one()
+        assert str(alert.possible_duplicate_of) in mine
+        assert alert.to_review
+
+    def test_a_held_alert_takes_its_place_too(self, client: TestClient, db: Session):
+        make_user(db)
+        _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+        account = db.get(BankAccount, make_account(db, bank_slug="opay"))
+        assert account is not None
+        mine = self._mine(db, str(account.id))
+        release(db, _held(db), account, TEST_USER_ID)
+        assert [str(t.id) for t in db.query(Transaction)] == [mine]

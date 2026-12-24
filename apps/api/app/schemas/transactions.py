@@ -60,6 +60,10 @@ class TransactionResponse(BaseModel):
     locked: bool = False
     # Whether it counts in the Plan; False for history from before its account started.
     counts: bool = True
+    # It waits in Review for the user.
+    to_review: bool = False
+    # Its category is a Prediction the user hasn't confirmed. It counts already.
+    predicted: bool = False
     # The transaction it may repeat, for Review to ask about.
     possible_duplicate_of: UUID | None = None
     created_by: UUID | None = None  # the member it came from; None when MoniMata made it
@@ -73,10 +77,20 @@ class TransactionResponse(BaseModel):
     splits: list[TransactionSplitResponse]
     created_at: datetime
     updated_at: datetime
-    # Categorisation telemetry — used by clients to surface manual-review prompts
-    # for low-confidence assignments.
+    # What gave it its category; see ``app.services.categorization``.
     categorization_source: (
-        Literal["exact_match", "global_merchant", "keyword", "vector", "heuristic", "llm", "manual"]
+        Literal[
+            "exact_match",
+            "last_choice",
+            "bank_charge",
+            "global_merchant",
+            "keyword",
+            "vector",
+            "heuristic",
+            "llm",
+            "reversal",
+            "manual",
+        ]
         | None
     )
     category_confidence: int  # 0–100; 0 = unresolved / LLM failure
@@ -117,6 +131,12 @@ class TransactionDetailResponse(TransactionResponse):
     other_half: OtherHalf | None = None
     # How it repeats, when it does.
     repeat: RepeatResponse | None = None
+
+
+class TransactionEditedResponse(TransactionDetailResponse):
+    # How many others of its merchant wait in Review, after its category
+    # changed: ``/review/others`` files them like this one.
+    others_to_review: int = 0
 
 
 class TransactionListResponse(BaseModel):
@@ -194,9 +214,6 @@ class ManualTransactionRequest(BaseModel):
         return v
 
 
-# ── Phase 6 — clustering & review queue ──────────────────────────────────────
-
-
 class TransferCreateRequest(BaseModel):
     # Made by the app, so one it sends twice is only added once. It becomes the
     # Transfer's ``transfer_id``.
@@ -218,39 +235,8 @@ class TransferMarkRequest(BaseModel):
     record: bool = False
 
 
-class ClusterItem(BaseModel):
-    key: str  # representative cleaned_narration (most frequent member)
-    member_narrations: list[str]  # all narrations merged into this cluster
-    count: int  # total transaction count across all members
-    total_amount: int  # sum of ABS(amount) in minor units
-
-
-class ClustersResponse(BaseModel):
-    clusters: list[ClusterItem]
-    total_uncategorised: int  # total uncategorised transaction count for progress display
-
-
-class ClusterCategorizeRequest(BaseModel):
-    cluster_key: str
-    category_id: UUID
-
-
-class ClusterCategorizeResponse(BaseModel):
-    updated_count: int
-
-
 class CategorySuggestion(BaseModel):
     category_id: UUID
     category_name: str
     confidence: int  # 0-100
-    source: str  # "exact_match" | "global_merchant" | "keyword" | "heuristic"
-
-
-class ReviewQueueItem(BaseModel):
-    transaction: TransactionResponse
-    suggestions: list[CategorySuggestion]
-    remaining_count: int  # uncategorised transactions still in the queue
-
-
-class ConfirmCategoryRequest(BaseModel):
-    category_id: UUID | None = None  # required for debits; optional for credits
+    source: str  # as ``categorization_source``

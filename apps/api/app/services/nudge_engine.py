@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import logging
 import random
+from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
 from typing import TYPE_CHECKING, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -689,6 +690,20 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
         _run_dsl_nudges(db, user, tx)
     except Exception:
         logger.exception("_run_dsl_nudges failed for tx=%s", tx.id)
+
+
+def evaluate_filed(db: Session, txs: Iterable[Transaction]) -> bool:
+    """Nudges for Transactions the user just filed together: one look at each
+    Category, by its latest. Returns whether there was anything to look at."""
+    latest: dict[str, Transaction] = {}
+    for tx in txs:
+        if tx.type == "debit" and tx.category_id is not None:
+            key = str(tx.category_id)
+            if key not in latest or tx.date > latest[key].date:
+                latest[key] = tx
+    for tx in latest.values():
+        evaluate_transaction_nudges(db, tx)
+    return bool(latest)
 
 
 def send_alert_held(db: Session, user: User, *, reason: str, bank_name: str, account: str) -> Nudge:

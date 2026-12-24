@@ -28,7 +28,7 @@ def test_merchant_name(text: str, name: str | None) -> None:
 
 
 def test_the_most_specific_merchant_comes_first() -> None:
-    assert [m.category for m in merchants_in("uber eats lagos")] == ["Food & Dining", "Transport"]
+    assert [m.kind for m in merchants_in("uber eats lagos")] == ["eating_out", "ride_hailing"]
 
 
 def test_rows_show_the_merchant_but_not_one_from_a_note(db: Session) -> None:

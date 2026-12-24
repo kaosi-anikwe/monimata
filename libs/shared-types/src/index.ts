@@ -60,7 +60,16 @@ export type TransactionDetail = components['schemas']['TransactionDetailResponse
 export type TransferCreatePayload = components['schemas']['TransferCreateRequest'];
 export type TransferMarkPayload = components['schemas']['TransferMarkRequest'];
 export type CategorySuggestion = components['schemas']['CategorySuggestion'];
+export type TransactionEdited = components['schemas']['TransactionEditedResponse'];
 export type TransactionSource = components['schemas']['TransactionSource'];
+
+// ── Review ────────────────────────────────────────────────────────────────────
+export type Review = components['schemas']['ReviewResponse'];
+export type ReviewGroup = components['schemas']['ReviewGroup'];
+export type ReviewCard = components['schemas']['ReviewCard'];
+export type ReviewCategory = components['schemas']['ReviewCategory'];
+export type CategoryToAdd = components['schemas']['CategoryToAdd'];
+export type ReviewDone = components['schemas']['ReviewDone'];
 
 // ── Budget ────────────────────────────────────────────────────────────────────
 export type BudgetResponse = components['schemas']['BudgetResponse'];

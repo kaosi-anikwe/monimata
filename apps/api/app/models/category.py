@@ -20,7 +20,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -67,6 +67,15 @@ class CategoryGroup(Base):
 
 class Category(Base):
     __tablename__ = "categories"
+    __table_args__ = (
+        Index(
+            "uq_categories_plan_kind",
+            "plan_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("kind IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
@@ -83,6 +92,9 @@ class Category(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     # Shown beside the name; the user picks it.
     emoji: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # What it's for (CategoryKind), so Merchants find it whatever the user calls
+    # it. None for one the user made up. A Plan has at most one of each.
+    kind: Mapped[str | None] = mapped_column(String(32), nullable=True)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     is_hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
