@@ -18,6 +18,8 @@ export type FakeNotifications = {
   reachable: boolean;
   /** Whether the phone can give up its token (it needs the internet). */
   canUnregister: boolean;
+  /** When set, a request for the token waits for it, as on a slow network. */
+  tokenWait: Promise<void> | null;
   /** Whether Expo renews the token's registration by itself. */
   autoRegister: boolean;
   channels: string[];
@@ -43,6 +45,7 @@ export const notifications: FakeNotifications = (g.__notifications ??= {
   token: "ExponentPushToken[test-phone]",
   reachable: false,
   canUnregister: true,
+  tokenWait: null,
   autoRegister: false,
   channels: [],
   lastResponse: null,
@@ -63,6 +66,7 @@ export function resetNotifications(): void {
     prompts: 0,
     reachable: false,
     canUnregister: true,
+    tokenWait: null,
     autoRegister: false,
     channels: [],
     lastResponse: null,
@@ -113,6 +117,7 @@ export function notificationsMock() {
       };
     },
     getExpoPushTokenAsync: async () => {
+      await notifications.tokenWait;
       notifications.reachable = true;
       notifications.autoRegister = true;
       return { type: "expo", data: notifications.token };

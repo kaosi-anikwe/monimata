@@ -100,7 +100,9 @@ export function setUpNotifications(): void {
   }
   onSignOut(forgetDevice);
   // Signed out offline: the phone couldn't give up its token then.
-  if (deviceStorage().getBoolean(LEAVING_KEY)) void giveUpToken();
+  if (deviceStorage().getBoolean(LEAVING_KEY)) {
+    inTurn(giveUpToken).catch(() => {});
+  }
 }
 
 export type PushPermission = {
@@ -152,41 +154,52 @@ export function phoneTimeZone(): string {
   }
 }
 
+let lastJob: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs one job on the push token at a time. An expired sign-in is found out
+ * at app start, just as the phone registers: finishing after the sign-out,
+ * that would bring the pushes back.
+ */
+function inTurn(job: () => Promise<void>): Promise<void> {
+  const run = lastJob.then(job);
+  lastJob = run.catch(() => {});
+  return run;
+}
+
 /**
  * Gives the API this phone's push token and time zone, when pushes are
  * allowed. Run at sign-in and each app start: a token can change, and the
  * API keeps the time zone of the phone used last.
  */
-export async function registerDevice(): Promise<void> {
-  if (Platform.OS !== "ios" && Platform.OS !== "android") return;
-  const { status } = await Notifications.getPermissionsAsync();
-  if (status !== "granted") return;
-  // The last user's token goes first, or it would take this one with it.
-  await leaving;
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId as
-    string | undefined;
-  const { data: token } = await Notifications.getExpoPushTokenAsync({
-    projectId,
+export function registerDevice(): Promise<void> {
+  return inTurn(async () => {
+    if (Platform.OS !== "ios" && Platform.OS !== "android") return;
+    const { userId } = useSession.getState();
+    const signedOut = () => useSession.getState().userId !== userId;
+    const { status } = await Notifications.getPermissionsAsync();
+    if (!userId || status !== "granted") return;
+    const projectId = Constants.expoConfig?.extra?.eas?.projectId as
+      string | undefined;
+    const { data: token } = await Notifications.getExpoPushTokenAsync({
+      projectId,
+    });
+    // `forgetDevice` is next in line, and gives this token up.
+    if (signedOut()) return;
+    await apiRequest("put", "/devices", {
+      body: { token, platform: Platform.OS, time_zone: phoneTimeZone() },
+    });
+    deviceStorage().set(TOKEN_KEY, token);
+    if (!signedOut()) deviceStorage().remove(LEAVING_KEY);
   });
-  await apiRequest("put", "/devices", {
-    body: { token, platform: Platform.OS, time_zone: phoneTimeZone() },
-  });
-  deviceStorage().set(TOKEN_KEY, token);
-  deviceStorage().remove(LEAVING_KEY);
 }
 
-let leaving: Promise<void> = Promise.resolve();
-
 /** The phone's token stops working, so nothing sent to it arrives. */
-function giveUpToken(): Promise<void> {
-  deviceStorage().set(LEAVING_KEY, true);
-  leaving = (async () => {
-    // Otherwise Expo gives the old registration a new token at the next start.
-    await Notifications.setAutoServerRegistrationEnabledAsync(false);
-    await Notifications.unregisterForNotificationsAsync();
-    deviceStorage().remove(LEAVING_KEY);
-  })().catch(() => {});
-  return leaving;
+async function giveUpToken(): Promise<void> {
+  // Otherwise Expo gives the old registration a new token at the next start.
+  await Notifications.setAutoServerRegistrationEnabledAsync(false);
+  await Notifications.unregisterForNotificationsAsync();
+  deviceStorage().remove(LEAVING_KEY);
 }
 
 /**
@@ -194,12 +207,21 @@ function giveUpToken(): Promise<void> {
  * up its token, which works even when the session has expired and the API
  * can't be told; when it can, it forgets the phone at once.
  */
-async function forgetDevice(accessToken: string | null): Promise<void> {
-  const token = deviceStorage().getString(TOKEN_KEY);
-  if (!token) return;
-  deviceStorage().remove(TOKEN_KEY);
-  void giveUpToken();
-  if (!accessToken || !apiUrl) return;
+function forgetDevice(accessToken: string | null): Promise<void> {
+  // Kept until it's done, in case the app is closed first.
+  deviceStorage().set(LEAVING_KEY, true);
+  return inTurn(async () => {
+    const token = deviceStorage().getString(TOKEN_KEY);
+    deviceStorage().remove(TOKEN_KEY);
+    await Promise.all([
+      giveUpToken(),
+      token && accessToken ? removeDevice(token, accessToken) : null,
+    ]);
+  });
+}
+
+async function removeDevice(token: string, accessToken: string): Promise<void> {
+  if (!apiUrl) return;
   const headers = new Headers({ Authorization: `Bearer ${accessToken}` });
   setAppHeaders(headers);
   await fetch(`${apiUrl}/devices/${encodeURIComponent(token)}`, {

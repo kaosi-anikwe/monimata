@@ -210,6 +210,21 @@ test("an expired sign-in stops pushes too, for good", async () => {
   expect(removed).toEqual([]);
 });
 
+test("a sign-in that turns out expired while the phone registers", async () => {
+  // As at app start: the app registers while it finds out.
+  let arrive = () => {};
+  notifications.tokenWait = new Promise((resolve) => (arrive = resolve));
+  setUpNotifications();
+  await renderHook(() => useNudgeNotifications(), { wrapper });
+  await act(() => signOut("expired"));
+  await act(async () => arrive());
+
+  await waitFor(() => expect(deviceStorage().getAllKeys()).toEqual([]));
+  expect(notifications.reachable).toBe(false);
+  expect(notifications.autoRegister).toBe(false);
+  expect(registered).toEqual([]);
+});
+
 test("signed out offline, the phone stops pushes at its next start", async () => {
   setUpNotifications();
   await renderHook(() => useNudgeNotifications(), { wrapper });
