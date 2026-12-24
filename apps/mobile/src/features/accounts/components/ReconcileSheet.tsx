@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { parseAmount } from "@/lib/money/format";
-import { Amount, Button, Sheet, Text, TextField, space } from "@/ui";
+import { Amount, AmountField, Button, Sheet, Text, space } from "@/ui";
 
 import { useAccountActions } from "../api/accounts";
 
@@ -73,11 +73,10 @@ export function ReconcileSheet({ isPresented, onDismiss, account }: Props) {
       testID="reconcile"
     >
       {adjusting ? (
-        <TextField
+        <AmountField
           label="Balance"
           value={text}
           onChangeText={setText}
-          keyboardType="decimal-pad"
           autoFocus
           testID="reconcile-amount"
         />

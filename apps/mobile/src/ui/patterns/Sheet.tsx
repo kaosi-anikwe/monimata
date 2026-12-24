@@ -22,6 +22,8 @@ export type SheetProps = {
   /** Left out when the body brings its own heading (an icon over a title). */
   title?: string;
   subtitle?: string;
+  /** What screen readers say for the subtitle, when it has an amount in it. */
+  subtitleLabel?: string;
   children?: ReactNode;
   /** Under the body, usually a primary Button. */
   footer?: ReactNode;
@@ -68,6 +70,7 @@ export function Sheet({
   onDismiss,
   title,
   subtitle,
+  subtitleLabel,
   children,
   footer,
   size = "fit",
@@ -100,7 +103,11 @@ export function Sheet({
               <Text variant="titleLarge" accessibilityRole="header">
                 {title}
               </Text>
-              {subtitle ? <Text tone="secondary">{subtitle}</Text> : null}
+              {subtitle ? (
+                <Text tone="secondary" accessibilityLabel={subtitleLabel}>
+                  {subtitle}
+                </Text>
+              ) : null}
             </View>
           ) : null}
           {children ? (

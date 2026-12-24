@@ -7,19 +7,17 @@ import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
 
-import { parseAmount } from "@/lib/money/format";
+import { parseAmount, typedAmount } from "@/lib/money/format";
 import {
   Amount,
+  AmountField,
   Button,
   IconButton,
   SelectField,
   Text,
-  TextField,
   motion,
   space,
 } from "@/ui";
-
-import { groupDigits, typed } from "../describe";
 
 export type Line = {
   key: string;
@@ -36,7 +34,7 @@ export const newLine = (
 ): Line => ({
   key: `line-${++lineKey}`,
   categoryId,
-  text: amount ? typed(amount) : "",
+  text: amount ? typedAmount(amount) : "",
 });
 
 /** What the lines don't cover yet, in milliunits; negative when they pass it. */
@@ -129,11 +127,10 @@ export function SplitLines({
                 onPress={() => onPickCategory(line)}
                 testID={`split-category-${i}`}
               />
-              <TextField
+              <AmountField
                 label={`Amount ${i + 1}`}
                 value={line.text}
-                onChangeText={(text) => edit(line.key, groupDigits(text))}
-                keyboardType="decimal-pad"
+                onChangeText={(text) => edit(line.key, text)}
                 placeholder="0"
                 testID={`split-amount-${i}`}
               />
@@ -142,7 +139,7 @@ export function SplitLines({
                   label="Put the rest here"
                   variant="secondary"
                   size="sm"
-                  onPress={() => edit(line.key, typed(left))}
+                  onPress={() => edit(line.key, typedAmount(left))}
                   style={styles.rest}
                   testID={`split-rest-${i}`}
                 />

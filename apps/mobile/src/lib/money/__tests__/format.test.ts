@@ -1,5 +1,13 @@
 import { CURRENCIES, currency, currencyLabel, flag } from "../currencies";
-import { formatMoney, parseAmount, spokenMoney, toMilliunits } from "../format";
+import {
+  formatMoney,
+  groupDigits,
+  hiddenMoney,
+  parseAmount,
+  spokenMoney,
+  toMilliunits,
+  typedAmount,
+} from "../format";
 
 test.each([
   [0, "NGN", {}, "₦0.00"],
@@ -23,6 +31,21 @@ test("spoken form reads the sign and the currency's name", () => {
   );
   expect(spokenMoney(1_000_000_000, "NGN")).toBe("1,000,000 Nigerian Naira");
   expect(spokenMoney(500_000, "JPY")).toBe("500 Japanese Yen");
+});
+
+test("a hidden amount keeps only its currency", () => {
+  expect(hiddenMoney("NGN")).toBe("₦••••••");
+  expect(hiddenMoney("MAD")).toBe("MAD ••••••");
+});
+
+test("an amount is grouped as it's typed", () => {
+  expect(groupDigits("12500")).toBe("12,500");
+  expect(groupDigits("12,5000")).toBe("125,000");
+  expect(groupDigits("1000.5")).toBe("1,000.5");
+  expect(groupDigits(".5")).toBe("0.5");
+  expect(groupDigits("007")).toBe("7");
+  expect(groupDigits("1.2.3")).toBe("1.23");
+  expect(typedAmount(-2_500_500)).toBe("2,500.5");
 });
 
 test("typed units become milliunits", () => {

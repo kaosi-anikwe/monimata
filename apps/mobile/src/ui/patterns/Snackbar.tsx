@@ -12,6 +12,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
+import {
+  messageText,
+  useAmountsHidden,
+  type AmountMessage,
+} from "@/lib/preferences/amounts";
+
 import { easing } from "../internal/motion";
 import { FAB_CLEARANCE } from "../primitives/Fab.types";
 import { Text } from "../primitives/Text";
@@ -19,8 +25,11 @@ import { useTheme } from "../theme/ThemeProvider";
 import { layout, motion, radius, space } from "../tokens";
 
 export type SnackbarProps = {
-  /** What just happened ("Assigned ₦20,000.00 to Rent"). */
-  message: string;
+  /**
+   * What just happened ("Assigned ₦20,000.00 to Rent"). A function when it
+   * says an amount, so it follows the hide-amounts setting.
+   */
+  message: AmountMessage;
   /** One action, such as Undo. */
   action?: { label: string; onPress: () => void };
   /** Its time is up, or its action was taken: stop rendering it. */
@@ -54,7 +63,7 @@ const AboveFabContext = createContext(false);
  * say; give it a new `key` for each message so the timer restarts.
  */
 export function Snackbar({
-  message,
+  message: said,
   action,
   onHide,
   duration = DURATION,
@@ -63,6 +72,8 @@ export function Snackbar({
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   const inPlace = useContext(AboveFabContext);
+  const hidden = useAmountsHidden((state) => state.hidden);
+  const message = messageText(said, hidden);
   // The latest onHide, so a parent passing a new function each render
   // doesn't restart the timer.
   const hide = useRef(onHide);

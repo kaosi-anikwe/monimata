@@ -21,6 +21,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { messageText } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
@@ -293,6 +294,8 @@ const type = async (id: string, text: string) =>
 const press = async (id: string) =>
   fireEvent.press(await screen.findByTestId(id));
 const notice = () => useTransactionNotice.getState().notice;
+/** What the snackbar says, with amounts showing or hidden. */
+const said = (hidden = false) => messageText(notice()?.message ?? "", hidden);
 
 describe("Adding", () => {
   test("needs an amount and an account; the suggestion is saved with it", async () => {
@@ -324,10 +327,9 @@ describe("Adding", () => {
       expect(router.calls).toContainEqual(["back", undefined]),
     );
     await waitFor(() =>
-      expect(notice()?.message).toMatch(
-        /^₦2,500\.00 spent\. Rent has ₦.* left\.$/,
-      ),
+      expect(said()).toMatch(/^₦2,500\.00 spent\. Rent has ₦.* left\.$/),
     );
+    expect(said(true)).toBe("Money spent. It's in Rent.");
   });
 
   test("money in goes to Ready to Assign; the last account is remembered", async () => {
@@ -338,10 +340,9 @@ describe("Adding", () => {
     expect(screen.getByText("Ready to Assign")).toBeTruthy();
     await press("transaction-save");
     await waitFor(() =>
-      expect(notice()?.message).toBe(
-        "₦100.00 received. It's in Ready to Assign.",
-      ),
+      expect(said()).toBe("₦100.00 received. It's in Ready to Assign."),
     );
+    expect(said(true)).toBe("Money received. It's in Ready to Assign.");
     expect(sent[0]![1]).toMatchObject({ type: "credit", category_id: null });
   });
 
@@ -406,9 +407,8 @@ describe("Adding", () => {
     expect(screen.queryByTestId("pick-account-opay")).toBeNull();
     await press("pick-account-new-cash");
     await press("transaction-save");
-    await waitFor(() =>
-      expect(notice()?.message).toBe("₦5,000.00 moved to Cash."),
-    );
+    await waitFor(() => expect(said()).toBe("₦5,000.00 moved to Cash."));
+    expect(said(true)).toBe("Money moved to Cash.");
     expect(sent).toEqual([
       [
         "transfer",

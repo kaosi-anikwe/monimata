@@ -4,9 +4,10 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
-import { MILLIUNITS, parseAmount } from "@/lib/money/format";
+import { parseAmount, typedAmount } from "@/lib/money/format";
 import {
   Amount,
+  AmountField,
   Button,
   ListGroup,
   ListRow,
@@ -51,7 +52,7 @@ export function IncomeSheet({
   const open = (index: number) => {
     const source = sources[index];
     setName(source?.name ?? "");
-    setText(source ? String(source.amount / MILLIUNITS) : "");
+    setText(source ? typedAmount(source.amount) : "");
     setEditing(index);
   };
   const put = (list: Draft[]) =>
@@ -112,11 +113,10 @@ export function IncomeSheet({
             autoFocus={isNew}
             testID="income-name"
           />
-          <TextField
+          <AmountField
             label="Amount a month"
             value={text}
             onChangeText={setText}
-            keyboardType="decimal-pad"
             autoFocus={!isNew}
             error={
               text && amount === null
