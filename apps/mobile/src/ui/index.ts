@@ -125,9 +125,14 @@ export { useRolling } from "./hooks/useRolling";
 export { useStacked } from "./hooks/useStacked";
 export { ThemeProvider, useTheme, type Theme } from "./theme/ThemeProvider";
 export * from "./tokens";
-// CSS easing strings for Reanimated CSS transitions, from `motion.easing`.
-export { cssEasing } from "./internal/motion";
+// `motion.easing` for Reanimated: timing functions, and strings for CSS
+// transitions.
+export { cssEasing, easing } from "./internal/motion";
 
 // Haptics for moments outside a control (a sign-in that went through, a
 // month picked in a grid of plain views).
-export { selectionFeedback, successFeedback } from "./internal/feedback";
+export {
+  impactFeedback,
+  selectionFeedback,
+  successFeedback,
+} from "./internal/feedback";

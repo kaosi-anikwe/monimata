@@ -9,6 +9,8 @@ import type {
 } from "@monimata/shared-types";
 
 export type Attention = {
+  /** Transactions waiting in Review: the figures below may change with them. */
+  toReview: number;
   /** How far Ready to Assign is below zero: assigned more than there is. */
   overAssigned: number;
   overspent: BudgetCategory[];
@@ -23,6 +25,7 @@ export type Attention = {
 
 /** A problem the Plan's banner can show, most urgent first. */
 export type Alert =
+  | { kind: "review"; count: number }
   | { kind: "overAssigned"; amount: number }
   | { kind: "overspent"; categories: BudgetCategory[] }
   | { kind: "quiet"; accounts: Account[] }
@@ -32,11 +35,13 @@ export type Alert =
 export function attentionOf(
   budget: BudgetResponse,
   quiet: Account[] = [],
+  toReview = 0,
 ): Attention {
   const shown = budget.groups
     .filter((g) => !g.is_hidden)
     .flatMap((g) => g.categories.filter((c) => !c.is_hidden));
   return {
+    toReview,
     overAssigned: Math.max(0, -budget.tbb),
     overspent: shown.filter((c) => c.available < 0),
     underfunded: shown.filter(
@@ -49,12 +54,16 @@ export function attentionOf(
 }
 
 /**
- * The problems, most urgent first: assigning more than there is, then
+ * What to deal with, most urgent first: transactions to review, since the rest
+ * may come from a wrong Prediction, then assigning more than there is, then
  * overspending, then alerts that stopped (spending the plan can't see), then
  * targets short of money. Snoozing is a choice, not one.
  */
 export function alertsOf(attention: Attention): Alert[] {
   const alerts: Alert[] = [];
+  if (attention.toReview > 0) {
+    alerts.push({ kind: "review", count: attention.toReview });
+  }
   if (attention.overAssigned > 0) {
     alerts.push({ kind: "overAssigned", amount: attention.overAssigned });
   }

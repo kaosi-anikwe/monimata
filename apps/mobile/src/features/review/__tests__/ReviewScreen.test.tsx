@@ -1,0 +1,412 @@
+/**
+ * Review: settling a Merchant's transactions together, the deck of cards by
+ * button and by swipe, undoing, answers that don't go through, and the end.
+ */
+import type {
+  Account,
+  Review,
+  ReviewCard,
+  ReviewGroup,
+  Transaction,
+} from "@monimata/shared-types";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { createGestureController } from "react-native-gesture-handler/jest-utils";
+
+import { useTransactionNotice } from "@/features/transactions/notice";
+import { useSession } from "@/lib/auth/session";
+import { saveAccessToken } from "@/lib/auth/tokens";
+import { queryClient } from "@/lib/query/queryClient";
+import { ada, fakeJwt } from "@/test/authHub";
+import { budget } from "@/test/budget";
+import { resetRouter, router } from "@/test/router";
+import {
+  api,
+  PLAN_ID,
+  server,
+  settleQueries,
+  startMswServer,
+} from "@/test/server";
+import { ThemeProvider } from "@/ui";
+
+import { ReviewScreen } from "../screens/ReviewScreen";
+
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
+startMswServer();
+
+const food = { id: "eating-out", name: "Eating out", emoji: "🍔" };
+const bills = { id: "internet", name: "Internet & Data", emoji: "🌐" };
+
+function tx(id: string, name: string, more: Partial<Transaction> = {}) {
+  return {
+    id,
+    account_id: "opay",
+    date: new Date(2026, 11, 20, 9, 15).toISOString(),
+    amount: -5_000_000,
+    narration: `POS ${name}`,
+    display_name: name,
+    type: "debit",
+    category_id: null,
+    memo: null,
+    is_split: false,
+    source: "bank_alert",
+    transfer_id: null,
+    counts: true,
+    to_review: true,
+    ...more,
+  } as Transaction;
+}
+
+function group(
+  name: string,
+  ids: string[],
+  more: Partial<ReviewGroup> = {},
+): ReviewGroup {
+  return {
+    name,
+    category: null,
+    suggestions: [],
+    add: null,
+    total: ids.length * 5_000_000,
+    transactions: ids.map((id) => tx(id, name)),
+    ...more,
+  };
+}
+
+function card(
+  id: string,
+  name: string,
+  more: Partial<ReviewCard> = {},
+): ReviewCard {
+  return {
+    ask: "category",
+    transaction: tx(id, name),
+    category: food,
+    suggestions: [],
+    add: null,
+    halves: [],
+    to_account_id: null,
+    duplicate_of: null,
+    ...more,
+  };
+}
+
+let review: Review;
+/** Every answer sent, as [route, body]. */
+let sent: [string, unknown][];
+let undone: string[];
+let fails: boolean;
+
+const path = "/plans/{plan_id}/review" as const;
+
+/** The API no longer lists what was answered. */
+function settle(ids: readonly string[]): void {
+  const open = (t: Transaction) => !ids.includes(t.id);
+  const groups = review.groups
+    .map((g) => ({ ...g, transactions: g.transactions.filter(open) }))
+    .filter((g) => g.transactions.length > 0);
+  const cards = review.cards.filter((c) => open(c.transaction));
+  review = {
+    ...review,
+    groups,
+    cards,
+    count: cards.length + groups.flatMap((g) => g.transactions).length,
+  };
+}
+
+beforeEach(async () => {
+  resetRouter();
+  queryClient.clear();
+  useTransactionNotice.setState({ notice: null });
+  review = { count: 0, held: 0, groups: [], cards: [] };
+  sent = [];
+  undone = [];
+  fails = false;
+  useSession.setState({
+    status: "signedIn",
+    userId: ada.id,
+    planId: PLAN_ID,
+    accessUntil: Date.now() + 86_400_000,
+  });
+  await saveAccessToken(
+    fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
+  );
+  const done = (ids: string[], category: typeof food | null = food) => {
+    settle(ids);
+    return { undo_id: `undo-${sent.length}`, changed: ids.length, category };
+  };
+  server.use(
+    api.get("/plans/{plan_id}", ({ response }) =>
+      response(200).json({
+        id: PLAN_ID,
+        name: "My plan",
+        currency: "NGN",
+        role: "owner",
+        member_count: 1,
+        created_at: "2026-01-01T09:00:00Z",
+        members: [],
+      }),
+    ),
+    api.get("/plans/{plan_id}/accounts", ({ response }) =>
+      response(200).json([
+        { id: "opay", name: "OPay", closed_at: null },
+        { id: "gt", name: "GTBank", closed_at: null },
+      ] as Account[]),
+    ),
+    api.get("/plans/{plan_id}/budget", ({ query, response }) =>
+      response(200).json(budget(query.get("month") ?? "2026-12")),
+    ),
+    api.get(path, ({ response }) => response(200).json(review)),
+    api.get(`${path}/count`, ({ response }) =>
+      response(200).json({ count: review.count }),
+    ),
+    api.post(`${path}/confirm`, async ({ request, response }) => {
+      const body = await request.json();
+      sent.push(["confirm", body]);
+      if (fails) return response.untyped(new Response(null, { status: 500 }));
+      return response(200).json(done(body.transaction_ids));
+    }),
+    api.post(`${path}/categorise`, async ({ request, response }) => {
+      const body = await request.json();
+      sent.push(["categorise", body]);
+      return response(200).json(
+        done(body.transaction_ids, body.category_id === null ? null : food),
+      );
+    }),
+    api.post(`${path}/not-transfer`, async ({ request, response }) => {
+      const body = await request.json();
+      sent.push(["not-transfer", body]);
+      return response(200).json(done([body.transaction_id], null));
+    }),
+    api.post(`${path}/undo/{undo_id}`, ({ params, response }) => {
+      undone.push(params.undo_id);
+      return response(204).empty();
+    }),
+  );
+});
+
+afterEach(() => settleQueries(queryClient));
+
+const show = () =>
+  render(
+    <GestureHandlerRootView>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <ReviewScreen />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>,
+  );
+const press = async (id: string) =>
+  fireEvent.press(await screen.findByTestId(id));
+const notice = () => useTransactionNotice.getState().notice;
+const swipe = (x: number, velocityX = 0) =>
+  act(async () => {
+    const finger = createGestureController<{
+      translationX: number;
+      velocityX: number;
+    }>("review-swipe");
+    finger.begin();
+    finger.activate();
+    finger.update({ translationX: x, velocityX });
+    finger.end({ translationX: x, velocityX });
+  });
+
+describe("A merchant's transactions together", () => {
+  beforeEach(() => {
+    review = {
+      count: 6,
+      held: 0,
+      groups: [
+        group("Chicken Republic", ["a", "b"], { category: food }),
+        group("MTN", ["c", "d"], { category: bills }),
+      ],
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+  });
+
+  test("one tap confirms them, and it can be undone", async () => {
+    await show();
+    expect(await screen.findByText("Eating out?")).toBeTruthy();
+    await press("review-group-Chicken Republic-yes");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["a", "b"] }]]),
+    );
+    await waitFor(() => expect(notice()?.message).toBe("2 confirmed"));
+    expect(screen.queryByTestId("review-group-Chicken Republic")).toBeNull();
+    await act(async () => notice()?.action?.run());
+    await waitFor(() => expect(undone).toEqual(["undo-1"]));
+    expect(notice()?.message).toBe("Undone");
+  });
+
+  test("Confirm all settles every prediction, then the cards come", async () => {
+    await show();
+    fireEvent.press(await screen.findByText("Confirm all 4"));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["confirm", { transaction_ids: ["a", "b", "c", "d"] }],
+      ]),
+    );
+    expect(await screen.findByText("2 left")).toBeTruthy();
+    expect(screen.getByTestId("review-card-e")).toBeTruthy();
+  });
+
+  test("one can be left out of its group", async () => {
+    await show();
+    await press("review-group-MTN-open");
+    await press("group-tx-d");
+    await press("group-yes");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["c"] }]]),
+    );
+  });
+
+  test("a wrong prediction is changed for the whole group", async () => {
+    await show();
+    await press("review-group-MTN-open");
+    await press("group-choose");
+    await press("category-rent");
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["categorise", { transaction_ids: ["c", "d"], category_id: "rent" }],
+      ]),
+    );
+  });
+
+  test("the cards can be done first", async () => {
+    await show();
+    fireEvent.press(await screen.findByText("Go to the other 2"));
+    expect(await screen.findByText("2 left")).toBeTruthy();
+  });
+});
+
+describe("The deck", () => {
+  test("yes confirms the top card, and the next one comes", async () => {
+    review = {
+      ...review,
+      count: 2,
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+    await show();
+    expect(await screen.findByText("2 left")).toBeTruthy();
+    await press("review-yes");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["e"] }]]),
+    );
+    expect(await screen.findByText("Last one")).toBeTruthy();
+    await waitFor(() => expect(notice()?.message).toBe("Uber confirmed"));
+    await press("review-yes");
+    expect(await screen.findByText("All caught up")).toBeTruthy();
+    await press("review-done");
+    expect(router.calls).toEqual([["back", undefined]]);
+  });
+
+  test("a swipe right is yes, left is for later, a short one neither", async () => {
+    review = {
+      ...review,
+      count: 2,
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+    await show();
+    await screen.findByText("2 left");
+    await swipe(20);
+    expect(screen.getByText("2 left")).toBeTruthy();
+    await swipe(-500);
+    expect(await screen.findByText("Last one")).toBeTruthy();
+    expect(sent).toEqual([]);
+    await swipe(40, 1500); // a flick
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["f"] }]]),
+    );
+    expect(await screen.findByText("1 for later")).toBeTruthy();
+    await press("review-again");
+    expect(await screen.findByTestId("review-card-e")).toBeTruthy();
+  });
+
+  test("with nothing to say yes to, a card won't go right", async () => {
+    review = {
+      ...review,
+      count: 1,
+      cards: [card("e", "Ade Bello", { category: null, suggestions: [food] })],
+    };
+    await show();
+    await screen.findByText("What was this for?");
+    await swipe(500, 2000);
+    expect(screen.getByText("Last one")).toBeTruthy();
+    expect(screen.queryByTestId("review-yes")).toBeNull();
+    await press("review-suggestion-eating-out");
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["categorise", { transaction_ids: ["e"], category_id: "eating-out" }],
+      ]),
+    );
+  });
+
+  test("a card that didn't go through comes back", async () => {
+    review = { ...review, count: 1, cards: [card("e", "Uber")] };
+    fails = true;
+    await show();
+    await press("review-yes");
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(await screen.findByTestId("review-card-e")).toBeTruthy();
+    expect(screen.getByText("Last one")).toBeTruthy();
+  });
+
+  test("not a transfer, then what it was for", async () => {
+    review = {
+      ...review,
+      count: 1,
+      cards: [
+        card("e", "Ada Obi", {
+          ask: "transfer",
+          category: null,
+          halves: [tx("g", "Ada Obi", { account_id: "gt" })],
+        }),
+      ],
+    };
+    await show();
+    expect(
+      await screen.findByText("Did you move this to GTBank?"),
+    ).toBeTruthy();
+    await press("review-no");
+    await waitFor(() =>
+      expect(sent).toEqual([["not-transfer", { transaction_id: "e" }]]),
+    );
+  });
+
+  test("opened from a transaction, its card comes first", async () => {
+    review = {
+      count: 4,
+      held: 0,
+      groups: [group("MTN", ["c", "d"], { category: bills })],
+      cards: [card("e", "Uber"), card("f", "Shoprite")],
+    };
+    router.params = { first: "f" };
+    await show();
+    await screen.findByText("2 left");
+    await press("review-yes");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["f"] }]]),
+    );
+  });
+});
+
+test("nothing to review, but alerts wait for an account", async () => {
+  review = { ...review, held: 1 };
+  await show();
+  expect(await screen.findByText("All caught up")).toBeTruthy();
+  await press("review-held");
+  expect(router.calls).toEqual([["push", "/bank-alerts"]]);
+});

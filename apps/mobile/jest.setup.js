@@ -43,7 +43,10 @@ jest.mock("react-native-reanimated", () => {
     useDerivedValue: (factory) => sharedValue(factory()),
     useReducedMotion: () => false,
     withSpring: toValue,
-    withTiming: toValue,
+    withTiming: (value, _config, finished) => {
+      finished?.(true);
+      return value;
+    },
     withDelay: (_delay, value) => value,
     withSequence: (...values) => values[values.length - 1],
     useAnimatedScrollHandler: () => () => {},

@@ -90,6 +90,9 @@ beforeEach(async () => {
         members: [],
       }),
     ),
+    api.get("/plans/{plan_id}/review/count", ({ response }) =>
+      response(200).json({ count: 0 }),
+    ),
     api.get("/nudges/unread", ({ response }) =>
       response(200).json({ nudges: 0, updates: 0 }),
     ),

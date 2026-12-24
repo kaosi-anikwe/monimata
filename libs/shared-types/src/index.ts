@@ -67,6 +67,7 @@ export type TransactionSource = components['schemas']['TransactionSource'];
 export type Review = components['schemas']['ReviewResponse'];
 export type ReviewGroup = components['schemas']['ReviewGroup'];
 export type ReviewCard = components['schemas']['ReviewCard'];
+export type ReviewOffer = Pick<ReviewCard, 'category' | 'suggestions' | 'add'>;
 export type ReviewCategory = components['schemas']['ReviewCategory'];
 export type CategoryToAdd = components['schemas']['CategoryToAdd'];
 export type ReviewDone = components['schemas']['ReviewDone'];

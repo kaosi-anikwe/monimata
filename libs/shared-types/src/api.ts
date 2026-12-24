@@ -2457,27 +2457,21 @@ export interface components {
      * @description One Transaction and what to ask about it.
      */
     ReviewCard: {
-      category?: components["schemas"]["ReviewCategory"] | null;
-      /**
-       * Suggestions
-       * @default []
-       */
-      suggestions?: components["schemas"]["ReviewCategory"][];
-      add?: components["schemas"]["CategoryToAdd"] | null;
+      category: components["schemas"]["ReviewCategory"] | null;
+      /** Suggestions */
+      suggestions: components["schemas"]["ReviewCategory"][];
+      add: components["schemas"]["CategoryToAdd"] | null;
       /**
        * Ask
        * @enum {string}
        */
       ask: "category" | "transfer" | "refund" | "duplicate";
       transaction: components["schemas"]["TransactionResponse"];
-      /**
-       * Halves
-       * @default []
-       */
-      halves?: components["schemas"]["TransactionResponse"][];
+      /** Halves */
+      halves: components["schemas"]["TransactionResponse"][];
       /** To Account Id */
-      to_account_id?: string | null;
-      duplicate_of?: components["schemas"]["TransactionResponse"] | null;
+      to_account_id: string | null;
+      duplicate_of: components["schemas"]["TransactionResponse"] | null;
     };
     /**
      * ReviewCategorise
@@ -2521,7 +2515,7 @@ export interface components {
       undo_id: string | null;
       /** Changed */
       changed: number;
-      category?: components["schemas"]["ReviewCategory"] | null;
+      category: components["schemas"]["ReviewCategory"] | null;
     };
     /** ReviewDuplicate */
     ReviewDuplicate: {
@@ -2538,13 +2532,10 @@ export interface components {
      * @description Money out to one Merchant, all with the same Prediction or none.
      */
     ReviewGroup: {
-      category?: components["schemas"]["ReviewCategory"] | null;
-      /**
-       * Suggestions
-       * @default []
-       */
-      suggestions?: components["schemas"]["ReviewCategory"][];
-      add?: components["schemas"]["CategoryToAdd"] | null;
+      category: components["schemas"]["ReviewCategory"] | null;
+      /** Suggestions */
+      suggestions: components["schemas"]["ReviewCategory"][];
+      add: components["schemas"]["CategoryToAdd"] | null;
       /** Name */
       name: string;
       /** Total */

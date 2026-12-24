@@ -42,6 +42,7 @@ import {
 } from "../components/AddTransactionButton";
 import { SignOutSheet, useSignOut } from "../components/SignOutSheet";
 import { hush, undoAdding, useTransactionNotice } from "../notice";
+import { refreshTransactions } from "../api/transactions";
 import { useReport } from "../report";
 import { sendWaiting, useWaiting } from "../waiting";
 import { AddTransactionScreen } from "../screens/AddTransactionScreen";
@@ -103,6 +104,9 @@ let matches: Transaction[];
 /** Every change sent, as [method and route, body]. */
 let sent: [string, unknown][];
 let asked: URLSearchParams[];
+let toReview: number;
+/** The merchant's others in Review, when a category changes. */
+let others: number;
 /** What the last delete said about the repeat. */
 let stopped: string | null;
 
@@ -122,6 +126,8 @@ beforeEach(async () => {
   matches = [];
   sent = [];
   asked = [];
+  toReview = 0;
+  others = 0;
   useSession.setState({
     status: "signedIn",
     userId: ada.id,
@@ -148,6 +154,32 @@ beforeEach(async () => {
     ),
     api.get("/plans/{plan_id}/budget", ({ query, response }) =>
       response(200).json(budget(query.get("month") ?? "2026-12")),
+    ),
+    api.get("/plans/{plan_id}/review/count", ({ response }) =>
+      response(200).json({ count: toReview }),
+    ),
+    api.post(
+      "/plans/{plan_id}/review/confirm",
+      async ({ request, response }) => {
+        sent.push(["confirm", await request.json()]);
+        one = { ...one, predicted: false, to_review: false };
+        return response(200).json({
+          undo_id: "u1",
+          changed: 1,
+          category: null,
+        });
+      },
+    ),
+    api.post(
+      "/plans/{plan_id}/review/others",
+      async ({ request, response }) => {
+        sent.push(["others", await request.json()]);
+        return response(200).json({
+          undo_id: "u2",
+          changed: others,
+          category: { id: "rent", name: "Rent", emoji: null },
+        });
+      },
     ),
     api.get("/nudges", ({ response }) =>
       response(200).json({ nudges: [], next_cursor: null }),
@@ -199,7 +231,7 @@ beforeEach(async () => {
       const body = await request.json();
       sent.push(["edit", body]);
       one = { ...one, ...body, splits: one.splits } as TransactionDetail;
-      return response(200).json(one);
+      return response(200).json({ ...one, others_to_review: others });
     }),
     api.put(`${plan}/{tx_id}/repeat`, async ({ request, response }) => {
       const body = await request.json();
@@ -540,6 +572,65 @@ describe("One transaction", () => {
   });
 });
 
+describe("What Review asks, on one transaction", () => {
+  beforeEach(() => {
+    router.params = { id: "t1" };
+  });
+
+  test("a prediction is confirmed there", async () => {
+    one = tx({ category_id: "rent", predicted: true, to_review: true });
+    await show(<TransactionDetailScreen />);
+    await press("transaction-confirm");
+    await waitFor(() =>
+      expect(sent).toEqual([["confirm", { transaction_ids: ["t1"] }]]),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("transaction-asked")).toBeNull(),
+    );
+    expect(notice()?.message).toBe("Lunch confirmed");
+  });
+
+  test("a possible duplicate opens Review at that one", async () => {
+    one = tx({
+      category_id: "rent",
+      possible_duplicate_of: "t0",
+      to_review: true,
+    });
+    await show(<TransactionDetailScreen />);
+    expect(
+      await screen.findByText("This may be in your plan twice."),
+    ).toBeTruthy();
+    await press("transaction-review");
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/review", params: { first: "t1" } }],
+    ]);
+  });
+
+  test("spending with no category only has its field", async () => {
+    one = tx({ to_review: true });
+    await show(<TransactionDetailScreen />);
+    await screen.findByTestId("transaction-category");
+    expect(screen.queryByTestId("transaction-asked")).toBeNull();
+  });
+
+  test("filing one offers the merchant's others", async () => {
+    one = tx({ to_review: true });
+    others = 3;
+    await show(<TransactionDetailScreen />);
+    await press("transaction-category");
+    await press("category-rent");
+    await waitFor(() =>
+      expect(notice()?.message).toBe("3 more from Lunch to review"),
+    );
+    await act(async () => notice()?.action?.run());
+    await waitFor(() =>
+      expect(sent.at(-1)).toEqual(["others", { transaction_id: "t1" }]),
+    );
+    await waitFor(() => expect(notice()?.message).toBe("3 filed under Rent"));
+    expect(notice()?.action?.label).toBe("Undo");
+  });
+});
+
 describe("Editing", () => {
   test("sends only what changed", async () => {
     router.params = { id: "t1" };
@@ -828,8 +919,8 @@ describe("The Transactions tab, and a category's", () => {
   test("filters, and names each one's account", async () => {
     await show(<TransactionsScreen />);
     expect(await screen.findByText("To review · OPay")).toBeTruthy();
-    await press("show-review");
-    await waitFor(() => expect(asked.at(-1)?.get("to_review")).toBe("true"));
+    await press("show-in");
+    await waitFor(() => expect(asked.at(-1)?.get("type")).toBe("credit"));
     await press("tx-t1");
     expect(router.calls).toEqual([
       ["push", { pathname: "/transaction/[id]", params: { id: "t1" } }],
@@ -864,6 +955,26 @@ describe("The Transactions tab, and a category's", () => {
     expect(asked[0]!.get("category_id")).toBe("rent");
     expect(asked[0]!.get("start_date")).toBe("2026-06-01");
     expect(asked[0]!.get("end_date")).toBe("2026-06-30");
-    expect(screen.queryByTestId("show-review")).toBeNull();
+    expect(screen.queryByTestId("show-in")).toBeNull();
+  });
+
+  test("the way into Review shows while something waits there", async () => {
+    await show(<TransactionsScreen />);
+    await screen.findByText("To review · OPay");
+    expect(screen.queryByTestId("review-prompt")).toBeNull();
+    toReview = 12;
+    await act(() => refreshTransactions(queryClient));
+    expect(await screen.findByText("12 to review")).toBeTruthy();
+    await press("review-prompt");
+    expect(router.calls).toEqual([["push", "/review"]]);
+  });
+
+  test("a prediction reads as a question, and is said as one", async () => {
+    one = tx({ category_id: "rent", predicted: true, to_review: true });
+    await show(<TransactionsScreen />);
+    expect(await screen.findByText("Rent? · OPay")).toBeTruthy();
+    expect(
+      screen.getByLabelText(/probably Rent, to review · OPay/),
+    ).toBeTruthy();
   });
 });

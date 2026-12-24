@@ -47,3 +47,14 @@ test("quiet bank alerts come after overspending, a row per account", () => {
   ]);
   expect(alerts.map(rowsOf)).toEqual([1, 2, 1]);
 });
+
+test("reviewing comes first: the rest may be a wrong prediction", () => {
+  const alerts = alertsOf(attentionOf(budget(MONTH, -30_000_000), [], 12));
+  expect(alerts.map((a) => a.kind)).toEqual([
+    "review",
+    "overAssigned",
+    "overspent",
+    "underfunded",
+  ]);
+  expect(alerts.map(rowsOf)).toEqual([1, 1, 1, 1]);
+});

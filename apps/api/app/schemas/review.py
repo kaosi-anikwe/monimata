@@ -46,10 +46,10 @@ class CategoryToAdd(BaseModel):
 
 class ReviewOffer(BaseModel):
     # The Prediction, which counts already.
-    category: ReviewCategory | None = None
+    category: ReviewCategory | None
     # Others it may be, likeliest first.
-    suggestions: list[ReviewCategory] = []
-    add: CategoryToAdd | None = None
+    suggestions: list[ReviewCategory]
+    add: CategoryToAdd | None
 
 
 class ReviewGroup(ReviewOffer):
@@ -66,11 +66,11 @@ class ReviewCard(ReviewOffer):
     ask: Literal["category", "transfer", "refund", "duplicate"]
     transaction: TransactionResponse
     # transfer: what could be its other half, nearest first…
-    halves: list[TransactionResponse] = []
+    halves: list[TransactionResponse]
     # …or the cash account, when it's cash withdrawn.
-    to_account_id: UUID | None = None
+    to_account_id: UUID | None
     # duplicate: the one that was here first.
-    duplicate_of: TransactionResponse | None = None
+    duplicate_of: TransactionResponse | None
 
 
 class ReviewResponse(BaseModel):
@@ -132,4 +132,4 @@ class ReviewDone(BaseModel):
 
     undo_id: UUID | None
     changed: int
-    category: ReviewCategory | None = None
+    category: ReviewCategory | None

@@ -1,8 +1,13 @@
-import type { TransactionPatchPayload } from "@monimata/shared-types";
+import type {
+  TransactionEdited,
+  TransactionPatchPayload,
+} from "@monimata/shared-types";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
+import { offerOthers } from "@/features/review/api/review";
 import { errorMessage } from "@/lib/api/errors";
+import { useSession } from "@/lib/auth/session";
 import { EmptyState, layout, space, stackHeader, useTheme } from "@/ui";
 
 import {
@@ -27,6 +32,7 @@ export function EditTransactionScreen() {
   const { data: tx, isError, error, refetch } = useTransaction(id);
   const { edit } = useTransactionActions(id);
   const accounts = usePlanAccounts();
+  const planId = useSession((state) => state.planId) ?? "";
 
   const save = (entry: Entry) => {
     if (!tx) return;
@@ -55,14 +61,21 @@ export function EditTransactionScreen() {
       changes.category_id = entry.categoryId;
     }
     if (Object.keys(changes).length === 0) router.back();
-    else edit.mutate(changes, { onSuccess: () => saved(changes) });
+    else
+      edit.mutate(changes, { onSuccess: (edited) => saved(changes, edited) });
   };
 
-  const saved = (changes: TransactionPatchPayload) => {
+  const saved = (
+    changes: TransactionPatchPayload,
+    edited: TransactionEdited,
+  ) => {
     router.back();
     const details = tx ? misread(tx, changes) : [];
     const account = accounts.data?.find((a) => a.id === tx?.account_id);
-    if (details.length === 0 || !account?.bank_slug) return;
+    if (details.length === 0 || !account?.bank_slug) {
+      if (changes.category_id) offerOthers(planId, edited);
+      return;
+    }
     const report = {
       bank: account.bank_slug,
       bankName: account.institution,

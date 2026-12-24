@@ -8,6 +8,7 @@ import { AlertCircle } from "@untitledui/icons/AlertCircle";
 import { BellOff01 } from "@untitledui/icons/BellOff01";
 import { ClockSnooze } from "@untitledui/icons/ClockSnooze";
 import { Edit03 } from "@untitledui/icons/Edit03";
+import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Home03 } from "@untitledui/icons/Home03";
 import { Plus } from "@untitledui/icons/Plus";
 import { Target04 } from "@untitledui/icons/Target04";
@@ -47,6 +48,9 @@ type Props = {
   budget: BudgetResponse;
   /** Accounts whose forwarded alerts have stopped arriving. */
   quiet: Account[];
+  /** Transactions waiting in Review. */
+  toReview: number;
+  onReview: () => void;
   onOpenAccount: (accountId: string) => void;
   /** The member's Top Priorities, in the Plan's order; undefined while loading. */
   priorityIds: readonly string[] | undefined;
@@ -77,6 +81,8 @@ type Problem = Pick<
 export function SpotlightView({
   budget,
   quiet,
+  toReview,
+  onReview,
   onOpenAccount,
   priorityIds,
   nudges,
@@ -124,6 +130,18 @@ export function SpotlightView({
     />
   );
   const problems: Problem[] = [];
+  if (toReview > 0) {
+    const title = `${toReview} ${toReview === 1 ? "transaction" : "transactions"} to review`;
+    const line = "Check what MoniMata thinks they were for";
+    problems.push({
+      key: "review",
+      icon: HelpCircle,
+      title,
+      supporting: line,
+      accessibilityLabel: `${title}. ${line}`,
+      onPress: onReview,
+    });
+  }
   if (overAssigned > 0) {
     problems.push({
       key: "over-assigned",

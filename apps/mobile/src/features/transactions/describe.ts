@@ -7,7 +7,10 @@ import type {
 export type Kind =
   "before" | "transfer" | "split" | "category" | "income" | "review";
 
-/** Where a transaction's money went or came from, and its row's second line. */
+/**
+ * Where a transaction's money went or came from, and its row's second line. A
+ * question mark is MoniMata's: the user hasn't answered it in Review.
+ */
 export function kindOf(
   tx: Transaction,
   category: string | undefined,
@@ -15,10 +18,17 @@ export function kindOf(
   if (tx.counts === false) {
     return { kind: "before", label: "Before this account started" };
   }
+  if (tx.to_review && tx.possible_duplicate_of) {
+    return { kind: "review", label: "Added twice?" };
+  }
   if (tx.transfer_id) return { kind: "transfer", label: "Transfer" };
   if (tx.is_split) return { kind: "split", label: "Split" };
   if (tx.category_id) {
-    return { kind: "category", label: category ?? "Category" };
+    const name = category ?? "Category";
+    return { kind: "category", label: tx.predicted ? `${name}?` : name };
+  }
+  if (tx.to_review && tx.amount > 0) {
+    return { kind: "review", label: "Refund or income?" };
   }
   // Adjustments MoniMata records (reconciling, closing) and money in with no
   // category belong to Ready to Assign; money out waits for Review.

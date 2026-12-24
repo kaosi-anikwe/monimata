@@ -10,6 +10,7 @@ import { useRouter } from "expo-router";
 import { NativeTabs } from "expo-router/native-tabs";
 import { Platform, useWindowDimensions } from "react-native";
 
+import { useReviewCount } from "@/features/review";
 import { fonts, useTheme } from "@/ui";
 
 /** Material's size for a tab's name (`labelMedium`). */
@@ -18,6 +19,7 @@ const LABEL_SIZE = 12;
 export default function TabsLayout() {
   const { colors } = useTheme();
   const router = useRouter();
+  const toReview = useReviewCount();
   const { fontScale } = useWindowDimensions();
   // Material's tab bar and iOS's keep their labels' size when the user makes
   // text larger, so that every name fits; Android's needs telling.
@@ -45,6 +47,8 @@ export default function TabsLayout() {
       }}
       backgroundColor={colors.background.screen}
       indicatorColor={colors.background.brandTint}
+      badgeBackgroundColor={colors.accent.lime}
+      badgeTextColor={colors.text.onAccent}
       rippleColor={colors.background.subtle}
       // From four tabs up, Android names only the selected one unless told to.
       labelVisibilityMode="labeled"
@@ -60,6 +64,11 @@ export default function TabsLayout() {
           src={require("../../../../assets/images/tabs/transactions.png")}
         />
         <NativeTabs.Trigger.Label>Transactions</NativeTabs.Trigger.Label>
+        {toReview > 0 ? (
+          <NativeTabs.Trigger.Badge>
+            {toReview > 99 ? "99+" : String(toReview)}
+          </NativeTabs.Trigger.Badge>
+        ) : null}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="accounts">
         <NativeTabs.Trigger.Icon
