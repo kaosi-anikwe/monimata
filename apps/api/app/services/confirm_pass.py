@@ -16,10 +16,11 @@
 
 """What lets a push's Confirm button work on an iPhone with the app closed.
 
-iOS starts the app for a button without its JavaScript, which is what holds the
-sign-in. So the push carries a pass, which the phone's own code sends back. It
-allows one thing: filing that Transaction under the Category the push named, for
-that user. Once the Transaction is reviewed there is nothing left for it to do.
+iOS may pause the app again before its JavaScript, which holds the sign-in, has
+started and sent the answer. So the push carries a pass, which the phone's own
+code sends back at once. It allows one thing: filing that Transaction under the
+Category the push named, for that user. Once the Transaction is reviewed there
+is nothing left for it to do.
 """
 
 from __future__ import annotations

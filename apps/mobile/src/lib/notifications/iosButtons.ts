@@ -1,9 +1,10 @@
 import { requireOptionalNativeModule } from "expo";
 
 /**
- * `modules/ios-pushes`. iOS starts the app for a button without its
- * JavaScript, so the module sends every Confirm, with the pass that came in the
- * push. It needs to know where. Null on Android and in older iOS builds.
+ * `modules/ios-pushes`. With the app closed, iOS may pause it again before its
+ * JavaScript has started and sent a Confirm, so the module sends every one, with
+ * the pass that came in the push. It needs to know where. Null on Android and in
+ * older iOS builds.
  */
 export const iosButtons = requireOptionalNativeModule<{
   confirmAt: (address: string) => void;

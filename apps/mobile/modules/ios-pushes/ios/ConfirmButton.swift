@@ -4,10 +4,12 @@ import UIKit
 import UserNotifications
 
 /**
- Sends a push's Confirm from here, whether or not the app is open. For a button
- iOS starts the app without a screen, which is what starts its JavaScript, and
- expo-notifications says it's done with the button at once. The pass in the push
- stands in for the sign-in, which only the JavaScript has.
+ Sends a push's Confirm from here, whether or not the app is open. JavaScript
+ could, but with the app closed all of it has to start first, and
+ expo-notifications tells iOS it's done with the button at once, so iOS may
+ pause the app before the answer is sent. This sends it straight away, and asks
+ iOS for the time. The pass in the push stands in for the sign-in, which only
+ the JavaScript has.
  */
 final class ConfirmButton: NotificationDelegate {
   static let shared = ConfirmButton()
