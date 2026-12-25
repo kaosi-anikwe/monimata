@@ -69,6 +69,7 @@ jest.mock("react-native-reanimated", () => {
     FadeOutDown: layoutAnimation(),
     SlideInDown: layoutAnimation(),
     LinearTransition: layoutAnimation(),
+    LayoutAnimationConfig: ({ children }) => children,
   };
 });
 

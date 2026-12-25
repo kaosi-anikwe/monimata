@@ -182,7 +182,7 @@ class TestSubscriptionRequired:
             ("get", f"{PLAN_URL}/transactions"),
             ("get", "/nudges"),
             ("get", "/content/posts"),
-            ("get", "/ai/credentials"),
+            ("get", "/ai"),
         ]:
             resp = client.request(method, url, json={"name": "x"})
             assert resp.status_code == 402, (method, url, resp.status_code)

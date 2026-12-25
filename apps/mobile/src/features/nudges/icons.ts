@@ -8,7 +8,6 @@ import { Key01 } from "@untitledui/icons/Key01";
 import { Lightbulb02 } from "@untitledui/icons/Lightbulb02";
 import { Receipt } from "@untitledui/icons/Receipt";
 import { ReceiptCheck } from "@untitledui/icons/ReceiptCheck";
-import { Stars02 } from "@untitledui/icons/Stars02";
 import { Target04 } from "@untitledui/icons/Target04";
 import { Wallet02 } from "@untitledui/icons/Wallet02";
 
@@ -34,12 +33,9 @@ export function nudgeIcon(nudge: Nudge): UntitledIcon {
       return ReceiptCheck;
     case "receipt_failed":
     case "statement_failed":
-    case "llm_categorization_failed":
       return AlertTriangle;
     case "ai_credential_invalid":
       return Key01;
-    case "llm_categorization_complete":
-      return Stars02;
     default:
       return Bell01;
   }

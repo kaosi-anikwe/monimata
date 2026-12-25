@@ -1,5 +1,6 @@
 import { Check } from "@untitledui/icons/Check";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
+import { LinkExternal01 } from "@untitledui/icons/LinkExternal01";
 import { useContext, type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -24,8 +25,11 @@ export type ListRowProps = {
   leading?: ReactNode;
   /** Usually an Amount or Badge. */
   trailing?: ReactNode;
-  /** `chevron` for navigation rows, `check` for the selected row in a picker. */
-  accessory?: "chevron" | "check";
+  /**
+   * `chevron` for navigation rows, `external` for ones that leave the app,
+   * `check` for the selected row in a picker.
+   */
+  accessory?: "chevron" | "external" | "check";
   /**
    * Tinted, as the chosen or pointed-out one. A `check` row always is, but on
    * a sheet, where the check alone says so.
@@ -85,6 +89,9 @@ export function ListRow({
       {stacked || !trailing ? null : <View>{trailing}</View>}
       {accessory === "chevron" && (
         <Icon icon={ChevronRight} size="md" tone="secondary" />
+      )}
+      {accessory === "external" && (
+        <Icon icon={LinkExternal01} size="md" tone="secondary" />
       )}
       {accessory === "check" && <Icon icon={Check} size="md" tone="brand" />}
     </>

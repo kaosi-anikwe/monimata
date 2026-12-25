@@ -16,8 +16,8 @@
 
 """
 What MoniMata says in a push about a Transaction, and in an update: the
-operational messages about bank alerts, statements, receipts and AI
-categorisation, in the user's voice.
+operational messages about bank alerts, statements, receipts and the user's AI
+key, in the user's voice.
 
 Nudges written as rules carry their own templates; these are MoniMata's own.
 Amounts arrive already formatted.
@@ -38,9 +38,8 @@ TITLES: dict[str, str] = {
     "receipt_processed": "Receipt imported",
     "receipt_duplicate": "Already recorded",
     "receipt_failed": "Receipt not imported",
-    "ai_credential_invalid": "AI categorising paused",
-    "llm_categorization_failed": "AI categorising failed",
-    "llm_categorization_complete": "AI categorising done",
+    "ai_key_refused": "Your AI key stopped working",
+    "ai_key_no_credit": "Your AI account is out of credit",
     "alert_held": "Alert waiting for an account",
     "alert_held_closed": "Alert for a closed account",
     "alerts_quiet": "Bank alerts have gone quiet",
@@ -145,31 +144,13 @@ MESSAGES: dict[str, dict[Voice, str]] = {
             "{account} never send alert for {days} days. Check say Gmail still dey forward am."
         ),
     },
-    "ai_credential_invalid": {
-        "formal": "Your AI API key is invalid or out of credit. Update it to carry on.",
-        "pidgin": "Your AI API key no dey work again, or the credit don finish. Update am.",
+    "ai_key_refused": {
+        "formal": "{provider} no longer accepts it. Add a new one to carry on.",
+        "pidgin": "{provider} no gree take am again. Add new one make we continue.",
     },
-    "llm_categorization_failed": {
-        "formal": "Your AI provider turned the request down (HTTP {status}). Check your API key.",
-        "pidgin": "Your AI provider reject the request (HTTP {status}). Check your API key.",
-    },
-    "llm_categorization_gave_up": {
-        "formal": (
-            "AI categorising kept failing, so we stopped. "
-            "Your transactions are still waiting for review."
-        ),
-        "pidgin": (
-            "AI categorising no gree work after many tries, so we stop am. "
-            "Your transactions still dey wait for review."
-        ),
-    },
-    "llm_categorization_complete": {
-        "formal": "Categorised {success} of {total} transactions with {provider}.",
-        "pidgin": "We don categorise {success} out of {total} transactions with {provider}.",
-    },
-    "llm_categorization_unmatched": {
-        "formal": " {failed} couldn't be matched and are still waiting for review.",
-        "pidgin": " {failed} no match, dem still dey wait for review.",
+    "ai_key_no_credit": {
+        "formal": "Add some with {provider}, and we'll carry on filing with it.",
+        "pidgin": "Add small for {provider}, we go continue dey use am file.",
     },
 }
 

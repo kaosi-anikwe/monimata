@@ -112,6 +112,10 @@ _Avoid_: Recurring rule, template, scheduled transaction
 The **Category** MoniMata has chosen for a **Transaction** that the user hasn't confirmed yet. It counts in that **Category**'s **Activity** straight away.
 _Avoid_: Suggestion, guess, auto-category
 
+**AI Key**:
+The user's own key to an AI provider (Gemini, OpenAI or Claude), which makes **Predictions** for what MoniMata can't place itself.
+_Avoid_: Credential, BYOK, token
+
 **Review**:
 The **Transactions** waiting for the user: **Predictions** to confirm, uncategorised ones, possible **Transfers**, **Refunds** and duplicates, and **Bank Alerts** MoniMata couldn't place.
 _Avoid_: Categorise, queue, inbox

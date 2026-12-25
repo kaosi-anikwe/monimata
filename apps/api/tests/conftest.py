@@ -167,8 +167,6 @@ def _create_tables():
     import app.models.target  # noqa: F401
     import app.models.transaction  # noqa: F401
     import app.models.user  # noqa: F401
-    import app.models.user_ai_credential  # noqa: F401
-    import app.models.user_ai_usage_log  # noqa: F401
     import app.models.user_category_rule  # noqa: F401
 
     Base.metadata.create_all(bind=_TEST_ENGINE)

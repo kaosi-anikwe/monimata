@@ -14,6 +14,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from app.models.ai_key import AiKey
 from app.models.article import Article
 from app.models.bank_account import BankAccount
 from app.models.bank_request import BankRequest
@@ -37,8 +38,6 @@ from app.models.target import CategoryTarget
 from app.models.top_priority import TopPriority
 from app.models.transaction import Transaction, TransactionSplit
 from app.models.user import User
-from app.models.user_ai_credential import UserAiCredential
-from app.models.user_ai_usage_log import UserAiUsageLog
 from app.models.user_category_rule import UserCategoryRule
 from app.models.waiting_push import WaitingPush
 
@@ -66,8 +65,7 @@ __all__ = [
     "BudgetMonth",
     "RecurringRule",
     "UserCategoryRule",
-    "UserAiCredential",
-    "UserAiUsageLog",
+    "AiKey",
     "Nudge",
     "NudgeRule",
     "NudgeStat",

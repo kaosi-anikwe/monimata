@@ -203,6 +203,12 @@ export function ComponentGallery({
             onPress={() => {}}
           />
           <ListRow
+            title="Usage and cost"
+            subtitle="Leaves the app"
+            accessory="external"
+            onPress={() => {}}
+          />
+          <ListRow
             leading={<IconTile icon={ShoppingCart01} />}
             title="Groceries"
             accessory="check"

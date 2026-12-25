@@ -13,6 +13,11 @@ test("other nudges go back to their tab", () => {
   expect(destinationOf("settings")).toBeNull();
 });
 
+test("one about the user's AI key opens its settings", () => {
+  expect(destinationOf("ai_settings")).toBe("/ai-settings");
+  expect(stacks("/ai-settings")).toBe(true);
+});
+
 test("an account's nudge opens the account; others open Accounts", () => {
   expect(destinationOf("accounts", { accountId: "acc-1" })).toEqual({
     pathname: "/account/[id]",

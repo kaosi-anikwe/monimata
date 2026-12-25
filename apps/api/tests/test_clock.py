@@ -6,7 +6,6 @@ Most tests use one moment: 23:30 UTC on 31 May 2026, which is 00:30 on
 
 from __future__ import annotations
 
-import uuid
 from datetime import UTC, date, datetime
 
 import pytest
@@ -14,12 +13,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import clock
-from app.models.user_ai_usage_log import UserAiUsageLog
+from app.models.ai_key import AiKey
 from app.services.budget_engine import Ledger
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
-    TEST_USER_ID,
     make_account,
     make_category,
     make_group,
@@ -121,26 +119,10 @@ class TestTransactionDateFilters:
         assert total("start_date=2026-06-01&end_date=2026-06-01") == 1
 
 
-class TestAiUsage:
-    def test_this_months_usage_is_the_lagos_month(
-        self, client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
-    ):
-        account, _ = _setup(db)
-        tx = make_transaction(db, TEST_PLAN_ID, account)
-        for moment in (JUST_AFTER_MIDNIGHT, datetime(2026, 5, 31, 22, 30, tzinfo=UTC)):
-            db.add(
-                UserAiUsageLog(
-                    id=str(uuid.uuid4()),
-                    user_id=TEST_USER_ID,
-                    transaction_id=tx,
-                    provider="gemini",
-                    prompt_tokens=10,
-                    completion_tokens=5,
-                    timestamp=moment,
-                )
-            )
-        db.commit()
-        monkeypatch.setattr(clock, "now", lambda: datetime(2026, 6, 15, 12, tzinfo=clock.LAGOS))
-
-        data = client.get("/ai/usage").json()
-        assert data["current_month_calls"] == 1
+class TestAiKey:
+    def test_what_it_filed_is_counted_by_the_lagos_month(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(clock, "now", lambda: JUST_AFTER_MIDNIGHT.astimezone(clock.LAGOS))
+        key = AiKey(filed=3, filed_month=MAY)
+        assert key.filed_this_month == 0
+        key.count(2)
+        assert (key.filed_this_month, key.filed_month) == (2, JUNE)

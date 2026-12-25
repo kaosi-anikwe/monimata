@@ -86,6 +86,21 @@ test("list group separates rows and pressable rows read as one button", async ()
   expect(screen.getByText("₦842,300.00")).toBeTruthy();
 });
 
+test("a row that leaves the app says so, and keeps its icon beside the text", async () => {
+  await render(
+    <ListRow
+      title="Usage and cost"
+      accessory="external"
+      accessibilityHint="Opens in your browser"
+      onPress={() => {}}
+      testID="row"
+    />,
+  );
+  const row = screen.getByTestId("row");
+  expect(row.props.accessibilityHint).toBe("Opens in your browser");
+  expect(row.children).toHaveLength(2);
+});
+
 test("a group's rows are containers that follow their place and choice", async () => {
   const styleOf = (id: string) =>
     StyleSheet.flatten(screen.getByTestId(id).props.style);

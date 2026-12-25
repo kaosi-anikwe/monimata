@@ -46,7 +46,7 @@ Update this list as each step lands.
    - [x] 7m2. Transaction pushes with actions, the native module that draws them on Android, and the evening nudge to review (Q257–Q262)
    - [x] 7m3. The Streak: days with a review count, quiet days and one free day a week keep it, its celebrations in Review, and its sheet (Q263–Q268)
    - [x] 7m4. Undo in Review's header in place of the snackbar, and Confirm on an iPhone's push with the app closed (Q269–Q271)
-   - [ ] 7n. AI categorisation with the user's own key
+   - [x] 7n. AI categorisation with the user's own key: one key, Predictions made by themselves, and the page that says what the provider sees (Q273–Q279)
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
@@ -102,7 +102,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Net worth over time, from the Accounts tab (7p)
 - [x] Opening a transaction update (a row or its push) opens the transaction; a Nudge's row opens its sheet, with a button there (7l, Q96, Q138)
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
-- [ ] The AI-key update (`ai_credential_invalid`) opens AI settings (7n), and Settings has a Notifications row opening the same screen as the Nudges gear (7q, Q96)
+- [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)
+- [ ] Settings has a Notifications row opening the same screen as the Nudges gear (Q96), and an AI predictions row opening `/ai-settings`, which only the dev links and that update lead to until then (7q, Q279)
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
 ## Legacy code

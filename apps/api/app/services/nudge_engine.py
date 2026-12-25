@@ -57,6 +57,7 @@ from app.services.update_copy import TITLES, pick_template, say, voice_of
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
+    from app.models.ai_key import AiKeyProblem
     from app.models.bank_account import BankAccount
     from app.models.nudge import Nudge
     from app.models.transaction import Transaction
@@ -76,9 +77,7 @@ PUSH_SCREEN: dict[str, str] = {
     "receipt_processed": "transaction",
     "receipt_duplicate": "transaction",
     "receipt_failed": "transactions",
-    "ai_credential_invalid": "settings",
-    "llm_categorization_complete": "transactions",
-    "llm_categorization_failed": "settings",
+    "ai_credential_invalid": "ai_settings",
     "alert_held": "accounts",
     "alert_held_closed": "accounts",
     "alerts_quiet": "accounts",
@@ -708,6 +707,19 @@ def evaluate_filed(db: Session, txs: Iterable[Transaction]) -> bool:
     for tx in latest.values():
         evaluate_transaction_nudges(db, tx)
     return bool(latest)
+
+
+def send_ai_key_update(db: Session, user: User, problem: AiKeyProblem, provider: str) -> Nudge:
+    """Tell the user their AI key was refused, or its account has no credit."""
+    return _update(
+        db,
+        user,
+        f"ai_key_{problem}",
+        "ai_credential_invalid",
+        {},
+        plan_id=None,
+        provider=provider,
+    )
 
 
 def send_alert_held(db: Session, user: User, *, reason: str, bank_name: str, account: str) -> Nudge:

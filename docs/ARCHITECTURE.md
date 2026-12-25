@@ -1100,8 +1100,8 @@ JWT_PUBLIC_KEY=<RS256 public key>
 # Bank Alert Webhook
 BANK_ALERT_WEBHOOK_SECRET=<shared secret matched against X-MoniMata-Secret header>
 
-# AI
-OPENAI_API_KEY=<for GPT-4o-mini nudges>  # or ANTHROPIC_API_KEY for Claude Haiku
+# AI: encrypts the users' own keys
+FERNET_KEY=<fernet-key>
 
 # Notifications
 FIREBASE_SERVICE_ACCOUNT_JSON=<FCM credentials>
