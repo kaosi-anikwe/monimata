@@ -46,6 +46,12 @@ import {
   useOnboarding,
 } from "../store";
 
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
 startMswServer();
 
 // Google's account picker, answered with the account `mockGoogleAccount` names

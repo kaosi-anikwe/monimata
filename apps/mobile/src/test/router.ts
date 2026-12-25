@@ -5,7 +5,8 @@
  *   jest.mock("expo-router", () => require("@/test/router").routerMock());
  *
  * `router.calls` records where the screen went; `router.params` are its
- * search params. A screen's `Stack.Screen` renders its header's buttons, so
+ * search params, and `router.focused` is whether it's the one showing. A
+ * screen's `Stack.Screen` renders its header's buttons, so
  * they can be pressed: Android's `headerRight`, or a stand-in for each of
  * iOS's native bar items, a menu with its actions as rows.
  */
@@ -15,14 +16,23 @@ import { Pressable, View } from "react-native";
 type Call = [method: string, href: unknown];
 
 const g = globalThis as unknown as {
-  __router?: { calls: Call[]; params: Record<string, string> };
+  __router?: {
+    calls: Call[];
+    params: Record<string, string>;
+    focused: boolean;
+  };
 };
 
-export const router = (g.__router ??= { calls: [], params: {} });
+export const router = (g.__router ??= {
+  calls: [],
+  params: {},
+  focused: true,
+});
 
 export function resetRouter(): void {
   router.calls = [];
   router.params = {};
+  router.focused = true;
 }
 
 type BarItem = {
@@ -86,7 +96,7 @@ export function routerMock() {
     // A link renders its contents; tests don't follow it.
     Link: ({ children }: { children?: ReactNode }) =>
       createElement(Fragment, null, children),
-    useIsFocused: () => true,
+    useIsFocused: () => router.focused,
     useFocusEffect: (effect: () => void | (() => void)) => {
       useEffect(effect, [effect]);
     },

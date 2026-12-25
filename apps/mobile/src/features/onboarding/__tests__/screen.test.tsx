@@ -20,6 +20,12 @@ import {
   useOnboarding,
 } from "../store";
 
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
 const PROGRESS = "onboarding.progress";
 
 function signedOut() {

@@ -3,6 +3,7 @@ transaction it's of. Every name and number here is made up."""
 
 from __future__ import annotations
 
+import io
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
@@ -11,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlalchemy.orm import Session
 
 from app.models.bank_account import BankAccount
@@ -79,7 +81,7 @@ Narration: for the food
 
 def _file(text: str) -> ReceiptFile:
     receipt = ReceiptFile(b"%PDF-1.4")
-    receipt.text = text
+    receipt.printed = receipt.text = text
     return receipt
 
 
@@ -111,6 +113,16 @@ class TestReading:
     def test_what_isnt_a_receipt(self, text: str):
         assert _OPayReceiptParser().read(_file(text)) is None
         assert _FirstBankReceiptParser().read(_file(text)) is None
+
+    def test_a_pdf_of_a_picture_is_read_as_a_picture(self, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(ReceiptFile, "ocr", lambda *args, **kwargs: OPAY)
+        made = io.BytesIO()
+        Image.new("RGB", (540, 950), "white").save(made, "PDF")
+        receipt = ReceiptFile(made.getvalue())
+        assert receipt.printed == ""
+        # As large as a photo of it would be, for the small print.
+        assert receipt.image.width == 1200
+        assert receipt.text == OPAY
 
     @pytest.mark.parametrize(
         ("printed", "slug"),

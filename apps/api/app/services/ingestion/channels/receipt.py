@@ -44,28 +44,59 @@ _OCR_SECONDS = 10
 _PDF_PAGES = 2
 
 
+def _is_pdf(content: bytes) -> bool:
+    return content.startswith(b"%PDF")
+
+
+def _pdf_page(content: bytes) -> Image.Image:
+    """A PDF's first page as a picture, for one that has no text of its own."""
+    import pdfplumber
+
+    with pdfplumber.open(io.BytesIO(content)) as pdf:
+        page = pdf.pages[0]
+        for picture in page.images:
+            width, height = picture["srcsize"]
+            _refuse_huge(width, height)
+        scale = min(_LARGEST[0] / page.width, _LARGEST[1] / page.height)
+        # A PDF's own measure is 72 to the inch.
+        return page.to_image(resolution=72 * scale, antialias=True).original
+
+
+def _refuse_huge(width: int, height: int) -> None:
+    if width * height > _MOST_PIXELS:
+        raise ValueError("The picture is too large to read")
+
+
 class ReceiptFile:
     """A receipt's content, with its text read only once."""
 
     def __init__(self, content: bytes) -> None:
         self.content = content
-        self.is_pdf = content[:4] == b"%PDF"
+
+    @cached_property
+    def printed(self) -> str:
+        """The text a PDF carries. A picture has none, and neither does a PDF
+        that only holds a picture, which is then read like any other."""
+        if not _is_pdf(self.content):
+            return ""
+        import pdfplumber
+
+        with pdfplumber.open(io.BytesIO(self.content)) as pdf:
+            pages = [page.extract_text() or "" for page in pdf.pages[:_PDF_PAGES]]
+        return "\n".join(pages).strip()
 
     @cached_property
     def text(self) -> str:
-        if self.is_pdf:
-            import pdfplumber
-
-            with pdfplumber.open(io.BytesIO(self.content)) as pdf:
-                return "\n".join(page.extract_text() or "" for page in pdf.pages[:_PDF_PAGES])
-        return self.ocr(self.image)
+        return self.printed or self.ocr(self.image)
 
     @cached_property
     def image(self) -> Image.Image:
         """The picture, upright and no larger than it needs to be."""
-        picture = Image.open(io.BytesIO(self.content))
-        if picture.width * picture.height > _MOST_PIXELS:
-            raise ValueError("The picture is too large to read")
+        if _is_pdf(self.content):
+            picture = _pdf_page(self.content)
+        else:
+            picture = Image.open(io.BytesIO(self.content))
+            _refuse_huge(picture.width, picture.height)
         upright = ImageOps.exif_transpose(picture).convert("RGB")
         upright.thumbnail(_LARGEST, Image.Resampling.LANCZOS)
         return upright

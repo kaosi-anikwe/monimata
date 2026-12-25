@@ -169,8 +169,9 @@ class ReceiptBankParser(Protocol):
 
     ``read(receipt)`` — returns what the receipt says, or ``None`` when it
         isn't this bank's or can't be read.  ``receipt.text`` has its text,
-        read once for every parser; ``receipt.image`` and ``receipt.ocr()``
-        are there for a detail that needs its own look.
+        read once for every parser. When it came from a picture,
+        ``receipt.printed`` is empty, and ``receipt.image`` and
+        ``receipt.ocr()`` are there for a detail that needs its own look.
     """
 
     def read(self, receipt: ReceiptFile) -> ParsedReceipt | None: ...

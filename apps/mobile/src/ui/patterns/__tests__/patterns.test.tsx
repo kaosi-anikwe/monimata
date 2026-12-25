@@ -9,6 +9,8 @@ import { Dimensions, StyleSheet, type ViewProps } from "react-native";
 import * as SafeArea from "react-native-safe-area-context";
 import { useState } from "react";
 
+import { resetRouter, router } from "@/test/router";
+
 import { Amount } from "../../primitives/Amount";
 import { Button } from "../../primitives/Button";
 import { Text } from "../../primitives/Text";
@@ -21,6 +23,14 @@ import { ListRow } from "../ListRow";
 import { Menu } from "../Menu";
 import { SettingRow } from "../SettingRow";
 import { Sheet, SheetEnd } from "../Sheet";
+
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
+beforeEach(resetRouter);
 
 const options = [
   { value: "rent", label: "Rent", emoji: "🏠" },
@@ -253,6 +263,23 @@ test("a sheet shows its title, body and footer only while presented", async () =
     screen.getByRole("button", { name: "Cover ₦4,200.00" }),
   );
   expect(onDismiss).toHaveBeenCalled();
+});
+
+test("a sheet closes when another screen opens over its own", async () => {
+  const onDismiss = jest.fn();
+  const sheet = () => (
+    <Sheet isPresented onDismiss={onDismiss} title="Choose a receipt" />
+  );
+  // Open from the start, before its screen has come up.
+  router.focused = false;
+  const view = await render(sheet());
+  router.focused = true;
+  await view.rerender(sheet());
+  expect(onDismiss).not.toHaveBeenCalled();
+
+  router.focused = false;
+  await view.rerender(sheet());
+  expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 
 test("menu: a labelled trigger, and the picked item's id", async () => {
