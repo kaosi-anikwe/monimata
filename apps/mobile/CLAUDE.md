@@ -72,7 +72,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Open plan in the Plan's ⋯ menu (7r)
 - [x] Category detail's transactions row (7l, Q117)
 - [x] Spotlight's "Review transactions" card (7m, Q123): the first row of Needs attention instead
-- [ ] iOS: check that swiping a Review card right doesn't go back, and that swiping from the edge still does (7m)
+- [x] iOS: check that swiping a Review card right doesn't go back, and that swiping from the edge still does (7m)
 - [x] Add target and Edit target on Edit plan's rows (7i, Q127); the Everyday Spendings gauge is in Spotlight, not Edit plan (Q124)
 - [x] Snooze from category detail, through its Edit category sheet (7i, Q116)
 - [x] Categories / Spotlight pill on the Plan (7i)
@@ -81,7 +81,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The Plan's "Start working with real numbers" card opens Add account (7j)
 - [ ] Its Watch how it works (7q)
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
-- [ ] iOS: check transaction pushes, once there's a signed build: the buttons, the stack by account, and Confirm with the app closed, open, and offline, where the push should come back (`modules/ios-pushes`, 7m2, Q270)
+- [ ] iOS: check transaction pushes, once there's a signed build: the stack by account, and Confirm on a push from Expo (`modules/ios-pushes`, 7m2, Q270). On iDroid, with one the app sent itself, Confirm worked with the app closed and in the background, and the push came back when the API couldn't be reached
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
@@ -91,7 +91,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
 - [ ] Avatar in the Plan header opens Profile (7q)
 - [ ] Profile shows the Streak and opens `StreakSheet`, which is on `/dev/streak` until then (7q, Q267); the widget with transactions to review does too (7s)
-- [ ] iOS: check the Streak's moment, finish and sheet (7m3)
+- [x] iOS: check the Streak's moment, finish and sheet (7m3)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
 - [x] Upload statement on account detail and from the bank's-balance message (7k2, Q146)
