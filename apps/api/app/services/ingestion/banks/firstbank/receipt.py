@@ -34,30 +34,22 @@ portal and share a consistent labeled key-value layout:
     Reference No:       NNNN…NNNN         (long numeric reference)
     Narration:          …
 
-Direction is determined from the visible account numbers:
-
-- Debit:  the "From:" value is a masked account (``*****NNNNN``); if the
-  suffix matches the user's account number the user is the sender.
-- Credit: the "Account No:" value is the beneficiary's full account number;
-  if it matches the user's account number the user is the recipient.
-
-``identify()`` extracts suffix candidates from BOTH the masked "From:" field
-and the full "Account No:" field so the task can match either side against
-the user's accounts without knowing the direction in advance.
+The receipt is the sender's, who banks with First Bank. The beneficiary can be
+at any bank, and is often the one who was sent the receipt.
 """
 
 from __future__ import annotations
 
-import io
 import re
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytesseract
-from PIL import Image, ImageFilter
 
-from app.services.ingestion.base import ParsedTransaction, ReceiptBankParser
-from app.services.ingestion.channels.receipt import extract_text
+from app.services.ingestion.base import ParsedReceipt, Party, ReceiptBankParser
+from app.services.ingestion.channels.receipt import ReceiptFile
 from app.services.ingestion.registry import BankInfo, register_receipt_parser
+
+_BANK = BankInfo(slug="firstbank", display_name="First Bank")
 
 # ── WAT (West Africa Time = UTC+1) ───────────────────────────────────────────
 _WAT = timezone(timedelta(hours=1))
@@ -78,17 +70,20 @@ _AMOUNT_BARE_RE = re.compile(r"^([\d,]+\.\d{2})\s*$", re.MULTILINE)
 # Date — "May 28, 2026 18:36:07" (no ordinal suffix, 24-hour clock)
 _DATE_RE = re.compile(r"([A-Za-z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}:\d{2})")
 
-# "From: *****35395" — masked sender account.
-# Captures the full value because Tesseract may render asterisks as noise
-# characters (e.g. "*****35395" → "AEE S 5395").  The digit suffix is
-# extracted separately by _from_account_suffix().
-_FROM_RE = re.compile(r"^[ \t]*From[:\s]+(.+?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
+# "From: *****01234": the sender's account. Exact in a PDF; in an image the
+# asterisks come out as letters and digits.
+_FROM_RE = re.compile(r"^[ \t]*From[:\s]+\*+\s*(\d+)", re.IGNORECASE | re.MULTILINE)
+# How many of its last digits an image gives for certain: those before them can
+# be misread asterisks.
+_FROM_DIGITS = 3
 
-# "Account No: 1477199532" — beneficiary's full account number
+# "Account No: 1230001234" — beneficiary's full account number
 _ACCOUNT_NO_RE = re.compile(r"^[ \t]*Account\s*No[:\s]+(\d{10,})", re.IGNORECASE | re.MULTILINE)
 
-# "Reference No: 00001626052818360700208533056"
-_REF_RE = re.compile(r"^[ \t]*Reference\s*No[:\s]+([\d\s]{10,})", re.IGNORECASE | re.MULTILINE)
+# "Reference No: 00001626052818360700208533056", or one that starts with letters.
+_REF_RE = re.compile(
+    r"^[ \t]*Reference\s*No[:\s]+([A-Z0-9]{10,}(?:[ \t]\d{4,})?)", re.IGNORECASE | re.MULTILINE
+)
 
 # Named field helper — handles "Label: Value" on a single line
 _FIELD_RE_CACHE: dict[str, re.Pattern[str]] = {}
@@ -131,214 +126,69 @@ def _parse_date(s: str) -> datetime | None:
     return None
 
 
-def _from_account_suffix(from_raw: str) -> str | None:
-    """Extract the trailing digit suffix from a 'From:' field value.
-
-    Handles clean OCR (``'*****35395'`` → ``'35395'``) and degraded OCR
-    where asterisks are replaced by noise (``'AEE S 5395'`` → ``'5395'``).
-    Returns the last unbroken digit run of ≥ 4 digits, or None.
-    """
-    runs = [r for r in re.findall(r"\d+", from_raw) if len(r) >= 4]
-    return runs[-1] if runs else None
-
-
-def _extract_text_enhanced(content: bytes) -> str:
-    """Re-OCR an image with 3× upscaling + sharpening.
-
-    The default 2× greyscale OCR (used by ``extract_text``) sometimes
-    renders the masked ``*****NNNNN`` "From:" digits as noise letters
-    (e.g. ``tRABE SH SI5`` instead of ``***** 35395``).  A second pass
-    at 3× with a sharpen filter reliably recovers the digit suffix.
-
-    Only used as a fallback inside ``identify()`` when the default OCR
-    fails to yield a usable From suffix; ``parse()`` continues to use the
-    default OCR which preserves the full Reference No field.
-    """
-    if content[:4] == b"%PDF":
-        return extract_text(content)
-
-    img = Image.open(io.BytesIO(content)).convert("L")
-    w, h = img.size
-    img = img.resize((w * 3, h * 3), Image.Resampling.LANCZOS)
-    img = img.filter(ImageFilter.SHARPEN)
-    return pytesseract.image_to_string(img, config="--oem 3 --psm 6")
-
-
-def _account_matches(account_number: str, field_value: str) -> bool:
-    """Return True if *field_value* refers to *account_number*.
-
-    Handles three cases:
-    - Full account number: all extracted digits equal account_number.
-    - Masked account, clean OCR: ``'*****NNNNN'`` — suffix after asterisks.
-    - Masked account, degraded OCR: asterisks become noise; match via any
-      digit run of ≥ 4 digits that is a suffix of account_number.
-    """
-    clean = re.sub(r"\s+", "", field_value)
-    if re.sub(r"\D", "", clean) == account_number:
-        return True
-    for run in re.findall(r"\d+", clean):
-        if len(run) >= 4 and account_number.endswith(run):
-            return True
-    return False
+def _sender_number(receipt: ReceiptFile) -> str | None:
+    """The sender's account number with its hidden digits as ``*``."""
+    printed = _FROM_RE.search(receipt.text)
+    if printed:
+        return f"*{printed.group(1)}"
+    if receipt.is_pdf:
+        return None
+    # The line on its own: among the others its digits get lost.
+    picture = receipt.image
+    words = pytesseract.image_to_data(
+        picture.convert("L").resize((picture.width * 2, picture.height * 2)),
+        config="--oem 3 --psm 6",
+        output_type=pytesseract.Output.DICT,
+        timeout=10,
+    )
+    for i, word in enumerate(words["text"]):
+        if word.strip().lower() in ("from:", "from"):
+            left, top, width, height = (
+                words[side][i] // 2 for side in ("left", "top", "width", "height")
+            )
+            line = picture.crop((left + width, top - height, picture.width, top + 2 * height))
+            digits = re.sub(r"\D", "", receipt.ocr(line, scale=3, psm=7))
+            return f"*{digits[-_FROM_DIGITS:]}" if len(digits) >= _FROM_DIGITS else None
+    return None
 
 
 # ── Parser ────────────────────────────────────────────────────────────────────
 
 
 class _FirstBankReceiptParser(ReceiptBankParser):
-    def identify(self, image_bytes: bytes) -> list[str] | None:
-        """Return candidate account-number suffixes if this looks like a FirstBank receipt.
-
-        Extracts the digit suffix from the masked "From:" field (debit side)
-        and the last 4 digits of the full "Account No:" field (credit side).
-        Both are returned so the task can match either without knowing the
-        transaction direction upfront.
-
-        When the default 2× OCR fails to yield a usable digit suffix from the
-        masked "From:" field (common with JPEG screenshots where asterisks
-        get rendered as noise letters), a second pass with 3× upscaling and
-        sharpening is attempted to recover the digits.
-        """
-        text = extract_text(image_bytes)
+    def read(self, receipt: ReceiptFile) -> ParsedReceipt | None:
+        text = receipt.text
         lower = text.lower()
-        if not all(tok in lower for tok in _IDENTITY_TOKENS):
+        if not all(token in lower for token in _IDENTITY_TOKENS):
             return None
 
-        suffixes: list[str] = []
-
-        # Masked sender account — last digit run ≥ 4 digits from the From value.
-        from_m = _FROM_RE.search(text)
-        from_suffix: str | None = None
-        if from_m:
-            from_suffix = _from_account_suffix(from_m.group(1).strip())
-
-        # If the default OCR didn't yield a From suffix, try enhanced OCR.
-        if from_suffix is None:
-            enhanced = _extract_text_enhanced(image_bytes)
-            from_m2 = _FROM_RE.search(enhanced)
-            if from_m2:
-                from_suffix = _from_account_suffix(from_m2.group(1).strip())
-
-        if from_suffix:
-            suffixes.append(from_suffix)
-
-        # Full beneficiary account — last 4 digits
-        acct_m = _ACCOUNT_NO_RE.search(text)
-        if acct_m:
-            digits = re.sub(r"\D", "", acct_m.group(1))
-            if len(digits) >= 4:
-                suffixes.append(digits[-4:])
-
-        return suffixes if suffixes else None
-
-    def parse(self, image_bytes: bytes, account_number: str) -> ParsedTransaction | None:
-        """Parse a FirstBank receipt image or PDF and return the transaction.
-
-        Field layout expected from Tesseract / pdfplumber output:
-
-            Transaction Receipt
-            Successful
-            ₦ AMOUNT
-            AMOUNT IN WORDS
-            DATE
-
-            From:               *****NNNNN
-            Sender Name:        NAME
-            Beneficiary Name:   NAME
-            Account No:         NNNNNNNNNN
-            Bank:               BANK NAME
-            Transaction Type:   …
-            Reference No:       NNNN…NNNN
-            Narration:          …
-
-        Returns ``None`` if the amount or direction cannot be determined.
-        """
-        text = extract_text(image_bytes)
-
-        # ── Amount ────────────────────────────────────────────────────────────
-        # Primary: currency-prefixed pattern handles ₦, N, #.
-        amount_m = _AMOUNT_RE.search(text)
-        if amount_m:
-            amount_kobo = _naira_to_kobo(amount_m.group(1))
-        else:
-            # Fallback: find the first bare decimal line near the top.
-            amount_m = _AMOUNT_BARE_RE.search(text)
-            amount_kobo = _naira_to_kobo(amount_m.group(1)) if amount_m else None
+        amount = _AMOUNT_RE.search(text) or _AMOUNT_BARE_RE.search(text)
+        amount_kobo = _naira_to_kobo(amount.group(1)) if amount else None
         if amount_kobo is None:
             return None
 
-        # ── Date ──────────────────────────────────────────────────────────────
-        date_m = _DATE_RE.search(text)
-        txn_date = _parse_date(date_m.group(1)) if date_m else None
-
-        # ── Reference ─────────────────────────────────────────────────────────
-        ref_m = _REF_RE.search(text)
-        txn_ref = re.sub(r"\s+", "", ref_m.group(1)).strip() if ref_m else None
-
-        # ── Direction ─────────────────────────────────────────────────────────
-        # Debit:  user's account appears (masked) in "From:" field.
-        # Credit: user's full account number appears in "Account No:" field.
-        from_m = _FROM_RE.search(text)
-        acct_m = _ACCOUNT_NO_RE.search(text)
-
-        is_debit: bool | None = None
-        if from_m and _account_matches(account_number, from_m.group(1).strip()):
-            is_debit = True
-        elif acct_m and _account_matches(account_number, acct_m.group(1).strip()):
-            is_debit = False
-
-        # Fallback: re-OCR with enhanced settings when the masked "From:"
-        # digits were garbled by the default 2× pass.
-        if is_debit is None:
-            enhanced = _extract_text_enhanced(image_bytes)
-            from_m2 = _FROM_RE.search(enhanced)
-            acct_m2 = _ACCOUNT_NO_RE.search(enhanced)
-            if from_m2 and _account_matches(account_number, from_m2.group(1).strip()):
-                is_debit = True
-            elif acct_m2 and _account_matches(account_number, acct_m2.group(1).strip()):
-                is_debit = False
-
-        if is_debit is None:
-            return None
-
-        txn_type = "debit" if is_debit else "credit"
-
-        # ── Narration ─────────────────────────────────────────────────────────
-        # Prefer the bank's own Narration field when present and meaningful.
-        # The receipt prints the literal string "None" when no narration was
-        # entered; treat that the same as absent.
-        bank_narration = _get_field("Narration", text)
-        if bank_narration and bank_narration.lower() == "none":
-            bank_narration = None
-
-        if bank_narration:
-            narration: str = bank_narration
-        elif is_debit:
-            counterparty = _get_field("Beneficiary Name", text)
-            bank_name = _get_field("Bank", text)
-            if counterparty:
-                narration = f"Transfer to {counterparty}"
-            elif bank_name:
-                narration = f"Transfer to {bank_name}"
-            else:
-                narration = "FirstBank Transfer"
-        else:
-            counterparty = _get_field("Sender Name", text)
-            narration = f"Transfer from {counterparty}" if counterparty else "FirstBank Credit"
-
-        return ParsedTransaction(
-            transaction_type=txn_type,
+        date = _DATE_RE.search(text)
+        ref = _REF_RE.search(text)
+        account = _ACCOUNT_NO_RE.search(text)
+        narration = _get_field("Narration", text)
+        return ParsedReceipt(
+            bank_slug=_BANK.slug,
             amount_kobo=amount_kobo,
-            account_last4=account_number[-4:],
-            balance_kobo=None,
-            narration=narration,
-            sender_email=None,
-            transaction_ref=txn_ref,
-            transaction_date=txn_date,
+            sender=Party(
+                name=_get_field("Sender Name", text),
+                number=_sender_number(receipt),
+                bank=_BANK.display_name,
+            ),
+            recipient=Party(
+                name=_get_field("Beneficiary Name", text),
+                number=account.group(1) if account else None,
+                bank=_get_field("Bank", text),
+            ),
+            when=_parse_date(date.group(1)) if date else None,
+            refs=[re.sub(r"\s+", "", ref.group(1))] if ref else [],
+            # It prints "None" when the sender wrote nothing.
+            narration=narration if narration and narration.lower() != "none" else None,
         )
 
 
-register_receipt_parser(
-    BankInfo(slug="firstbank", display_name="First Bank"),
-    _FirstBankReceiptParser(),
-)
+register_receipt_parser(_BANK, _FirstBankReceiptParser())

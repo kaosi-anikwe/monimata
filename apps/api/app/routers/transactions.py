@@ -366,7 +366,7 @@ def patch_transaction(
             _not_in_the_future(when)
 
     if body.narration is not None and body.narration != tx.narration:
-        if tx.source != TransactionSource.manual or tx.locked:
+        if tx.source not in expected.FROM_THE_USER or tx.locked:
             raise _refuse("The description stays as the bank wrote it. Use the memo instead.")
         tx.narration = body.narration.strip()
         tx.cleaned_narration = clean_narration(tx.narration)
@@ -652,7 +652,8 @@ def create_manual_transaction(
         category_confidence=100 if category else 0,
         confirmed_at=datetime.now(UTC) if category else None,
         memo=(body.memo or "").strip() or None,
-        source=TransactionSource.manual,
+        source=TransactionSource.receipt if body.from_receipt else TransactionSource.manual,
+        external_ref=body.reference if body.from_receipt else None,
     )
     if body.id:
         tx.id = str(body.id)

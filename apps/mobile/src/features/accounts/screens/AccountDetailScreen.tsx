@@ -1,4 +1,6 @@
-import type { Account } from "@monimata/shared-types";
+import type { Account, Nudge } from "@monimata/shared-types";
+import { AlertCircle } from "@untitledui/icons/AlertCircle";
+import { CheckCircle } from "@untitledui/icons/CheckCircle";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
@@ -22,6 +24,7 @@ import {
   Button,
   Card,
   EmptyState,
+  Icon,
   LIST_GAP,
   ListSubheader,
   headerActions,
@@ -80,7 +83,8 @@ export function AccountDetailScreen() {
     accountId: account && !account.closed_at ? account.id : undefined,
   });
   const statement = useUploadStatement(id);
-  useStatementRead(account);
+  const busy = statement.isSending || !!account?.statement_reading;
+  const result = useStatementRead(account, statement);
   const [problem, setProblem] = useState<{ key: number; text: string }>();
   const uploadStatement = () => {
     setProblem(undefined);
@@ -88,7 +92,6 @@ export function AccountDetailScreen() {
       setProblem({ key: Date.now(), text: errorMessage(e) });
     });
   };
-  const busy = statement.isSending || !!account?.statement_reading;
 
   const header = (
     <Stack.Screen
@@ -187,6 +190,7 @@ export function AccountDetailScreen() {
         <BalanceCard
           account={account}
           sending={statement.isSending}
+          result={result}
           onUploadStatement={uploadStatement}
           onReconcile={() => setOpen("reconcile")}
         />
@@ -240,16 +244,20 @@ export function AccountDetailScreen() {
 function BalanceCard({
   account,
   sending,
+  result,
   onUploadStatement,
   onReconcile,
 }: {
   account: Account;
   /** A statement is on its way to MoniMata. */
   sending: boolean;
+  /** How the statement just read went. */
+  result: Nudge | null;
   onUploadStatement: () => void;
   onReconcile: () => void;
 }) {
   const { colors } = useTheme();
+  const read = result?.trigger_type === "statement_processed";
   return (
     <Card padded style={styles.balance} testID="account-balance">
       <View style={styles.figure}>
@@ -277,6 +285,22 @@ function BalanceCard({
           <ActivityIndicator size="small" color={colors.text.secondary} />
           <Text variant="bodyMedium" tone="secondary" style={styles.flex}>
             {sending ? "Sending your statement…" : "Reading your statement…"}
+          </Text>
+        </Animated.View>
+      ) : result ? (
+        <Animated.View
+          entering={FadeIn.duration(motion.duration.base)}
+          accessibilityLiveRegion="polite"
+          style={styles.result}
+          testID="account-statement-result"
+        >
+          <Icon
+            icon={read ? CheckCircle : AlertCircle}
+            size="md"
+            tone={read ? "positive" : "warning"}
+          />
+          <Text variant="bodyMedium" style={styles.flex}>
+            {result.message}
           </Text>
         </Animated.View>
       ) : null}
@@ -435,6 +459,7 @@ const styles = StyleSheet.create({
   balance: { gap: space[3] },
   figure: { gap: space[1] },
   reading: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  result: { flexDirection: "row", gap: space[2] },
   section: { gap: space[3] },
   alerts: { flexDirection: "row", alignItems: "center", gap: space[3] },
   day: { gap: LIST_GAP },

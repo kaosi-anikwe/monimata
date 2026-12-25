@@ -47,8 +47,10 @@ Public API
 from app.services.ingestion import banks as _banks  # noqa: F401
 from app.services.ingestion.base import (
     EmailBankParser,
+    ParsedReceipt,
     ParsedStatement,
     ParsedTransaction,
+    Party,
     ReceiptBankParser,
     StatementBankParser,
 )
@@ -58,9 +60,8 @@ from app.services.ingestion.channels.email import (
     probe_email_content,
 )
 from app.services.ingestion.channels.receipt import (
-    extract_text,
-    identify_receipt,
-    parse_receipt,
+    ReceiptFile,
+    read_receipt,
 )
 from app.services.ingestion.channels.statement import (
     UnsupportedChannelError,
@@ -80,7 +81,9 @@ from app.services.ingestion.registry import (
 __all__ = [
     "display_description",
     # Base types
+    "ParsedReceipt",
     "ParsedStatement",
+    "Party",
     "ParsedTransaction",
     "EmailBankParser",
     "StatementBankParser",
@@ -102,7 +105,6 @@ __all__ = [
     "derive_statement_password",
     "register_statement_password_fn",
     # Receipt channel
-    "identify_receipt",
-    "parse_receipt",
-    "extract_text",
+    "ReceiptFile",
+    "read_receipt",
 ]

@@ -19,7 +19,7 @@ MoniMata (Pidgin: _Money Matters_) is a zero-based budgeting app built specifica
 ## Features
 
 - **Automatic Transaction Capture** — Bank alert emails are forwarded by a Cloudflare Worker and parsed into transactions automatically
-- **Receipt Upload** — Snap or export a bank transaction receipt (JPEG, PNG, WebP, or PDF); the bank and account are identified automatically via OCR and a pluggable parser registry
+- **Receipt Upload** — Pick a receipt (a screenshot or PDF) and the transaction is filled in from it to check and save; the bank and account are identified automatically via OCR and a pluggable parser registry
 - **Statement Upload** — Upload a bank statement PDF directly from the app; all transactions are imported in the background with full deduplication
 - **Manual Transaction Entry** — Log cash purchases and any transaction not covered by the above channels
 - **Zero-Based Budgeting** — Every Naira assigned to a category before it is spent (YNAB model: TBB, Assigned, Activity, Available)
@@ -78,7 +78,6 @@ All three channels share the same registry of supported banks (`app/services/ing
       ├── [Redis]         ← Celery broker + token store + rate limits
       └── [Celery Workers + Beat]
               ├── categorize_transactions
-              ├── process_receipt        ← OCR + parse + upsert
               ├── process_bank_statement ← PDF parse + bulk upsert
               ├── evaluate_nudges
               ├── deliver_queued_nudges  (7:05 AM WAT)
@@ -334,7 +333,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `/budget`               | Budget month management                                                       |
 | `/categories`           | Category CRUD                                                                 |
 | `/category-groups`      | Category group CRUD                                                           |
-| `/uploads/receipt`      | Upload a receipt image or PDF — bank auto-identified                          |
+| `/uploads/receipt`      | Read a receipt image or PDF — says what it's for, adds nothing itself         |
 | `/uploads/statement`    | Upload a bank statement PDF — transactions bulk-imported                      |
 | `/ws/events`            | WebSocket real-time events                                                    |
 | `/nudges`               | AI-generated spending nudges                                                  |

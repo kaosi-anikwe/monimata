@@ -356,7 +356,7 @@ def import_statement(
 ) -> ImportResult:
     """Bring a statement's transactions into the account. The caller commits."""
     from app.services.categorization import clean_narration
-    from app.services.expected import REPEAT_DAYS_APART, other_merchant
+    from app.services.expected import REPEAT_DAYS_APART, other_kind, other_merchant
 
     result = ImportResult()
     rows: list[_Row] = []
@@ -383,6 +383,7 @@ def import_statement(
     taken = {tx.id for tx in matches.values()}
 
     # The rest, by amount and direction within a day.
+    refs = [r.parsed.transaction_ref for r in rows if r.parsed.transaction_ref]
     waiting: dict[int, list[Transaction]] = defaultdict(list)
     for tx in here:
         if (
@@ -390,8 +391,13 @@ def import_statement(
             and tx.statement_ref is None
             and tx.source != TransactionSource.system
             and tx.narration != STARTING_BALANCE
-            # Two different bank references are two transactions.
-            and (statement.made_refs or tx.external_ref is None)
+            # Two different bank references are two transactions. A receipt can
+            # have the other bank's, or the one both share.
+            and (
+                statement.made_refs
+                or tx.external_ref is None
+                or (tx.source == TransactionSource.receipt and other_kind(tx.external_ref, refs))
+            )
         ):
             waiting[tx.amount].append(tx)
     unknown: dict[int, list[int]] = defaultdict(list)

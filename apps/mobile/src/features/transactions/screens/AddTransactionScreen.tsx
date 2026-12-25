@@ -39,6 +39,7 @@ const momentOf = ({ day, time }: Entry) => momentOn(day, time).toISOString();
 /**
  * Adding a transaction, from the + button. Without a connection it waits on
  * the phone instead, and `waiting` opens one that does, to change or delete.
+ * `receipt=1` opens it on choosing a receipt.
  */
 export function AddTransactionScreen() {
   const { colors } = useTheme();
@@ -50,6 +51,7 @@ export function AddTransactionScreen() {
     account?: string;
     category?: string;
     waiting?: string;
+    receipt?: string;
   }>();
   const accounts = usePlanAccounts();
   const add = useAddTransaction();
@@ -123,6 +125,11 @@ export function AddTransactionScreen() {
     );
   };
 
+  const showKnown = (known: string) => {
+    router.replace({ pathname: "/transaction/[id]", params: { id: known } });
+    say("You already have this one.");
+  };
+
   const remove = (item: Waiting) => {
     dropWaiting(item.id);
     router.back();
@@ -163,6 +170,8 @@ export function AddTransactionScreen() {
             categoryId={params.category}
             onSave={save}
             waiting={waiting?.entry}
+            fromReceipt={params.receipt === "1"}
+            onKnown={showKnown}
             saving={add.isPending}
             error={
               failed

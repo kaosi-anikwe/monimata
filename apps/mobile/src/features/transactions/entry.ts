@@ -25,6 +25,8 @@ export type Entry = {
   description: string;
   memo: string;
   repeat: RepeatPayload | null;
+  /** It was filled in from a receipt, with the reference that had, if any. */
+  receipt?: { reference: string | null } | null;
 };
 
 export type Sending = {
@@ -71,6 +73,8 @@ export function sendEntry(
       narration: entry.description,
       category_id: entry.categoryId,
       splits: entry.splits,
+      from_receipt: !!entry.receipt,
+      reference: entry.receipt?.reference ?? null,
     },
   });
 }

@@ -17,12 +17,13 @@
 """Transactions here before the bank reported them.
 
 A Transfer's recorded half, one added from a repeat, and one the user added by
-hand all stand for something the bank is going to report. Its alert or statement
+hand or from a receipt all stand for something the bank is going to report. Its alert or statement
 row takes their place instead of being added beside them.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 
 from sqlalchemy import exists, or_
@@ -36,6 +37,8 @@ from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSou
 HALF_DAYS_APART = 1
 # A repeat that falls on a weekend or a holiday is paid some days off its date.
 REPEAT_DAYS_APART = 3
+# What the user gave MoniMata, ahead of the bank.
+FROM_THE_USER = (TransactionSource.manual, TransactionSource.receipt)
 
 
 def near(when: datetime, days: int) -> tuple[datetime, datetime]:
@@ -49,6 +52,12 @@ def near(when: datetime, days: int) -> tuple[datetime, datetime]:
 
 def _days_apart(tx: Transaction) -> int:
     return REPEAT_DAYS_APART if tx.from_repeat else HALF_DAYS_APART
+
+
+def other_kind(ref: str, others: Iterable[str]) -> bool:
+    """Whether a reference can't be compared with any of the others. One payment
+    has several: each bank's own, and the one both banks share."""
+    return not any(len(ref) == len(o) and ref.isdigit() == o.isdigit() for o in others)
 
 
 def other_merchant(repeat: Transaction, narration: str | None) -> bool:
@@ -129,7 +138,7 @@ def stand_in_for(
     added = [
         t
         for t in _nearby(db, account, amount=amount, when=when, narration=narration)
-        if t.source == TransactionSource.manual
+        if t.source in FROM_THE_USER
         and t.statement_ref is None
         and not t.recorded_half
         and not t.from_repeat
@@ -140,8 +149,9 @@ def stand_in_for(
 
 
 def reported_already(db: Session, tx: Transaction) -> Transaction | None:
-    """What the bank had reported before the user added ``tx`` by hand, that
-    may be the same. One that another was already asked about isn't."""
+    """What was there before the user added ``tx``, that may be the same: what
+    the bank had reported, and for one from a receipt what they had added by
+    hand too. One that another was already asked about isn't."""
     asked = aliased(Transaction)
     taken = {
         str(i)
@@ -155,7 +165,7 @@ def reported_already(db: Session, tx: Transaction) -> Transaction | None:
         (
             t
             for t in _nearby(db, tx.account, amount=tx.amount, when=tx.date, narration=tx.narration)
-            if t.source != TransactionSource.manual
+            if (t.source != TransactionSource.manual or tx.source == TransactionSource.receipt)
             and str(t.id) != str(tx.id)
             and str(t.id) not in taken
         ),
