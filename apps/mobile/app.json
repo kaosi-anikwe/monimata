@@ -32,6 +32,7 @@
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
       ],
+      "blockedPermissions": ["android.permission.CAMERA"],
       "softwareKeyboardLayoutMode": "pan",
       "package": "ng.monimata",
       "googleServicesFile": "google-services.json"
@@ -88,7 +89,16 @@
         }
       ],
       "expo-image",
-      "expo-sharing"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "MoniMata reads receipts from the pictures you choose.",
+          "cameraPermission": "MoniMata reads receipts from the pictures you choose.",
+          "microphonePermission": false
+        }
+      ],
+      "expo-sharing",
+      "./plugins/withShortcuts"
     ],
     "experiments": {
       "typedRoutes": true,

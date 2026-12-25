@@ -21,14 +21,24 @@ export type TransactionNotice = {
   action?: NoticeAction;
 };
 
+/**
+ * Longer than any stays up. One the user moved on from isn't old news on the
+ * next screen that would show it.
+ */
+const FORGET_MS = 15_000;
+
 let key = 0;
+let forgetting: ReturnType<typeof setTimeout> | undefined;
 
 export const useTransactionNotice = create<{
   notice: TransactionNotice | null;
 }>()(() => ({ notice: null }));
 
 export function say(message: AmountMessage, action?: NoticeAction): void {
-  useTransactionNotice.setState({ notice: { key: ++key, message, action } });
+  const said = ++key;
+  useTransactionNotice.setState({ notice: { key: said, message, action } });
+  clearTimeout(forgetting);
+  forgetting = setTimeout(() => hush(said), FORGET_MS);
 }
 
 export function hush(shown: number): void {

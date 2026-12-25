@@ -1,4 +1,4 @@
-import type { TransactionDetail } from "@monimata/shared-types";
+import type { ReceiptDraft, TransactionDetail } from "@monimata/shared-types";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useMemo, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, StyleSheet, View } from "react-native";
@@ -22,13 +22,14 @@ import {
 } from "@/ui";
 
 import { usePlanAccounts, useSuggestedCategory } from "../api/transactions";
-import { dayOf, isOurs, momentOn, timeOf } from "../describe";
+import { dayOf, isFromUser, isOurs, momentOn, timeOf } from "../describe";
 import { NEW_CASH, type Entry } from "../entry";
 import { useSettled } from "../hooks/useSettled";
 import { repeatLabel } from "../repeats";
 import { AccountPicker } from "./AccountPicker";
 import { AmountHero, type Way } from "./AmountHero";
 import { CategoryPicker } from "./CategoryPicker";
+import { ReceiptRow } from "./ReceiptRow";
 import { RepeatSheet } from "./RepeatSheet";
 import { SplitLines, linesReady, newLine, type Line } from "./SplitLines";
 
@@ -41,6 +42,10 @@ type Props = {
   categoryId?: string | null;
   /** Opens with the category already being split. */
   splitting?: boolean;
+  /** Opens with the choice of a receipt to fill it in from. */
+  fromReceipt?: boolean;
+  /** Adding from a receipt whose transaction the plan already has. */
+  onKnown?: (transactionId: string) => void;
   onSave: (entry: Entry) => void;
   saving: boolean;
   error: string | null;
@@ -67,6 +72,8 @@ export function TransactionForm({
   accountId: startAccount = null,
   categoryId: startCategory,
   splitting = false,
+  fromReceipt = false,
+  onKnown = () => {},
   onSave,
   saving,
   error,
@@ -110,6 +117,7 @@ export function TransactionForm({
   );
   const [memo, setMemo] = useState(tx?.memo ?? waiting?.memo ?? "");
   const [repeat, setRepeat] = useState(waiting?.repeat ?? null);
+  const [receipt, setReceipt] = useState(waiting?.receipt ?? null);
   const [picking, setPickingState] = useState<Picking>(null);
   const [openings, setOpenings] = useState(0);
   const setPicking = (next: Picking) => {
@@ -139,7 +147,23 @@ export function TransactionForm({
   const transfer = way === "transfer";
   const split = way === "out" && !isTransferHalf ? lines : null;
   const settled = tx?.locked ? tx.amount : undefined;
-  const writesDescription = !tx || (tx.source === "manual" && !tx.locked);
+  const writesDescription = !tx || (isFromUser(tx) && !tx.locked);
+
+  // The category, memo and repeat aren't on a receipt, so they stay.
+  const fillIn = (draft: ReceiptDraft) => {
+    const moves = !tx && !!draft.to_account_id;
+    setText(typedAmount(draft.amount));
+    setWay(moves ? "transfer" : draft.type === "credit" ? "in" : "out");
+    setAccountId(draft.account_id);
+    if (moves) setToAccountId(draft.to_account_id ?? null);
+    if (draft.date) {
+      const when = new Date(draft.date);
+      setDay(dayOf(when));
+      setTime(timeOf(when));
+    }
+    if (writesDescription) setDescription(draft.narration);
+    setReceipt({ reference: draft.reference ?? null });
+  };
 
   const typedDescription = useSettled(description, 400);
   const suggestion = useSuggestedCategory(
@@ -184,6 +208,7 @@ export function TransactionForm({
       description: description.trim(),
       memo: memo.trim(),
       repeat,
+      receipt,
     });
   };
 
@@ -208,7 +233,7 @@ export function TransactionForm({
             value={text}
             onChange={setText}
             settled={settled}
-            autoFocus={!tx && !waiting}
+            autoFocus={!tx && !waiting && !fromReceipt}
           />
           {tx?.locked || isTransferHalf ? null : (
             <SegmentedPill
@@ -217,6 +242,14 @@ export function TransactionForm({
               onChange={setWay}
               accessibilityLabel="Which way the money goes"
               testID="transaction-way"
+            />
+          )}
+          {waiting || (tx && !canEdit(tx)) || isTransferHalf ? null : (
+            <ReceiptRow
+              transactionId={tx?.id}
+              choosing={fromReceipt}
+              onRead={fillIn}
+              onKnown={onKnown}
             />
           )}
           {tx?.locked ? null : (

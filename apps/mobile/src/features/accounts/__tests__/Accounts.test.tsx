@@ -1,6 +1,7 @@
 import type {
   Account,
   HeldAlertGroup,
+  Nudge,
   Transaction,
 } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -17,8 +18,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { kindOf } from "@/features/transactions/describe";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { setUpNotifications } from "@/lib/notifications/push";
 import { queryClient } from "@/lib/query/queryClient";
 import { ada, fakeJwt } from "@/test/authHub";
+import { showsWhileOpen } from "@/test/notifications";
 import { resetRouter, router } from "@/test/router";
 import {
   api,
@@ -108,12 +111,17 @@ function tx(
 let accounts: Account[] = [];
 let posted: unknown[] = [];
 let types: string[] = [];
+/** The user's Updates, newest first, and which were marked read. */
+let updates: Nudge[] = [];
+let opened: string[] = [];
 
 beforeEach(async () => {
   queryClient.clear();
   resetRouter();
   posted = [];
   types = [];
+  updates = [];
+  opened = [];
   accounts = [
     account("gt", "Salary", 300_000_000),
     account("cash", "Wallet", 100_000_000, {
@@ -144,6 +152,13 @@ beforeEach(async () => {
         members: [],
       }),
     ),
+    api.get("/nudges", ({ response }) =>
+      response(200).json({ nudges: updates, next_cursor: null }),
+    ),
+    api.post("/nudges/{nudge_id}/open", ({ params, response }) => {
+      opened.push(params.nudge_id);
+      return response(200).json(updates[0]!);
+    }),
     api.get("/plans/{plan_id}/accounts", ({ response }) =>
       response(200).json(accounts),
     ),
@@ -297,12 +312,32 @@ function statementAccount(more: Partial<Account> = {}) {
   router.params = { id: "gt" };
 }
 
+/** The Update about a statement that was read, `age` seconds ago. */
+function statementUpdate(message: string, id: string, age = 0): Nudge {
+  return {
+    id,
+    trigger_type: "statement_processed",
+    kind: "update",
+    title: "Statement imported",
+    message,
+    context: {
+      nudge_type: "statement_processed",
+      screen: "accounts",
+      account_id: "gt",
+    },
+    is_opened: false,
+    is_dismissed: false,
+    created_at: new Date(Date.now() - age * 1000).toISOString(),
+  };
+}
+
 test("a statement is sent, read in the background, then what it added shows", async () => {
   statementAccount();
   jest
     .mocked(File.pickFileAsync)
     .mockResolvedValue({ canceled: false, result: PDF } as never);
   let budgets = 0;
+  updates = [statementUpdate("Your OPay statement: 1 added.", "old", 3600)];
   server.use(
     api.post("/plans/{plan_id}/uploads/statement", ({ response }) => {
       accounts[0] = { ...accounts[0]!, statement_reading: true };
@@ -323,7 +358,16 @@ test("a statement is sent, read in the background, then what it added shows", as
     screen.queryByRole("menuitem", { name: "Upload statement" }),
   ).toBeNull();
 
+  // The page says how it went, so the push about it doesn't show over it.
+  setUpNotifications();
+  const push = { user_id: ada.id, trigger_type: "statement_processed" };
+  expect(await showsWhileOpen({ ...push, account_id: "gt" })).toBe(false);
+  expect(await showsWhileOpen({ ...push, account_id: "cash" })).toBe(true);
+
   const before = budgets;
+  updates.unshift(
+    statementUpdate("Your OPay statement: 12 added, 85 already here.", "new"),
+  );
   accounts[0] = {
     ...accounts[0]!,
     statement_reading: false,
@@ -337,7 +381,34 @@ test("a statement is sent, read in the background, then what it added shows", as
   );
   expect(screen.getByText("Your last statement ended on")).toBeTruthy();
   expect(budgets).toBeGreaterThan(before);
+  expect(
+    await screen.findByText("Your OPay statement: 12 added, 85 already here."),
+  ).toBeTruthy();
+  await waitFor(() => expect(opened).toEqual(["new"]));
 }, 10_000);
+
+test("a short statement is read before the account says so", async () => {
+  statementAccount();
+  jest
+    .mocked(File.pickFileAsync)
+    .mockResolvedValue({ canceled: false, result: PDF } as never);
+  server.use(
+    api.post("/plans/{plan_id}/uploads/statement", ({ response }) => {
+      updates = [
+        {
+          ...statementUpdate("We couldn't read your OPay statement.", "bad"),
+          trigger_type: "statement_failed",
+        },
+      ];
+      return response(202).json({ status: "accepted" });
+    }),
+  );
+  await show(<AccountDetailScreen />);
+  await fireEvent.press(await screen.findByTestId("account-off-upload"));
+  expect(
+    await screen.findByText("We couldn't read your OPay statement."),
+  ).toBeTruthy();
+});
 
 test("a statement for another account says whose it is", async () => {
   statementAccount();

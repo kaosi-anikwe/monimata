@@ -2,13 +2,16 @@
  * Statements (7k2): sending the PDF a bank gave the user, and following it
  * while MoniMata reads it in the background.
  */
-import type { Account } from "@monimata/shared-types";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { Account, Nudge } from "@monimata/shared-types";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { File } from "expo-file-system";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
+
+import { useOpenNudge } from "@/features/nudges/api/nudges";
 
 import { apiKey, apiRequest, uploadFetch } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
+import { useShownOnScreen } from "@/lib/notifications/push";
 import { waitUntilOnline } from "@/lib/query/online";
 
 /**
@@ -38,6 +41,7 @@ export function useUploadStatement(accountId: string) {
   });
   return {
     isSending: send.isPending,
+    isSent: send.isSuccess,
     pickAndSend: async () => {
       const picked = await File.pickFileAsync({
         mimeTypes: ["application/pdf"],
@@ -50,21 +54,79 @@ export function useUploadStatement(accountId: string) {
   };
 }
 
-/** Brings in what a statement changed once MoniMata has finished reading it. */
-export function useStatementRead(account: Account | null) {
+/** An Update older than this is from an earlier statement. */
+const JUST_NOW_MS = 30 * 60 * 1000;
+
+/**
+ * Follows a statement while MoniMata has it, on its way (`sending`) or being
+ * read. Once it's done, brings in what it changed and gives the Update that
+ * says how it went, for the screen to show. The Update then counts as read,
+ * and its push doesn't show over a screen that says the same.
+ */
+export function useStatementRead(
+  account: Account | null,
+  { isSending, isSent }: { isSending: boolean; isSent: boolean },
+): Nudge | null {
   const queryClient = useQueryClient();
+  const { mutate: open } = useOpenNudge();
   const reading = account?.statement_reading ?? false;
-  const was = useRef(reading);
+  const [before, setBefore] = useState({ isSending, reading });
+  // Counts the statements read since the screen opened.
+  const [round, setRound] = useState(0);
+  if (before.isSending !== isSending || before.reading !== reading) {
+    setBefore({ isSending, reading });
+    // A short one can be done before the account ever says it's being read.
+    const read = before.reading || (before.isSending && !isSending && isSent);
+    if (read && !reading) setRound(round + 1);
+  }
+  const busy = isSending || reading;
+  const accountId = account?.id ?? "";
+  useShownOnScreen(
+    (push) =>
+      isAboutStatement(push.trigger_type) && push.account_id === accountId,
+  );
+
   useEffect(() => {
-    if (was.current && !reading) {
-      for (const path of [
-        "/plans/{plan_id}/budget",
-        "/plans/{plan_id}/transactions",
-        "/nudges",
-      ] as const) {
-        void queryClient.invalidateQueries({ queryKey: apiKey(path) });
-      }
+    if (!round) return;
+    for (const path of [
+      "/plans/{plan_id}/budget",
+      "/plans/{plan_id}/transactions",
+    ] as const) {
+      void queryClient.invalidateQueries({ queryKey: apiKey(path) });
     }
-    was.current = reading;
-  }, [reading, queryClient]);
+  }, [round, queryClient]);
+
+  const { data: update = null } = useQuery({
+    queryKey: ["statement-result", accountId, round],
+    queryFn: async ({ signal }) => {
+      const { nudges } = await apiRequest("get", "/nudges", {
+        params: { query: { kind: "update", limit: 20 } },
+        signal,
+      });
+      const newest = nudges.find(
+        ({ trigger_type, context }) =>
+          isAboutStatement(trigger_type) &&
+          !!context &&
+          "account_id" in context &&
+          context.account_id === accountId,
+      );
+      return newest &&
+        Date.now() - new Date(newest.created_at).getTime() < JUST_NOW_MS
+        ? newest
+        : null;
+    },
+    enabled: round > 0 && !busy,
+    staleTime: Infinity,
+    meta: { persist: false },
+  });
+  const result = busy ? null : update;
+
+  useEffect(() => {
+    if (result) open(result);
+  }, [result, open]);
+  return result;
+}
+
+function isAboutStatement(trigger: string | undefined): boolean {
+  return trigger === "statement_processed" || trigger === "statement_failed";
 }

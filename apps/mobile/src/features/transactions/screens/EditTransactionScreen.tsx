@@ -16,7 +16,7 @@ import {
   useTransactionActions,
 } from "../api/transactions";
 import { TransactionForm } from "../components/TransactionForm";
-import { dayOf, momentOn, timeOf } from "../describe";
+import { dayOf, isFromUser, momentOn, timeOf } from "../describe";
 import type { Entry } from "../entry";
 import { say } from "../notice";
 import { misread, useReport } from "../report";
@@ -48,7 +48,7 @@ export function EditTransactionScreen() {
       if (entry.day !== dayOf(was) || entry.time !== timeOf(was)) {
         changes.date = momentOn(entry.day, entry.time).toISOString();
       }
-      if (tx.source === "manual" && entry.description !== tx.narration) {
+      if (isFromUser(tx) && entry.description !== tx.narration) {
         changes.narration = entry.description;
       }
     }
