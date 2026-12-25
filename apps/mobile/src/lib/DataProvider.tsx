@@ -5,11 +5,13 @@ import { restoreSession } from "./auth/session";
 import { setUpNotifications } from "./notifications/push";
 import { connectQueryManagers } from "./query/managers";
 import { queryClient } from "./query/queryClient";
+import { setUpSharing } from "./sharing/uploadPass";
 
 /** Server data and the session, for the whole app. Mount once at the root. */
 export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => connectQueryManagers(), []);
   useEffect(() => setUpNotifications(), []);
+  useEffect(() => setUpSharing(), []);
   useEffect(() => {
     void restoreSession();
   }, []);

@@ -32,12 +32,8 @@ The layout is fixed and consistent:
 
     Transaction No.     REF_NUMBER
 
-OPay always masks the account holder's number (``XXX****YYY``) and shows
-the counterparty's number in full.  ``identify()`` finds the masked number
-and returns its suffix so the channel can resolve the account from the DB.
-``parse()`` then uses the full account number to establish direction:
-- match in Recipient Details → credit
-- match in Sender Details    → debit
+The receipt is one of the two sides', and OPay hides part of each OPay number.
+The other side can be at another bank: "MONIE POINT | 5040001234".
 """
 
 from __future__ import annotations
@@ -45,9 +41,13 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta, timezone
 
-from app.services.ingestion.base import ParsedTransaction, ReceiptBankParser
-from app.services.ingestion.channels.receipt import extract_text
+from PIL import Image
+
+from app.services.ingestion.base import ParsedReceipt, Party, ReceiptBankParser
+from app.services.ingestion.channels.receipt import ReceiptFile
 from app.services.ingestion.registry import BankInfo, register_receipt_parser
+
+_BANK = BankInfo(slug="opay", display_name="OPay")
 
 # ── WAT (West Africa Time = UTC+1) ──────────────────────────────────────────
 _WAT = timezone(timedelta(hours=1))
@@ -62,9 +62,6 @@ _WAT = timezone(timedelta(hours=1))
 # All three tokens below are always present in the actual OCR output.
 _IDENTITY_TOKENS = ("opay", "transaction receipt", "successful")
 
-# Masked phone suffix: "901****234" → group 1 = "234"
-_MASKED_SUFFIX_RE = re.compile(r"\*+(\d+)")
-
 # ── Regex patterns ───────────────────────────────────────────────────────────
 
 # Amount: Tesseract never outputs the ₦ glyph from images — the number appears
@@ -77,16 +74,15 @@ _AMOUNT_PDF_RE = re.compile(r"[₦N#]\s*([\d,]+\.\d{2})")
 # Date: "May 13th, 2026 20:03:36"  — ordinal suffix is always present in OPay receipts
 _DATE_RE = re.compile(r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th),\s*\d{4}\s+\d{1,2}:\d{2}:\d{2})")
 
-# OPay phone lines: exact OCR output is "OPay | 901 000 1234" or "OPay | 901****234"
-# The pipe is always a real | in practice; [|lI1] guards against rare misreads.
-# Single group: \d[\d *]+\d covers full numbers (spaces) and masked (asterisks).
-_OPAY_PHONE_RE = re.compile(r"OPay\s*[|lI1]\s*(\d[\d *]+\d)", re.IGNORECASE)
-
 # Transaction reference — "Transaction No. 260513010100240293620823"
 # (no colon in actual OCR output; just one or more spaces)
 # Tesseract sometimes inserts a space inside the long digit run; allow one
 # internal space and strip it afterwards.
 _REF_RE = re.compile(r"Transaction\s+No\.\s+([\d]{10,}(?:\s[\d]{5,})?)", re.IGNORECASE)
+
+# "Session ID 100004260513190341164259853627", which a payment to another bank has.
+# Both banks know it.
+_SESSION_RE = re.compile(r"Session\s+ID\s+(\d[\d ]{18,}\d)", re.IGNORECASE)
 
 # Section header anchors — always "Recipient Details" and "Sender Details"
 # These appear on the same line as the counterparty name in OCR output, e.g.:
@@ -94,40 +90,19 @@ _REF_RE = re.compile(r"Transaction\s+No\.\s+([\d]{10,}(?:\s[\d]{5,})?)", re.IGNO
 _RECIPIENT_SECTION_RE = re.compile(r"Recipient\s+Details", re.IGNORECASE)
 _SENDER_SECTION_RE = re.compile(r"Sender\s+Details", re.IGNORECASE)
 
-# Phone after any "BANK | PHONE" pattern — captures both OPay and other banks
-# (e.g. "MONIE POINT | 5040001234").  The pipe is always literal | in the OCR
-# samples but [|lI1] is kept for robustness.
-# Single group: \d[\d *]+\d covers full numbers (spaces) and masked (asterisks).
-_PIPE_PHONE_RE = re.compile(r"[|lI1]\s*(\d[\d *]+\d)")
+# A side's bank and number: "OPay | 901 000 1234", "OPay | 901****234" or
+# "MONIE POINT | 5040001234". The pipe is a real | in practice; [|lI1] guards
+# against rare misreads.
+_PARTY_RE = re.compile(r"^[ \t]*(.*?)[ \t]*[|lI1][ \t]*(\d[\d *]+\d)", re.MULTILINE)
+
+# "POS Transfer-MAMA PUT KITCHEN"
+_POS_RE = re.compile(r"^POS Transfer\s*-\s*", re.IGNORECASE)
 
 # Stop capturing the sender section at the transaction reference lines
 _SECTION_END_RE = re.compile(r"Transaction\s+No\.|Session\s+ID", re.IGNORECASE)
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
-
-
-def _clean_phone(raw: str) -> str:
-    """Strip spaces, keep digits and asterisks."""
-    return re.sub(r"\s+", "", raw.strip())
-
-
-def _phone_matches(phone: str, account_number: str) -> bool:
-    """Return True if *phone* (full or masked) matches *account_number*.
-
-    Full match:   cleaned phone digits == account_number
-    Masked match: phone ends with XXX****YYY — compare YYY against
-                  the last len(YYY) digits of account_number.
-    """
-    digits_only = re.sub(r"\D", "", phone)
-    if digits_only == account_number:
-        return True
-    # Masked: extract the suffix after the asterisks
-    m = re.search(r"\*+(\d+)$", phone)
-    if m:
-        suffix = m.group(1)
-        return account_number.endswith(suffix)
-    return False
 
 
 def _naira_to_kobo(s: str) -> int | None:
@@ -152,241 +127,73 @@ def _parse_date(s: str) -> datetime | None:
     return None
 
 
-def _extract_green_amount(image_bytes: bytes) -> str | None:
-    """OCR the green-coloured amount text from an OPay receipt image.
+def _green_amount(receipt: ReceiptFile) -> str | None:
+    """The amount in an image, which OPay prints large in green.
 
-    OPay renders the transaction amount in a large, bold green font.
-    Standard grayscale OCR loses it because the green luminance (~162/255)
-    blends with the white background at Tesseract's default threshold.
-
-    Strategy: build a binary mask where every pixel whose green channel
-    exceeds its red channel by > 40 *and* whose green value is > 120 is
-    coloured black; everything else is white.  Running OCR on this
-    single-colour canvas reliably extracts the amount digits.
-
-    Returns the bare numeric string (e.g. ``"100.00"`` or ``"7,500.00"``)
-    or ``None`` if nothing is found.  Only meaningful for image receipts;
-    callers must skip this for PDFs.
+    In greyscale the green is close to the white behind it, so the amount gets
+    lost, or its ₦ read as a digit ("450,000.00" for ₦50,000.00). So only what's
+    green is kept, in black.
     """
-    import io as _io
-
     import numpy as np
-    from PIL import Image
 
-    try:
-        img = Image.open(_io.BytesIO(image_bytes)).convert("RGB")
-        w, h = img.size
-        img = img.resize((w * 2, h * 2), Image.Resampling.LANCZOS)
-        arr = np.array(img)
-        r = arr[:, :, 0].astype(int)
-        g = arr[:, :, 1].astype(int)
-        green_mask = (g - r > 40) & (g > 120)
-        canvas = np.full(arr.shape[:2], 255, dtype=np.uint8)
-        canvas[green_mask] = 0
-        green_img = Image.fromarray(canvas)
-        import pytesseract
-
-        ocr_text = pytesseract.image_to_string(green_img, config="--oem 3 --psm 6")
-        m = re.search(r"[\d,]+\.\d{2}", ocr_text)
-        return m.group() if m else None
-    except Exception:
-        return None
+    arr = np.array(receipt.image)
+    red, green = arr[:, :, 0].astype(int), arr[:, :, 1].astype(int)
+    canvas = np.full(arr.shape[:2], 255, dtype=np.uint8)
+    canvas[(green - red > 40) & (green > 120)] = 0
+    found = re.search(r"[\d,]+\.\d{2}", receipt.ocr(Image.fromarray(canvas)))
+    return found.group() if found else None
 
 
-def _extract_name_from_section(section_text: str) -> str | None:
-    """Find the counterparty name inside a Recipient or Sender section.
+def _amount(receipt: ReceiptFile) -> int | None:
+    if receipt.is_pdf:
+        printed = _AMOUNT_PDF_RE.search(receipt.text)
+        return _naira_to_kobo(printed.group(1)) if printed else None
+    green = _green_amount(receipt)
+    if green is not None:
+        return _naira_to_kobo(green)
+    read = _AMOUNT_RE.search(receipt.text)
+    return _naira_to_kobo(read.group(1)) if read else None
 
-    Strips lines containing a pipe ("OPay | ...", "MONIE POINT | ...",
-    "| 123****234") so only the name line(s) remain, then returns the
-    first non-blank line.
 
-    Handles ALL-CAPS names ("ACCOUNT NAME"), mixed-case
-    names ("Mixed", "Case"), and compound names with hyphens
-    ("POS Transfer-MERCHANT NAME").
-    """
-    cleaned = re.sub(r"[^\n]*\|[^\n]*\n?", "", section_text)
-    for line in cleaned.splitlines():
-        name = line.strip()
-        if name:
-            return name
-    return None
+def _party(section: str) -> Party:
+    """The side a section is about. Its name comes first, then its bank and
+    number on one line."""
+    line = _PARTY_RE.search(section)
+    names = section[: line.start()] if line else section
+    name = next((n.strip() for n in names.splitlines() if n.strip()), None)
+    return Party(
+        name=_POS_RE.sub("", name) if name else None,
+        number=re.sub(r"\s+", "", line.group(2)) if line else None,
+        bank=(line.group(1).strip() or None) if line else None,
+    )
 
 
 # ── Parser ───────────────────────────────────────────────────────────────────
 
 
 class _OPayReceiptParser(ReceiptBankParser):
-    def identify(self, image_bytes: bytes) -> list[str] | None:
-        """Return candidate account-number suffixes if this looks like an OPay receipt.
-
-        Extracts phone numbers from **both** Recipient and Sender sections:
-        - Full phone (e.g. ``1234567890``) → last 4 digits (``"7890"``)
-        - Masked phone (e.g. ``123****890``) → suffix after asterisks (``"890"``)
-
-        Both the user's number and the counterparty's number appear on every
-        OPay receipt; returning all candidates lets the task match the correct
-        account regardless of whether the user is the sender or recipient:
-
-        - Credit receipt: user's **full** number is in Recipient Details.
-          Masked number in Sender Details belongs to the counterparty.
-        - Debit receipt: user's **masked** number is in Sender Details.
-          Full number in Recipient Details belongs to the counterparty.
-
-        The task calls ``parse()`` on each candidate account to find the one
-        where a phone actually matches, eliminating false positives.
-        """
-        text = extract_text(image_bytes)
+    def read(self, receipt: ReceiptFile) -> ParsedReceipt | None:
+        text = receipt.text
         lower = text.lower()
-        if not all(tok in lower for tok in _IDENTITY_TOKENS):
+        if not all(token in lower for token in _IDENTITY_TOKENS):
+            return None
+        recipient = _RECIPIENT_SECTION_RE.search(text)
+        sender = _SENDER_SECTION_RE.search(text)
+        amount_kobo = _amount(receipt)
+        if recipient is None or sender is None or amount_kobo is None:
             return None
 
-        suffixes: list[str] = []
-        for raw in _OPAY_PHONE_RE.findall(text):
-            phone = _clean_phone(raw)
-            if "*" in phone:
-                # Masked number — extract suffix after the asterisks
-                m = _MASKED_SUFFIX_RE.search(phone)
-                if m:
-                    suffixes.append(m.group(1))
-            else:
-                # Full number — use last 4 digits
-                digits = re.sub(r"\D", "", phone)
-                if len(digits) >= 4:
-                    suffixes.append(digits[-4:])
-
-        return suffixes if suffixes else None
-
-    def parse(self, image_bytes: bytes, account_number: str) -> ParsedTransaction | None:
-        """Parse an OPay receipt image or PDF and return the transaction.
-
-        Tuned to the exact Tesseract output observed from OPay receipt images:
-
-          '<) Pay Transaction Receipt\n{AMOUNT}\nSuccessful\n{DATE}\n'
-          'Recipient Details {NAME}\n\nOPay | {PHONE}\n'
-          'Sender Details {NAME}\nOPay | {PHONE}\n'
-          'Transaction No. {REF}\n'
-
-        Notable OCR behaviours:
-          - The ₦ glyph is **never** emitted; amount is bare digits.
-          - The OPay logo renders as "<) Pay"; "OPay" only appears in phone lines.
-          - Section headers share their line with the counterparty name.
-          - Pipe character is always a literal ``|``.
-          - Counterparty may be on a different bank (e.g. Monie Point).
-
-        Primary strategy: locate section headers, extract phones from each
-        section using any ``BANK | PHONE`` pattern.
-        Fallback: position-based ``OPay | PHONE`` ordering for cases where
-        section headers are not found in the OCR output.
-
-        Returns ``None`` if amount or credit/debit direction cannot be determined.
-        """
-        text = extract_text(image_bytes)
-
-        # ── Amount ────────────────────────────────────────────────────────────
-        # For image receipts, the green-pixel-mask pass is the primary source:
-        #   - sometimes ₦ is invisible to grayscale (amount absent from text)
-        #   - sometimes ₦ is misread as "4" (e.g. "46,000.00" instead of "6,000.00")
-        # For PDFs, pdfplumber preserves the ₦ prefix so regex suffices.
-        if image_bytes[:4] != b"%PDF":
-            raw_amount = _extract_green_amount(image_bytes)
-            if raw_amount is not None:
-                amount_kobo = _naira_to_kobo(raw_amount)
-            else:
-                # Green mask found nothing; fall back to anchored regex
-                amount_match = _AMOUNT_RE.search(text)
-                if not amount_match:
-                    return None
-                amount_kobo = _naira_to_kobo(amount_match.group(1))
-        else:
-            amount_match = _AMOUNT_PDF_RE.search(text)
-            if not amount_match:
-                return None
-            amount_kobo = _naira_to_kobo(amount_match.group(1))
-        if amount_kobo is None:
-            return None
-
-        # ── Date ──────────────────────────────────────────────────────────────
-        date_match = _DATE_RE.search(text)
-        txn_date = _parse_date(date_match.group(1)) if date_match else None
-
-        # ── Transaction reference ─────────────────────────────────────────────
-        ref_match = _REF_RE.search(text)
-        txn_ref = re.sub(r"\s+", "", ref_match.group(1)) if ref_match else None
-
-        # ── Credit / debit determination ──────────────────────────────────────
-        is_credit: bool | None = None
-        counterparty_name: str | None = None
-
-        # Strategy 1: section-header anchoring (handles cross-bank receipts)
-        recipient_m = _RECIPIENT_SECTION_RE.search(text)
-        sender_m = _SENDER_SECTION_RE.search(text)
-
-        if recipient_m and sender_m:
-            recipient_section = text[recipient_m.end() : sender_m.start()]
-
-            # Stop the sender region before "Transaction No." / "Session ID"
-            sentinel = _SECTION_END_RE.search(text, sender_m.end())
-            sender_end = sentinel.start() if sentinel else sender_m.end() + 300
-            sender_section = text[sender_m.end() : sender_end]
-
-            r_phones = [
-                _clean_phone(m.group(1)) for m in _PIPE_PHONE_RE.finditer(recipient_section)
-            ]
-            s_phones = [_clean_phone(m.group(1)) for m in _PIPE_PHONE_RE.finditer(sender_section)]
-
-            if any(_phone_matches(p, account_number) for p in r_phones):
-                is_credit = True
-                counterparty_name = _extract_name_from_section(sender_section)
-            elif any(_phone_matches(p, account_number) for p in s_phones):
-                is_credit = False
-                counterparty_name = _extract_name_from_section(recipient_section)
-
-        # Strategy 2: position-based OPay phone ordering (fallback)
-        if is_credit is None:
-            all_opay = list(_OPAY_PHONE_RE.finditer(text))
-            if len(all_opay) >= 2:
-                recipient_phone = _clean_phone(all_opay[0].group(1))
-                sender_phone = _clean_phone(all_opay[1].group(1))
-                cp_match = None
-                if _phone_matches(recipient_phone, account_number):
-                    is_credit = True
-                    cp_match = all_opay[1]
-                elif _phone_matches(sender_phone, account_number):
-                    is_credit = False
-                    cp_match = all_opay[0]
-                if is_credit is not None and cp_match is not None:
-                    w_start = max(0, cp_match.start() - 150)
-                    w_end = min(len(text), cp_match.end() + 150)
-                    counterparty_name = _extract_name_from_section(text[w_start:w_end])
-
-        if is_credit is None:
-            return None
-
-        # ── Counterparty name → narration ─────────────────────────────────────
-        txn_type = "credit" if is_credit else "debit"
-        narration = (
-            (
-                f"Transfer from {counterparty_name}"
-                if is_credit
-                else f"Transfer to {counterparty_name}"
-            )
-            if counterparty_name
-            else f"OPay {txn_type.capitalize()}"
-        )
-
-        return ParsedTransaction(
-            transaction_type=txn_type,
+        end = _SECTION_END_RE.search(text, sender.end())
+        date = _DATE_RE.search(text)
+        refs = [m.group(1) for m in (_REF_RE.search(text), _SESSION_RE.search(text)) if m]
+        return ParsedReceipt(
+            bank_slug=_BANK.slug,
             amount_kobo=amount_kobo,
-            account_last4=account_number[-4:],
-            balance_kobo=None,
-            narration=narration,
-            sender_email=None,
-            transaction_ref=txn_ref,
-            transaction_date=txn_date,
+            sender=_party(text[sender.end() : end.start() if end else sender.end() + 300]),
+            recipient=_party(text[recipient.end() : sender.start()]),
+            when=_parse_date(date.group(1)) if date else None,
+            refs=[re.sub(r"\s+", "", ref) for ref in refs],
         )
 
 
-register_receipt_parser(
-    BankInfo(slug="opay", display_name="OPay"),
-    _OPayReceiptParser(),
-)
+register_receipt_parser(_BANK, _OPayReceiptParser())

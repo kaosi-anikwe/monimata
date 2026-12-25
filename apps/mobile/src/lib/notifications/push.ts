@@ -11,6 +11,8 @@ import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { AndroidImportance } from "expo-notifications";
 import { useQuery } from "@tanstack/react-query";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
 import { Platform } from "react-native";
 
 import { apiRequest } from "../api/client";
@@ -184,6 +186,27 @@ async function setUpButtons(): Promise<void> {
   }
 }
 
+/** Each says which pushes the screen in front is showing the news of itself. */
+const onScreen = new Set<(data: PushData) => boolean>();
+
+/**
+ * While the screen that calls this is in front, pushes that `match` don't
+ * show: it says the same itself.
+ */
+export function useShownOnScreen(match: (data: PushData) => boolean): void {
+  const latest = useRef(match);
+  useEffect(() => {
+    latest.current = match;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const shows = (data: PushData) => latest.current(data);
+      onScreen.add(shows);
+      return () => void onScreen.delete(shows);
+    }, []),
+  );
+}
+
 let setUp = false;
 
 /** Call once at start-up. */
@@ -191,10 +214,13 @@ export function setUpNotifications(): void {
   if (setUp) return;
   setUp = true;
   // In the foreground, a push for the signed-in user shows as a banner; one
-  // meant for someone who used the phone before is dropped.
+  // meant for someone who used the phone before is dropped, and so is one the
+  // screen in front is showing already.
   Notifications.setNotificationHandler({
     handleNotification: async (notification) => {
-      const show = isForSignedInUser(pushData(notification));
+      const data = pushData(notification);
+      const show =
+        isForSignedInUser(data) && ![...onScreen].some((shows) => shows(data));
       return {
         shouldShowBanner: show,
         shouldShowList: show,

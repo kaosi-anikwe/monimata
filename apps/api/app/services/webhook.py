@@ -397,7 +397,8 @@ def handle_email_alert(
         tx.created_by = tx.created_by or str(user.id)
     tx.date = tx_date
     tx.balance_after = alert.balance
-    tx.external_ref = alert.transaction_ref
+    # A receipt's reference stays when the alert has none.
+    tx.external_ref = alert.transaction_ref or tx.external_ref
     if was_expected:
         # When the alert came, for the account's alert status.
         tx.created_at = datetime.now(UTC)

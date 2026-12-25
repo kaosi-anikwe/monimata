@@ -25,19 +25,21 @@ statement, a forwarded receipt, or any future channel.
 ``StatementBankParser`` — Protocol for bank statement parsers (PDF/CSV upload
                           or forwarded statement).  Returns a list because a
                           statement contains multiple transactions.
-``ReceiptBankParser``   — Protocol for transaction receipt parsers (image/PDF
-                          shared to the app).  OCR is performed upstream by
-                          the channel dispatcher; the parser receives plain
-                          text.  Returns a single transaction.
+``ReceiptBankParser``   — Protocol for receipt parsers (image or PDF).  Returns
+                          who paid whom; ``app.services.receipts`` works out
+                          which of the user's accounts that is.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from app.core.money import from_kobo
+
+if TYPE_CHECKING:
+    from app.services.ingestion.channels.receipt import ReceiptFile
 
 
 @dataclass
@@ -131,31 +133,44 @@ class StatementBankParser(Protocol):
     def parse(self, content: bytes, filename: str, password: str = "") -> ParsedStatement: ...
 
 
+@dataclass
+class Party:
+    """One side of a receipt, as the bank printed it."""
+
+    name: str | None = None
+    # Its digits, with ``*`` in place of those the bank hides.
+    number: str | None = None
+    bank: str | None = None
+
+
+@dataclass
+class ParsedReceipt:
+    """What a receipt says. The bank that made it is the one whose app it's
+    from, which needn't be the user's: people are sent their payer's receipt."""
+
+    bank_slug: str
+    amount_kobo: int
+    sender: Party
+    recipient: Party
+    when: datetime | None = None
+    # The bank's own reference first, then any that both banks share.
+    refs: list[str] = field(default_factory=list)
+    # The payer's words, when the receipt prints them.
+    narration: str | None = None
+
+    @property
+    def amount(self) -> int:
+        return from_kobo(self.amount_kobo)
+
+
 class ReceiptBankParser(Protocol):
     """
     Protocol that every bank-specific receipt parser must satisfy.
 
-    Each parser is fully self-contained: it performs its own OCR from raw
-    image bytes, so different banks can use different preprocessing or OCR
-    configs without the channel dispatcher knowing.  The shared
-    ``extract_text()`` utility in ``channels.receipt`` is available for parsers
-    that want a sensible default (greyscale + 2× upscale + Tesseract).
-
-    ``identify(image_bytes)`` — OCR the image; if it looks like this bank's
-        receipt, return a list of account-number suffixes extracted from all
-        phone numbers visible on the receipt (full numbers contribute their
-        last 4 digits; masked numbers contribute the digits after the
-        asterisks).  Both the user’s number and the counterparty’s number
-        appear on the receipt; returning all candidates lets the task try
-        each against the user’s accounts and use ``parse()`` as the final
-        disambiguator.  Return ``None`` if the image is not recognised as
-        this bank’s receipt.
-
-    ``parse(image_bytes, account_number)`` — OCR the image and extract the
-        transaction.  ``account_number`` is the user’s full decrypted account
-        number, used to determine credit vs. debit direction.  Returns a
-        ``ParsedTransaction`` on success, or ``None`` if parsing fails.
+    ``read(receipt)`` — returns what the receipt says, or ``None`` when it
+        isn't this bank's or can't be read.  ``receipt.text`` has its text,
+        read once for every parser; ``receipt.image`` and ``receipt.ocr()``
+        are there for a detail that needs its own look.
     """
 
-    def identify(self, image_bytes: bytes) -> list[str] | None: ...
-    def parse(self, image_bytes: bytes, account_number: str) -> ParsedTransaction | None: ...
+    def read(self, receipt: ReceiptFile) -> ParsedReceipt | None: ...

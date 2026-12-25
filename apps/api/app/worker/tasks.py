@@ -31,7 +31,6 @@ from the request path or needs a scheduled trigger.
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
 from typing import cast
 
 import app.worker.beat_schedule as _beat_schedule  # noqa: F401 — registers beat schedule
@@ -45,12 +44,15 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(name="app.worker.tasks.categorize_transactions", bind=True)
-def categorize_transactions(self, transaction_ids: list[str], push_to: str | None = None) -> None:
+def categorize_transactions(
+    self, transaction_ids: list[str], push_to: str | None = None, asked: bool = False
+) -> None:
     """Run the categorization pipeline for a list of transaction IDs.
 
     Triggered by the bank-alert webhook after new transactions are inserted.
     ``push_to`` is the user to tell about each once it's filed; what's left for
-    their AI key is told after that.
+    their AI key is told after that. ``asked`` when they gave MoniMata these
+    transactions themselves, so are waiting to hear.
     """
     from app.models.transaction import Transaction
     from app.services.ai_filing import usable_key
@@ -81,7 +83,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
             tx_id for (uid, _), ids in unresolved.items() if usable_key(db, uid) for tx_id in ids
         }
         if push_to is not None:
-            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai])
+            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai], asked=asked)
         for tx in txs:
             if done.get(str(tx.id)) is Filed.filed and tx.type == "debit":
                 evaluate_transaction_nudges(db, tx)
@@ -89,7 +91,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
 
         for (uid, pid), ids in unresolved.items():
             if for_ai.issuperset(ids):
-                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to)
+                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to, asked=asked)
 
         for pid in plan_ids:
             notify_plan(db, pid, ["transactions", "budget", "nudges"])
@@ -194,11 +196,13 @@ def file_with_ai(
     plan_id: str,
     tx_ids: list[str] | None = None,
     push_to: str | None = None,
+    asked: bool = False,
 ) -> None:
     """Ask the user's own AI about these transactions, or all of theirs that
     wait in the plan (``app.services.ai_filing``).
 
-    ``push_to`` is the user to tell about each transaction. They're told after
+    ``push_to`` is the user to tell about each transaction, and ``asked`` as for
+    ``categorize_transactions``. They're told after
     the first try, whatever came of it: news doesn't wait for a provider to
     recover.
     """
@@ -217,7 +221,12 @@ def file_with_ai(
             db.rollback()
             logger.exception("file_with_ai failed for user=%s", user_id)
         if push_to is not None and tx_ids:
-            tell(db, push_to, db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all())
+            tell(
+                db,
+                push_to,
+                db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all(),
+                asked=asked,
+            )
         if done.filed:
             evaluate_filed(db, done.filed)
             db.commit()
@@ -274,6 +283,34 @@ def embed_category_rule(self, rule_id: str) -> None:  # type: ignore[misc]
         db.close()
 
 
+# ── read_shared_file ──────────────────────────────────────────────────────────
+
+
+@celery_app.task(name="app.worker.tasks.read_shared_file", bind=True)
+def read_shared_file(self, content_b64: str, user_id: str) -> None:
+    """Bring in a file shared from another app, or tell the user why not."""
+    import base64 as _base64
+
+    from app.models.user import User
+    from app.services import shared_files
+    from app.services.nudge_engine import send_shared_file_failed_push
+
+    db = SessionLocal()
+    try:
+        user = db.get(User, user_id)
+        if user is None:
+            logger.warning("read_shared_file: user gone user=%s", user_id)
+            return
+        try:
+            shared_files.read(db, user, _base64.b64decode(content_b64))
+        except Exception:
+            logger.exception("read_shared_file: failed user=%s", user_id)
+            db.rollback()
+            send_shared_file_failed_push(db, user, "unreadable")
+    finally:
+        db.close()
+
+
 # ── process_bank_statement ────────────────────────────────────────────────────
 
 
@@ -286,6 +323,7 @@ def process_bank_statement(
     account_id: str,
     user_id: str,
     password: str = "",
+    asked: bool = False,
 ) -> None:
     """Read a bank statement into its account, then tell the user how it went."""
     import base64 as _base64
@@ -321,13 +359,35 @@ def process_bank_statement(
                 "process_bank_statement: failed bank=%s account=%s", bank_slug, account_id
             )
             db.rollback()
+
+        # The Update comes first: the app looks for it once the reading is over.
+        try:
+            if result is None:
+                send_statement_failed_push(
+                    db,
+                    user,
+                    bank_name,
+                    plan_id=str(account.plan_id),
+                    account_id=account_id,
+                    asked=asked,
+                )
+            else:
+                send_statement_processed_push(
+                    db,
+                    user,
+                    bank_name,
+                    result,
+                    plan_id=str(account.plan_id),
+                    account_id=account_id,
+                    asked=asked,
+                )
+        except Exception:
+            logger.exception("process_bank_statement: update not made account=%s", account_id)
+            db.rollback()
         account.statement_reading_at = None
         db.commit()
 
         if result is None:
-            send_statement_failed_push(
-                db, user, bank_name, plan_id=str(account.plan_id), account_id=account_id
-            )
             notify_plan(db, account.plan_id, ["accounts", "nudges"])
             return
 
@@ -346,263 +406,7 @@ def process_bank_statement(
                 logger.exception(
                     "process_bank_statement: failed to enqueue categorize_transactions"
                 )
-        send_statement_processed_push(
-            db, user, bank_name, result, plan_id=str(account.plan_id), account_id=account_id
-        )
         notify_plan(db, account.plan_id, ["transactions", "budget", "accounts", "nudges"])
-    finally:
-        db.close()
-
-
-# ── process_receipt ───────────────────────────────────────────────────────────
-
-
-@celery_app.task(name="app.worker.tasks.process_receipt", bind=True)
-def process_receipt(
-    self,
-    image_b64: str,
-    user_id: str,
-    plan_id: str,
-) -> None:
-    """Identify the bank and account from a receipt image, then upsert the transaction.
-
-    Parameters
-    ----------
-    image_b64:
-        Base64-encoded raw image bytes (JPEG / PNG / WebP).
-    user_id:
-        UUID string of the ``User`` who uploaded the receipt.
-    plan_id:
-        The plan it was uploaded in; only that plan's accounts are matched.
-
-    Flow
-    ----
-    1. Decode bytes and call ``identify_receipt()`` — tries every registered
-       parser's ``identify()`` until one recognises the image and returns
-       ``(bank_slug, account_suffix)``.
-    2. Decrypt all the user's accounts for that bank, find the one whose
-       account number ends with the suffix.
-    3. Call ``parse_receipt(image_bytes, bank_slug, account_number)`` for the
-       full parse.
-    4. Dedup by ``external_ref``, upsert, categorize, notify.
-    """
-    import base64 as _base64
-
-    from sqlalchemy.exc import IntegrityError
-
-    from app.core.security import decrypt_pii
-    from app.models.bank_account import BankAccount
-    from app.models.transaction import Transaction, TransactionSource
-    from app.models.user import User
-    from app.services.ingestion import (
-        UnsupportedBankError,
-        UnsupportedChannelError,
-        identify_receipt,
-        parse_receipt,
-    )
-    from app.services.nudge_engine import (
-        send_receipt_duplicate_push,
-        send_receipt_failed_push,
-        send_receipt_processed_push,
-    )
-    from app.ws_manager import notify_plan
-
-    db = SessionLocal()
-    try:
-        image_bytes = _base64.b64decode(image_b64)
-
-        # Load user first so we can send failure notifications at any exit point.
-        user: User | None = db.get(User, user_id)
-        if user is None:
-            logger.warning("process_receipt: user not found user=%s", user_id)
-            return
-
-        # ── Identify bank + account suffix ────────────────────────────────────
-        try:
-            identification = identify_receipt(image_bytes)
-        except Exception as exc:
-            logger.warning(
-                "process_receipt: identify_receipt failed user=%s: %s", user_id, type(exc).__name__
-            )
-            try:
-                send_receipt_failed_push(db, user=user, reason="unrecognised", plan_id=plan_id)
-            except Exception:
-                logger.exception("process_receipt: send_receipt_failed_push failed")
-            return
-
-        if identification is None:
-            logger.info("process_receipt: no parser recognised the receipt user=%s", user_id)
-            try:
-                send_receipt_failed_push(db, user=user, reason="unrecognised", plan_id=plan_id)
-            except Exception:
-                logger.exception("process_receipt: send_receipt_failed_push failed")
-            return
-
-        bank_slug, suffixes = identification
-        bank_display = bank_slug.replace("_", " ").title()
-
-        # ── Resolve account + parse in one pass ───────────────────────────────
-        # `identify()` returns suffixes from ALL phones on the receipt (both
-        # user and counterparty), so multiple accounts may match a suffix.
-        # We call `parse()` on each candidate — the first successful parse
-        # with a non-None result is the correct account/direction.
-        candidates = (
-            db.query(BankAccount)
-            .filter(
-                BankAccount.plan_id == plan_id,
-                BankAccount.bank_slug == bank_slug,
-            )
-            .all()
-        )
-
-        account: BankAccount | None = None
-        account_id: str = ""
-        parsed = None
-        suffix_matched = False  # tracks whether any candidate's number matched a suffix
-
-        for candidate in candidates:
-            if candidate.account_number is None:
-                continue
-            try:
-                decrypted = decrypt_pii(candidate.account_number)
-            except Exception:
-                continue
-            if not any(decrypted.endswith(s) for s in suffixes):
-                continue
-            suffix_matched = True
-            try:
-                result = parse_receipt(image_bytes, bank_slug, decrypted)
-            except (UnsupportedBankError, UnsupportedChannelError, ValueError) as exc:
-                logger.warning(
-                    # The error's message can quote the receipt.
-                    "process_receipt: parse failed bank=%s account=%s: %s",
-                    bank_slug,
-                    candidate.id,
-                    type(exc).__name__,
-                )
-                continue
-            if result is not None:
-                account = candidate
-                account_id = str(candidate.id)
-                parsed = result
-                break
-
-        if parsed is None or account is None:
-            # Distinguish: did we find a matching account number but parsing failed,
-            # or did no account number match the suffix at all?
-            failure_reason = "parse_failed" if suffix_matched else "no_account"
-            logger.warning(
-                "process_receipt: could not resolve account or parse receipt "
-                "bank=%s suffixes=%s user=%s reason=%s",
-                bank_slug,
-                suffixes,
-                user_id,
-                failure_reason,
-            )
-            try:
-                send_receipt_failed_push(
-                    db,
-                    user=user,
-                    reason=failure_reason,
-                    bank_name=bank_display,
-                    plan_id=plan_id,
-                )
-            except Exception:
-                logger.exception("process_receipt: send_receipt_failed_push failed")
-            return
-
-        # ── Dedup by external_ref ─────────────────────────────────────────────
-        if parsed.transaction_ref:
-            existing = (
-                db.query(Transaction)
-                .filter(
-                    Transaction.account_id == account_id,
-                    Transaction.external_ref == parsed.transaction_ref,
-                )
-                .first()
-            )
-            if existing is not None:
-                logger.info(
-                    "process_receipt: duplicate ref=%s account=%s — skipping",
-                    parsed.transaction_ref,
-                    account_id,
-                )
-                try:
-                    send_receipt_duplicate_push(
-                        db,
-                        user=user,
-                        bank_name=bank_display,
-                        amount=abs(parsed.amount),
-                        transaction_id=str(existing.id),
-                        plan_id=plan_id,
-                    )
-                except Exception:
-                    logger.exception("process_receipt: send_receipt_duplicate_push failed")
-                return
-
-        # ── Build transaction ─────────────────────────────────────────────────
-        signed_amount = -parsed.amount if parsed.transaction_type == "debit" else parsed.amount
-        narration = parsed.narration or f"{bank_display} {parsed.transaction_type.capitalize()}"
-        tx_date = parsed.transaction_date or datetime.now(UTC)
-
-        from app.services.categorization import clean_narration
-
-        tx = Transaction(
-            plan_id=plan_id,
-            created_by=user_id,
-            account_id=account_id,
-            date=tx_date,
-            amount=signed_amount,
-            narration=narration,
-            cleaned_narration=clean_narration(narration),
-            type=parsed.transaction_type,
-            balance_after=parsed.balance,
-            source=TransactionSource.receipt,
-            external_ref=parsed.transaction_ref,
-        )
-        db.add(tx)
-        account.last_synced_at = datetime.now(UTC)
-
-        try:
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            logger.warning(
-                "process_receipt: integrity error bank=%s account=%s",
-                bank_slug,
-                account_id,
-            )
-            return
-
-        tx_id = str(tx.id)
-        logger.info(
-            "process_receipt: bank=%s account=%s tx=%s",
-            bank_slug,
-            account_id,
-            tx_id,
-        )
-
-        # ── Categorize & notify ───────────────────────────────────────────────
-        try:
-            cast(CeleryTask, categorize_transactions).delay([tx_id])
-        except Exception:
-            logger.exception("process_receipt: failed to enqueue categorize_transactions")
-
-        notify_plan(db, plan_id, ["transactions", "budget", "accounts"])
-        send_receipt_processed_push(
-            db,
-            user=user,
-            bank_name=bank_display,
-            amount=abs(signed_amount),
-            direction=parsed.transaction_type,
-            transaction_id=tx_id,
-            plan_id=plan_id,
-        )
-
-    except Exception:
-        db.rollback()
-        logger.exception("process_receipt: unexpected error user=%s", user_id)
-        raise
     finally:
         db.close()
 

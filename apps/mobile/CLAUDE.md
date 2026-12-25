@@ -47,7 +47,8 @@ Update this list as each step lands.
    - [x] 7m3. The Streak: days with a review count, quiet days and one free day a week keep it, its celebrations in Review, and its sheet (Q263–Q268)
    - [x] 7m4. Undo in Review's header in place of the snackbar, and Confirm on an iPhone's push with the app closed (Q269–Q271)
    - [x] 7n. AI categorisation with the user's own key: one key, Predictions made by themselves, and the page that says what the provider sees (Q273–Q279)
-   - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
+   - [x] 7o. Receipts that fill in the form, a statement's result on its account, quick actions on the app icon (Q280–Q288)
+   - [x] 7o2. Sharing images and PDFs from other apps, without leaving them (Q285, Q289–Q291)
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
@@ -82,6 +83,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] Its Watch how it works (7q)
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
 - [ ] iOS: check transaction pushes, once there's a signed build: the stack by account, and Confirm on a push from Expo (`modules/ios-pushes`, 7m2, Q270). On iDroid, with one the app sent itself, Confirm worked with the app closed and in the background, and the push came back when the API couldn't be reached
+- [ ] iOS: check sharing from Photos, Files and WhatsApp, once there's a signed build: the card, and that the app's pass reaches the share extension (`modules/sharing/ios`, 7o2)
+- [ ] iOS: check the app icon's quick actions with the app closed and open, and that Photos and Files open over the receipt sheet (7o)
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)

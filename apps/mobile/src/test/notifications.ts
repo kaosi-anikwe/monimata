@@ -49,6 +49,11 @@ type Shown = {
   identifier: string;
   content: { title: string | null; body: string; data: Data };
 };
+type Handler = {
+  handleNotification: (
+    n: Notification,
+  ) => Promise<{ shouldShowBanner: boolean }>;
+};
 type Task = (event: { data: Response | object }) => Promise<void>;
 
 const g = globalThis as unknown as {
@@ -58,6 +63,7 @@ const g = globalThis as unknown as {
     responded: Set<(r: Response) => void>;
   };
   __tasks?: Record<string, Task>;
+  __pushHandler?: { current: Handler | null };
 };
 
 export const notifications: FakeNotifications = (g.__notifications ??= {
@@ -86,6 +92,7 @@ const { received, responded } = (g.__pushListeners ??= {
   responded: new Set(),
 });
 const tasks = (g.__tasks ??= {});
+const handler = (g.__pushHandler ??= { current: null });
 
 export function resetNotifications(): void {
   Object.assign(notifications, {
@@ -124,6 +131,12 @@ export function response(data: Data, button = DEFAULT_ACTION): Response {
 /** A push arrives while the app is open. */
 export function deliver(data: Data): void {
   for (const listener of received) listener(asNotification(data));
+}
+
+/** Whether a push that arrives while the app is open shows as a banner. */
+export async function showsWhileOpen(data: Data): Promise<boolean> {
+  const shown = await handler.current?.handleNotification(asNotification(data));
+  return shown?.shouldShowBanner ?? false;
 }
 
 /** The user taps a push. */
@@ -176,7 +189,9 @@ export function notificationsMock() {
   };
   return {
     AndroidImportance: { HIGH: 5, DEFAULT: 4 },
-    setNotificationHandler: () => {},
+    setNotificationHandler: (next: Handler) => {
+      handler.current = next;
+    },
     setNotificationChannelAsync: async (id: string) => {
       notifications.channels.push(id);
       return null;

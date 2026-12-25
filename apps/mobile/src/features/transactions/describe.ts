@@ -42,6 +42,11 @@ export function isOurs(tx: Transaction): boolean {
   return tx.source === "system" || tx.narration === "Starting balance";
 }
 
+/** The user gave it to MoniMata, so its description is theirs to change. */
+export function isFromUser(tx: Transaction): boolean {
+  return tx.source === "manual" || tx.source === "receipt";
+}
+
 /** Where the transaction came from, and whether its bank has confirmed it. */
 export function sourceLine(
   tx: TransactionDetail,

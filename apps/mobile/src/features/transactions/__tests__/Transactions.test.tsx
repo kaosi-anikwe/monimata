@@ -4,6 +4,8 @@
  */
 import type {
   Account,
+  ReceiptDraft,
+  ReceiptRead,
   Transaction,
   TransactionDetail,
 } from "@monimata/shared-types";
@@ -15,6 +17,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { File } from "expo-file-system";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import { http, HttpResponse } from "msw";
 import { useState, type ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -57,6 +61,17 @@ jest.mock("expo-router", () =>
     .requireActual<typeof import("@/test/router")>("@/test/router")
     .routerMock(),
 );
+
+jest.mock("expo-file-system", () => ({
+  File: class {
+    static pickFileAsync = jest.fn();
+    name = "receipt.jpg";
+  },
+}));
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: jest.fn(),
+  UIImagePickerPreferredAssetRepresentationMode: { Compatible: "compatible" },
+}));
 
 startMswServer();
 
@@ -483,6 +498,136 @@ describe("Adding", () => {
     await waitFor(() => expect(sent).toEqual([["delete", "new"]]));
     expect(await screen.findByText("Undone")).toBeTruthy();
     await act(async () => hush(notice()!.key));
+  });
+});
+
+describe("Filling it in from a receipt", () => {
+  const draft: ReceiptDraft = {
+    account_id: "gt",
+    to_account_id: null,
+    type: "credit",
+    amount: 7_500_000,
+    date: new Date(2026, 4, 13, 20, 3).toISOString(),
+    narration: "Mama Put Kitchen",
+    reference: "R1",
+  };
+  /** What reading each receipt answers, and the form it came in. */
+  function receiptSays(answer: ReceiptRead | string) {
+    const forms: string[] = [];
+    server.use(
+      http.post("*/plans/:plan/uploads/receipt", async ({ request }) => {
+        forms.push(await request.text());
+        return typeof answer === "string"
+          ? HttpResponse.json({ detail: answer }, { status: 422 })
+          : HttpResponse.json(answer);
+      }),
+    );
+    return forms;
+  }
+  const choose = async (kind: "photo" | "pdf") => {
+    await press("transaction-receipt");
+    await press(`receipt-${kind}`);
+  };
+
+  beforeEach(() => {
+    jest
+      .mocked(launchImageLibraryAsync)
+      .mockResolvedValue({ assets: [{ uri: "file://r.jpg" }] } as never);
+    jest
+      .mocked(File.pickFileAsync)
+      .mockResolvedValue({ canceled: true } as never);
+  });
+
+  test("a screenshot fills in the form, which the user checks and saves", async () => {
+    const forms = receiptSays({ transaction_id: null, draft });
+    await show(<AddTransactionScreen />);
+    await type("transaction-memo", "Lunch with Ada");
+    await choose("photo");
+    expect(await screen.findByText("Filled in from your receipt")).toBeTruthy();
+    expect(screen.queryByTestId("receipt-sheet")).toBeNull();
+    expect(forms[0]).not.toContain("transaction_id");
+    expect(screen.getByTestId("amount-input")).toHaveProp("value", "7,500");
+    expect(screen.getByTestId("transaction-memo")).toHaveProp(
+      "value",
+      "Lunch with Ada",
+    );
+    await press("transaction-save");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual([
+      "add",
+      expect.objectContaining({
+        account_id: "gt",
+        type: "credit",
+        amount: 7_500_000,
+        date: draft.date,
+        narration: "Mama Put Kitchen",
+        memo: "Lunch with Ada",
+        from_receipt: true,
+        reference: "R1",
+      }),
+    ]);
+  });
+
+  test("between the user's own accounts, it's a transfer", async () => {
+    receiptSays({
+      transaction_id: null,
+      draft: { ...draft, type: "debit", to_account_id: "opay" },
+    });
+    await show(<AddTransactionScreen />);
+    await choose("photo");
+    await screen.findByText("Filled in from your receipt");
+    await press("transaction-save");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toEqual([
+      "transfer",
+      expect.objectContaining({ from_account_id: "gt", to_account_id: "opay" }),
+    ]);
+  });
+
+  test("one already in the plan opens", async () => {
+    receiptSays({ transaction_id: "t1", draft: null });
+    // The app icon's "Upload receipt" opens the choice at once.
+    router.params = { receipt: "1" };
+    await show(<AddTransactionScreen />);
+    await press("receipt-photo");
+    await waitFor(() => expect(said()).toBe("You already have this one."));
+    expect(router.calls).toEqual([
+      ["replace", { pathname: "/transaction/[id]", params: { id: "t1" } }],
+    ]);
+  });
+
+  test("one that can't be used says why, and the form stays", async () => {
+    receiptSays("MoniMata couldn't read this receipt. Fill it in by hand.");
+    await show(<AddTransactionScreen />);
+    // Backing out of the phone's picker leaves the choice there.
+    await choose("pdf");
+    expect(screen.getByTestId("receipt-sheet")).toBeTruthy();
+    await press("receipt-photo");
+    expect(await screen.findByText(/couldn't read this receipt/)).toBeTruthy();
+    expect(screen.getByTestId("amount-input")).toHaveProp("value", "");
+  });
+
+  test("corrects one that's there already", async () => {
+    one = tx({ source: "bank_alert", account_id: "gt", type: "credit" });
+    router.params = { id: "t1" };
+    const forms = receiptSays({ transaction_id: null, draft });
+    await show(<EditTransactionScreen />);
+    await choose("photo");
+    await screen.findByText("Filled in from your receipt");
+    expect(forms[0]).toContain("t1");
+    await press("transaction-save");
+    // Its description stays as the bank wrote it.
+    await waitFor(() =>
+      expect(sent).toEqual([["edit", { amount: 7_500_000, date: draft.date }]]),
+    );
+  });
+
+  test("isn't offered where the bank has settled it", async () => {
+    one = tx({ locked: true });
+    router.params = { id: "t1" };
+    await show(<EditTransactionScreen />);
+    await screen.findByTestId("transaction-memo");
+    expect(screen.queryByTestId("transaction-receipt")).toBeNull();
   });
 });
 

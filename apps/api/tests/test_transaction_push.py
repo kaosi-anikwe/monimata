@@ -24,7 +24,7 @@ from app.models.user import User
 from app.models.waiting_push import WaitingPush
 from app.services import transfers
 from app.services.categorization import file_transactions
-from app.services.confirm_pass import ConfirmPass
+from app.services.passes import ConfirmPass
 from app.services.recurring import generate_due_transactions
 from app.services.transaction_push import deliver_waiting, tell
 from app.worker import tasks as worker
@@ -444,7 +444,7 @@ class TestTask:
         self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
         assert sent[0]["body"].startswith("Groceries?")
 
-    def test_statements_and_receipts_have_their_own(
+    def test_nobody_is_told_unless_asked_to(
         self, db: Session, sent: list, bank: str, groceries: str
     ):
         tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI", filed=False)
@@ -470,7 +470,9 @@ class TestTask:
         tx = _tx(db, bank, -5_000_000, "TRF TO ADA OBI", filed=False)
         ai = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
         assert sent == []
-        ai.assert_called_once_with(TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID)
+        ai.assert_called_once_with(
+            TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID, asked=False
+        )
 
         with (
             patch("app.services.ai_filing.decrypt_api_key", return_value="key"),
@@ -618,7 +620,7 @@ class TestConfirmPass:
         self, db: Session, pressed: tuple[Transaction, Any]
     ):
         tx, press = pressed
-        with patch("app.services.confirm_pass.GOOD_FOR", timedelta(seconds=-1)):
+        with patch.object(ConfirmPass, "GOOD_FOR", timedelta(seconds=-1)):
             old = ConfirmPass(TEST_USER_ID, TEST_PLAN_ID, tx.id, str(tx.category_id)).seal()
         # Encrypted with the same key, for something else.
         for bad in (old, "x", "é", encrypt_pii("0123456789")):

@@ -92,6 +92,23 @@ export interface paths {
      */
     post: operations["confirm_from_push_pushes_confirm_post"];
   };
+  "/shared-files/pass": {
+    /**
+     * New Upload Pass
+     * @description A pass for the phone to keep, so a file can be shared to MoniMata with the
+     * app closed.
+     */
+    post: operations["new_upload_pass_shared_files_pass_post"];
+  };
+  "/shared-files": {
+    /**
+     * Share File
+     * @description A receipt or statement shared from another app: the request's body is the
+     * file. The phone's own code sends it, with an upload pass in place of a
+     * sign-in. A push says what came of it.
+     */
+    post: operations["share_file_shared_files_post"];
+  };
   "/plans": {
     /**
      * List Plans
@@ -680,10 +697,11 @@ export interface paths {
   "/plans/{plan_id}/uploads/receipt": {
     /**
      * Upload Receipt
-     * @description Upload a transaction receipt image or PDF for background import.
+     * @description Read a receipt: a JPEG, PNG, WebP or PDF, max 5 MB.
      *
-     * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-     * Returns ``{"status": "accepted"}`` immediately.
+     * Nothing is added. Returns the transaction it's of when the plan already has
+     * it, or else what it says, for the user to check and save. With
+     * *transaction_id* it's read for that transaction, so always the latter.
      */
     post: operations["upload_receipt_plans__plan_id__uploads_receipt_post"];
   };
@@ -1037,6 +1055,8 @@ export interface components {
     Body_upload_receipt_plans__plan_id__uploads_receipt_post: {
       /** File */
       file: string;
+      /** Transaction Id */
+      transaction_id?: string | null;
     };
     /** Body_upload_statement_plans__plan_id__uploads_statement_post */
     Body_upload_statement_plans__plan_id__uploads_statement_post: {
@@ -1876,6 +1896,13 @@ export interface components {
       /** Splits */
       splits?: components["schemas"]["TransactionSplitItem"][] | null;
       repeat?: components["schemas"]["RepeatRequest"] | null;
+      /**
+       * From Receipt
+       * @default false
+       */
+      from_receipt?: boolean;
+      /** Reference */
+      reference?: string | null;
     };
     /** MerchantSpend */
     MerchantSpend: {
@@ -2332,6 +2359,38 @@ export interface components {
     PushConfirm: {
       /** Confirm Pass */
       confirm_pass: string;
+    };
+    /**
+     * ReceiptDraft
+     * @description What a receipt says, to fill in the add or edit form with.
+     */
+    ReceiptDraft: {
+      /** Account Id */
+      account_id: string;
+      /** To Account Id */
+      to_account_id?: string | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "debit" | "credit";
+      /** Amount */
+      amount: number;
+      /** Date */
+      date?: string | null;
+      /** Narration */
+      narration: string;
+      /** Reference */
+      reference?: string | null;
+    };
+    /**
+     * ReceiptReadResponse
+     * @description One of the two: the transaction that was already there, or a draft.
+     */
+    ReceiptReadResponse: {
+      /** Transaction Id */
+      transaction_id?: string | null;
+      draft?: components["schemas"]["ReceiptDraft"] | null;
     };
     /**
      * ReconcileRequest
@@ -3115,6 +3174,19 @@ export interface components {
       /** Updates */
       updates: number;
     };
+    /**
+     * UploadPassResponse
+     * @description Sent back with each file shared from another app, until ``until``.
+     */
+    UploadPassResponse: {
+      /** Upload Pass */
+      upload_pass: string;
+      /**
+       * Until
+       * Format: date-time
+       */
+      until: string;
+    };
     /** UserNudgeInsightRule */
     UserNudgeInsightRule: {
       /** Slug */
@@ -3440,6 +3512,63 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * New Upload Pass
+   * @description A pass for the phone to keep, so a file can be shared to MoniMata with the
+   * app closed.
+   */
+  new_upload_pass_shared_files_pass_post: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["UploadPassResponse"];
+        };
+      };
+    };
+  };
+  /**
+   * Share File
+   * @description A receipt or statement shared from another app: the request's body is the
+   * file. The phone's own code sends it, with an upload pass in place of a
+   * sign-in. A push says what came of it.
+   */
+  share_file_shared_files_post: {
+    parameters: {
+      header: {
+        "x-upload-pass": string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        content: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
         content: {
           "application/json": components["schemas"]["ErrorDetail"];
         };
@@ -6039,10 +6168,11 @@ export interface operations {
   };
   /**
    * Upload Receipt
-   * @description Upload a transaction receipt image or PDF for background import.
+   * @description Read a receipt: a JPEG, PNG, WebP or PDF, max 5 MB.
    *
-   * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-   * Returns ``{"status": "accepted"}`` immediately.
+   * Nothing is added. Returns the transaction it's of when the plan already has
+   * it, or else what it says, for the user to check and save. With
+   * *transaction_id* it's read for that transaction, so always the latter.
    */
   upload_receipt_plans__plan_id__uploads_receipt_post: {
     parameters: {
@@ -6058,11 +6188,9 @@ export interface operations {
     };
     responses: {
       /** @description Successful Response */
-      202: {
+      200: {
         content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
+          "application/json": components["schemas"]["ReceiptReadResponse"];
         };
       };
       /** @description Validation Error */
