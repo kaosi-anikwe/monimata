@@ -101,4 +101,4 @@ async def bank_alert_webhook(
             return pdf_result
 
     # ── Email alert parsing ───────────────────────────────────────────────────
-    return handle_email_alert(db, data, body, sender, effective_sender, recipient, user)
+    return handle_email_alert(db, body, sender, effective_sender, user)

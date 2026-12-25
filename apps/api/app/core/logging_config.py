@@ -27,6 +27,10 @@ Files (relative to LOG_DIR, default ./logs/):
   - error.log      — ERROR and above only, rotated at 10 MB, 5 backups
 
 Console: always enabled, same level as LOG_LEVEL.
+
+No log lets the team read users' transactions. Tracebacks never show local
+variables, which hold them, and a log line names a transaction by its id, without
+its amount, description or alert.
 """
 
 from __future__ import annotations
@@ -44,8 +48,8 @@ from rich.logging import RichHandler
 from rich.segment import Segment
 
 # Install Rich as the global unhandled-exception renderer.
-# max_frames=5 keeps tracebacks concise; show_locals exposes variable values on ERROR+.
-rich_traceback.install(max_frames=5, show_locals=True, word_wrap=True)
+# max_frames=5 keeps tracebacks concise.
+rich_traceback.install(max_frames=5, show_locals=False, word_wrap=True)
 
 
 class _FileConsole(Console):
@@ -118,7 +122,7 @@ class _RotatingRichFileHandler(RotatingFileHandler):
 _RICH_HANDLER = RichHandler(
     rich_tracebacks=True,
     tracebacks_max_frames=5,
-    tracebacks_show_locals=True,
+    tracebacks_show_locals=False,
     tracebacks_word_wrap=True,
     markup=True,
     log_time_format="[%H:%M:%S]",
@@ -149,7 +153,7 @@ def configure_logging(log_dir: str = "logs", log_level: str = "INFO") -> None:
         rich_kwargs=dict(
             rich_tracebacks=True,
             tracebacks_max_frames=10,
-            tracebacks_show_locals=True,
+            tracebacks_show_locals=False,
             tracebacks_word_wrap=True,
             markup=False,
             log_time_format="[%Y-%m-%d %H:%M:%S]",
@@ -165,7 +169,7 @@ def configure_logging(log_dir: str = "logs", log_level: str = "INFO") -> None:
         rich_kwargs=dict(
             rich_tracebacks=True,
             tracebacks_max_frames=20,
-            tracebacks_show_locals=True,
+            tracebacks_show_locals=False,
             tracebacks_word_wrap=True,
             markup=False,
             log_time_format="[%Y-%m-%d %H:%M:%S]",

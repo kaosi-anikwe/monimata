@@ -55,7 +55,8 @@ apps/api/
 │   │   ├── deps.py         # FastAPI dependency injectors (get_db, get_current_user)
 │   │   ├── limiter.py      # SlowAPI rate-limit instance
 │   │   ├── redis_client.py # Shared Redis connection helper
-│   │   └── security.py     # RS256 JWT verification, AES-256-GCM PII encryption
+│   │   ├── security.py     # RS256 JWT verification, AES-256-GCM PII encryption
+│   │   └── sentry.py       # Error reports, without users' data
 │   ├── models/             # SQLAlchemy ORM models (one file per domain entity)
 │   ├── routers/            # FastAPI routers (one file per URL prefix)
 │   ├── schemas/            # Pydantic request/response schemas
@@ -524,6 +525,14 @@ Two steps run on every commit:
 | ------------------ | --------------------------------------------------------------- |
 | `ruff check --fix` | PEP 8, unused imports, upgrade patterns (E, F, I, UP rule sets) |
 | `ruff format`      | Black-compatible formatting                                     |
+
+### Logs hold no transactions
+
+No log or error report lets the team read users' transactions. `tests/test_logging.py` checks the parts below that apply everywhere.
+
+- Tracebacks show no local variables, in the console, the log files and Sentry (`app/core/logging_config.py`, `app/core/sentry.py`). Sentry gets no request bodies either.
+- Database errors don't quote the values or the row (`make_engine()` in `app/core/database.py`).
+- A log line names a transaction by its id. Never log an amount, a description, a balance, an alert's subject or text, or the message of an error raised while reading one.
 
 ### Money safety rules
 

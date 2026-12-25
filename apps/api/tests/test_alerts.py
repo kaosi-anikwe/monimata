@@ -96,6 +96,18 @@ class TestHolding:
         assert (tx.account_id, tx.amount) == (account, -1_500_000)
         assert _held(db) == []
 
+    def test_the_log_names_an_alert_without_what_it_says(
+        self, client: TestClient, db: Session, app_log
+    ):
+        app_log.set_level("DEBUG", logger="app")
+        make_user(db)
+        make_account(db, institution="OPay", bank_slug="opay")
+        assert _send(client, _opay("4,217.00", "8,500.00", "REF1"))["status"] == "ok"
+        assert _send(client, "You sent ₦4,217.00")["reason"] == "parsing_failed"
+        assert "REF1" in app_log.text
+        for said in ("4217", "4,217", "8500", "8,500", "RITA", "Transaction alert"):
+            assert said not in app_log.text
+
     def test_an_alert_that_could_be_two_accounts_waits_for_the_user_to_pick(
         self, client: TestClient, db: Session
     ):

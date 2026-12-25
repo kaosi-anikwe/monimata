@@ -852,26 +852,9 @@ Implement these before going to production, regardless of where you're hosted.
 | **Log aggregation**     | [Grafana Loki](https://grafana.com/oss/loki/) or [Logtail](https://betterstack.com/logs) | Centralised searchable logs across all services                                          |
 | **Database monitoring** | `pg_stat_statements` + pgBadger                                                          | Identify slow queries before they become incidents                                       |
 
-#### Sentry integration (high priority — add before launch)
+#### Sentry
 
-```bash
-/srv/monimata/venv/bin/pip install sentry-sdk[fastapi]
-```
-
-Add to `app/main.py` before the FastAPI instantiation:
-
-```python
-import sentry_sdk
-from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.celery import CeleryIntegration
-
-sentry_sdk.init(
-    dsn=settings.SENTRY_DSN,  # add SENTRY_DSN to config and .env
-    integrations=[FastApiIntegration(), CeleryIntegration()],
-    traces_sample_rate=0.1,   # 10% of requests traced for performance
-    environment=settings.ENVIRONMENT,  # "development" | "staging" | "production"
-)
-```
+Set `SENTRY_DSN` in `.env`. The API starts Sentry with `init_sentry()` (`app/core/sentry.py`), which leaves out local variables and request bodies: both hold users' transactions. Celery workers don't report to Sentry yet; when they do, start it there with `init_sentry()` too.
 
 ---
 

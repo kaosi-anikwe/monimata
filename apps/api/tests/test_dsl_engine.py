@@ -448,6 +448,17 @@ class TestEvaluateRule:
         assert ctx["hist"].match_count == 2
 
 
+def test_a_broken_operator_logs_no_transactions(app_log):
+    """The value of ``hist.txs`` is the user's transactions."""
+    txs = [{"cid": "cat_test", "amt": -4_200_017, "type": "debit", "dt": _wat_dt()}]
+    broken = {"filter": {"fact": "tx.cid", "op": "eq", "val": "curr.cid"}}
+    rule = {"fact": "hist.txs", "op": "count_where", "val": broken}
+    ctx = _minimal_context(hist_txs=txs)
+    assert not evaluate_rule({"op": "AND", "rules": [rule]}, ctx)
+    assert "hist.txs" in app_log.text
+    assert "4200017" not in app_log.text
+
+
 # ── hydrate_context ───────────────────────────────────────────────────────────
 
 

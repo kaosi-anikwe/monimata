@@ -281,11 +281,9 @@ def handle_pdf_attachments(
 
 def handle_email_alert(
     db: Session,
-    data: dict,
     body: str,
     sender: str,
     effective_sender: str,
-    recipient: str,
     user: User,
 ) -> dict:
     """Parse an email-alert body, deduplicate, insert a transaction, and enqueue categorisation."""
@@ -295,22 +293,14 @@ def handle_email_alert(
         logger.warning("handle_email_alert: unsupported bank sender=%s", effective_sender)
         return {"status": "skipped", "reason": "unsupported_bank"}
     except ValueError:
-        sentry_sdk.set_context(
-            "alert_details",
-            {"subject": data.get("subject"), "sender": sender, "recipient": recipient},
-        )
+        # Not the subject: banks put the amount in it.
+        sentry_sdk.set_context("alert_details", {"sender": effective_sender})
         sentry_sdk.capture_message("Email parser failed for bank alert", level="warning")
-        logger.warning(
-            "handle_email_alert: parsing failed — from=%s subject=%s",
-            sender,
-            data.get("subject"),
-        )
+        logger.warning("handle_email_alert: parsing failed — from=%s", effective_sender)
         return {"status": "skipped", "reason": "parsing_failed"}
 
     logger.info(
-        "handle_email_alert: parsed %s of %d milliunits from=%s ref=%s",
-        alert.transaction_type,
-        alert.amount,
+        "handle_email_alert: parsed alert from=%s ref=%s",
         sender,
         alert.transaction_ref,
     )
@@ -440,10 +430,9 @@ def handle_email_alert(
     notify_plan(db, account.plan_id, ["transactions", "budget", "accounts"])
 
     logger.info(
-        "handle_email_alert: created transaction=%s user=%s account=%s amount=%d",
+        "handle_email_alert: created transaction=%s user=%s account=%s",
         tx.id,
         user.id,
         account.id,
-        signed_amount,
     )
     return {"status": "ok", "transaction_id": tx.id}

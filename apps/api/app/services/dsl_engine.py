@@ -243,13 +243,14 @@ def evaluate_rule(conds_block: dict, context: dict) -> bool:
                 results.append(op_func(fact_value, target_val, context))
             else:
                 results.append(bool(op_func(fact_value, target_val)))
-        except Exception:
+        except Exception as exc:
+            # Not the fact's value: it can be the user's transactions.
             logger.warning(
-                "Operator %r raised on fact=%r val=%r — treating as False",
+                "Operator %r raised %s on fact=%s val=%r — treating as False",
                 op_name,
-                fact_value,
+                type(exc).__name__,
+                rule["fact"],
                 target_val,
-                exc_info=True,
             )
             results.append(False)
 
