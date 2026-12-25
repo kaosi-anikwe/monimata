@@ -18,7 +18,6 @@ export function streak(
     days,
     best: days,
     reviewed_today: kinds[4] === "reviewed",
-    milestone: null,
     week: Array.from({ length: 7 }, (_, i) => ({
       day: `2026-12-${String(7 + i).padStart(2, "0")}`,
       kind: kinds[i] ?? null,

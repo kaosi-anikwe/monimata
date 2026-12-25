@@ -87,7 +87,7 @@ def test_it_names_a_running_streak(db: Session, waiting: str):
     nudge_to_review(db, EVENING)
     [nudge] = _nudges(db)
     assert nudge.title == "1 transaction to review"
-    assert nudge.message == "Reviewing one is enough to keep your 2-day streak."
+    assert nudge.message == "Review today to keep your 2-day streak."
 
 
 def test_not_when_they_already_reviewed_today(db: Session, waiting: str):

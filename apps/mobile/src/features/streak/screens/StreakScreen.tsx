@@ -36,19 +36,20 @@ const KINDS: readonly StreakWeekDay["kind"][] = [
 ];
 
 /** A made-up Streak, reviewed today, a Friday. */
-function sample(days: number, milestone: number | null = null): Streak {
+function sample(days: number): Streak {
   return {
     today: "2026-12-11",
     days,
     best: Math.max(days, 20),
     reviewed_today: true,
-    milestone,
     week: KINDS.map((kind, i) => ({
       day: `2026-12-${String(7 + i).padStart(2, "0")}`,
       kind: days === 1 && i < 4 ? null : kind,
     })),
   };
 }
+
+const first: Streak = { ...sample(1), best: 1 };
 
 const none: Streak = {
   ...sample(0),
@@ -64,7 +65,7 @@ type Showing =
 const MOMENTS: readonly { title: string; show: Showing }[] = [
   {
     title: "The first review ever",
-    show: { what: "sheet", streak: sample(1), celebrates: true },
+    show: { what: "sheet", streak: first, celebrates: true },
   },
   {
     title: "The first review of the day",
@@ -76,7 +77,7 @@ const MOMENTS: readonly { title: string; show: Showing }[] = [
   },
   {
     title: "Day 30, on the first review",
-    show: { what: "moment", streak: sample(30, 30) },
+    show: { what: "moment", streak: sample(30) },
   },
   {
     title: "Review finished",
@@ -84,7 +85,7 @@ const MOMENTS: readonly { title: string; show: Showing }[] = [
   },
   {
     title: "Review finished on day 30",
-    show: { what: "finish", streak: sample(30, 30) },
+    show: { what: "finish", streak: sample(30) },
   },
   {
     title: "Review finished on the first day",
@@ -148,6 +149,7 @@ export function StreakScreen() {
         <StreakMoment
           key={play}
           streak={showing.streak}
+          above={0}
           onPress={() =>
             show({ what: "sheet", streak: showing.streak, celebrates: false })
           }

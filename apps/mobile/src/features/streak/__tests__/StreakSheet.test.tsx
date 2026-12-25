@@ -29,9 +29,7 @@ test("shows the number, this week and the best one", async () => {
   expect(screen.getByTestId("streak-week").props.accessibilityLabel).toBe(
     "This week: Monday, reviewed. Tuesday, nothing to review. Wednesday, free day. Thursday, reviewed. Friday, reviewed.",
   );
-  expect(
-    screen.getByText(/Review one transaction and the day counts/),
-  ).toBeTruthy();
+  expect(screen.getByText(/Review each day to build/)).toBeTruthy();
   fireEvent.press(screen.getByText("Done"));
   expect(onDismiss).toHaveBeenCalled();
 });
@@ -55,9 +53,9 @@ test("the words for each kind of day", () => {
   expect(inWords(streak(1))).toBe("Your streak starts today");
   // The next morning, before today counts.
   expect(inWords(streak(1, { reviewed_today: false }))).toBe("1-day streak");
-  expect(inWords(streak(30, { milestone: 30 }))).toBe("30 days in a row");
-  // Reached on a quiet day before today.
-  expect(inWords(streak(31, { milestone: 30 }))).toBe("31-day streak");
+  expect(inWords(streak(30))).toBe("30 days strong");
+  // The next morning, before today's review.
+  expect(inWords(streak(30, { reviewed_today: false }))).toBe("30-day streak");
   expect(
     weekInWords(streak(3, {}, ["quiet", "missed", null, null, null])),
   ).toBe(
@@ -81,8 +79,8 @@ describe("Finishing", () => {
   });
 
   test("a milestone has words of its own", async () => {
-    await finish(streak(30, { milestone: 30 }));
-    expect(screen.getByText("days in a row")).toBeTruthy();
+    await finish(streak(30));
+    expect(screen.getByText("days strong")).toBeTruthy();
     expect(
       screen.getByText("A month of knowing where your money goes."),
     ).toBeTruthy();

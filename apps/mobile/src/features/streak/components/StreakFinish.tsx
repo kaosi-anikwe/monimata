@@ -21,7 +21,7 @@ export function StreakFinish({
   const starts = startsToday(streak);
   return (
     <View style={styles.finish} testID="streak-finish">
-      <LitFlame size={112} grand={streak.milestone !== null} />
+      <LitFlame size={112} grand={milestoneLine(streak) !== null} />
       <View style={styles.words}>
         <View accessible accessibilityRole="header" style={styles.number}>
           {starts ? (

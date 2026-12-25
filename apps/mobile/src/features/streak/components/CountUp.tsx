@@ -9,7 +9,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { easing, motion, Text, type TextProps } from "@/ui";
+import { easing, motion, space, Text, type TextProps } from "@/ui";
 
 /** The day before's number rolls up and away as today's takes its place. */
 export function CountUp({
@@ -44,7 +44,7 @@ export function CountUp({
     <View>
       {moves ? (
         <Animated.View
-          style={[StyleSheet.absoluteFill, styles.center, before]}
+          style={[styles.before, before]}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
         >
@@ -64,5 +64,12 @@ export function CountUp({
 const WAIT = 350;
 
 const styles = StyleSheet.create({
-  center: { alignItems: "center" },
+  // Wider than today's number, which can be the narrower one (30 after 29).
+  before: {
+    position: "absolute",
+    top: 0,
+    left: -space[12],
+    right: -space[12],
+    alignItems: "center",
+  },
 });

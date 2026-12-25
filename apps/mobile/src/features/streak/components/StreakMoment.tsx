@@ -2,9 +2,12 @@ import type { Streak } from "@monimata/shared-types";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
-  FadeInUp,
   FadeOut,
   ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 
 import {
@@ -17,20 +20,23 @@ import {
   useTheme,
 } from "@/ui";
 
-import { afterNumber, inWords, startsToday } from "../words";
+import { afterNumber, inWords, milestoneLine, startsToday } from "../words";
 import { CountUp } from "./CountUp";
 import { LitFlame } from "./LitFlame";
 
 /**
- * The day's first review: the Streak goes up at the top of the screen for a
- * moment, out of the way of the next answer. A tap opens it.
+ * The day's first review: the Streak shows for a moment over the snackbar that
+ * says what the answer did, clear of what the next card asks. A tap opens it.
  */
 export function StreakMoment({
   streak,
+  above,
   onPress,
   onOver,
 }: {
   streak: Streak;
+  /** How far up the snackbar sits: over the screen's buttons. */
+  above: number;
   onPress: () => void;
   onOver: () => void;
 }) {
@@ -54,13 +60,26 @@ export function StreakMoment({
       clearTimeout(timer);
     };
   }, [words]);
+  const still = useReducedMotion();
+  const shown = useSharedValue(0);
+  useEffect(() => {
+    shown.set(
+      withTiming(1, {
+        duration: motion.duration.base,
+        easing: easing.out,
+        // With reduce motion on it still fades in, without the rise.
+        reduceMotion: ReduceMotion.Never,
+      }),
+    );
+  }, [shown]);
+  const rise = useAnimatedStyle(() => ({
+    opacity: shown.get(),
+    transform: [{ translateY: still ? 0 : RISE * (1 - shown.get()) }],
+  }));
   return (
     <Animated.View
-      entering={FadeInUp.duration(motion.duration.base)
-        .easing(easing.out)
-        .reduceMotion(ReduceMotion.System)}
       exiting={FadeOut.duration(motion.duration.fast)}
-      style={styles.place}
+      style={[styles.place, { bottom: above + SNACKBAR }, rise]}
     >
       <Pressable
         accessibilityRole="button"
@@ -70,7 +89,7 @@ export function StreakMoment({
         style={[styles.pill, { backgroundColor: colors.background.inverse }]}
         testID="streak-moment"
       >
-        <LitFlame size={36} grand={streak.milestone !== null} />
+        <LitFlame size={36} grand={milestoneLine(streak) !== null} />
         {startsToday(streak) ? (
           <Text variant="titleMedium" tone="onInverse">
             {words}
@@ -95,11 +114,13 @@ export function StreakMoment({
 
 /** Long enough to see the number change, short enough not to be in the way. */
 const STAYS = 2600;
+const RISE = space[6];
+/** Room for a snackbar of two lines, and the gaps around it. */
+const SNACKBAR = 84;
 
 const styles = StyleSheet.create({
   place: {
     position: "absolute",
-    top: space[2],
     left: 0,
     right: 0,
     alignItems: "center",

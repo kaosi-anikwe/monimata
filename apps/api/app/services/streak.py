@@ -17,10 +17,9 @@
 """The Streak: the days in a row the user kept up with Review.
 
 A day counts once the user reviews something, however much still waits, so the
-first review starts a Streak. While one runs, a day also counts by itself when
-nothing waited for them, and each week (Monday to Sunday) has one free day: a
-missed one that keeps the Streak without adding to it. Any other missed day ends
-it.
+first review starts a Streak. Two kinds of day keep one going without adding to
+it: a quiet one, when nothing waited for them, and each week's (Monday to
+Sunday) free day, the first they miss. Any other missed day ends it.
 
 Only the days are stored (``StreakDay``); the numbers are worked out from them.
 Days are on the user's own clock.
@@ -47,8 +46,6 @@ from app.services.plans import member_plan_ids
 # What comes in from this hour can wait until tomorrow. The evening nudge goes
 # out at the same time, so what it counts is what the day still asks for.
 EVENING = 19
-# Days in a row worth more of a celebration.
-MILESTONES = (7, 30, 100, 365)
 ONE_DAY = timedelta(days=1)
 
 
@@ -67,9 +64,6 @@ class Streak:
     # 0 when none is running.
     days: int
     best: int
-    # The one today's review reached, or that quiet days did since the review
-    # before it.
-    milestone: int | None
     # This week, Monday first.
     week: list[WeekDay]
 
@@ -86,24 +80,19 @@ def _today(user: User, now: datetime | None) -> date:
     return (now or clock.now()).astimezone(user_zone(user)).date()
 
 
-def _add_up(days: Iterable[StreakDay], today: date) -> tuple[int, int, int | None]:
-    """What the days, in order, come to: the Streak running at the end (or 0),
-    the best one, and the milestone today's review reached."""
+def _add_up(days: Iterable[StreakDay]) -> tuple[int, int]:
+    """What the days, in order, come to: the Streak running at the end (or 0)
+    and the best one."""
     running = best = 0
-    # The running Streak's days when the user last reviewed before today.
-    seen = 0
     before: date | None = None
     for row in days:
         if row.kind == "missed" or (before is not None and row.day != before + ONE_DAY):
-            running = seen = 0
-        if row.kind in ("reviewed", "quiet"):
+            running = 0
+        if row.kind == "reviewed":
             running += 1
         best = max(best, running)
-        if row.kind == "reviewed" and row.day < today:
-            seen = running
         before = row.day
-    reached = [n for n in MILESTONES if seen < n <= running]
-    return running, best, reached[-1] if reached else None
+    return running, best
 
 
 def _waited(db: Session, user: User, day: date) -> bool:
@@ -159,14 +148,13 @@ def _close_days(db: Session, user: User, today: date) -> None:
 
 def _read(db: Session, user: User, today: date) -> Streak:
     rows = db.query(StreakDay).filter(StreakDay.user_id == user.id).order_by(StreakDay.day).all()
-    running, best, milestone = _add_up(rows, today)
+    running, best = _add_up(rows)
     kinds = {row.day: row.kind for row in rows}
     week = [_monday(today) + timedelta(days=n) for n in range(7)]
     return Streak(
         today=today,
         days=running,
         best=best,
-        milestone=milestone if kinds.get(today) == "reviewed" else None,
         week=[WeekDay(day, kinds.get(day)) for day in week],
     )
 

@@ -44,7 +44,7 @@ Update this list as each step lands.
    - [x] Smoother scrolling: a wait before a row shows as pressed, no corner masks on iOS, `FlashList` for Transactions (Q248)
    - [x] 7m. Review: grouped review, the card deck, undo, what waits shown on the tabs, the Plan and Spotlight, categories by kind (Q250–Q256)
    - [x] 7m2. Transaction pushes with actions, the native module that draws them on Android, and the evening nudge to review (Q257–Q262)
-   - [x] 7m3. The Streak: counted by reviewing, a free day a week, its celebrations in Review, and its sheet (Q263–Q268)
+   - [x] 7m3. The Streak: days with a review count, quiet days and one free day a week keep it, its celebrations in Review, and its sheet (Q263–Q268)
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts

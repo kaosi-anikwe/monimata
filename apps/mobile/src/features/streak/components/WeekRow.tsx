@@ -1,6 +1,7 @@
-import type { Streak } from "@monimata/shared-types";
+import type { Streak, StreakWeekDay } from "@monimata/shared-types";
 import { Check } from "@untitledui/icons/Check";
 import { Minus } from "@untitledui/icons/Minus";
+import { Umbrella01 } from "@untitledui/icons/Umbrella01";
 import { useEffect, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
@@ -12,14 +13,57 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Icon, motion, radius, space, Text, useTheme } from "@/ui";
+import {
+  Icon,
+  motion,
+  radius,
+  space,
+  Text,
+  useTheme,
+  type UntitledIcon,
+} from "@/ui";
 
 import { dayName, weekInWords } from "../words";
 
 /**
- * This week, Monday to Sunday: a tick for a day that counted, a dash for the
- * free one, and a ring round today until it counts.
+ * What a day did: a tick when they reviewed, a dash when there was nothing to
+ * review, an umbrella for the free one, and a ring round today until then.
+ * The sheet's rules explain each with the same mark.
  */
+export function DayMark({
+  kind,
+  today = false,
+}: {
+  kind: StreakWeekDay["kind"];
+  today?: boolean;
+}) {
+  const { colors } = useTheme();
+  const icon = kind ? MARKS[kind] : undefined;
+  const counted = kind === "reviewed";
+  return (
+    <View
+      style={[
+        styles.day,
+        today && kind === null
+          ? { borderWidth: 2, borderColor: colors.accent.lime }
+          : {
+              backgroundColor: counted
+                ? colors.accent.lime
+                : colors.background.track,
+            },
+      ]}
+    >
+      {icon ? (
+        <Icon icon={icon} size="sm" tone={counted ? "onAccent" : "secondary"} />
+      ) : null}
+    </View>
+  );
+}
+
+const MARKS: Partial<Record<NonNullable<StreakWeekDay["kind"]>, UntitledIcon>> =
+  { reviewed: Check, quiet: Minus, free: Umbrella01 };
+
+/** This week, Monday to Sunday. */
 export function WeekRow({
   streak,
   arrives = false,
@@ -28,7 +72,6 @@ export function WeekRow({
   /** Today's tick pops in, as it has just been earned. */
   arrives?: boolean;
 }) {
-  const { colors } = useTheme();
   return (
     <View
       accessible
@@ -38,34 +81,14 @@ export function WeekRow({
     >
       {streak.week.map(({ day, kind }, i) => {
         const today = day === streak.today;
-        const counted = kind === "reviewed" || kind === "quiet";
-        const mark = (
-          <View
-            style={[
-              styles.day,
-              {
-                backgroundColor: counted
-                  ? colors.accent.lime
-                  : colors.background.track,
-              },
-              today &&
-                !counted && {
-                  backgroundColor: undefined,
-                  borderWidth: 2,
-                  borderColor: colors.accent.lime,
-                },
-            ]}
-          >
-            {counted ? (
-              <Icon icon={Check} size="sm" tone="onAccent" />
-            ) : kind === "free" ? (
-              <Icon icon={Minus} size="sm" tone="secondary" />
-            ) : null}
-          </View>
-        );
+        const mark = <DayMark kind={kind} today={today} />;
         return (
           <View key={day} style={styles.column}>
-            {today && counted && arrives ? <PopIn>{mark}</PopIn> : mark}
+            {today && kind === "reviewed" && arrives ? (
+              <PopIn>{mark}</PopIn>
+            ) : (
+              mark
+            )}
             <Text variant="labelMedium" tone={today ? "primary" : "secondary"}>
               {dayName(i).charAt(0)}
             </Text>

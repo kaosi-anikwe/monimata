@@ -18,7 +18,7 @@
 
 At 19:00 on the user's clock, when Transactions wait in Review and they haven't
 reviewed any that day: one Nudge a day at most, whatever others came. It names
-their Streak, which one review keeps going. After three evenings without the
+their Streak, when one is running. After three evenings without the
 user reviewing anything it stops, until they do (``reviewed``).
 """
 

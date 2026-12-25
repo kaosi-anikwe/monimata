@@ -11,7 +11,7 @@ import type {
   Streak,
   TransactionEdited,
 } from "@monimata/shared-types";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { keepStreak } from "@/features/streak";
@@ -239,22 +239,26 @@ export function useAnswer() {
     { keys = [], name }: { keys?: readonly string[]; name?: string } = {},
   ): Promise<void> => {
     setAnswering((now) => [...now, ...keys]);
+    let done: ReviewDone | null = null;
     try {
-      const done = await send(planId, next);
+      done = await send(planId, next);
       sayDone(planId, next, done, name);
       client.setQueryData(
         reviewQuery(planId).queryKey,
         (review: Review | undefined) => review && without(review, keys),
       );
-      if (done.streak) {
-        keepStreak(client, done.streak);
-        setEarned(done.streak);
-      }
-      setAnswered(true);
+      if (done.streak) keepStreak(client, done.streak);
     } catch (error) {
       say(errorMessage(error));
     }
-    setAnswering((now) => now.filter((key) => !keys.includes(key)));
+    // React Query tells the screen about the data above a moment later. In
+    // the same queue, this comes after it: any sooner and what was answered
+    // would show again until then.
+    notifyManager.schedule(() => {
+      if (done) setAnswered(true);
+      if (done?.streak) setEarned(done.streak);
+      setAnswering((now) => now.filter((key) => !keys.includes(key)));
+    });
     void refreshTransactions(client);
   };
 

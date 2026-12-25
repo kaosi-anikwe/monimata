@@ -1,9 +1,20 @@
 /** What the app says about a Streak. */
 import type { Streak, StreakWeekDay } from "@monimata/shared-types";
 
-/** What follows the number: "12" "day streak", or "30" "days in a row". */
+const MILESTONES: Record<number, string> = {
+  7: "A whole week of knowing where your money goes.",
+  30: "A month of knowing where your money goes.",
+  100: "A hundred days of knowing where your money goes.",
+  365: "A whole year of knowing where your money goes.",
+};
+
+/** What the finish says about the milestone today's review reached, if any. */
+export const milestoneLine = (streak: Streak): string | null =>
+  (streak.reviewed_today && MILESTONES[streak.days]) || null;
+
+/** What follows the number: "12" "day streak", or "30" "days strong". */
 export const afterNumber = (streak: Streak): string =>
-  streak.milestone === streak.days ? "days in a row" : "day streak";
+  milestoneLine(streak) ? "days strong" : "day streak";
 
 /** The day it starts there's no number to be proud of yet. */
 export const startsToday = (streak: Streak): boolean =>
@@ -13,21 +24,10 @@ export const startsToday = (streak: Streak): boolean =>
 export function inWords(streak: Streak): string {
   if (streak.days === 0) return "No streak yet";
   if (startsToday(streak)) return "Your streak starts today";
-  return streak.milestone === streak.days
-    ? `${streak.days} days in a row`
+  return milestoneLine(streak)
+    ? `${streak.days} days strong`
     : `${streak.days}-day streak`;
 }
-
-const MILESTONES: Record<number, string> = {
-  7: "A whole week of knowing where your money goes.",
-  30: "A month of knowing where your money goes.",
-  100: "A hundred days of knowing where your money goes.",
-  365: "A whole year of knowing where your money goes.",
-};
-
-/** What the finish says about the milestone it celebrates, if there is one. */
-export const milestoneLine = (streak: Streak): string | null =>
-  (streak.milestone && MILESTONES[streak.milestone]) || null;
 
 const DAYS = [
   "Monday",

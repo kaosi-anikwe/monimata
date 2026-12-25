@@ -117,7 +117,7 @@ The **Transactions** waiting for the user: **Predictions** to confirm, uncategor
 _Avoid_: Categorise, queue, inbox
 
 **Streak**:
-The run of days the user kept up with **Review**. A day counts once they review something, or by itself when nothing waited; each week has one free day that keeps the run without adding to it.
+The run of days the user kept up with **Review**. A day counts once they review something. A day with nothing to review, and one missed day a week, keep the run without adding to it.
 _Avoid_: Score, check-in
 
 **Reconcile**:

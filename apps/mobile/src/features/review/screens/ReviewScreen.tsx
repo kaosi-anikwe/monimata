@@ -400,7 +400,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
     body = (
       <Animated.View
         entering={FadeIn.delay(motion.duration.slow)}
-        style={styles.alone}
+        style={styles.sending}
       >
         <ActivityIndicator
           accessibilityLabel="Sending your answer"
@@ -425,6 +425,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         }}
         onHeld={() => router.push("/bank-alerts")}
         onDone={() => router.back()}
+        onFooter={setFooter}
       />
     );
   }
@@ -460,8 +461,8 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
           })
         }
       />
-      <TransactionSnackbar above={inGroups || top ? footer : undefined} />
-      <StreakInReview earned={earned} finished={finished} />
+      <TransactionSnackbar above={footer} />
+      <StreakInReview earned={earned} finished={finished} above={footer} />
     </>
   );
 }
@@ -498,6 +499,7 @@ function Finished({
   onAgain,
   onHeld,
   onDone,
+  onFooter,
 }: {
   celebrate: boolean;
   streak: Streak | null;
@@ -508,6 +510,8 @@ function Finished({
   onAgain: () => void;
   onHeld: () => void;
   onDone: () => void;
+  /** How tall its buttons are, for the snackbar over them. */
+  onFooter: (height: number) => void;
 }) {
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
@@ -567,7 +571,10 @@ function Finished({
           </View>
         ) : null}
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: bottom + space[4] }]}>
+      <View
+        style={[styles.footer, { paddingBottom: bottom + space[4] }]}
+        onLayout={(e) => onFooter(e.nativeEvent.layout.height)}
+      >
         <Button label="Done" onPress={onDone} testID="review-done" />
         {waiting ? (
           <Button
@@ -590,6 +597,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   fill: { flex: 1 },
   alone: { marginTop: space[12], marginHorizontal: layout.screenPadding },
+  sending: { flex: 1, justifyContent: "center" },
   list: {
     padding: layout.screenPadding,
     gap: layout.sectionGap,

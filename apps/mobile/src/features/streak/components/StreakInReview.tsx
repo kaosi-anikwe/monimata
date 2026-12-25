@@ -6,21 +6,25 @@ import { StreakMoment } from "./StreakMoment";
 import { StreakSheet } from "./StreakSheet";
 
 /**
- * What the day's first review sets off over Review: a moment at the top of
- * the screen, or, the first time ever, the sheet that explains Streaks. Once
+ * What the day's first review sets off over Review: a moment above its
+ * buttons, or, the first time ever, the sheet that explains Streaks. Once
  * Review is finished its own celebration takes the moment's place.
  */
 export function StreakInReview({
   earned,
   finished,
+  above,
 }: {
   /** The Streak, once an answer here made today count. */
   earned: Streak | null;
   finished: boolean;
+  /** How tall the buttons at the bottom are. */
+  above: number;
 }) {
   const { explained } = useExplained();
   const [first] = useState(!explained);
-  const [open, setOpen] = useState(false);
+  // Null until it's first opened, so the moment has no sheet to wait for.
+  const [open, setOpen] = useState<boolean | null>(null);
   const [over, setOver] = useState(false);
 
   const explain = earned !== null && !explained;
@@ -43,6 +47,7 @@ export function StreakInReview({
       {!first && !over && !finished ? (
         <StreakMoment
           streak={earned}
+          above={above}
           onPress={() => {
             setOver(true);
             setOpen(true);
@@ -50,12 +55,14 @@ export function StreakInReview({
           onOver={() => setOver(true)}
         />
       ) : null}
-      <StreakSheet
-        streak={earned}
-        celebrates={first}
-        isPresented={open}
-        onDismiss={() => setOpen(false)}
-      />
+      {open !== null ? (
+        <StreakSheet
+          streak={earned}
+          celebrates={first}
+          isPresented={open}
+          onDismiss={() => setOpen(false)}
+        />
+      ) : null}
     </>
   );
 }
