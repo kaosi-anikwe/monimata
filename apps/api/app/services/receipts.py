@@ -97,8 +97,14 @@ def _is_side(account: BankAccount, side: Party) -> bool:
     return side.number[-10:] == number and (named is None or named.slug == account.bank_slug)
 
 
-def place(db: Session, plan_id: str, receipt: ParsedReceipt) -> Read:
-    """Find the receipt's account in the Plan. Raises ``ReceiptError``."""
+def place(
+    db: Session, plan_id: str, receipt: ParsedReceipt, *, account_id: str | None = None
+) -> Read:
+    """Find the receipt's account in the Plan. Raises ``ReceiptError``.
+
+    When both sides are the user's it's the sender, or *account_id* if that's
+    the other one.
+    """
     accounts = (
         db.query(BankAccount)
         .filter(BankAccount.plan_id == plan_id, BankAccount.account_number.isnot(None))
@@ -115,6 +121,8 @@ def place(db: Session, plan_id: str, receipt: ParsedReceipt) -> Read:
             if closed
             else "This receipt isn't for an account in your plan. Add that account first."
         )
+    if account_id is not None:
+        still_open.sort(key=lambda a: a.id != account_id)
     account = still_open[0]
     paid = account is sender
     other = receipt.recipient if paid else receipt.sender

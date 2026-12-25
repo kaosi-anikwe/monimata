@@ -151,9 +151,8 @@ class Transaction(Base):
     from_repeat: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
     )
-    # Bank-issued reference / transaction number stored for idempotent dedup.
-    # A partial unique index on (account_id, external_ref) WHERE external_ref
-    # IS NOT NULL prevents duplicate ingestion of the same bank alert.
+    # The bank's own reference, from its alert or a receipt: another alert,
+    # receipt or statement row with the same one is the same transaction.
     external_ref: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The row's reference on a statement: the bank's, or one made from the row
     # when the bank prints none. Set once a statement has listed the

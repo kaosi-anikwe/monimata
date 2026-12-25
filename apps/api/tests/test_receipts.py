@@ -6,6 +6,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import patch
+from uuid import uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -358,6 +359,18 @@ class TestAlreadyHere:
         assert body["transaction_id"] is None
         assert body["draft"]["amount"] == 7_500_000
 
+    def test_read_for_one_transaction_it_keeps_to_its_account(
+        self, client: TestClient, db: Session, opay: BankAccount
+    ):
+        access = _account(db, "access", "1230000567")
+        to_self = _receipt(recipient=Party("KEMI ADE", "1230000567", "Access Bank"))
+        arrived = _tx(db, access, 750, PAID_AT)
+        draft = _upload(client, to_self, transaction_id=arrived.id).json()["draft"]
+        assert (draft["account_id"], draft["type"]) == (access.id, "credit")
+
+    def test_a_transaction_of_another_plan(self, client: TestClient, db: Session):
+        assert _upload(client, _receipt(), transaction_id=str(uuid4())).status_code == 404
+
 
 def _save(client: TestClient, draft: dict[str, Any], **changes: Any) -> dict[str, Any]:
     body = {k: draft[k] for k in ("account_id", "type", "amount", "date", "narration", "reference")}
@@ -381,6 +394,11 @@ class TestAfterSaving:
     def test_it_says_where_it_came_from(self, saved: Transaction):
         assert (saved.source, saved.external_ref) == ("receipt", OPAY_REF)
         assert saved.amount == -7_500_000
+
+    def test_its_description_can_still_change(self, client: TestClient, saved: Transaction):
+        url = f"{PLAN_URL}/transactions/{saved.id}"
+        response = client.patch(url, json={"narration": "Lunch with Ada"})
+        assert response.json()["narration"] == "Lunch with Ada"
 
     def test_the_same_receipt_again(self, client: TestClient, saved: Transaction):
         assert _upload(client, _receipt()).json()["transaction_id"] == saved.id

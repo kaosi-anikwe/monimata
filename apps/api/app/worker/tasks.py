@@ -320,13 +320,29 @@ def process_bank_statement(
                 "process_bank_statement: failed bank=%s account=%s", bank_slug, account_id
             )
             db.rollback()
+
+        # The Update comes first: the app looks for it once the reading is over.
+        try:
+            if result is None:
+                send_statement_failed_push(
+                    db, user, bank_name, plan_id=str(account.plan_id), account_id=account_id
+                )
+            else:
+                send_statement_processed_push(
+                    db,
+                    user,
+                    bank_name,
+                    result,
+                    plan_id=str(account.plan_id),
+                    account_id=account_id,
+                )
+        except Exception:
+            logger.exception("process_bank_statement: update not made account=%s", account_id)
+            db.rollback()
         account.statement_reading_at = None
         db.commit()
 
         if result is None:
-            send_statement_failed_push(
-                db, user, bank_name, plan_id=str(account.plan_id), account_id=account_id
-            )
             notify_plan(db, account.plan_id, ["accounts", "nudges"])
             return
 
@@ -345,9 +361,6 @@ def process_bank_statement(
                 logger.exception(
                     "process_bank_statement: failed to enqueue categorize_transactions"
                 )
-        send_statement_processed_push(
-            db, user, bank_name, result, plan_id=str(account.plan_id), account_id=account_id
-        )
         notify_plan(db, account.plan_id, ["transactions", "budget", "accounts", "nudges"])
     finally:
         db.close()

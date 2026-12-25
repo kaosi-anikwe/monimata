@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.models.bank_account import BankAccount
 from app.models.nudge import Nudge
 from app.models.transaction import RECONCILIATION, Transaction, TransactionSource
+from app.services import nudge_engine
 from app.services.balances import balances, bank_word
 from app.services.budget_engine import Ledger
 from app.services.ingestion import ParsedStatement, ParsedTransaction
@@ -404,6 +405,17 @@ class TestUploading:
 
 
 class TestReading:
+    @staticmethod
+    def _while_reading(account: BankAccount) -> Any:
+        """The app looks for the Update once the account says it's been read."""
+        create = nudge_engine.create_nudge
+
+        def checked(*args: Any, **kwargs: Any) -> Nudge:
+            assert account.statement_reading_at is not None
+            return create(*args, **kwargs)
+
+        return checked
+
     def _run(self, db: Session, account: BankAccount, outcome: Any) -> Nudge:
         account.statement_reading_at = datetime.now(UTC)
         db.commit()
@@ -414,6 +426,7 @@ class TestReading:
             # The test's own data isn't committed, so a rollback would take it too.
             patch.object(db, "rollback"),
             patch("app.services.ingestion.parse_statement", side_effect=[outcome]),
+            patch.object(nudge_engine, "create_nudge", side_effect=self._while_reading(account)),
         ):
             worker.process_bank_statement("", "s.pdf", "opay", account.id, TEST_USER_ID, "")
         assert account.statement_reading_at is None

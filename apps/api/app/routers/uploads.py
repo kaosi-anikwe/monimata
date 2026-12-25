@@ -37,6 +37,7 @@ from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.core.limiter import limiter
 from app.models.bank_account import BankAccount
+from app.models.transaction import Transaction
 from app.schemas.uploads import ReceiptDraft, ReceiptReadResponse
 from app.services import receipts
 from app.services.held_alerts import account_number
@@ -82,6 +83,17 @@ def upload_receipt(
     if detect_mime(content) is None:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Choose an image or a PDF.")
 
+    editing = None
+    if transaction_id is not None:
+        editing = (
+            db.query(Transaction)
+            .join(BankAccount, Transaction.account_id == BankAccount.id)
+            .filter(Transaction.id == str(transaction_id), BankAccount.plan_id == plan.id)
+            .first()
+        )
+        if editing is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Transaction not found")
+
     receipt = read_receipt(content)
     if receipt is None:
         raise HTTPException(
@@ -89,11 +101,13 @@ def upload_receipt(
             "MoniMata couldn't read this receipt. Fill it in by hand.",
         )
     try:
-        read = receipts.place(db, plan.id, receipt)
+        read = receipts.place(
+            db, plan.id, receipt, account_id=editing.account_id if editing else None
+        )
     except receipts.ReceiptError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    if transaction_id is None:
+    if editing is None:
         known = receipts.already_here(db, read)
         if known is not None:
             receipts.settle(known, read)

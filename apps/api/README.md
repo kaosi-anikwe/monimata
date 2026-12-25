@@ -218,13 +218,13 @@ The bank-alert webhook (`POST /webhooks/bank-alerts`) verifies `X-MoniMata-Secre
 
 ### The three channels
 
-Transactions enter MoniMata through three independent channels. All produce the same `ParsedTransaction` dataclass and then funnel through the same upsert + categorisation path.
+Transactions enter MoniMata through three independent channels. Alerts and statements produce the same `ParsedTransaction` dataclass and go through the same matching and categorisation. A receipt fills in the app's form instead, and the user saves it.
 
 | Channel                 | Endpoint                             | How it arrives                                                                  |
 | ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------- |
 | **Email alert**         | `POST /webhooks/bank-alerts`         | Bank alert email forwarded by Cloudflare Worker → postal-mime → HTTP POST       |
 | **Statement PDF**       | `POST /plans/{id}/uploads/statement` | User uploads PDF in the app; dispatched to `process_bank_statement` Celery task |
-| **Receipt image / PDF** | `POST /plans/{id}/uploads/receipt`   | User uploads a receipt; dispatched to `process_receipt` Celery task             |
+| **Receipt image / PDF** | `POST /plans/{id}/uploads/receipt`   | Read while the user waits; they check it and save it as a transaction           |
 
 ### The bank parser protocol
 
@@ -234,9 +234,10 @@ Transactions enter MoniMata through three independent channels. All produce the 
 EmailBankParser       — parse(body: str) -> ParsedTransaction | None
 StatementBankParser   — identify(content, email_body, password) -> (account_number, bank_slug) | None
                         parse(content, filename, password) -> ParsedStatement
-ReceiptBankParser     — identify(image_bytes) -> (bank_slug, account_suffix) | None
-                        parse(image_bytes, bank_slug, account_number) -> ParsedTransaction | None
+ReceiptBankParser     — read(receipt: ReceiptFile) -> ParsedReceipt | None
 ```
+
+A `ParsedReceipt` has both sides of the payment. The receipt may be from either side's bank, so `app/services/receipts.py` looks for both among the plan's accounts, whatever their bank, and then for a transaction that's already there.
 
 Each bank in `app/services/ingestion/banks/` implements whichever protocols are appropriate for that institution. The registry (`registry.py`) imports every bank package and builds lookup tables at startup. Channel dispatchers call `iter_email_parsers()`, `identify_statement()`, etc. — they never import bank packages directly.
 
@@ -391,7 +392,6 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `categorize_transactions`          | After any new transaction is inserted | Runs the five-tier categorisation pipeline; writes `UserCategoryRule` on success                                           |
 | `process_bank_statement`           | `POST /uploads/statement`             | Reads the PDF into its account (`app/services/statements.py`), then sends one Update saying what came in or that it couldn't be read |
-| `process_receipt`                  | `POST /uploads/receipt`               | Identifies bank + account from OCR output, parses the receipt, upserts the transaction                                     |
 | `evaluate_nudges`                  | After categorisation completes        | Evaluates threshold / large-tx / pay-received triggers; creates `Nudge` rows                                               |
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |
 | `weekly_review_nudges`             | Beat — Friday 5:00 PM WAT             | Sends weekly spending summary nudges                                                                                       |
