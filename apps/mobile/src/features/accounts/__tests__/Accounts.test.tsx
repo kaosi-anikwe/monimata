@@ -448,7 +448,7 @@ test("an account from waiting alerts must end in their digits, and starts before
   };
   await show(<AccountFormScreen />);
   expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
-    "10000",
+    "10,000",
   );
   expect(screen.getByText(/before the waiting alerts/)).toBeTruthy();
   await fireEvent.changeText(
@@ -495,7 +495,7 @@ test("alerts with no account digits still start the account before them", async 
   };
   await show(<AccountFormScreen />);
   expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
-    "10000",
+    "10,000",
   );
   await fireEvent.changeText(
     screen.getByTestId("account-form-number"),
@@ -504,4 +504,25 @@ test("alerts with no account digits still start the account before them", async 
   await fireEvent.press(screen.getByTestId("account-form-save"));
   expect(await screen.findByTestId("account-added")).toBeTruthy();
   expect(posted).toEqual([expect.objectContaining({ from_alerts: true })]);
+});
+
+test("a starting balance below zero keeps its minus, and has to be changed", async () => {
+  router.params = {
+    kind: "bank",
+    slug: "opay",
+    institution: "OPay",
+    fromAlerts: "1",
+    last4: "",
+    startBalance: "-5000000",
+  };
+  await show(<AccountFormScreen />);
+  expect(screen.getByTestId("account-form-balance")).toHaveDisplayValue(
+    "-5000",
+  );
+  expect(screen.getByText("Type an amount, like 25000")).toBeTruthy();
+  await fireEvent.changeText(
+    screen.getByTestId("account-form-number"),
+    "8100000000",
+  );
+  expect(screen.getByTestId("account-form-save")).toBeDisabled();
 });

@@ -15,6 +15,16 @@ export const useAmountsHidden = create<AmountsHidden>()(() => ({
   hidden: deviceStorage().getBoolean(KEY) ?? false,
 }));
 
+/**
+ * A message that may say an amount, written for either setting. Whoever shows
+ * it picks, so a message kept from before the eye was turned still follows it.
+ */
+export type AmountMessage = string | ((hidden: boolean) => string);
+
+export function messageText(message: AmountMessage, hidden: boolean): string {
+  return typeof message === "string" ? message : message(hidden);
+}
+
 export function setAmountsHidden(hidden: boolean): void {
   deviceStorage().set(KEY, hidden);
   useAmountsHidden.setState({ hidden });

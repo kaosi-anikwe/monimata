@@ -5,9 +5,11 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
-import { formatMoney, parseAmount } from "@/lib/money/format";
+import { formatMoney, parseAmount, typedAmount } from "@/lib/money/format";
+import { useMoneyText } from "@/lib/money/useMoneyText";
 import {
   Amount,
+  AmountField,
   Button,
   ChoiceMenu,
   Chip,
@@ -21,7 +23,6 @@ import {
   SheetEnd,
   sheetScroll,
   Text,
-  TextField,
   space,
 } from "@/ui";
 
@@ -69,6 +70,7 @@ export function AssignSheet({
   const [source, setSource] = useState<string>(from ?? RTA);
   const [query, setQuery] = useState("");
   const [text, setText] = useState("");
+  const money = useMoneyText(currency);
   const change = useMakeChange();
   const fill = useFillTargets();
 
@@ -79,6 +81,7 @@ export function AssignSheet({
   const tooMuch =
     moving && amount !== null && amount > sourceCategory.available;
   const needed = chosen?.progress.needed ?? 0;
+  const all = moving ? sourceCategory.available : readyToAssign;
   const anyNeeded = categories.some((c) => c.progress.needed > 0);
 
   const close = () => {
@@ -103,17 +106,20 @@ export function AssignSheet({
     );
   };
 
+  // Where the amount is only an extra to the words, hiding it drops it.
+  const withAmount = (words: string, amount: number, between = " ") =>
+    money.hidden ? words : `${words}${between}${money.shown(amount)}`;
   const sources = [
     {
       value: RTA,
-      label: `${READY_TO_ASSIGN} · ${formatMoney(readyToAssign, currency)}`,
+      label: withAmount(READY_TO_ASSIGN, readyToAssign, " · "),
       short: READY_TO_ASSIGN,
     },
     ...categories
       .filter((c) => c.available > 0 && c.id !== target)
       .map((c) => ({
         value: c.id,
-        label: `${c.name} · ${formatMoney(c.available, currency)}`,
+        label: withAmount(c.name, c.available, " · "),
         short: c.name,
       })),
   ];
@@ -126,6 +132,7 @@ export function AssignSheet({
         </Text>
       ) : null}
       <Button
+        // What's in the field above, so it shows even while amounts are hidden.
         label={
           amount
             ? `${moving ? "Move" : "Assign"} ${formatMoney(amount, currency)}`
@@ -147,10 +154,9 @@ export function AssignSheet({
       onDismiss={onDismiss}
       title={moving ? "Move money" : "Assign"}
       subtitle={
-        chosen
-          ? undefined
-          : `${READY_TO_ASSIGN}: ${formatMoney(readyToAssign, currency)}`
+        chosen ? undefined : `${READY_TO_ASSIGN}: ${money.shown(readyToAssign)}`
       }
+      subtitleLabel={`${READY_TO_ASSIGN}: ${money.spoken(readyToAssign)}`}
       size="tall"
       footer={footer}
       testID="assign-sheet"
@@ -169,7 +175,11 @@ export function AssignSheet({
             <Emoji emoji={chosen.emoji ?? "📁"} box={40} />
             <View style={styles.flex}>
               <Text variant="bodyLarge">{chosen.name}</Text>
-              <Text variant="bodyMedium" tone="secondary">
+              <Text
+                variant="bodyMedium"
+                tone="secondary"
+                accessibilityLabel={`Available ${money.spoken(chosen.available)}`}
+              >
                 Available{" "}
                 <Amount
                   amount={chosen.available}
@@ -180,15 +190,16 @@ export function AssignSheet({
               </Text>
             </View>
           </View>
-          <TextField
+          <AmountField
             label="Amount"
             value={text}
             onChangeText={setText}
-            keyboardType="decimal-pad"
             autoFocus
             error={
               tooMuch
-                ? `${sourceCategory.name} has ${formatMoney(sourceCategory.available, currency)}`
+                ? money.hidden
+                  ? `That's more than ${sourceCategory.name} has`
+                  : `${sourceCategory.name} has ${money.shown(sourceCategory.available)}`
                 : text && amount === null
                   ? "Type an amount, like 2500"
                   : undefined
@@ -198,24 +209,18 @@ export function AssignSheet({
           <View style={styles.chips}>
             {needed > 0 ? (
               <Chip
-                label={`Needed ${formatMoney(needed, currency)}`}
+                label={withAmount("Needed", needed)}
                 selected={amount === needed}
                 role="button"
-                onPress={() => setText(plain(needed))}
+                onPress={() => setText(typedAmount(needed))}
               />
             ) : null}
-            {(moving ? sourceCategory.available : readyToAssign) > 0 ? (
+            {all > 0 ? (
               <Chip
-                label={`All ${formatMoney(moving ? sourceCategory.available : readyToAssign, currency)}`}
-                selected={
-                  amount === (moving ? sourceCategory.available : readyToAssign)
-                }
+                label={withAmount("All", all)}
+                selected={amount === all}
                 role="button"
-                onPress={() =>
-                  setText(
-                    plain(moving ? sourceCategory.available : readyToAssign),
-                  )
-                }
+                onPress={() => setText(typedAmount(all))}
               />
             ) : null}
           </View>
@@ -252,11 +257,6 @@ export function AssignSheet({
   );
 }
 
-/** Milliunits → what a person would type: 2_500_000 → "2500". */
-function plain(amount: number): string {
-  return String(amount / 1000);
-}
-
 type ChoiceProps = {
   categories: readonly BudgetCategory[];
   currency: string;
@@ -275,6 +275,7 @@ function CategoryChoice({
   onChoose,
   fill,
 }: ChoiceProps) {
+  const money = useMoneyText(currency);
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
     return categories
@@ -314,7 +315,12 @@ function CategoryChoice({
               title={c.name}
               subtitle={
                 c.progress.needed > 0
-                  ? `${formatMoney(c.progress.needed, currency)} needed`
+                  ? `${money.shown(c.progress.needed)} needed`
+                  : undefined
+              }
+              accessibilityLabel={
+                c.progress.needed > 0
+                  ? `${c.name}, ${money.spoken(c.progress.needed)} needed`
                   : undefined
               }
               leading={<IconTile icon={c.emoji ?? "📁"} />}

@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { currency as currencyOf } from "@/lib/money/currencies";
+import { groupDigits } from "@/lib/money/format";
 import {
   Amount,
   Icon,
@@ -21,8 +22,6 @@ import {
   textStyles,
   useTheme,
 } from "@/ui";
-
-import { groupDigits } from "../describe";
 
 /** Which way the money goes. */
 export type Way = "out" | "in" | "transfer";

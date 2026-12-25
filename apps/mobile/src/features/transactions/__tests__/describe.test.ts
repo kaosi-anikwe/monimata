@@ -1,25 +1,8 @@
 import type { Transaction } from "@monimata/shared-types";
 
-import {
-  groupDigits,
-  dayOf,
-  kindOf,
-  momentOn,
-  timeOf,
-  typed,
-} from "../describe";
+import { dayOf, kindOf, momentOn, timeOf } from "../describe";
 import { leftToSplit, linesReady, newLine } from "../components/SplitLines";
 import { daysOf } from "@/features/plan/month";
-
-test("an amount is grouped as it's typed", () => {
-  expect(groupDigits("12500")).toBe("12,500");
-  expect(groupDigits("12,5000")).toBe("125,000");
-  expect(groupDigits("1000.5")).toBe("1,000.5");
-  expect(groupDigits(".5")).toBe("0.5");
-  expect(groupDigits("007")).toBe("7");
-  expect(groupDigits("1.2.3")).toBe("1.23");
-  expect(typed(-2_500_500)).toBe("2,500.5");
-});
 
 test("a day and time are that moment, and this very minute is now", () => {
   const now = new Date(2026, 11, 23, 16, 30, 42);

@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
-import { formatMoney } from "@/lib/money/format";
+import { useMoneyText } from "@/lib/money/useMoneyText";
 import {
   Amount,
   Button,
@@ -72,6 +72,7 @@ export function CoverSheet({
   const toReady = covering === READY_TO_ASSIGN_SHORT;
   const category = toReady ? null : covering;
   const { colors } = useTheme();
+  const money = useMoneyText(currency);
   const [picks, setPicks] = useState<Pick[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [choosing, setChoosing] = useState(true);
@@ -182,8 +183,11 @@ export function CoverSheet({
           ) : null}
           {choosing ? (
             <Button
+              // Worked out, not typed, so it hides with the other amounts.
               label={
-                give > 0 ? `Cover ${formatMoney(give, currency)}` : "Cover"
+                give > 0 && !money.hidden
+                  ? `Cover ${money.shown(give)}`
+                  : "Cover"
               }
               onPress={take}
               disabled={give <= 0}
@@ -255,7 +259,7 @@ export function CoverSheet({
                       />
                     }
                     accessory={s.id === selected ? "check" : undefined}
-                    accessibilityLabel={`${s.name}, ${formatMoney(s.available, currency)} available`}
+                    accessibilityLabel={`${s.name}, ${money.spoken(s.available)} available`}
                     onPress={() => setSelected(s.id)}
                     testID={`cover-from-${s.id}`}
                   />
@@ -283,13 +287,17 @@ export function CoverSheet({
                 currency={currency}
                 variant="titleLarge"
               />
-              <Text variant="bodyMedium" tone="secondary">
-                of {formatMoney(owed, currency)}
+              <Text
+                variant="bodyMedium"
+                tone="secondary"
+                accessibilityLabel={`of ${money.spoken(owed)}`}
+              >
+                of {money.shown(owed)}
               </Text>
             </View>
             <ProgressBar
               value={owed > 0 ? covered / owed : 1}
-              accessibilityLabel={`${formatMoney(covered, currency)} of ${formatMoney(owed, currency)} covered`}
+              accessibilityLabel={`${money.spoken(covered)} of ${money.spoken(owed)} covered`}
             />
             {remaining > 0 ? (
               <Button
