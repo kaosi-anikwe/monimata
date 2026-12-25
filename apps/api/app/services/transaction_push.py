@@ -50,6 +50,7 @@ from app.services import review, transfers
 from app.services.budget_engine import Ledger
 from app.services.categorization import merchant_name
 from app.services.categorization.merchants import is_bank_charge, is_withdrawal
+from app.services.confirm_pass import ConfirmPass
 from app.services.push_service import Push, push_to_user
 from app.services.update_copy import TRANSACTION_TITLES, Voice, say, voice_of
 
@@ -181,6 +182,14 @@ def push_for(db: Session, user: User, tx: Transaction) -> Push:
         },
         buttons=body.buttons,
         stack=f"account-{tx.account_id}",
+        confirm_pass=ConfirmPass(
+            user_id=str(user.id),
+            plan_id=str(tx.plan_id),
+            transaction_id=str(tx.id),
+            category_id=str(tx.category_id),
+        ).seal()
+        if body.buttons == "tx_confirm"
+        else None,
     )
 
 

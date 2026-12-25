@@ -218,6 +218,8 @@ test("signing out takes the phone off the API", async () => {
   await renderHook(() => useNudgeNotifications(), { wrapper });
   await waitFor(() => expect(registered).not.toHaveLength(0));
   await act(() => signOut());
+  // Those already on the phone could still be confirmed.
+  expect(notifications.dismissed).toContain("all");
   await waitFor(() => expect(removed).toEqual([notifications.token]));
   expect(notifications.reachable).toBe(false);
 });

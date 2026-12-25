@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentPlan, get_current_plan
+from app.core.deps import CurrentPlan, CurrentUser, get_current_plan
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 from app.models.review_undo import ReviewUndo
@@ -39,6 +39,7 @@ from app.models.transaction import Transaction
 from app.schemas.errors import ErrorDetail
 from app.schemas.review import (
     CategoryToAdd,
+    PushConfirm,
     ReviewCard,
     ReviewCategorise,
     ReviewCategory,
@@ -55,6 +56,7 @@ from app.schemas.streak import StreakResponse
 from app.schemas.transactions import TransactionResponse
 from app.services import review, transfers
 from app.services.categorization.kinds import KINDS
+from app.services.confirm_pass import ConfirmPass
 from app.services.held_alerts import held_groups
 from app.services.nudge_engine import evaluate_filed
 from app.services.review_nudge import reviewed
@@ -62,6 +64,7 @@ from app.services.review_undo import ChangedSince, Undoable, undo
 from app.ws_manager import notify_plan
 
 router = APIRouter()
+pushes_router = APIRouter()
 
 CONFLICT: dict[int | str, dict[str, object]] = {status.HTTP_409_CONFLICT: {"model": ErrorDetail}}
 
@@ -313,6 +316,37 @@ def answer_duplicate(
     else:
         review.two_different(db, change, tx)
     return _done(db, plan, change, [tx])
+
+
+# ── From a push ───────────────────────────────────────────────────────────────
+
+
+@pushes_router.post(
+    "/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"model": ErrorDetail},
+        status.HTTP_404_NOT_FOUND: {"model": ErrorDetail},
+    },
+)
+def confirm_from_push(body: PushConfirm, db: Session = Depends(get_db)) -> None:
+    """An iPhone's Confirm button, which works with the app closed: the pass in
+    the push stands in for a sign-in. The app itself doesn't call this."""
+    allowed = ConfirmPass.read(body.confirm_pass)
+    if allowed is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="This can't be confirmed from here."
+        )
+    # They may have left the Plan since, or their subscription ended.
+    plan = get_current_plan(UUID(allowed.plan_id), CurrentUser(id=allowed.user_id), db)
+    categorise(
+        ReviewCategorise(
+            transaction_ids=[UUID(allowed.transaction_id)],
+            category_id=UUID(allowed.category_id),
+        ),
+        plan,
+        db,
+    )
 
 
 # ── Undo ──────────────────────────────────────────────────────────────────────

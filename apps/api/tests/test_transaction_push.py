@@ -12,8 +12,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.core.security import encrypt_pii
 from app.models.bank_account import BankAccount
 from app.models.nudge import Nudge
+from app.models.plan import PlanMember
 from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSplit
@@ -21,6 +23,7 @@ from app.models.user import User
 from app.models.waiting_push import WaitingPush
 from app.services import transfers
 from app.services.categorization import file_transactions
+from app.services.confirm_pass import ConfirmPass
 from app.services.recurring import generate_due_transactions
 from app.services.transaction_push import deliver_waiting, tell
 from app.worker import tasks as worker
@@ -34,6 +37,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 from tests.test_alerts import _opay, _send
 
@@ -83,8 +87,15 @@ def _settings(db: Session, user: User, **settings: Any) -> None:
     db.commit()
 
 
-def _phone(db: Session, user_id: str, token: str, *, hide_amounts: bool = False) -> None:
-    db.add(PushDevice(token=token, user_id=user_id, platform="android", hide_amounts=hide_amounts))
+def _phone(
+    db: Session,
+    user_id: str,
+    token: str,
+    *,
+    hide_amounts: bool = False,
+    platform: str = "android",
+) -> None:
+    db.add(PushDevice(token=token, user_id=user_id, platform=platform, hide_amounts=hide_amounts))
     db.commit()
     db.expire_all()
 
@@ -546,3 +557,94 @@ class TestRepeats:
         )
         assert generate_due_transactions(db, date(2026, 6, 1)) == 1
         assert sent == []
+
+
+# ── Confirm on an iPhone, with the app closed ────────────────────────────────
+
+
+class TestConfirmPass:
+    @pytest.fixture()
+    def pressed(
+        self, db: Session, sent: list, bank: str, groceries: str, unauth_client: TestClient
+    ) -> tuple[Transaction, Any]:
+        """A Transaction, and pressing Confirm on its push on an iPhone."""
+        _phone(db, TEST_USER_ID, "iphone", platform="ios")
+        tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")
+        tell(db, TEST_USER_ID, [tx])
+        [data] = [push["data"] for push in sent if push["to"] == "iphone"]
+
+        def press(confirm_pass: str = data["confirm_pass"]) -> int:
+            sending = {"confirm_pass": confirm_pass}
+            return unauth_client.post("/pushes/confirm", json=sending).status_code
+
+        return tx, press
+
+    def test_it_confirms_without_a_sign_in(
+        self, db: Session, pressed: tuple[Transaction, Any], groceries: str
+    ):
+        tx, press = pressed
+        assert press() == 204
+        db.refresh(tx)
+        assert (str(tx.category_id), tx.to_review) == (groceries, False)
+        # Pressed twice, or reviewed in the app first.
+        assert press() == 204
+
+    def test_only_an_iphone_gets_one_and_only_to_confirm(
+        self, db: Session, sent: list, bank: str, groceries: str
+    ):
+        _phone(db, TEST_USER_ID, "iphone", platform="ios")
+        tell(db, TEST_USER_ID, [_tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")])
+        tell(db, TEST_USER_ID, [_tx(db, bank, -5_000_000, "TRF TO ADE BELLO")])
+        has = {(p["to"], p["categoryId"]): "confirm_pass" in p["data"] for p in sent}
+        assert has == {
+            ("phone", "tx_confirm"): False,
+            ("iphone", "tx_confirm"): True,
+            ("phone", "tx_choose"): False,
+            ("iphone", "tx_choose"): False,
+        }
+
+    def test_it_does_not_change_what_was_reviewed_since(
+        self, db: Session, pressed: tuple[Transaction, Any], client: TestClient
+    ):
+        tx, press = pressed
+        rent = make_category(db, make_group(db, name="Home"), name="Rent")
+        done = client.post(
+            f"/plans/{TEST_PLAN_ID}/review/categorise",
+            json={"transaction_ids": [tx.id], "category_id": rent},
+        )
+        assert done.json()["changed"] == 1
+        assert press() == 204
+        db.refresh(tx)
+        assert str(tx.category_id) == rent
+
+    def test_an_old_one_and_a_made_up_one_do_nothing(
+        self, db: Session, pressed: tuple[Transaction, Any]
+    ):
+        tx, press = pressed
+        with patch("app.services.confirm_pass.GOOD_FOR", timedelta(seconds=-1)):
+            old = ConfirmPass(TEST_USER_ID, TEST_PLAN_ID, tx.id, str(tx.category_id)).seal()
+        # Encrypted with the same key, for something else.
+        for bad in (old, "x", "é", encrypt_pii("0123456789")):
+            assert press(bad) == 401
+        db.refresh(tx)
+        assert tx.to_review
+
+    def test_not_once_their_access_ended_or_they_left(
+        self, db: Session, pressed: tuple[Transaction, Any]
+    ):
+        tx, press = pressed
+        subscribe(db, TEST_USER_ID, days=-1)
+        assert press() == 402
+        subscribe(db, TEST_USER_ID)
+        db.query(PlanMember).filter(PlanMember.user_id == TEST_USER_ID).delete()
+        db.flush()
+        assert press() == 404
+        db.refresh(tx)
+        assert tx.to_review
+
+    def test_it_is_not_a_sign_in(
+        self, pressed: tuple[Transaction, Any], sent: list, unauth_client: TestClient
+    ):
+        [data] = [push["data"] for push in sent if push["to"] == "iphone"]
+        headers = {"Authorization": f"Bearer {data['confirm_pass']}"}
+        assert unauth_client.get("/plans", headers=headers).status_code == 401

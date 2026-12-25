@@ -196,6 +196,9 @@ jest.mock("react-native-purchases", () =>
 jest.mock("expo-notifications", () =>
   require("./src/test/notifications").notificationsMock(),
 );
+jest.mock("@/lib/notifications/iosButtons", () =>
+  require("./src/test/notifications").iosButtonsMock(),
+);
 jest.mock("expo-task-manager", () =>
   require("./src/test/notifications").taskManagerMock(),
 );

@@ -34,11 +34,14 @@ export function useNudgeNotifications(): void {
   const openPush = useEffectEvent((push: AnsweredPush) => {
     const { data, button } = push;
     if (!isForSignedInUser(data)) return;
+    if (button === "confirm") {
+      // It leaves the user where they are. On an iPhone it's sent already
+      // (`modules/ios-pushes`), and the API says what changed.
+      if (Platform.OS === "android") void confirmFromPush(push);
+      return;
+    }
     if (button && data.transaction_id) {
-      if (button === "confirm") void confirmFromPush(push);
-      else void dismissPush(push.id);
-      // Android confirms wherever the user is.
-      if (button === "confirm" && Platform.OS === "android") return;
+      void dismissPush(push.id);
       // Money to assign is this month's.
       if (button === "assign") selectMonth(currentMonth());
       router.navigate(buttonDestination(button, data.transaction_id));

@@ -22,7 +22,7 @@ import {
 const confirmed = new Set<string>();
 
 /**
- * Confirm: files the transaction where the push said. The snackbar says so
+ * Confirm on Android: files the transaction where the push said. The snackbar says so
  * when the app is on screen; otherwise the push goes away, or comes back
  * saying what went wrong.
  */
@@ -50,7 +50,7 @@ const isOnScreen = () => AppState.currentState === "active";
  * already showing tell another press from the last.
  */
 export function buttonDestination(
-  button: PushButton,
+  button: Exclude<PushButton, "confirm">,
   transactionId: string,
 ): Href {
   const now = String(Date.now());
@@ -62,7 +62,5 @@ export function buttonDestination(
         pathname: "/transaction/[id]",
         params: { id: transactionId, choose: now },
       };
-    case "confirm":
-      return { pathname: "/transaction/[id]", params: { id: transactionId } };
   }
 }

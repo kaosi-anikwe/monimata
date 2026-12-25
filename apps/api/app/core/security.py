@@ -19,7 +19,8 @@ Security utilities for the public calculation engine.
 
 This module contains ONLY:
   - JWT verification using the PUBLIC KEY
-  - AES-256-GCM encryption for PII columns (account numbers)
+  - AES-256-GCM encryption for PII columns (account numbers), and for the pass
+    a push's Confirm button sends back
   - Fernet BYOK key encryption
 """
 
@@ -29,6 +30,7 @@ import base64
 import os
 from typing import Any
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from jose import JWTError, jwt
 
@@ -109,6 +111,28 @@ def decrypt_pii(blob: str) -> str:
     nonce, ct = raw[:12], raw[12:]
     aesgcm = AESGCM(key)
     return aesgcm.decrypt(nonce, ct, None).decode()
+
+
+# ── The Confirm button's pass ─────────────────────────────────────────────────
+
+# Sealed in with each pass, so nothing else encrypted with the key opens as one.
+_CONFIRM_PASS = b"push-confirm"
+
+
+def seal_confirm_pass(content: str) -> str:
+    """Encrypt what a push's Confirm may do, for the phone to send back."""
+    nonce = os.urandom(12)
+    sealed = AESGCM(_aes_key()).encrypt(nonce, content.encode(), _CONFIRM_PASS)
+    return base64.urlsafe_b64encode(nonce + sealed).decode()
+
+
+def open_confirm_pass(sealed: str) -> str | None:
+    """What ``seal_confirm_pass`` was given, or None if this isn't from it."""
+    try:
+        raw = base64.urlsafe_b64decode(sealed)
+        return AESGCM(_aes_key()).decrypt(raw[:12], raw[12:], _CONFIRM_PASS).decode()
+    except (InvalidTag, ValueError):
+        return None
 
 
 # ── Fernet BYOK key encryption ────────────────────────────────────────────────

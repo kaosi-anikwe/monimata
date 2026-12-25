@@ -105,6 +105,12 @@ class ReviewCategorise(BaseModel):
         return self
 
 
+class PushConfirm(BaseModel):
+    """What an iPhone sends back when Confirm is pressed on a push."""
+
+    confirm_pass: str = Field(max_length=2000)
+
+
 class ReviewTransfer(BaseModel):
     """Which Transaction is the other half, or the account where MoniMata
     records it."""
