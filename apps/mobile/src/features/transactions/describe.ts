@@ -96,18 +96,3 @@ export function timeOf(moment: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(moment.getHours())}:${pad(moment.getMinutes())}`;
 }
-
-/** Digits as they're typed, with thousands separated: "12500.5" → "12,500.5". */
-export function groupDigits(text: string): string {
-  const cleaned = text.replace(/[^\d.]/g, "");
-  const [whole = "", ...rest] = cleaned.split(".");
-  const grouped = whole
-    .replace(/^0+(?=\d)/, "")
-    .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return rest.length > 0 ? `${grouped || "0"}.${rest.join("")}` : grouped;
-}
-
-/** Milliunits as a person would type them: 2_500_500 → "2,500.5". */
-export function typed(amount: number): string {
-  return groupDigits(String(Math.abs(amount) / 1000));
-}

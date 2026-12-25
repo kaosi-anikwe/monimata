@@ -7,13 +7,18 @@
 import { create } from "zustand";
 
 import { useSession } from "@/lib/auth/session";
+import { messageText, type AmountMessage } from "@/lib/preferences/amounts";
 
-export type UndoEntry = { planId: string; changeId: string; message: string };
+export type UndoEntry = {
+  planId: string;
+  changeId: string;
+  message: AmountMessage;
+};
 
 /** The snackbar: what just happened, and Undo or Redo. */
 export type Notice = {
   key: number;
-  message: string;
+  message: AmountMessage;
   action: "undo" | "redo";
 };
 
@@ -44,7 +49,8 @@ export const useUndoStack = create<UndoStack>()((set, get) => ({
             undone: [...undone, entry],
             notice: {
               key: ++noticeKey,
-              message: `Undone: ${entry.message}`,
+              message: (hidden) =>
+                `Undone: ${messageText(entry.message, hidden)}`,
               action: "redo",
             },
           }
@@ -65,7 +71,7 @@ export const useUndoStack = create<UndoStack>()((set, get) => ({
 export function recordChange(
   planId: string,
   changeId: string,
-  message: string,
+  message: AmountMessage,
 ): void {
   useUndoStack.setState((state) => ({
     done: [...state.done, { planId, changeId, message }],

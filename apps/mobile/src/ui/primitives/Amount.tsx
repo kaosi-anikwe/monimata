@@ -1,6 +1,6 @@
-import { currency as currencyOf } from "@/lib/money/currencies";
 import {
   formatMoney,
+  hiddenMoney,
   spokenMoney,
   type FormatMoneyOptions,
 } from "@/lib/money/format";
@@ -53,7 +53,7 @@ export function Amount({
       {...props}
     >
       {hidden
-        ? `${currencyOf(currency).symbol}••••••`
+        ? hiddenMoney(currency)
         : formatMoney(amount, currency, { decimals, sign })}
     </Text>
   );

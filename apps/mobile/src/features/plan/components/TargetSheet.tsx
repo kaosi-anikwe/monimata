@@ -5,8 +5,9 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
-import { MILLIUNITS, formatMoney, parseAmount } from "@/lib/money/format";
+import { formatMoney, parseAmount, typedAmount } from "@/lib/money/format";
 import {
+  AmountField,
   Button,
   ChipGroup,
   DateField,
@@ -59,12 +60,13 @@ export function TargetSheet({
   const save = useSetTarget(category.id);
   const [draft, setDraft] = useState(() => draftOf(target));
   const [text, setText] = useState(() =>
-    draft.amount ? String(draft.amount / MILLIUNITS) : "",
+    draft.amount ? typedAmount(draft.amount) : "",
   );
   const amount = parseAmount(text, currency);
   const body = upsertOf({ ...draft, amount });
   const set = (change: Partial<typeof draft>) =>
     setDraft((d) => ({ ...d, ...change }));
+  // What's in the field, so it shows even while amounts are hidden.
   const shown = amount ? formatMoney(amount, currency) : "the amount";
 
   const close = () => save.mutate(body, { onSuccess: onDismiss });
@@ -108,11 +110,10 @@ export function TargetSheet({
         contentContainerStyle={styles.body}
         testID="target-form"
       >
-        <TextField
+        <AmountField
           label="I need"
           value={text}
           onChangeText={setText}
-          keyboardType="decimal-pad"
           error={
             text && amount === null ? "Type an amount, like 2500" : undefined
           }

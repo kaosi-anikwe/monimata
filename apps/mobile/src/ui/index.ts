@@ -2,6 +2,7 @@
 
 // Primitives
 export { Amount, type AmountProps } from "./primitives/Amount";
+export { AmountField, type AmountFieldProps } from "./primitives/AmountField";
 export {
   Avatar,
   initials,

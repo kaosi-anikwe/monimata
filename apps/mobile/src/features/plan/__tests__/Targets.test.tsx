@@ -24,8 +24,10 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { meQuery } from "@/lib/auth/gateway";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { setAmountsHidden } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
 import { userStorage } from "@/lib/storage/storage";
+import { amountsOnScreen } from "@/test/amounts";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
 import { resetRouter, router } from "@/test/router";
@@ -102,6 +104,7 @@ beforeEach(async () => {
   nudges = [];
   opened = [];
   useUndoStack.setState({ done: [], undone: [], notice: null });
+  setAmountsHidden(false);
   usePlanView.setState({
     month: MONTH,
     collapsed: {},
@@ -384,12 +387,26 @@ describe("Category detail", () => {
     expect(screen.queryByTestId("target-refill")).toBeNull();
   });
 
+  test("its amount shows in the field and what repeats it, even while hidden", async () => {
+    setAmountsHidden(true);
+    router.params = { id: "rent" };
+    await show(<CategoryDetailScreen />);
+    await screen.findByText("Home sweet home");
+    expect(amountsOnScreen()).toEqual([]);
+    await fireEvent.press(screen.getByTestId("category-edit-target"));
+    expect(screen.getByTestId("target-amount").props.value).toBe("250,000");
+    await fireEvent.changeText(screen.getByTestId("target-amount"), "1250000");
+    expect(screen.getByTestId("target-amount").props.value).toBe("1,250,000");
+    expect(screen.getByText("Refill up to ₦1,250,000.00")).toBeTruthy();
+    expect(screen.getByText("Set aside another ₦1,250,000.00")).toBeTruthy();
+  });
+
   test("removes a target", async () => {
     router.params = { id: "rent" };
     await show(<CategoryDetailScreen />);
     await screen.findByText("Home sweet home");
     await fireEvent.press(screen.getByTestId("category-edit-target"));
-    expect(screen.getByTestId("target-amount").props.value).toBe("250000");
+    expect(screen.getByTestId("target-amount").props.value).toBe("250,000");
     await fireEvent.press(screen.getByTestId("target-remove"));
     await waitFor(() => expect(savedTargets).toEqual(["removed"]));
   });

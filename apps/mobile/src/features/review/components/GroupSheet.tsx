@@ -3,8 +3,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { dayLabel } from "@/lib/time/day";
-import { formatMoney } from "@/lib/money/format";
-import { useAmountsHidden } from "@/lib/preferences/amounts";
+import { useMoneyText } from "@/lib/money/useMoneyText";
 import { Button, OptionRow, Sheet, space } from "@/ui";
 
 import { yesFor, type Choice } from "../questions";
@@ -33,7 +32,7 @@ export function GroupSheet({
   onAnswer,
   onChoose,
 }: Props) {
-  const hidden = useAmountsHidden((state) => state.hidden);
+  const money = useMoneyText(currency);
   const [left, setLeft] = useState<readonly string[]>([]);
   if (!group) return null;
   const ids = group.transactions
@@ -86,13 +85,14 @@ export function GroupSheet({
         {group.transactions.map((tx) => {
           const account = accounts.find((a) => a.id === tx.account_id)?.name;
           const day = dayLabel(new Date(tx.date));
+          const where = account ? `${day} · ${account}` : day;
+          const size = Math.abs(tx.amount);
           return (
             <OptionRow
               key={tx.id}
-              label={
-                hidden ? "••••" : formatMoney(Math.abs(tx.amount), currency)
-              }
-              description={account ? `${day} · ${account}` : day}
+              label={money.shown(size)}
+              description={where}
+              accessibilityLabel={`${money.spoken(size)}, ${where}`}
               selected={!left.includes(tx.id)}
               onPress={() => toggle(tx.id)}
               testID={`group-tx-${tx.id}`}

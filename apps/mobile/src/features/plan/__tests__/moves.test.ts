@@ -1,5 +1,7 @@
 import type { BudgetChange, BudgetMove } from "@monimata/shared-types";
 
+import { messageText } from "@/lib/preferences/amounts";
+
 import { describeChange, moveLines } from "../moves";
 import { recordChange, useUndoStack } from "../undo";
 
@@ -36,29 +38,29 @@ function change(
   };
 }
 
+const assigned = change("assign", move(null, "Rent", 20_000_000));
+const takenBack = change("assign", move("Rent", null, 5_000_000));
+const moved = change("move", move("Fitness", "Eating out", 4_200_000));
+const covered = change(
+  "cover",
+  move(null, "Eating out", 1_000_000),
+  move("Fitness", "Eating out", 3_000_000),
+);
+
 test("a change is told the way it happened", () => {
-  expect(
-    describeChange(change("assign", move(null, "Rent", 20_000_000)), "NGN"),
-  ).toBe("Assigned ₦20,000.00 to Rent");
-  expect(
-    describeChange(change("assign", move("Rent", null, 5_000_000)), "NGN"),
-  ).toBe("Moved ₦5,000.00 from Rent to Ready to Assign");
-  expect(
-    describeChange(
-      change("move", move("Fitness", "Eating out", 4_200_000)),
-      "NGN",
-    ),
-  ).toBe("Moved ₦4,200.00 from Fitness to Eating out");
-  expect(
-    describeChange(
-      change(
-        "cover",
-        move(null, "Eating out", 1_000_000),
-        move("Fitness", "Eating out", 3_000_000),
-      ),
-      "NGN",
-    ),
-  ).toBe("Covered ₦4,000.00 of Eating out's overspending");
+  const say = (c: BudgetChange) => describeChange(c, "NGN", false);
+  expect(say(assigned)).toBe("Assigned ₦20,000.00 to Rent");
+  expect(say(takenBack)).toBe("Moved ₦5,000.00 from Rent to Ready to Assign");
+  expect(say(moved)).toBe("Moved ₦4,200.00 from Fitness to Eating out");
+  expect(say(covered)).toBe("Covered ₦4,000.00 of Eating out's overspending");
+});
+
+test("while amounts are hidden, a change is told without its amount", () => {
+  const say = (c: BudgetChange) => describeChange(c, "NGN", true);
+  expect(say(assigned)).toBe("Assigned money to Rent");
+  expect(say(takenBack)).toBe("Moved money from Rent to Ready to Assign");
+  expect(say(moved)).toBe("Moved money from Fitness to Eating out");
+  expect(say(covered)).toBe("Covered Eating out's overspending");
 });
 
 test("Recent moves rows read as in the design", () => {
@@ -86,10 +88,8 @@ test("undo and redo step this plan's latest change; a new one clears redo", () =
   let state = useUndoStack.getState();
   expect(state.done.map((e) => e.changeId)).toEqual(["a1", "b1"]);
   expect(state.undone.map((e) => e.changeId)).toEqual(["a2"]);
-  expect(state.notice).toMatchObject({
-    message: "Undone: Second",
-    action: "redo",
-  });
+  expect(state.notice?.action).toBe("redo");
+  expect(messageText(state.notice!.message, false)).toBe("Undone: Second");
 
   recordChange("plan-a", "a3", "Third");
   state = useUndoStack.getState();

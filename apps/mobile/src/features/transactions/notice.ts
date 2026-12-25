@@ -8,6 +8,7 @@ import { create } from "zustand";
 import { apiRequest } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
+import type { AmountMessage } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
 
 import { refreshTransactions } from "./api/transactions";
@@ -16,7 +17,7 @@ export type NoticeAction = { label: string; run: () => void };
 
 export type TransactionNotice = {
   key: number;
-  message: string;
+  message: AmountMessage;
   action?: NoticeAction;
 };
 
@@ -26,7 +27,7 @@ export const useTransactionNotice = create<{
   notice: TransactionNotice | null;
 }>()(() => ({ notice: null }));
 
-export function say(message: string, action?: NoticeAction): void {
+export function say(message: AmountMessage, action?: NoticeAction): void {
   useTransactionNotice.setState({ notice: { key: ++key, message, action } });
 }
 

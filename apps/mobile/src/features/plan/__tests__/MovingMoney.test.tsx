@@ -6,6 +6,7 @@
 import type { BudgetChange, BudgetChangePayload } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -17,8 +18,10 @@ import { http, HttpResponse } from "msw";
 import { meQuery } from "@/lib/auth/gateway";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { setAmountsHidden } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
 import { userStorage } from "@/lib/storage/storage";
+import { amountsOnScreen } from "@/test/amounts";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
 import { resetRouter, router } from "@/test/router";
@@ -80,6 +83,7 @@ function saved(body: BudgetChangePayload, undone = false): BudgetChange {
 
 beforeEach(async () => {
   resetRouter();
+  setAmountsHidden(false);
   userStorage(ada.id).clearAll();
   queryClient.clear();
   sent = [];
@@ -163,7 +167,9 @@ async function show(ready = "₦12,000") {
       </GestureHandlerRootView>
     </QueryClientProvider>,
   );
-  await screen.findByText(ready);
+  await waitFor(() =>
+    expect(screen.getByTestId("ready-to-assign")).toHaveTextContent(ready),
+  );
 }
 
 test("+ Assign gives a category what it needs, and the snackbar undoes it", async () => {
@@ -221,6 +227,7 @@ test("taking from a category makes it a move, up to its Available", async () => 
   expect(screen.getByText("Move money")).toBeTruthy();
 
   await fireEvent.changeText(screen.getByTestId("assign-amount"), "13000");
+  expect(screen.getByTestId("assign-amount")).toHaveProp("value", "13,000");
   expect(screen.getByText("Internet & Data has ₦12,000.00")).toBeTruthy();
   expect(screen.getByTestId("assign-save")).toBeDisabled();
 
@@ -309,6 +316,103 @@ test("a source that isn't enough leaves room to select another", async () => {
       },
     ]),
   );
+});
+
+describe("while amounts are hidden", () => {
+  beforeEach(() => setAmountsHidden(true));
+
+  test("assigning shows only the amount in the field, and on its button", async () => {
+    await show("₦••••••");
+    await fireEvent.press(screen.getByTestId("plan-assign"));
+    expect(await screen.findByText("Ready to Assign: ₦••••••")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Ready to Assign: amount hidden"),
+    ).toBeTruthy();
+    expect(screen.getByText("₦•••••• needed")).toBeTruthy();
+    expect(
+      screen.getByLabelText("Internet & Data, amount hidden needed"),
+    ).toBeTruthy();
+    expect(amountsOnScreen()).toEqual([]);
+
+    await fireEvent.press(screen.getByTestId("assign-to-internet"));
+    expect(screen.getByLabelText("Available amount hidden")).toBeTruthy();
+    expect(screen.getByText("All")).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Rent" })).toBeTruthy();
+    expect(amountsOnScreen()).toEqual([]);
+
+    await fireEvent.press(screen.getByText("Needed"));
+    expect(screen.getByTestId("assign-amount")).toHaveProp("value", "6,500");
+    expect(screen.getByText("Assign ₦6,500.00")).toBeTruthy();
+    expect(new Set(amountsOnScreen())).toEqual(new Set(["Assign ₦6,500.00"]));
+
+    await fireEvent.press(screen.getByTestId("assign-save"));
+    expect(
+      await screen.findByText("Assigned money to Internet & Data"),
+    ).toBeTruthy();
+  });
+
+  test("more than a category has is refused without saying what it has", async () => {
+    await show("₦••••••");
+    await fireEvent.press(screen.getByTestId("plan-assign"));
+    await fireEvent.press(await screen.findByTestId("assign-to-insurance"));
+    await fireEvent.press(
+      screen.getByRole("menuitem", { name: "Internet & Data" }),
+    );
+    await fireEvent.changeText(screen.getByTestId("assign-amount"), "13000");
+    expect(
+      screen.getByText("That's more than Internet & Data has"),
+    ).toBeTruthy();
+    expect(new Set(amountsOnScreen())).toEqual(new Set(["Move ₦13,000.00"]));
+  });
+
+  test("covering says neither what's overspent nor what a category has", async () => {
+    server.use(
+      api.get("/plans/{plan_id}/budget", ({ response }) =>
+        response(200).json(budget(MONTH, 1_000_000)),
+      ),
+    );
+    await show("₦••••••");
+    await fireEvent.press(screen.getByText("Cover 1 overspent category"));
+    expect(
+      await screen.findByLabelText("Ready to Assign, amount hidden available"),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("cover-from-ready-to-assign"));
+    expect(screen.getByTestId("cover-take")).toHaveTextContent("Cover");
+    expect(amountsOnScreen()).toEqual([]);
+
+    await fireEvent.press(screen.getByTestId("cover-take"));
+    expect(await screen.findByText("of ₦••••••")).toBeTruthy();
+    expect(screen.getByLabelText("of amount hidden")).toBeTruthy();
+    expect(
+      screen.getByLabelText("amount hidden of amount hidden covered"),
+    ).toBeTruthy();
+    expect(amountsOnScreen()).toEqual([]);
+
+    await fireEvent.press(screen.getByTestId("cover-another"));
+    await fireEvent.press(screen.getByTestId("cover-from-internet"));
+    await fireEvent.press(screen.getByTestId("cover-take"));
+    expect(
+      await screen.findByText("Covered Eating out's overspending"),
+    ).toBeTruthy();
+  });
+});
+
+test("a snackbar follows the eye, and so does undoing what came before it", async () => {
+  await show();
+  await fireEvent.press(screen.getByTestId("plan-assign"));
+  await fireEvent.press(await screen.findByTestId("assign-to-internet"));
+  await fireEvent.press(screen.getByText("Needed ₦6,500.00"));
+  await fireEvent.press(screen.getByTestId("assign-save"));
+  await screen.findByText("Assigned ₦6,500.00 to Internet & Data");
+  expect(amountsOnScreen()).toContain("Assigned ₦6,500.00 to Internet & Data");
+
+  await act(async () => setAmountsHidden(true));
+  expect(screen.getByText("Assigned money to Internet & Data")).toBeTruthy();
+  await fireEvent.press(screen.getByTestId("plan-snackbar-action"));
+  expect(
+    await screen.findByText("Undone: Assigned money to Internet & Data"),
+  ).toBeTruthy();
+  expect(amountsOnScreen()).toEqual([]);
 });
 
 describe("the banner shows the most urgent problem", () => {

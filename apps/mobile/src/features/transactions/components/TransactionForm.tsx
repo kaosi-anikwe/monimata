@@ -6,7 +6,7 @@ import Animated, { FadeIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCategoryNames } from "@/features/plan";
-import { parseAmount } from "@/lib/money/format";
+import { parseAmount, typedAmount } from "@/lib/money/format";
 import {
   Button,
   DateTimeField,
@@ -22,7 +22,7 @@ import {
 } from "@/ui";
 
 import { usePlanAccounts, useSuggestedCategory } from "../api/transactions";
-import { dayOf, isOurs, momentOn, timeOf, typed } from "../describe";
+import { dayOf, isOurs, momentOn, timeOf } from "../describe";
 import { NEW_CASH, type Entry } from "../entry";
 import { useSettled } from "../hooks/useSettled";
 import { repeatLabel } from "../repeats";
@@ -83,7 +83,7 @@ export function TransactionForm({
     tx ? (tx.type === "credit" ? "in" : "out") : (waiting?.way ?? "out"),
   );
   const held = tx?.amount ?? waiting?.amount;
-  const [text, setText] = useState(held ? typed(held) : "");
+  const [text, setText] = useState(held ? typedAmount(held) : "");
   const [accountId, setAccountId] = useState<string | null>(
     tx?.account_id ?? waiting?.accountId ?? startAccount,
   );

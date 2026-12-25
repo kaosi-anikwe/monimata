@@ -76,7 +76,10 @@ export function AddTransactionScreen() {
     const category = tx.category_id
       ? await categoryNow(queryClient, planId, tx.category_id)
       : null;
-    say(addedMessage(tx, currency, { category, to }), undoAdding(planId, tx));
+    say(
+      (hidden) => addedMessage(tx, currency, hidden, { category, to }),
+      undoAdding(planId, tx),
+    );
   };
 
   const save = (entry: Entry) => {

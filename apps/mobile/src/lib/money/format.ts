@@ -18,8 +18,14 @@ export type FormatMoneyOptions = {
   sign?: AmountSign;
 };
 
-function group(digits: number): string {
+function group(digits: number | string): string {
   return String(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** What goes before the digits: "₦", or "MAD " without a symbol. */
+function symbolOf(code: string): string {
+  const c = currencyOf(code);
+  return c.symbol === c.code ? `${c.code} ` : c.symbol;
 }
 
 /** Whole units and the fraction's digits, rounded to the currency's coin. */
@@ -46,8 +52,12 @@ export function formatMoney(
   const { whole, fraction } = parts(amount, c.decimals, decimals);
   const prefix =
     amount < 0 ? MINUS : sign === "always" && amount > 0 ? "+" : "";
-  const symbol = c.symbol === c.code ? `${c.code} ` : c.symbol;
-  return `${prefix}${symbol}${group(whole)}${fraction}`;
+  return `${prefix}${symbolOf(code)}${group(whole)}${fraction}`;
+}
+
+/** Any amount while amounts are hidden: "₦••••••". */
+export function hiddenMoney(code: string): string {
+  return `${symbolOf(code)}••••••`;
 }
 
 /** Spoken form for screen readers: "minus 18,450.50 Nigerian Naira". */
@@ -61,6 +71,19 @@ export function spokenMoney(amount: number, code: string): string {
 /** Whole units typed by the user → milliunits. */
 export function toMilliunits(units: number): number {
   return Math.round(units * MILLIUNITS);
+}
+
+/** Digits as they're typed, with thousands separated: "12500.5" → "12,500.5". */
+export function groupDigits(text: string): string {
+  const cleaned = text.replace(/[^\d.]/g, "");
+  const [whole = "", ...rest] = cleaned.split(".");
+  const grouped = group(whole.replace(/^0+(?=\d)/, ""));
+  return rest.length > 0 ? `${grouped || "0"}.${rest.join("")}` : grouped;
+}
+
+/** Milliunits as a person would type them, without a sign: 2_500_500 → "2,500.5". */
+export function typedAmount(amount: number): string {
+  return groupDigits(String(Math.abs(amount) / MILLIUNITS));
 }
 
 /**
