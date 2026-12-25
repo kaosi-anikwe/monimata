@@ -23,8 +23,9 @@ Responsibilities:
                               objects (Transaction, Category, CategoryMonth)
   3. Recursive evaluator    — evaluate_rule() walks conds blocks (plain dicts
                               as loaded from Redis)
-  4. GID rate-limit filter  — prunes rules whose group already fired today
-  5. Batch runner           — run_dsl_rules() iterates survivors and returns
+  4. Templates              — render() fills in a rule's title and messages
+  5. GID rate-limit filter  — prunes rules whose group already fired today
+  6. Batch runner           — run_dsl_rules() iterates survivors and returns
                               (matched_rule, match_count) pairs
 """
 
@@ -33,6 +34,7 @@ from __future__ import annotations
 import calendar
 import logging
 import operator
+import string
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -405,7 +407,34 @@ def hydrate_context(
 
 
 # =====================================================================
-# 5. GID RATE-LIMIT SHORT-CIRCUIT
+# 5. TEMPLATES
+# =====================================================================
+
+
+class MissingValue(Exception):
+    """A template names a fact this transaction has no value for."""
+
+
+class _Template(string.Formatter):
+    def get_field(self, field_name: str, args: Any, kwargs: Any) -> Any:
+        value, first = super().get_field(field_name, args, kwargs)
+        if value is None:
+            raise MissingValue(field_name)
+        return value, first
+
+
+def render(template: str, context: dict) -> str:
+    """Fill in a template, as ``str.format(**context)`` does.
+
+    Raises ``MissingValue`` for a fact that is None, such as ``cat.rem`` when
+    nothing is assigned to the category, where ``str.format`` would write
+    "None" or fail on the number format.
+    """
+    return _Template().vformat(template, (), context)
+
+
+# =====================================================================
+# 6. GID RATE-LIMIT SHORT-CIRCUIT
 # =====================================================================
 
 
@@ -586,7 +615,7 @@ def get_user_rule_metrics_from_redis(
 
 
 # =====================================================================
-# 6. BATCH RUNNER
+# 7. BATCH RUNNER
 # =====================================================================
 
 
@@ -614,7 +643,7 @@ def run_dsl_rules(
 
         for rule, match_count in run_dsl_rules(rules, context):
             context["hist"].match_count = match_count
-            message = random.choice(rule["action"]["tmpls"]).format(**context)
+            message = render(template, context)
 
     Per-rule exceptions are caught and logged at WARNING level so a bad rule
     never blocks the evaluation of subsequent rules.

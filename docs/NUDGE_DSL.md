@@ -141,7 +141,7 @@ Facts are dot-notated paths into the runtime context built by `hydrate_context()
 
 ### Category (`cat.*`)
 
-All `None` when the transaction is uncategorised or has no active budget.
+All `None` when the transaction is uncategorised. When nothing is assigned to its category for the month, `amt`, `spent`, `rem`, `spend_pct` and `tx_pct` are `None`. `type` is `None` without a target. A condition on a fact that is `None` doesn't match.
 
 | Fact            | Type             | Description                                                       |
 | --------------- | ---------------- | ----------------------------------------------------------------- |
@@ -250,6 +250,15 @@ Templates use Python's `str.format()` with the hydrated context. Any fact from t
 ```
 
 All `cat.*` amount fields (`amt`, `spent`, `rem`) are `Money` instances — they render in the plan's currency (`₦X,XXX.XX` for naira) by default but support standard format specs when needed.
+
+### Values a transaction doesn't have
+
+A template that names a fact that is `None` (`{cat.rem}` when nothing is assigned to the category) is passed over for another of the rule's templates in the same voice. When none is left, or the title names such a fact, the rule sends nothing and the next match is used. So a rule about the budget either:
+
+- asks for one in its conditions, with `{ "fact": "cat.spend_pct", "op": "gte", "val": 0 }`. This isn't a money fact, so the rule still runs in every currency; or
+- has a template without budget figures as well.
+
+A template that can't be rendered at all (a format that doesn't fit the value) is skipped the same way, with one line in the log naming the rule's slug.
 
 ---
 
@@ -620,7 +629,8 @@ Fire on the last 3 days of the month when the time period is almost over:
     "op": "AND",
     "rules": [
       { "fact": "tx.dt", "op": "dom_range", "val": [28, 31] },
-      { "fact": "cat.time_pct", "op": "gte", "val": 0.9 }
+      { "fact": "cat.time_pct", "op": "gte", "val": 0.9 },
+      { "fact": "cat.spend_pct", "op": "gte", "val": 0 }
     ]
   },
   "action": {
@@ -714,7 +724,7 @@ When `categorize_transactions` finishes processing a transaction:
 
 6. **Batch evaluation** — `run_dsl_rules(rules, context)` iterates each rule, resets `hist.match_count` per-rule, and calls `evaluate_rule()` recursively on the conditions tree.
 
-7. **Template rendering** — The matches are ranked by `priority`, and for the first one that renders, a random template in the user's voice from `action.tmpls` is chosen and rendered with `str.format(**context)`.
+7. **Template rendering** — The matches are ranked by `priority`, and for the first one with words for this transaction, a random template in the user's voice from `action.tmpls` is chosen and filled in (`render()`).
 
 8. **Nudge creation** — `create_nudge()` persists the Nudge row with the enriched context, then either sends a push immediately (unless the daily push limit is used up) or queues it for quiet-hour delivery.
 

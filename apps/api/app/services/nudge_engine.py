@@ -61,6 +61,7 @@ if TYPE_CHECKING:
     from app.models.transaction import Transaction
     from app.models.user import User
     from app.services.statements import ImportResult
+    from app.services.update_copy import Voice
 
 NUDGE = "nudge"
 
@@ -494,6 +495,30 @@ def runs_in(rule: dict, currency: str) -> bool:
     return rule.get("currency", ALERT_CURRENCY) == currency or not compares_money(rule["conds"])
 
 
+def _words(rule: dict, voice: Voice, context: dict) -> tuple[str, str] | None:
+    """A matched rule's title and message, or None when it has none for this
+    transaction.
+
+    A template that names a missing value is passed over for one that doesn't:
+    no share of a budget is spent when nothing is assigned to the category.
+    """
+    from app.services.dsl_engine import MissingValue, render
+
+    slug: str = rule["slug"]
+    raw_title: str = rule.get("title", "")
+    templates = pick_template(rule["action"]["tmpls"], voice)
+    for template in random.sample(templates, len(templates)):
+        try:
+            title = render(raw_title, context) if raw_title else slug.replace("_", " ").title()
+            return title, render(template, context)
+        except MissingValue:
+            continue
+        except (LookupError, AttributeError, TypeError, ValueError) as exc:
+            # The rule is wrong, not the code: its slug says where to look.
+            logger.warning("Nudge rule %s has a bad template: %s", slug, type(exc).__name__)
+    return None
+
+
 def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
     """
     Evaluate the active DSL rules for the event type implied by `tx` and save
@@ -571,15 +596,10 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
 
         # Restore the correct match_count snapshot before rendering the template.
         context["hist"].match_count = match_count
-        try:
-            message = random.choice(pick_template(rule["action"]["tmpls"], voice)).format(**context)
-            raw_title = rule.get("title", "")
-            title = raw_title.format(**context) if raw_title else slug.replace("_", " ").title()
-        except (KeyError, AttributeError, IndexError, TypeError):
-            logger.warning(
-                "DSL template render error: slug=%s evt=%s", slug, evt_type, exc_info=True
-            )
+        words = _words(rule, voice, context)
+        if words is None:
             continue
+        title, message = words
 
         # Build enriched context for the nudge detail view and push payload.
         screen = rule.get("action", {}).get("screen", "nudges")
