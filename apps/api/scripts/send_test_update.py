@@ -69,9 +69,7 @@ def main(username: str, kind: str, tx_id: str | None) -> None:
                 account_id="",
             )
         elif kind == "receipt_failed":
-            update = nudge_engine.send_receipt_failed_push(
-                db, user, reason="parse_failed", bank_name="Test Bank", plan_id=plan_id
-            )
+            update = nudge_engine.send_shared_file_failed_push(db, user, "unreadable")
         else:
             sys.exit(f"Unknown kind {kind!r}")
         print(f"{update.title}: {update.message} (pushed: {update.delivered_at is not None})")

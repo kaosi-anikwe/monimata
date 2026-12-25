@@ -92,6 +92,23 @@ export interface paths {
      */
     post: operations["confirm_from_push_pushes_confirm_post"];
   };
+  "/shared-files/pass": {
+    /**
+     * New Upload Pass
+     * @description A pass for the phone to keep, so a file can be shared to MoniMata with the
+     * app closed.
+     */
+    post: operations["new_upload_pass_shared_files_pass_post"];
+  };
+  "/shared-files": {
+    /**
+     * Share File
+     * @description A receipt or statement shared from another app: the request's body is the
+     * file. The phone's own code sends it, with an upload pass in place of a
+     * sign-in. A push says what came of it.
+     */
+    post: operations["share_file_shared_files_post"];
+  };
   "/plans": {
     /**
      * List Plans
@@ -3157,6 +3174,19 @@ export interface components {
       /** Updates */
       updates: number;
     };
+    /**
+     * UploadPassResponse
+     * @description Sent back with each file shared from another app, until ``until``.
+     */
+    UploadPassResponse: {
+      /** Upload Pass */
+      upload_pass: string;
+      /**
+       * Until
+       * Format: date-time
+       */
+      until: string;
+    };
     /** UserNudgeInsightRule */
     UserNudgeInsightRule: {
       /** Slug */
@@ -3482,6 +3512,63 @@ export interface operations {
       };
       /** @description Not Found */
       404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * New Upload Pass
+   * @description A pass for the phone to keep, so a file can be shared to MoniMata with the
+   * app closed.
+   */
+  new_upload_pass_shared_files_pass_post: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["UploadPassResponse"];
+        };
+      };
+    };
+  };
+  /**
+   * Share File
+   * @description A receipt or statement shared from another app: the request's body is the
+   * file. The phone's own code sends it, with an upload pass in place of a
+   * sign-in. A push says what came of it.
+   */
+  share_file_shared_files_post: {
+    parameters: {
+      header: {
+        "x-upload-pass": string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/octet-stream": string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        content: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
         content: {
           "application/json": components["schemas"]["ErrorDetail"];
         };

@@ -19,8 +19,8 @@ Security utilities for the public calculation engine.
 
 This module contains ONLY:
   - JWT verification using the PUBLIC KEY
-  - AES-256-GCM encryption for PII columns (account numbers), and for the pass
-    a push's Confirm button sends back
+  - AES-256-GCM encryption for PII columns (account numbers), and for the passes
+    that stand in for a sign-in (app.services.passes)
   - Fernet BYOK key encryption
 """
 
@@ -113,24 +113,25 @@ def decrypt_pii(blob: str) -> str:
     return aesgcm.decrypt(nonce, ct, None).decode()
 
 
-# ── The Confirm button's pass ─────────────────────────────────────────────────
-
-# Sealed in with each pass, so nothing else encrypted with the key opens as one.
-_CONFIRM_PASS = b"push-confirm"
+# ── Passes ────────────────────────────────────────────────────────────────────
 
 
-def seal_confirm_pass(content: str) -> str:
-    """Encrypt what a push's Confirm may do, for the phone to send back."""
+def seal_pass(content: str, purpose: bytes) -> str:
+    """Encrypt what the phone's own code may do, for it to send back.
+
+    ``purpose`` is sealed in, so nothing else encrypted with the key, a pass
+    for something else included, opens as one.
+    """
     nonce = os.urandom(12)
-    sealed = AESGCM(_aes_key()).encrypt(nonce, content.encode(), _CONFIRM_PASS)
+    sealed = AESGCM(_aes_key()).encrypt(nonce, content.encode(), purpose)
     return base64.urlsafe_b64encode(nonce + sealed).decode()
 
 
-def open_confirm_pass(sealed: str) -> str | None:
-    """What ``seal_confirm_pass`` was given, or None if this isn't from it."""
+def open_pass(sealed: str, purpose: bytes) -> str | None:
+    """What ``seal_pass`` was given, or None if this isn't from it."""
     try:
         raw = base64.urlsafe_b64decode(sealed)
-        return AESGCM(_aes_key()).decrypt(raw[:12], raw[12:], _CONFIRM_PASS).decode()
+        return AESGCM(_aes_key()).decrypt(raw[:12], raw[12:], purpose).decode()
     except (InvalidTag, ValueError):
         return None
 

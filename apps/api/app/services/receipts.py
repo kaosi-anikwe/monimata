@@ -14,19 +14,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Receipts: which of a Plan's accounts one belongs to, and whether its
-transaction is already there.
+"""Receipts: which of the user's accounts one belongs to, whether its transaction
+is already there, and adding it.
 
 A receipt names both sides, and its bank is the payer's as often as the user's:
 people are sent the receipt of what they were paid. So each side is looked for
-among all the Plan's accounts, whatever their bank. The file itself is never
+among all the accounts, whatever their bank. The file itself is never
 kept.
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from sqlalchemy import or_
@@ -35,7 +36,8 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
-from app.services import expected
+from app.services import expected, transfers
+from app.services.categorization import clean_narration
 from app.services.held_alerts import account_number
 from app.services.ingestion import ParsedReceipt, Party
 from app.services.ingestion.describe import name_case
@@ -46,7 +48,16 @@ _AT_ONCE = timedelta(minutes=15)
 
 
 class ReceiptError(Exception):
-    """Why a receipt can't be used, in words for the user."""
+    """Why a receipt can't be used, in words for the user. ``closed`` is the name
+    of its account, when that's why; otherwise it isn't in any of the Plans."""
+
+    def __init__(self, closed: str | None = None) -> None:
+        super().__init__(
+            f"{closed} is closed. Reopen it to add this receipt."
+            if closed
+            else "This receipt isn't for an account in your plan. Add that account first."
+        )
+        self.closed = closed
 
 
 @dataclass
@@ -98,16 +109,16 @@ def _is_side(account: BankAccount, side: Party) -> bool:
 
 
 def place(
-    db: Session, plan_id: str, receipt: ParsedReceipt, *, account_id: str | None = None
+    db: Session, plan_ids: Iterable[str], receipt: ParsedReceipt, *, account_id: str | None = None
 ) -> Read:
-    """Find the receipt's account in the Plan. Raises ``ReceiptError``.
+    """Find the receipt's account in the Plans. Raises ``ReceiptError``.
 
     When both sides are the user's it's the sender, or *account_id* if that's
     the other one.
     """
     accounts = (
         db.query(BankAccount)
-        .filter(BankAccount.plan_id == plan_id, BankAccount.account_number.isnot(None))
+        .filter(BankAccount.plan_id.in_(plan_ids), BankAccount.account_number.isnot(None))
         .order_by(BankAccount.closed_at.isnot(None), BankAccount.created_at)
         .all()
     )
@@ -116,11 +127,7 @@ def place(
     still_open = [a for a in (sender, recipient) if a is not None and a.closed_at is None]
     if not still_open:
         closed = sender or recipient
-        raise ReceiptError(
-            f"{closed.alias or closed.account_name} is closed. Reopen it to add this receipt."
-            if closed
-            else "This receipt isn't for an account in your plan. Add that account first."
-        )
+        raise ReceiptError(closed.alias or closed.account_name if closed else None)
     if account_id is not None:
         still_open.sort(key=lambda a: a.id != account_id)
     account = still_open[0]
@@ -136,7 +143,7 @@ def place(
         amount=-receipt.amount if paid else receipt.amount,
         narration=narration,
         receipt=receipt,
-        to_account=still_open[1] if len(still_open) > 1 else None,
+        to_account=next((a for a in still_open[1:] if a.plan_id == account.plan_id), None),
     )
 
 
@@ -199,3 +206,42 @@ def settle(tx: Transaction, read: Read) -> None:
         expected.give_way(tx, TransactionSource.receipt, read.narration)
         tx.date = read.receipt.when or tx.date
     tx.external_ref = tx.external_ref or read.reference
+
+
+# ── Adding it ────────────────────────────────────────────────────────────────
+
+
+def add(db: Session, read: Read, user_id: str) -> Transaction:
+    """Record the receipt's payment, for one nobody fills a form in for. A
+    Transfer when both sides are the user's; returns the half that left."""
+    when = read.receipt.when or datetime.now(UTC)
+    if read.to_account is not None:
+        half = transfers.add(
+            db,
+            read.account,
+            read.to_account,
+            amount=abs(read.amount),
+            when=when,
+            memo=None,
+            user_id=user_id,
+        )
+        half.external_ref = half.external_ref or read.reference
+        return half
+    tx = Transaction(
+        plan_id=read.account.plan_id,
+        created_by=user_id,
+        account_id=read.account.id,
+        date=when,
+        amount=read.amount,
+        type=read.type,
+        narration=read.narration,
+        cleaned_narration=clean_narration(read.narration),
+        source=TransactionSource.receipt,
+        external_ref=read.reference,
+    )
+    db.add(tx)
+    db.flush()
+    maybe = expected.reported_already(db, tx)
+    if maybe is not None:
+        tx.possible_duplicate_of = str(maybe.id)
+    return tx

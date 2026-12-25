@@ -44,12 +44,15 @@ logger = logging.getLogger(__name__)
 
 
 @celery_app.task(name="app.worker.tasks.categorize_transactions", bind=True)
-def categorize_transactions(self, transaction_ids: list[str], push_to: str | None = None) -> None:
+def categorize_transactions(
+    self, transaction_ids: list[str], push_to: str | None = None, asked: bool = False
+) -> None:
     """Run the categorization pipeline for a list of transaction IDs.
 
     Triggered by the bank-alert webhook after new transactions are inserted.
     ``push_to`` is the user to tell about each once it's filed; what's left for
-    their AI key is told after that.
+    their AI key is told after that. ``asked`` when they gave MoniMata these
+    transactions themselves, so are waiting to hear.
     """
     from app.models.transaction import Transaction
     from app.services.ai_filing import usable_key
@@ -80,7 +83,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
             tx_id for (uid, _), ids in unresolved.items() if usable_key(db, uid) for tx_id in ids
         }
         if push_to is not None:
-            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai])
+            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai], asked=asked)
         for tx in txs:
             if done.get(str(tx.id)) is Filed.filed and tx.type == "debit":
                 evaluate_transaction_nudges(db, tx)
@@ -88,7 +91,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
 
         for (uid, pid), ids in unresolved.items():
             if for_ai.issuperset(ids):
-                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to)
+                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to, asked=asked)
 
         for pid in plan_ids:
             notify_plan(db, pid, ["transactions", "budget", "nudges"])
@@ -193,11 +196,13 @@ def file_with_ai(
     plan_id: str,
     tx_ids: list[str] | None = None,
     push_to: str | None = None,
+    asked: bool = False,
 ) -> None:
     """Ask the user's own AI about these transactions, or all of theirs that
     wait in the plan (``app.services.ai_filing``).
 
-    ``push_to`` is the user to tell about each transaction. They're told after
+    ``push_to`` is the user to tell about each transaction, and ``asked`` as for
+    ``categorize_transactions``. They're told after
     the first try, whatever came of it: news doesn't wait for a provider to
     recover.
     """
@@ -216,7 +221,12 @@ def file_with_ai(
             db.rollback()
             logger.exception("file_with_ai failed for user=%s", user_id)
         if push_to is not None and tx_ids:
-            tell(db, push_to, db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all())
+            tell(
+                db,
+                push_to,
+                db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all(),
+                asked=asked,
+            )
         if done.filed:
             evaluate_filed(db, done.filed)
             db.commit()
@@ -273,6 +283,34 @@ def embed_category_rule(self, rule_id: str) -> None:  # type: ignore[misc]
         db.close()
 
 
+# ── read_shared_file ──────────────────────────────────────────────────────────
+
+
+@celery_app.task(name="app.worker.tasks.read_shared_file", bind=True)
+def read_shared_file(self, content_b64: str, user_id: str) -> None:
+    """Bring in a file shared from another app, or tell the user why not."""
+    import base64 as _base64
+
+    from app.models.user import User
+    from app.services import shared_files
+    from app.services.nudge_engine import send_shared_file_failed_push
+
+    db = SessionLocal()
+    try:
+        user = db.get(User, user_id)
+        if user is None:
+            logger.warning("read_shared_file: user gone user=%s", user_id)
+            return
+        try:
+            shared_files.read(db, user, _base64.b64decode(content_b64))
+        except Exception:
+            logger.exception("read_shared_file: failed user=%s", user_id)
+            db.rollback()
+            send_shared_file_failed_push(db, user, "unreadable")
+    finally:
+        db.close()
+
+
 # ── process_bank_statement ────────────────────────────────────────────────────
 
 
@@ -285,6 +323,7 @@ def process_bank_statement(
     account_id: str,
     user_id: str,
     password: str = "",
+    asked: bool = False,
 ) -> None:
     """Read a bank statement into its account, then tell the user how it went."""
     import base64 as _base64
@@ -325,7 +364,12 @@ def process_bank_statement(
         try:
             if result is None:
                 send_statement_failed_push(
-                    db, user, bank_name, plan_id=str(account.plan_id), account_id=account_id
+                    db,
+                    user,
+                    bank_name,
+                    plan_id=str(account.plan_id),
+                    account_id=account_id,
+                    asked=asked,
                 )
             else:
                 send_statement_processed_push(
@@ -335,6 +379,7 @@ def process_bank_statement(
                     result,
                     plan_id=str(account.plan_id),
                     account_id=account_id,
+                    asked=asked,
                 )
         except Exception:
             logger.exception("process_bank_statement: update not made account=%s", account_id)

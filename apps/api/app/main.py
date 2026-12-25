@@ -163,6 +163,8 @@ app.include_router(nudges.devices_router, prefix="/devices", tags=["nudges"])
 
 # A push's Confirm button on an iPhone, which has a pass in place of a sign-in.
 app.include_router(review.pushes_router, prefix="/pushes", tags=["review"])
+# Files shared from other apps, which also come with a pass.
+app.include_router(uploads.shared_router, prefix="/shared-files", tags=["uploads"])
 
 # Per user: needs access. The plans router guards its own routes.
 ACCESS = [Depends(require_access)]
