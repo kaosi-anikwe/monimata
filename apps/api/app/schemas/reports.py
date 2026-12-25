@@ -14,174 +14,94 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Pydantic schemas for the reports endpoints."""
+"""What the Reports send. Amounts are minor units; spending is positive."""
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel
 
-# ── Enums ────────────────────────────────────────────────────────────────
+
+class SpendingBy(StrEnum):
+    category = "category"
+    merchant = "merchant"
 
 
-class Granularity(StrEnum):
-    daily = "daily"
-    weekly = "weekly"
-    monthly = "monthly"
+# ── Spending ─────────────────────────────────────────────────────────────
 
 
-# ── Monthly Summary ─────────────────────────────────────────────────────
+class SpendingRow(BaseModel):
+    """What one category or merchant took of a period."""
+
+    # Null for a merchant, and for what has no category.
+    category_id: UUID | None
+    # What a merchant's transactions share, to ask for them by. Null for a
+    # category, and for transactions that don't say who they were with.
+    merchant: str | None
+    # Null where the row has neither: "Uncategorised", or no merchant.
+    name: str | None
+    emoji: str | None
+    # Below zero when more was refunded than spent.
+    spent: int
+    # Of everything spent in the period, 0 to 1.
+    share: float
+    transactions: int
 
 
-class TopCategorySpend(BaseModel):
-    category_id: UUID
-    category_name: str
-    group_name: str
-    total_spent: int  # minor units, positive
-    percentage: float  # 0–100
+class SpendingRest(BaseModel):
+    """The merchants after the ones listed, together."""
+
+    merchants: int
+    spent: int
+    share: float
 
 
-class MonthComparison(BaseModel):
-    income_change_pct: float | None  # None if no prior month data
-    expense_change_pct: float | None
-    savings_change_pct: float | None
+class SpendingPeriod(BaseModel):
+    # "YYYY-MM"; null for every month together.
+    month: str | None
+    spent: int
+    # Most first.
+    rows: list[SpendingRow]
+    rest: SpendingRest | None = None
 
 
-class MonthlySummaryResponse(BaseModel):
-    month: str  # "YYYY-MM"
-    total_income: int  # minor units
-    total_expenses: int  # minor units, positive
-    net_savings: int  # minor units (income - expenses)
-    savings_rate: float  # 0–100; 0 when no income
-    credit_count: int
-    debit_count: int
-    avg_daily_expense: int  # minor units
-    top_categories: list[TopCategorySpend]
-    comparison: MonthComparison
+class SpendingResponse(BaseModel):
+    by: SpendingBy
+    # Oldest first, up to this month. Never fewer than six, so the first ones
+    # can be from before there was anything.
+    months: list[SpendingPeriod]
+    whole: SpendingPeriod
+    # The month of the first transaction. Null when there's none.
+    first_month: str | None
+    # What a month comes to, over the months known in full. Null until two are.
+    average: int | None
 
 
-# ── Income vs Expense Trend ─────────────────────────────────────────────
+# ── Reflect ──────────────────────────────────────────────────────────────
 
 
-class IncomeExpensePoint(BaseModel):
-    month: str  # "YYYY-MM"
-    income: int  # minor units
-    expenses: int  # minor units, positive
-    net: int  # minor units
+class MonthSoFar(BaseModel):
+    # The last day counted.
+    until: date
+    income: int
+    spent: int
+    # Income less spending; below zero when more was spent.
+    left: int
 
 
-class IncomeExpenseTrendResponse(BaseModel):
-    points: list[IncomeExpensePoint]
+class OverviewResponse(BaseModel):
+    """What the Reflect tab opens with."""
 
-
-# ── Spending by Category ────────────────────────────────────────────────
-
-
-class CategorySpend(BaseModel):
-    category_id: UUID
-    category_name: str
-    group_id: UUID
-    group_name: str
-    total_spent: int  # minor units, positive
-    percentage: float  # 0–100
-    transaction_count: int
-    avg_transaction: int  # minor units
-
-
-class SpendingByCategoryResponse(BaseModel):
-    month: str  # "YYYY-MM"
-    total_spent: int  # minor units
-    categories: list[CategorySpend]
-
-
-# ── Category Trend ──────────────────────────────────────────────────────
-
-
-class CategoryTrendPoint(BaseModel):
-    month: str  # "YYYY-MM"
-    spent: int  # minor units, positive
-    transaction_count: int
-
-
-class CategoryTrendResponse(BaseModel):
-    category_id: UUID
-    category_name: str
-    points: list[CategoryTrendPoint]
-
-
-# ── Top Merchants ───────────────────────────────────────────────────────
-
-
-class MerchantSpend(BaseModel):
-    narration: str  # cleaned narration
-    total_spent: int  # minor units, positive
-    transaction_count: int
-    avg_transaction: int  # minor units
-    category_name: str | None
-    last_date: datetime
-
-
-class TopMerchantsResponse(BaseModel):
-    month: str  # "YYYY-MM"
-    merchants: list[MerchantSpend]
-
-
-# ── Budget Performance ──────────────────────────────────────────────────
-
-
-class BudgetCategoryPerformance(BaseModel):
-    category_id: UUID
-    category_name: str
-    group_name: str
-    assigned: int  # minor units
-    spent: int  # minor units, positive (abs of activity)
-    available: int  # minor units
-    utilization_pct: float  # 0–100+; 0 when nothing assigned
-
-
-class BudgetPerformanceResponse(BaseModel):
-    month: str  # "YYYY-MM"
-    total_assigned: int  # minor units
-    total_spent: int  # minor units
-    total_available: int  # minor units
-    overall_utilization_pct: float
-    categories: list[BudgetCategoryPerformance]
-
-
-# ── Cash Flow ───────────────────────────────────────────────────────────
-
-
-class CashFlowPoint(BaseModel):
-    period: str  # "YYYY-MM-DD" for daily, "YYYY-Www" for weekly, "YYYY-MM" for monthly
-    inflow: int  # minor units
-    outflow: int  # minor units, positive
-    net: int  # minor units
-
-
-class CashFlowResponse(BaseModel):
-    granularity: Granularity
-    points: list[CashFlowPoint]
-
-
-# ── Account Balances ────────────────────────────────────────────────────
-
-
-class AccountBalance(BaseModel):
-    account_id: str
-    institution: str
-    account_name: str
-    alias: str | None
-    account_type: str
-    currency: str
-    balance: int  # minor units
-
-
-class AccountBalancesResponse(BaseModel):
-    total_balance: int  # minor units (sum across all active accounts)
-    accounts: list[AccountBalance]
+    this_month: MonthSoFar
+    # Last month up to the same day. Null when it isn't known in full.
+    last_month: MonthSoFar | None
+    # This month's spending by category.
+    spending: SpendingPeriod
+    # The month of the first transaction. Null when there's none.
+    first_month: str | None
 
 
 # ── Recurring Commitments ───────────────────────────────────────────────
@@ -204,14 +124,3 @@ class RecurringCommitmentsResponse(BaseModel):
     total_monthly_inflow: int  # minor units — estimated monthly recurring credits
     active_count: int
     commitments: list[RecurringCommitment]
-
-
-# ── Age of Money ────────────────────────────────────────────────────────
-
-
-class AgeOfMoneyResponse(BaseModel):
-    age_days: float  # estimated days old the money you spend is
-    total_balance: int  # minor units — current total across active accounts
-    avg_daily_expense: int  # minor units — average daily outflow over lookback
-    lookback_days: int  # how many days the average is computed over
-    trend: float | None  # change vs previous period (positive = improving)

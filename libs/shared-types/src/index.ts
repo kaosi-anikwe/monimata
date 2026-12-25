@@ -140,3 +140,11 @@ export type RegisterDevicePayload = components['schemas']['RegisterDeviceRequest
 export type Repeat = components['schemas']['RepeatResponse'];
 export type RepeatPayload = components['schemas']['RepeatRequest'];
 export type RepeatFrequency = RepeatPayload['frequency'];
+
+// ── Reports ───────────────────────────────────────────────────────────────────
+export type ReflectOverview = components['schemas']['OverviewResponse'];
+export type MonthSoFar = components['schemas']['MonthSoFar'];
+export type SpendingReport = components['schemas']['SpendingResponse'];
+export type SpendingPeriod = components['schemas']['SpendingPeriod'];
+export type SpendingRow = components['schemas']['SpendingRow'];
+export type SpendingBy = components['schemas']['SpendingBy'];
