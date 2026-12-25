@@ -281,14 +281,19 @@ def category_names(db: Session, plan_id: str) -> dict[str, Name]:
 
 
 def merchant_names(db: Session, scope: Scope, merchants: Iterable[str]) -> dict[str, Name]:
-    """What each Merchant's latest Transaction shows, with its Category's emoji."""
+    """What the latest spending with each Merchant shows, with its Category's
+    emoji. Money from them can read otherwise ("Transfer from …")."""
     wanted = set(merchants)
     if not wanted:
         return {}
     latest = (
         db.query(Transaction)
         .options(joinedload(Transaction.account), joinedload(Transaction.category))
-        .filter(scope.in_plan(), Transaction.merchant.in_(wanted))
+        .filter(
+            scope.in_plan(),
+            Transaction.merchant.in_(wanted),
+            or_(Transaction.is_split.is_(True), _is_spending()),
+        )
         .distinct(Transaction.merchant)
         .order_by(Transaction.merchant, Transaction.date.desc())
     )

@@ -282,6 +282,13 @@ class TestMerchants:
         one = _get(client, SPENDING, merchant=shop)
         assert [m["spent"] for m in one["months"][-2:]] == [3_000, 2_000]
 
+    def test_a_name_comes_from_what_was_paid_them(self, client, db, plan):
+        _add(db, plan, -3_000, 6, 1, narration="TRF TO ADA OBI", source="statement")
+        _add(db, plan, 1_000, 6, 9, narration="TRF FROM ADA OBI", source="statement")
+
+        whole = _get(client, SPENDING, by="merchant")["whole"]
+        assert _rows(whole) == [("TRF TO ADA OBI", 3_000)]
+
     def test_the_smallest_are_counted_together(self, client, db, plan):
         for i in range(33):
             _add(db, plan, -1_000 - i, 6, narration=f"Shop {uuid.uuid4().hex}")
