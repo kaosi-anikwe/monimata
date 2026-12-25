@@ -269,6 +269,10 @@ MESSAGES |= {
         "formal": "Check where it's filed, so your plan stays right.",
         "pidgin": "Check where we put am, make your plan dey correct.",
     },
+    "review_waiting_streak": {
+        "formal": "Review today to keep your {days}-day streak.",
+        "pidgin": "Review today, make your {days}-day streak no cut.",
+    },
 }
 
 

@@ -202,7 +202,7 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 | `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (it keeps them), otherwise with the default categories. Renaming and deleting are for the owner|
 | `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/uploads` | One plan's data                                                                                                                  |
-| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/content`, `/ai`, `/ai/credentials`, `/webhooks`                    | The user, across plans                                                                                       |
+| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/content`, `/ai`, `/ai/credentials`, `/webhooks`         | The user, across plans                                                                                       |
 
 Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to.
 
@@ -394,6 +394,8 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |
 | `weekly_review_nudges`             | Beat — Friday 5:00 PM WAT             | Sends weekly spending summary nudges                                                                                       |
 | `embed_category_rule`              | After a UserCategoryRule is created   | Generates and stores a vector embedding for Tier 2c                                                                        |
+| `nudge_to_review`                  | Beat — every 15 minutes               | Sends the evening nudge to review to those for whom it's 19:00 (`app/services/review_nudge.py`)                            |
+| `settle_streaks`                   | Beat — every 15 minutes               | Settles the day that ended for each running Streak: quiet, free or missed (`app/services/streak.py`)                       |
 | `generate_recurring_transactions`  | Beat — 00:05 WAT daily                | Adds what repeats have due, each a copy of the latest (`app/services/recurring.py`)                                        |
 
 ### Beat schedule
@@ -403,6 +405,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | Daily 7:05 AM WAT        | `deliver_queued_nudges` |
 | Every Friday 5:00 PM WAT | `weekly_review_nudges`  |
 | Daily 00:05 WAT          | `generate_recurring_transactions` |
+| Every 15 minutes         | `nudge_to_review`, `settle_streaks` |
 
 ---
 
@@ -442,7 +445,7 @@ Event payload (`plan_id` is present when the change is to a plan's data):
 
 **Quiet hours:** Derived from `user.nudge_settings.quiet_hours_start/end` (stored as `HH:MM` WAT). During quiet hours, `nudge.delivered_at` is left `NULL` and the nudge is held for the 7:05 AM batch delivery.
 
-**Fatigue limit:** `user.nudge_settings.fatigue_limit` (default 3) caps total nudges per WAT calendar day. One nudge per category per day is enforced independently.
+**Fatigue limit:** `user.nudge_settings.fatigue_limit` (default 5) caps total nudges per calendar day on the user's clock. One nudge per category per day is enforced independently.
 
 Message templates use Pidgin English and are written in `nudge_engine.py`. Example: `"⚠️ {category_name} don reach 80%"`.
 

@@ -158,6 +158,10 @@ export interface paths {
     /** Dismiss a nudge */
     post: operations["dismiss_nudge_nudges__nudge_id__dismiss_post"];
   };
+  "/streak": {
+    /** Get Streak */
+    get: operations["get_streak_streak_get"];
+  };
   "/content/posts": {
     /**
      * List Posts
@@ -2530,6 +2534,8 @@ export interface components {
       /** Changed */
       changed: number;
       category: components["schemas"]["ReviewCategory"] | null;
+      /** @description Set when this is what made today count for the user's Streak */
+      streak?: components["schemas"]["StreakResponse"] | null;
     };
     /** ReviewDuplicate */
     ReviewDuplicate: {
@@ -2600,6 +2606,45 @@ export interface components {
       total_spent: number;
       /** Categories */
       categories: components["schemas"]["CategorySpend"][];
+    };
+    /**
+     * StreakResponse
+     * @description The days in a row the user kept up with Review.
+     */
+    StreakResponse: {
+      /**
+       * Today
+       * Format: date
+       * @description The day it is on the user's clock
+       */
+      today: string;
+      /**
+       * Days
+       * @description 0 when none is running
+       */
+      days: number;
+      /** Best */
+      best: number;
+      /** Reviewed Today */
+      reviewed_today: boolean;
+      /**
+       * Week
+       * @description This week, Monday first
+       */
+      week: components["schemas"]["StreakWeekDay"][];
+    };
+    /** StreakWeekDay */
+    StreakWeekDay: {
+      /**
+       * Day
+       * Format: date
+       */
+      day: string;
+      /**
+       * Kind
+       * @description What the day did. None when it's still to come, or no Streak was running
+       */
+      kind: ("reviewed" | "quiet" | "free" | "missed") | null;
     };
     /** SupportedBankResponse */
     SupportedBankResponse: {
@@ -3731,6 +3776,17 @@ export interface operations {
       422: {
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Get Streak */
+  get_streak_streak_get: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["StreakResponse"];
         };
       };
     };

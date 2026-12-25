@@ -54,3 +54,7 @@ categorization*.md
 
 # EAS Simulator session config (contains a token)
 .env.eas-simulator
+
+# Built by Gradle inside a local module
+modules/*/android/.gradle/
+modules/*/android/build/

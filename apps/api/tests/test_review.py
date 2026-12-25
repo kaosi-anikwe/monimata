@@ -295,6 +295,7 @@ class TestAnswers:
             "undo_id": None,
             "changed": 0,
             "category": {"id": plan.food, "name": "Chop money", "emoji": None},
+            "streak": None,
         }
         assert plan.tx(tx).category_id == plan.family
 

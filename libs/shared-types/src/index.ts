@@ -72,6 +72,10 @@ export type ReviewCategory = components['schemas']['ReviewCategory'];
 export type CategoryToAdd = components['schemas']['CategoryToAdd'];
 export type ReviewDone = components['schemas']['ReviewDone'];
 
+// ── Streak ────────────────────────────────────────────────────────────────────
+export type Streak = components['schemas']['StreakResponse'];
+export type StreakWeekDay = components['schemas']['StreakWeekDay'];
+
 // ── Budget ────────────────────────────────────────────────────────────────────
 export type BudgetResponse = components['schemas']['BudgetResponse'];
 export type BudgetGroup = components['schemas']['BudgetGroupResponse'];

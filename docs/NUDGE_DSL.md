@@ -263,7 +263,7 @@ Quiet hours, the daily group limits, and the time conditions (`day_in`, `hour_ra
 
 ## GID Rate Limiting
 
-Each user has a `fatigue_limit` (default 3, configurable 1–10) stored in `user.nudge_settings`. Rules sharing the same `gid` are rate-limited as a group per calendar day on the user's clock.
+Each user has a `fatigue_limit` (default 5, configurable 1–10) stored in `user.nudge_settings`. Rules sharing the same `gid` are rate-limited as a group per calendar day on the user's clock.
 
 **Redis keys**: `rl:nudge_gid:{user_id}:{gid}:{YYYY-MM-DD}`
 
@@ -279,7 +279,7 @@ One transaction raises at most one nudge (Q98): of the rules that match, the one
 
 ## Daily push limit
 
-The same `fatigue_limit` also caps how many nudges are pushed in a day in all, on the user's clock (Redis key `rl:nudge_push:{user_id}:{YYYY-MM-DD}`, counted in `push_nudge`). A nudge past it is saved and listed on the Nudges page without a push. Nudges kept for after quiet hours count when they are pushed. Updates never count. The app calls the setting "Daily limit".
+The same `fatigue_limit` also caps how many nudges are pushed in a day in all, on the user's clock (Redis key `rl:nudge_push:{user_id}:{YYYY-MM-DD}`, counted in `push_nudge`). A nudge past it is saved and listed on the Nudges page without a push. Nudges kept for after quiet hours count when they are pushed. Updates never count, nor does the evening nudge to review. The app calls the setting "Daily limit".
 
 ### Suggested GID groupings
 
@@ -365,7 +365,7 @@ Every row has the `plan_id` of the plan it is about, or none for updates about t
 Two things are neither:
 
 - **A transaction's push** (`app/services/transaction_push.py`) has no row: the transaction itself is the record. It has a switch of its own, `transactions_push`.
-- **The evening nudge to review** (`app/services/review_nudge.py`) is a nudge no rule sends. At 19:00 on the user's clock, once a day at most, it says how many transactions wait in Review. It stops after three evenings without an answer, until the user next reviews something.
+- **The evening nudge to review** (`app/services/review_nudge.py`) is a nudge no rule sends. At 19:00 on the user's clock, once a day at most, it says how many transactions wait in Review and names a running Streak. It isn't sent to someone who already reviewed something that day, and is pushed whatever the daily limit. It stops after three evenings without an answer, until the user next reviews something.
 
 ## Push Data Shape
 

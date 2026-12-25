@@ -48,7 +48,7 @@ from app.core.deps import CurrentUser, get_current_user
 from app.models.category import Category
 from app.models.nudge import Nudge
 from app.models.push_device import PushDevice
-from app.models.user import User
+from app.models.user import DAILY_NUDGES, User
 from app.schemas.nudge_metrics import UserNudgeInsightRule, UserNudgeInsights
 from app.schemas.nudges import (
     NudgeKind,
@@ -179,7 +179,7 @@ def _settings(ns: dict) -> NudgeSettingsResponse:
         transactions_push=ns.get("transactions_push", True),
         quiet_hours_start=ns.get("quiet_hours_start", "23:00"),
         quiet_hours_end=ns.get("quiet_hours_end", "07:00"),
-        fatigue_limit=int(ns.get("fatigue_limit", 3)),
+        fatigue_limit=int(ns.get("fatigue_limit", DAILY_NUDGES)),
         language=language if language in ("pidgin", "formal") else "pidgin",
     )
 

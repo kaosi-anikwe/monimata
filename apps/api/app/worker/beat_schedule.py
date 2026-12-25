@@ -37,6 +37,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.nudge_to_review",
         "schedule": crontab(minute="*/15"),
     },
+    # Every 15 minutes, for the users whose clock says yesterday is over: a
+    # quarter hour after midnight in every time zone, at most.
+    "settle-streaks": {
+        "task": "app.worker.tasks.settle_streaks",
+        "schedule": crontab(minute="*/15"),
+    },
     # 00:15 WAT daily — roll up previous day's nudge rule metrics.
     "roll-up-nudge-stats": {
         "task": "app.worker.tasks.roll_up_nudge_stats",

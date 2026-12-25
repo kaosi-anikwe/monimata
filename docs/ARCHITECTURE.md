@@ -163,7 +163,7 @@ CREATE TABLE users (
   nudge_settings  JSONB NOT NULL DEFAULT '{
     "quiet_hours_start": "23:00",
     "quiet_hours_end":   "07:00",
-    "fatigue_limit":     3,
+    "fatigue_limit":     5,
     "enabled":           true
   }',
   onboarded            BOOLEAN NOT NULL DEFAULT false,

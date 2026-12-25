@@ -51,6 +51,7 @@ from sqlalchemy.orm import Session
 
 from app.core.clock import LAGOS
 from app.core.money import format_money
+from app.models.user import DAILY_NUDGES
 from app.services.update_copy import TITLES, pick_template, say, voice_of
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,8 @@ if TYPE_CHECKING:
     from app.services.statements import ImportResult
 
 NUDGE = "nudge"
+# The evening nudge to review, as its context's ``nudge_type``.
+REVIEW_WAITING = "review_waiting"
 
 # Where tapping an update takes the user. Nudges carry their rule's screen.
 PUSH_SCREEN: dict[str, str] = {
@@ -165,7 +168,7 @@ def _take_push_slot(user: User) -> bool:
     now = datetime.now(user_zone(user))
     key = f"rl:nudge_push:{user.id}:{now:%Y-%m-%d}"
     midnight = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    limit = int((user.nudge_settings or {}).get("fatigue_limit", 3))
+    limit = int((user.nudge_settings or {}).get("fatigue_limit", DAILY_NUDGES))
     try:
         r = get_redis()
         used = int(cast(int, r.incr(key)))
@@ -178,12 +181,15 @@ def _take_push_slot(user: User) -> bool:
 
 def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
     """Push a row to the user's phones, in the Android channel for its kind,
-    unless the user turned that kind off or has had today's nudge pushes."""
+    unless the user turned that kind off or has had today's nudge pushes. The
+    evening nudge to review goes whatever others went, and leaves them theirs."""
     from app.services.push_service import Push, push_to_user
 
     if not wants_push(user, nudge.trigger_type):
         return
-    if not is_update(nudge.trigger_type) and not _take_push_slot(user):
+    evening = (nudge.context or {}).get("nudge_type") == REVIEW_WAITING
+    limited = not evening and not is_update(nudge.trigger_type)
+    if limited and not _take_push_slot(user):
         logger.info("Daily push limit reached: nudge=%s user=%s listed only", nudge.id, user.id)
         return
     push_to_user(
@@ -524,7 +530,7 @@ def _run_dsl_nudges(db: Session, user: User, tx: Transaction) -> None:
 
     ns = user.nudge_settings or {}
     zone = user_zone(user)
-    fatigue_limit = int(ns.get("fatigue_limit", 3))
+    fatigue_limit = int(ns.get("fatigue_limit", DAILY_NUDGES))
     rules = filter_rules_by_gid_rate_limit(rules, user.id, fatigue_limit, zone=zone)
     if not rules:
         return

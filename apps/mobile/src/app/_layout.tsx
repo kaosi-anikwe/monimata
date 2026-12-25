@@ -123,6 +123,7 @@ function RootStack() {
             options={{ animation: "default" }}
           />
           <Stack.Screen name="dev/data" options={{ animation: "default" }} />
+          <Stack.Screen name="dev/streak" options={{ animation: "default" }} />
         </Stack>
         {curtain && <LaunchCurtain onDone={() => setCurtain(false)} />}
         {greeting !== null && (

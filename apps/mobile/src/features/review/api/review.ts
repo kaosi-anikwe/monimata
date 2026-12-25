@@ -8,11 +8,13 @@ import type {
   ReviewCard,
   ReviewDone,
   ReviewGroup,
+  Streak,
   TransactionEdited,
 } from "@monimata/shared-types";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { keepStreak } from "@/features/streak";
 import { refreshTransactions } from "@/features/transactions/api/transactions";
 import { say } from "@/features/transactions/notice";
 import { apiQuery, apiRequest, backgroundFetch } from "@/lib/api/client";
@@ -222,34 +224,43 @@ function without(review: Review, keys: readonly string[]): Review {
 
 /**
  * Sends answers, and says what each did with Undo. What's answered (`keys`)
- * leaves the screen at once, and comes back if it didn't go through.
+ * leaves the screen at once, and comes back if it didn't go through. `earned`
+ * is the user's Streak once one of them made today count.
  */
 export function useAnswer() {
   const client = useQueryClient();
   const planId = usePlanId();
   const [answering, setAnswering] = useState<readonly string[]>([]);
+  const [answered, setAnswered] = useState(false);
+  const [earned, setEarned] = useState<Streak | null>(null);
 
   const answer = async (
     next: Answer,
     { keys = [], name }: { keys?: readonly string[]; name?: string } = {},
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     setAnswering((now) => [...now, ...keys]);
-    let went = false;
+    let done: ReviewDone | null = null;
     try {
-      const done = await send(planId, next);
+      done = await send(planId, next);
       sayDone(planId, next, done, name);
       client.setQueryData(
         reviewQuery(planId).queryKey,
         (review: Review | undefined) => review && without(review, keys),
       );
-      went = true;
+      if (done.streak) keepStreak(client, done.streak);
     } catch (error) {
       say(errorMessage(error));
     }
-    setAnswering((now) => now.filter((key) => !keys.includes(key)));
+    // React Query tells the screen about the data above a moment later. In
+    // the same queue, this comes after it: any sooner and what was answered
+    // would show again until then.
+    notifyManager.schedule(() => {
+      if (done) setAnswered(true);
+      if (done?.streak) setEarned(done.streak);
+      setAnswering((now) => now.filter((key) => !keys.includes(key)));
+    });
     void refreshTransactions(client);
-    return went;
   };
 
-  return { answer, answering };
+  return { answer, answering, answered, earned };
 }

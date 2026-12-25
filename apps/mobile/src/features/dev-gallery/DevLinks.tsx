@@ -1,4 +1,5 @@
-/** Development builds only: links to the design-system gallery and the data-layer check. */
+/** Development builds only: links to the design-system gallery, the data-layer check
+ * and the Streak. */
 import { Link } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
@@ -16,6 +17,11 @@ export function DevLinks() {
       <Link href="/dev/data">
         <Text variant="titleMedium" tone="brand">
           Open data layer
+        </Text>
+      </Link>
+      <Link href="/dev/streak">
+        <Text variant="titleMedium" tone="brand">
+          Open Streak
         </Text>
       </Link>
     </View>

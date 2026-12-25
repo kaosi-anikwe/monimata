@@ -16,9 +16,10 @@
 
 """The evening nudge to review.
 
-At 19:00 on the user's clock, when Transactions wait in Review: one Nudge a day at
-most. After three evenings without the user reviewing anything it stops, until
-they do (``reviewed``).
+At 19:00 on the user's clock, when Transactions wait in Review and they haven't
+reviewed any that day: one Nudge a day at most, whatever others came. It names
+their Streak, when one is running. After three evenings without the
+user reviewing anything it stops, until they do (``reviewed``).
 """
 
 from __future__ import annotations
@@ -33,21 +34,22 @@ from app.models.bank_account import BankAccount
 from app.models.nudge import Nudge
 from app.models.transaction import Transaction, in_review
 from app.models.user import User
-from app.services.nudge_engine import NUDGE, create_nudge, user_zone, wants_push
+from app.services.nudge_engine import NUDGE, REVIEW_WAITING, create_nudge, user_zone, wants_push
 from app.services.plans import member_plan_ids
+from app.services.streak import EVENING, Streak, count_today, read_streak
 from app.services.update_copy import say, voice_of
 
-EVENING = 19
 # Evenings in a row without an answer before it stops.
 PATIENCE = 3
-REVIEW_WAITING = "review_waiting"
 
 
-def reviewed(db: Session, user_id: str) -> None:
-    """The user reviewed something, so the evenings count from the start."""
+def reviewed(db: Session, user_id: str) -> Streak | None:
+    """The user reviewed something, so the evenings count from the start.
+    Returns their Streak when that made today count for it."""
     db.query(User).filter(User.id == user_id, User.review_nudges > 0).update(
         {"review_nudges": 0}, synchronize_session=False
     )
+    return count_today(db, user_id)
 
 
 def _most_waiting(db: Session, user_id: str) -> tuple[str, int] | None:
@@ -84,7 +86,14 @@ def nudge_to_review(db: Session, now: datetime | None = None) -> list[str]:
         waiting = _most_waiting(db, str(user.id))
         if waiting is None:
             continue
+        streak = read_streak(db, user, now)
+        if streak.reviewed_today:
+            continue
         plan_id, n = waiting
+        if streak.days:
+            message = "review_waiting_streak"
+        else:
+            message = "review_waiting_one" if n == 1 else "review_waiting"
         voice = voice_of(user.nudge_settings)
         # The last one's count is out of date.
         db.query(Nudge).filter(
@@ -97,7 +106,7 @@ def nudge_to_review(db: Session, now: datetime | None = None) -> list[str]:
             user,
             NUDGE,
             "1 transaction to review" if n == 1 else f"{n} transactions to review",
-            say("review_waiting_one" if n == 1 else "review_waiting", voice),
+            say(message, voice, days=streak.days),
             context={"nudge_type": REVIEW_WAITING, "screen": "review"},
             plan_id=plan_id,
         )

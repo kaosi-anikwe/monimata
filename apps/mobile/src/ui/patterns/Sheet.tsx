@@ -1,6 +1,6 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
 import { createContext, useContext, type ReactNode } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -78,6 +78,7 @@ export function Sheet({
 }: SheetProps) {
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const tall = size === "tall";
   const toEdge = ios && tall && !footer;
   return (
@@ -94,6 +95,10 @@ export function Sheet({
         <View
           style={[
             styles.content,
+            // A closed sheet is laid out before it has a width, and Yoga keeps
+            // the width a `flex: 1` text had then, all on one line. With a
+            // limit in that pass too, it wraps.
+            { maxWidth: width },
             tall && styles.tall,
             toEdge && { bottom: -bottom, paddingBottom: 0 },
           ]}

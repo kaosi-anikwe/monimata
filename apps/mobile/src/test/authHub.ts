@@ -48,7 +48,6 @@ export const ada: User = {
   email_verified: true,
   identity_verified: false,
   onboarded: true,
-  streak: 3,
   created_at: "2026-11-02T09:00:00Z",
 };
 
@@ -208,7 +207,6 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       first_name: firstName ?? null,
       last_name: null,
       onboarded: false,
-      streak: 0,
     };
     users.push(user);
     plans.set(user.id, []);
