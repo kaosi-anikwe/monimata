@@ -16,10 +16,10 @@ import { useShownOnScreen } from "@/lib/notifications/push";
 import { waitUntilOnline } from "@/lib/query/online";
 
 /**
- * Lets the user pick a PDF and sends it for this account. Resolves false
- * when they picked nothing.
+ * Lets the user pick a PDF and sends it for this account, or for the one it
+ * says it's about. Resolves false when they picked nothing.
  */
-export function useUploadStatement(accountId: string) {
+export function useUploadStatement(accountId?: string) {
   const queryClient = useQueryClient();
   const planId = useSession((state) => state.planId) ?? "";
   const send = useMutation({
@@ -27,7 +27,7 @@ export function useUploadStatement(accountId: string) {
       const form = new FormData();
       // Expo's File can be sent as it is; the DOM's types don't know it.
       form.append("file", file as unknown as Blob);
-      form.append("account_id", accountId);
+      if (accountId) form.append("account_id", accountId);
       return apiRequest("post", "/plans/{plan_id}/uploads/statement", {
         params: { path: { plan_id: planId } },
         body: { file: file.name, account_id: accountId },
@@ -43,6 +43,8 @@ export function useUploadStatement(accountId: string) {
   return {
     isSending: send.isPending,
     isSent: send.isSuccess,
+    /** The account it's for, once it's sent. */
+    sentTo: send.data?.account_id ?? null,
     pickAndSend: async () => {
       const picked = await File.pickFileAsync({
         mimeTypes: ["application/pdf"],

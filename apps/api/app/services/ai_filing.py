@@ -28,11 +28,9 @@ from sqlalchemy.orm import Query, Session
 
 from app.core.security import decrypt_api_key
 from app.models.ai_key import AiKey, AiKeyProblem, AiProvider
-from app.models.bank_account import BankAccount
 from app.models.transaction import (
     Transaction,
     TransactionSource,
-    counts_in_plan,
     needs_category,
 )
 from app.services import llm, transfers
@@ -173,19 +171,15 @@ class Outcome:
 
 
 def _waiting(db: Session, user_id: str, plan_id: str | None) -> Query[Transaction]:
-    """The user's money out that came from a bank and has no Category."""
-    query = (
-        db.query(Transaction)
-        .join(BankAccount, BankAccount.id == Transaction.account_id)
-        .filter(
-            Transaction.plan_id.in_(member_plan_ids(user_id)),
-            Transaction.created_by == user_id,
-            Transaction.type == "debit",
-            Transaction.source.not_in([TransactionSource.manual, TransactionSource.system]),
-            Transaction.confirmed_at.is_(None),
-            needs_category(),
-            counts_in_plan(),
-        )
+    """The user's money out that came from a bank and has no Category, history
+    included."""
+    query = db.query(Transaction).filter(
+        Transaction.plan_id.in_(member_plan_ids(user_id)),
+        Transaction.created_by == user_id,
+        Transaction.type == "debit",
+        Transaction.source.not_in([TransactionSource.manual, TransactionSource.system]),
+        Transaction.confirmed_at.is_(None),
+        needs_category(),
     )
     return query if plan_id is None else query.filter(Transaction.plan_id == plan_id)
 

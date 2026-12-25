@@ -787,6 +787,17 @@ describe("What Review asks, on one transaction", () => {
     await waitFor(() => expect(notice()?.message).toBe("3 filed under Rent"));
     expect(notice()?.action?.label).toBe("Undo");
   });
+
+  test("one from before its account started offers the others there", async () => {
+    one = tx({ counts: false });
+    others = 2;
+    await show(<TransactionDetailScreen />);
+    await press("transaction-category");
+    await press("category-rent");
+    await waitFor(() =>
+      expect(notice()?.message).toBe("2 more from Lunch in your history"),
+    );
+  });
 });
 
 describe("Editing", () => {

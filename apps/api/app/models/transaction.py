@@ -35,6 +35,7 @@ from sqlalchemy import (
     event,
     func,
     inspect,
+    not_,
     or_,
     text,
 )
@@ -249,6 +250,24 @@ class Transaction(Base):
         return self.type == "debit" or self.possible_refund
 
     @property
+    def unsorted(self) -> bool:
+        """Whether it's history the user could still sort (the SQL
+        ``unsorted`` in Python)."""
+        if (
+            self.source == TransactionSource.system
+            or self.narration == STARTING_BALANCE
+            or self.transfer_id is not None
+            or self.counts
+        ):
+            return False
+        return self.possible_duplicate_of is not None or (
+            self.type == "debit"
+            and self.category_id is None
+            and self.confirmed_at is None
+            and not self.is_split
+        )
+
+    @property
     def display_name(self) -> str:
         """What a row shows: the merchant's name when the merchant list knows
         it, otherwise the bank's Description as its cleaner tidies it. Text the
@@ -322,6 +341,28 @@ def in_review() -> ColumnElement[bool]:
                         Transaction.categorization_source.in_(PREDICTED),
                     ),
                 ),
+            ),
+        ),
+    )
+
+
+def unsorted() -> ColumnElement[bool]:
+    """SQL: whether a transaction is history the user could still sort: money
+    out without a category, or a possible duplicate. The query must join
+    ``BankAccount``. A Prediction there is taken as it is, and money in is
+    Income: only Reports use them."""
+    return and_(
+        not_(counts_in_plan()),
+        Transaction.source != TransactionSource.system,
+        Transaction.narration != STARTING_BALANCE,
+        Transaction.transfer_id.is_(None),
+        or_(
+            Transaction.possible_duplicate_of.is_not(None),
+            and_(
+                Transaction.type == "debit",
+                Transaction.category_id.is_(None),
+                Transaction.confirmed_at.is_(None),
+                Transaction.is_split.is_(False),
             ),
         ),
     )

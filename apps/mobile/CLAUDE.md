@@ -51,7 +51,7 @@ Update this list as each step lands.
    - [x] 7o2. Sharing images and PDFs from other apps, without leaving them (Q285, Q289–Q291)
    - [x] 7p. Reflect: one way to count spending and income, the tab, the bar chart, and Spending by category and merchant (Q292–Q298)
    - [x] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
-   - [ ] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
+   - [x] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
@@ -90,7 +90,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
-- [ ] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
+- [x] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
 - [x] The Accounts tab (7j)
 - [x] The Reflect tab shows only its title (7p)
 - [x] Reflect lists what repeats, from `/reports/repeats` (7p2, Q232)

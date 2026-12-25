@@ -72,7 +72,7 @@ export function GroupRow({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${group.name}, ${count} transactions, ${spoken(group.total, currency)}, ${label}`}
+        accessibilityLabel={`${group.name}, ${count === 1 ? "1 transaction" : `${count} transactions`}, ${spoken(group.total, currency)}, ${label}`}
         accessibilityHint="Shows them"
         onPress={onOpen}
         style={({ pressed }) => [styles.body, pressed && styles.pressed]}

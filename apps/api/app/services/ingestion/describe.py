@@ -18,8 +18,8 @@
 
 Each bank writes its Descriptions in its own way, so each bank cleans its
 own: ``banks/<slug>/clean.py`` turns the bank's text into what a row shows,
-and registers it here. The bank's text itself is never changed. A bank
-without a cleaner shows its text as written.
+and registers it here. The bank's text itself is never changed. Text from a
+bank without a cleaner only loses what's never a name (``plain``).
 """
 
 from __future__ import annotations
@@ -33,7 +33,22 @@ _CLEANERS: dict[str, Cleaner] = {}
 
 # Short words that stay in capitals when a name is title-cased.
 _ACRONYMS = frozenset(
-    {"ATM", "POS", "UBA", "GTB", "VAT", "SMS", "NMC", "FBN", "MTN", "NTA", "LTD", "PLC", "II"}
+    {
+        "ATM",
+        "POS",
+        "NIP",
+        "UBA",
+        "GTB",
+        "VAT",
+        "SMS",
+        "NMC",
+        "FBN",
+        "MTN",
+        "NTA",
+        "LTD",
+        "PLC",
+        "II",
+    }
 )
 
 
@@ -41,16 +56,35 @@ def register_cleaner(slug: str, cleaner: Cleaner) -> None:
     _CLEANERS[slug] = cleaner
 
 
+def has_cleaner(bank_slug: str | None) -> bool:
+    return bank_slug in _CLEANERS
+
+
 def display_description(bank_slug: str | None, narration: str) -> str:
     """What a row shows for a transaction's Description."""
-    cleaner = _CLEANERS.get(bank_slug or "")
-    if cleaner is None:
-        return narration
+    cleaner = _CLEANERS.get(bank_slug or "", plain)
     try:
         shown = cleaner(narration).strip()
     except Exception:  # a cleaner never breaks a list
         return narration
     return shown or narration
+
+
+# How the money moved, before who it moved to or from: "TRF FROM", "NIP/",
+# "POS ". Alone or before a word like "CHARGE" it says what the money was for.
+_CHANNEL = re.compile(
+    r"^(?:(?:NIP|NEFT|RTGS|USSD|MOBILE|WEB|TRF|TRANSFER)\b[\s:/-]*)+(?:(?<=[:/-])|(?:FROM|FRM|TO)\b)"
+    r"|^POS\b(?!\s*(?:CHARGE|FEE|VAT))[\s:/-]*",
+    re.IGNORECASE,
+)
+_REFERENCE = re.compile(r"\b\d{6,}\b")
+
+
+def plain(narration: str) -> str:
+    """Any bank's text without its channel and reference numbers. Which part of
+    the rest is a name differs by bank, so all of it stays."""
+    text = _REFERENCE.sub(" ", _CHANNEL.sub("", narration.strip()))
+    return name_case(tidy_spaces(text.replace("/", " ")))
 
 
 def name_case(text: str) -> str:

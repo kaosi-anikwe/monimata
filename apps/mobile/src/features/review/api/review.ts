@@ -29,12 +29,21 @@ const inPlan = (planId: string) => ({
   params: { path: { plan_id: planId } },
 });
 
-export const reviewQuery = (planId: string) =>
-  apiQuery("/plans/{plan_id}/review", inPlan(planId));
+/** What the user answers about: what waits in Review, or history from before
+ * their accounts started, which only reports use. */
+export type Pile = "review" | "history";
 
-export function useReview() {
+const PILES = {
+  review: "/plans/{plan_id}/review",
+  history: "/plans/{plan_id}/review/history",
+} as const;
+
+export const reviewQuery = (planId: string, pile: Pile) =>
+  apiQuery(PILES[pile], inPlan(planId));
+
+export function useReview(pile: Pile) {
   const planId = usePlanId();
-  return useQuery({ ...reviewQuery(planId), enabled: planId !== "" });
+  return useQuery({ ...reviewQuery(planId, pile), enabled: planId !== "" });
 }
 
 /** How many transactions wait in Review; 0 until it's known. */
@@ -42,6 +51,16 @@ export function useReviewCount(): number {
   const planId = usePlanId();
   const { data } = useQuery({
     ...apiQuery("/plans/{plan_id}/review/count", inPlan(planId)),
+    enabled: planId !== "",
+  });
+  return data?.count ?? 0;
+}
+
+/** How many past transactions could still be sorted; 0 until it's known. */
+export function useHistoryCount(): number {
+  const planId = usePlanId();
+  const { data } = useQuery({
+    ...apiQuery("/plans/{plan_id}/review/history/count", inPlan(planId)),
     enabled: planId !== "",
   });
   return data?.count ?? 0;
@@ -198,7 +217,8 @@ export async function confirmPushed(
 
 /**
  * After the user files a transaction outside Review: offers to file the same
- * Merchant's others that wait there. Says nothing when there are none.
+ * Merchant's others that wait there, or in history when it's history too. Says
+ * nothing when there are none.
  */
 export function offerOthers(planId: string, tx: TransactionEdited): boolean {
   const others = tx.others_to_review ?? 0;
@@ -213,7 +233,8 @@ export function offerOthers(planId: string, tx: TransactionEdited): boolean {
     void refreshTransactions(queryClient);
   };
   const name = tx.display_name || tx.narration;
-  say(`${others} more from ${name} to review`, {
+  const where = tx.counts === false ? "in your history" : "to review";
+  say(`${others} more from ${name} ${where}`, {
     label: others === 1 ? "File it too" : "File them too",
     run: () => void file(),
   });

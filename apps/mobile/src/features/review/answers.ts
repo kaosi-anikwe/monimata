@@ -27,6 +27,7 @@ import {
   undoAnswer,
   usePlanId,
   type Answer,
+  type Pile,
 } from "./api/review";
 import type { Side } from "./components/Deck";
 
@@ -95,10 +96,10 @@ export type Returned = { key: string; side: Side };
  * before, for as long as Review is open. Only what goes wrong is said: the
  * card leaving is the answer.
  */
-export function useAnswers(review: Review) {
+export function useAnswers(review: Review, pile: Pile) {
   const client = useQueryClient();
   const planId = usePlanId();
-  const { queryKey } = reviewQuery(planId);
+  const { queryKey } = reviewQuery(planId, pile);
   const count = useRef(0);
   // Undo can be pressed again before the header has caught up with the last
   // press, so it reads the steps from here, not from its render.

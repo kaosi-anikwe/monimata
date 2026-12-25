@@ -188,6 +188,7 @@ def test_a_copy_is_with_the_same_merchant(db: Session):
     first, *copies = _all(db, rule.id)
     assert first.merchant == "acme ltd salary"
     assert [t.merchant for t in copies] == ["acme ltd salary"] * 2
+    assert {t.display_name for t in (first, *copies)} == {"Acme LTD Salary"}
 
 
 class TestSettingARepeat:

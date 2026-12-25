@@ -1,2 +1,2 @@
-export { ReviewScreen } from "./screens/ReviewScreen";
-export { useReviewCount } from "./api/review";
+export { ReviewScreen, SortHistoryScreen } from "./screens/ReviewScreen";
+export { useHistoryCount, useReviewCount } from "./api/review";

@@ -1,5 +1,5 @@
 /**
- * The reports' queries, for whatever moves their figures: a transaction or its
+ * The reports' queries, and what there is to sort for them, for whatever moves their figures: a transaction or its
  * category, an account coming or going, a category's name.
  */
 import type { QueryClient } from "@tanstack/react-query";
@@ -15,6 +15,8 @@ export const REPORTS = [
   apiKey("/plans/{plan_id}/reports/net-worth"),
   apiKey("/plans/{plan_id}/reports/age-of-money"),
   apiKey("/plans/{plan_id}/reports/repeats"),
+  apiKey("/plans/{plan_id}/review/history"),
+  apiKey("/plans/{plan_id}/review/history/count"),
 ] as const;
 
 export function refreshReports(queryClient: QueryClient): Promise<unknown> {

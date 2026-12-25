@@ -374,6 +374,20 @@ export interface paths {
      */
     get: operations["get_review_plans__plan_id__review_get"];
   };
+  "/plans/{plan_id}/review/history": {
+    /**
+     * Get History
+     * @description What's left to sort from before the accounts started, for Reports: a
+     * group for each Merchant, those with the most spent first, and cards for
+     * possible Transfers and duplicates. At most 50 of each. It takes the same
+     * answers as Review, which change nothing in the Plan.
+     */
+    get: operations["get_history_plans__plan_id__review_history_get"];
+  };
+  "/plans/{plan_id}/review/history/count": {
+    /** Count History */
+    get: operations["count_history_plans__plan_id__review_history_count_get"];
+  };
   "/plans/{plan_id}/review/count": {
     /** Count Review */
     get: operations["count_review_plans__plan_id__review_count_get"];
@@ -690,9 +704,8 @@ export interface paths {
      * With *account_id* the statement must be that account's. Without it, the
      * account is found from the number the statement prints.
      *
-     * Returns ``{"status": "accepted"}`` immediately; the account's
-     * ``statement_reading`` is true until it's done, and an Update says how it
-     * went.
+     * Returns whose it is immediately; the account's ``statement_reading`` is
+     * true until it's done, and an Update says how it went.
      */
     post: operations["upload_statement_plans__plan_id__uploads_statement_post"];
   };
@@ -2586,6 +2599,14 @@ export interface components {
       first_month: string | null;
       /** Average */
       average: number | null;
+    };
+    /**
+     * StatementAccepted
+     * @description The statement is being read into this account.
+     */
+    StatementAccepted: {
+      /** Account Id */
+      account_id: string;
     };
     /**
      * StreakResponse
@@ -4635,6 +4656,58 @@ export interface operations {
       };
     };
   };
+  /**
+   * Get History
+   * @description What's left to sort from before the accounts started, for Reports: a
+   * group for each Merchant, those with the most spent first, and cards for
+   * possible Transfers and duplicates. At most 50 of each. It takes the same
+   * answers as Review, which change nothing in the Plan.
+   */
+  get_history_plans__plan_id__review_history_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /** Count History */
+  count_history_plans__plan_id__review_history_count_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ReviewCount"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   /** Count Review */
   count_review_plans__plan_id__review_count_get: {
     parameters: {
@@ -6090,9 +6163,8 @@ export interface operations {
    * With *account_id* the statement must be that account's. Without it, the
    * account is found from the number the statement prints.
    *
-   * Returns ``{"status": "accepted"}`` immediately; the account's
-   * ``statement_reading`` is true until it's done, and an Update says how it
-   * went.
+   * Returns whose it is immediately; the account's ``statement_reading`` is
+   * true until it's done, and an Update says how it went.
    */
   upload_statement_plans__plan_id__uploads_statement_post: {
     parameters: {
@@ -6110,9 +6182,7 @@ export interface operations {
       /** @description Successful Response */
       202: {
         content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
+          "application/json": components["schemas"]["StatementAccepted"];
         };
       };
       /** @description Validation Error */

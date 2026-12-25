@@ -58,7 +58,12 @@ from app.core.limiter import limiter
 from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction
 from app.schemas.errors import ErrorDetail
-from app.schemas.uploads import ReceiptDraft, ReceiptReadResponse, UploadPassResponse
+from app.schemas.uploads import (
+    ReceiptDraft,
+    ReceiptReadResponse,
+    StatementAccepted,
+    UploadPassResponse,
+)
 from app.services import receipts
 from app.services.held_alerts import account_number
 from app.services.ingestion import read_receipt
@@ -148,7 +153,7 @@ def upload_receipt(
     )
 
 
-@router.post("/statement", status_code=status.HTTP_202_ACCEPTED)
+@router.post("/statement", response_model=StatementAccepted, status_code=status.HTTP_202_ACCEPTED)
 @limiter.limit("5/minute")
 async def upload_statement(
     request: Request,
@@ -156,15 +161,14 @@ async def upload_statement(
     account_id: str | None = Form(None),
     plan: CurrentPlan = Depends(get_current_plan),
     db: Session = Depends(get_db),
-) -> dict:
+) -> StatementAccepted:
     """Upload a bank statement PDF (max 5 MB) for background import.
 
     With *account_id* the statement must be that account's. Without it, the
     account is found from the number the statement prints.
 
-    Returns ``{"status": "accepted"}`` immediately; the account's
-    ``statement_reading`` is true until it's done, and an Update says how it
-    went.
+    Returns whose it is immediately; the account's ``statement_reading`` is
+    true until it's done, and an Update says how it went.
     """
     content = await file.read()
     if not content:
@@ -239,7 +243,7 @@ async def upload_statement(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Something went wrong on our side. Try again.",
         )
-    return {"status": "accepted"}
+    return StatementAccepted(account_id=str(account.id))
 
 
 # ── From other apps ───────────────────────────────────────────────────────────

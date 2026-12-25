@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * One Merchant's transactions, all ticked: unticking one leaves it in Review.
+ * One Merchant's transactions, all ticked: unticking one leaves it for later.
  * Give it a new `key` for each opening.
  */
 export function GroupSheet({
@@ -38,6 +38,7 @@ export function GroupSheet({
   const ids = group.transactions
     .map((t) => t.id)
     .filter((id) => !left.includes(id));
+  const one = group.transactions.length === 1;
   const yes = yesFor(group, ids);
   const toggle = (id: string) =>
     setLeft((now) =>
@@ -51,10 +52,10 @@ export function GroupSheet({
       title={group.name}
       subtitle={
         group.category
-          ? `MoniMata thinks these are ${group.category.name}.`
+          ? `MoniMata thinks ${one ? "this is" : "these are"} ${group.category.name}.`
           : group.add
             ? `Your plan has no ${group.add.name} category yet.`
-            : "Where do these belong?"
+            : `Where ${one ? "does this" : "do these"} belong?`
       }
       size="tall"
       footer={
