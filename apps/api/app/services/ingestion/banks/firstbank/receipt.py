@@ -131,7 +131,7 @@ def _sender_number(receipt: ReceiptFile) -> str | None:
     printed = _FROM_RE.search(receipt.text)
     if printed:
         return f"*{printed.group(1)}"
-    if receipt.is_pdf:
+    if receipt.printed:
         return None
     # The line on its own: among the others its digits get lost.
     picture = receipt.image

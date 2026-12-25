@@ -145,7 +145,7 @@ def _green_amount(receipt: ReceiptFile) -> str | None:
 
 
 def _amount(receipt: ReceiptFile) -> int | None:
-    if receipt.is_pdf:
+    if receipt.printed:
         printed = _AMOUNT_PDF_RE.search(receipt.text)
         return _naira_to_kobo(printed.group(1)) if printed else None
     green = _green_amount(receipt)
