@@ -3,12 +3,16 @@ and which rules run for a plan's currency."""
 
 from __future__ import annotations
 
+import logging
+import uuid
 from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
+import pytest
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.services.nudge_engine import (
     _is_quiet_hours,
     compares_money,
@@ -20,7 +24,16 @@ from app.services.nudge_engine import (
     user_zone,
 )
 from app.services.update_copy import pick_template
-from tests.conftest import TEST_PLAN_ID, TEST_USER_ID, make_account, make_transaction, make_user
+from tests.conftest import (
+    TEST_PLAN_ID,
+    TEST_USER_ID,
+    make_account,
+    make_budget_month,
+    make_category,
+    make_group,
+    make_transaction,
+    make_user,
+)
 
 SEND = "app.services.push_service.send_push_notifications"
 LOAD_RULES = "app.core.redis_client.load_rules_for_evt"
@@ -370,3 +383,84 @@ class TestEvaluate:
         assert nudge.message == "₦60,000.00 went out."
         suppressed = {c.args[0] for c in _mock_redis.pipeline.return_value.incr.call_args_list}
         assert any(k.startswith("nudge:suppressed:" + calm["id"]) for k in suppressed)
+
+    def _spend(self, db: Session, assigned: int):
+        """A debit from a category with ``assigned`` this month."""
+        from app.models.transaction import Transaction
+
+        category = make_category(db, make_group(db), name="Food")
+        if assigned:
+            month = clock.month_of(datetime.now(UTC)).strftime("%Y-%m")
+            make_budget_month(db, TEST_PLAN_ID, category, month, assigned=assigned)
+        tx_id = make_transaction(
+            db, TEST_PLAN_ID, make_account(db), amount=-60_000_000, category_id=category
+        )
+        return db.get(Transaction, tx_id)
+
+    def _rule(self, db: Session, slug: str, *templates: str, **fields) -> dict:
+        """A rule that matches every debit, saved so a nudge can point to it."""
+        from app.models.nudge_rule import NudgeRule
+
+        rule = {
+            **self.RULE,
+            "slug": slug,
+            "evts": ["debit_cat"],
+            "action": {"tmpls": {"formal": list(templates)}, "screen": "budget"},
+            **fields,
+        }
+        row = NudgeRule(**{**rule, "id": str(uuid.uuid4())})
+        db.add(row)
+        db.commit()
+        return {**rule, "id": str(row.id)}
+
+    @pytest.mark.parametrize("template", ["{cat.spend_pct:.0%} used.", "{cat.rem} left."])
+    def test_a_rule_about_the_budget_needs_one(self, db: Session, app_log, template: str):
+        """With nothing assigned there is no share used and nothing left: the
+        rule has no words for it, and the next one that matches speaks."""
+        _user(db, language="formal")
+        tx = self._spend(db, assigned=0)
+        budget = self._rule(db, "budget", template, priority=80)
+        plain = self._rule(db, "plain", "{tx.amt} went out.", priority=20)
+        with patch(LOAD_RULES, return_value=[budget, plain]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["₦60,000.00 went out."]
+        assert not [r for r in app_log.records if r.levelno >= logging.WARNING]
+
+    def test_a_title_about_the_budget_needs_one(self, db: Session):
+        _user(db, language="formal")
+        tx = self._spend(db, assigned=0)
+        rule = self._rule(db, "budget", "{tx.amt} went out.", title="{cat.rem} left")
+        with patch(LOAD_RULES, return_value=[rule]):
+            evaluate_transaction_nudges(db, tx)
+        assert self._nudges(db) == []
+
+    def test_a_rule_can_have_words_for_no_budget(self, db: Session):
+        _user(db, language="formal")
+        tx = self._spend(db, assigned=0)
+        rule = self._rule(db, "budget", "{cat.rem} left.", "Nothing assigned to {cat.name} yet.")
+        with patch(LOAD_RULES, return_value=[rule]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["Nothing assigned to Food yet."]
+
+    def test_a_rule_about_the_budget_speaks_when_there_is_one(self, db: Session):
+        _user(db, language="formal")
+        tx = self._spend(db, assigned=100_000_000)
+        rule = self._rule(db, "budget", "{cat.spend_pct:.0%} used, {cat.rem} left.")
+        with patch(LOAD_RULES, return_value=[rule]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["60% used, ₦40,000.00 left."]
+
+    @pytest.mark.parametrize(
+        "template", ["{cat.colour} left.", "{budget} left.", "{cat.name:.0%}", "{cat.rem left."]
+    )
+    def test_a_bad_template_costs_one_line_in_the_log(self, db: Session, app_log, template: str):
+        _user(db, language="formal")
+        tx = self._spend(db, assigned=100_000_000)
+        bad = self._rule(db, "bad_rule", template, priority=80)
+        plain = self._rule(db, "plain", "{tx.amt} went out.", priority=20)
+        with patch(LOAD_RULES, return_value=[bad, plain]):
+            evaluate_transaction_nudges(db, tx)
+        assert [n.message for n in self._nudges(db)] == ["₦60,000.00 went out."]
+        [line] = [r for r in app_log.records if r.levelno >= logging.WARNING]
+        assert "bad_rule" in line.getMessage()
+        assert line.exc_info is None

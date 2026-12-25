@@ -645,7 +645,9 @@ def process_receipt(
         try:
             identification = identify_receipt(image_bytes)
         except Exception as exc:
-            logger.warning("process_receipt: identify_receipt failed user=%s: %s", user_id, exc)
+            logger.warning(
+                "process_receipt: identify_receipt failed user=%s: %s", user_id, type(exc).__name__
+            )
             try:
                 send_receipt_failed_push(db, user=user, reason="unrecognised", plan_id=plan_id)
             except Exception:
@@ -696,10 +698,11 @@ def process_receipt(
                 result = parse_receipt(image_bytes, bank_slug, decrypted)
             except (UnsupportedBankError, UnsupportedChannelError, ValueError) as exc:
                 logger.warning(
+                    # The error's message can quote the receipt.
                     "process_receipt: parse failed bank=%s account=%s: %s",
                     bank_slug,
                     candidate.id,
-                    exc,
+                    type(exc).__name__,
                 )
                 continue
             if result is not None:
@@ -797,11 +800,10 @@ def process_receipt(
 
         tx_id = str(tx.id)
         logger.info(
-            "process_receipt: bank=%s account=%s tx=%s amount=%d",
+            "process_receipt: bank=%s account=%s tx=%s",
             bank_slug,
             account_id,
             tx_id,
-            signed_amount,
         )
 
         # ── Categorize & notify ───────────────────────────────────────────────

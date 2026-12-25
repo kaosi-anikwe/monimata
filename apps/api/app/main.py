@@ -62,19 +62,9 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 # Initialise Sentry before importing routers so every module is instrumented.
 if settings.SENTRY_DSN:
-    import sentry_sdk
-    from sentry_sdk.integrations.fastapi import FastApiIntegration
-    from sentry_sdk.integrations.starlette import StarletteIntegration
+    from app.core.sentry import init_sentry
 
-    sentry_sdk.init(
-        dsn=settings.SENTRY_DSN,
-        integrations=[
-            StarletteIntegration(transaction_style="endpoint"),
-            FastApiIntegration(transaction_style="endpoint"),
-        ],
-        traces_sample_rate=settings.SENTRY_TRACES_SAMPLE_RATE,
-        send_default_pii=False,
-    )
+    init_sentry(settings.SENTRY_DSN, settings.SENTRY_TRACES_SAMPLE_RATE)
 
 from app.routers import (  # noqa: E402
     accounts,
@@ -204,7 +194,7 @@ async def rate_limit_handler(request: Request, exc: Exception) -> JSONResponse:
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """Render unhandled exceptions with Rich and return a safe 500 response."""
-    _console.print_exception(max_frames=5, show_locals=True, word_wrap=True)
+    _console.print_exception(max_frames=5, show_locals=False, word_wrap=True)
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal server error"},

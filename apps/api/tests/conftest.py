@@ -7,6 +7,7 @@ All external services (Redis, Celery, push notifications) are mocked.
 
 from __future__ import annotations
 
+import logging
 import os
 import uuid
 from collections.abc import Generator
@@ -247,6 +248,15 @@ def unauth_client(db: Session) -> Generator[TestClient, None, None]:
         yield c
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def app_log(caplog: pytest.LogCaptureFixture) -> Generator[pytest.LogCaptureFixture, None, None]:
+    """caplog with the app's own loggers, which don't pass records up to the root."""
+    logger = logging.getLogger("app")
+    logger.addHandler(caplog.handler)
+    yield caplog
+    logger.removeHandler(caplog.handler)
 
 
 # ── Factory helpers ───────────────────────────────────────────────────────────

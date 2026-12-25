@@ -850,28 +850,11 @@ Implement these before going to production, regardless of where you're hosted.
 | **Error tracking**      | [Sentry](https://sentry.io) — free tier                                                  | Captures Python exceptions with full stack trace and context; integrate via `sentry-sdk` |
 | **Application metrics** | [Prometheus](https://prometheus.io) + [Grafana](https://grafana.com)                     | Track request latency, error rate, Celery queue depth                                    |
 | **Log aggregation**     | [Grafana Loki](https://grafana.com/oss/loki/) or [Logtail](https://betterstack.com/logs) | Centralised searchable logs across all services                                          |
-| **Database monitoring** | `pg_stat_statements` + pgBadger                                                          | Identify slow queries before they become incidents                                       |
+| **Database monitoring** | `pg_stat_statements`                                                                     | Finds slow queries without keeping their values, unlike the log pgBadger reads           |
 
-#### Sentry integration (high priority — add before launch)
+#### Sentry
 
-```bash
-/srv/monimata/venv/bin/pip install sentry-sdk[fastapi]
-```
-
-Add to `app/main.py` before the FastAPI instantiation:
-
-```python
-import sentry_sdk
-from sentry_sdk.integrations.fastapi import FastApiIntegration
-from sentry_sdk.integrations.celery import CeleryIntegration
-
-sentry_sdk.init(
-    dsn=settings.SENTRY_DSN,  # add SENTRY_DSN to config and .env
-    integrations=[FastApiIntegration(), CeleryIntegration()],
-    traces_sample_rate=0.1,   # 10% of requests traced for performance
-    environment=settings.ENVIRONMENT,  # "development" | "staging" | "production"
-)
-```
+Set `SENTRY_DSN` in `.env`. The API starts Sentry with `init_sentry()` (`app/core/sentry.py`), which leaves out local variables and request bodies: both hold users' transactions. Celery workers don't report to Sentry yet; when they do, start it there with `init_sentry()` too.
 
 ---
 
@@ -891,6 +874,43 @@ Before exposing the API to the internet, verify:
 - [ ] TLS certificate auto-renewal is confirmed (`certbot renew --dry-run` passes)
 - [ ] Postgres backups are running and the backup files are actually readable
 - [ ] Webhook endpoint (`/webhooks/mono`) validates Mono's HMAC-SHA512 signature (already implemented in code)
+
+### Pre-launch Checklist: Users' Data in Postgres
+
+Before the first real user, and again whenever `DATABASE_URL` points to another server. The API keeps users' transactions out of its own logs (`apps/api/README.md`, "Logs hold no transactions"), but Postgres keeps a log too. When a statement fails, it writes down the statement with its values and the row that failed, and only its own settings can stop that.
+
+- [ ] The deployed API and auth hub are recent enough to have tracebacks without local variables
+- [ ] Failing statements are logged without their values: `log_min_error_statement` is `panic` and `log_error_verbosity` is `terse`. The error and the constraint's name are still logged
+- [ ] Statements that succeed aren't logged: `log_statement` is `none` and `log_min_duration_statement` is `-1`. The API's queries reach Postgres with the values already in them
+- [ ] On a managed Postgres, its query insights are off or show queries without their values
+- [ ] On a remote Postgres, `DATABASE_URL` requires TLS and checks the server, for both the API and the auth hub
+
+**On a Postgres you run yourself,** a superuser can set the first two for MoniMata's database alone, so other services on the same server keep their logging:
+
+```sql
+ALTER DATABASE monimata SET log_min_error_statement = 'panic';
+ALTER DATABASE monimata SET log_error_verbosity = 'terse';
+```
+
+They apply to new connections, so restart the API, the workers, beat and the auth hub.
+
+**On a managed Postgres** you usually aren't a full superuser, so these are set in the provider's console. Check that the provider allows it before choosing one.
+
+**TLS:** without `sslmode`, a connection can fall back to an unencrypted one. `verify-full` refuses that, and refuses a server whose certificate doesn't match. `sslrootcert` is the provider's CA file, at its path inside the container if the app runs in one:
+
+```bash
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/monimata?sslmode=verify-full&sslrootcert=/path/to/provider-ca.crt
+```
+
+**To check,** connect with the app's own `DATABASE_URL`, since the settings can differ by database:
+
+```sql
+SHOW log_min_error_statement;     -- panic
+SHOW log_error_verbosity;         -- terse
+SHOW log_statement;               -- none
+SHOW log_min_duration_statement;  -- -1
+SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid();  -- t on a remote server
+```
 
 ---
 
