@@ -18,6 +18,11 @@ import {
 } from "@/ui";
 
 import { useOverview } from "../api/reports";
+import {
+  AgeOfMoneyBrief,
+  NetWorthBrief,
+  RepeatsBrief,
+} from "../components/BriefCards";
 import { ReportState } from "../components/ReportState";
 import { SpendingCard } from "../components/SpendingCard";
 import { ThisMonth } from "../components/ThisMonth";
@@ -66,10 +71,31 @@ export function ReflectScreen() {
             />
           ) : (
             <View style={styles.reports}>
-              <ThisMonth overview={overview.data} currency={currency} />
+              <ThisMonth
+                overview={overview.data}
+                currency={currency}
+                onPress={() => router.push("/income-and-spending")}
+              />
               <SpendingCard
                 spending={overview.data.spending}
                 onPress={() => router.push("/spending")}
+              />
+              {overview.data.net_worth ? (
+                <NetWorthBrief
+                  month={overview.data.net_worth}
+                  currency={currency}
+                  onPress={() => router.push("/net-worth")}
+                />
+              ) : null}
+              <AgeOfMoneyBrief
+                month={overview.data.age_of_money}
+                left={overview.data.payments_left}
+                onPress={() => router.push("/age-of-money")}
+              />
+              <RepeatsBrief
+                report={overview.data.repeats}
+                currency={currency}
+                onPress={() => router.push("/repeats")}
               />
             </View>
           )

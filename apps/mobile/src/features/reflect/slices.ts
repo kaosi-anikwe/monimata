@@ -1,4 +1,4 @@
-import type { SpendingRow } from "@monimata/shared-types";
+import type { ReportRow } from "@monimata/shared-types";
 
 import { NO_CATEGORY } from "./scope";
 
@@ -17,7 +17,7 @@ const OWN = 4;
  * How spending splits between categories, largest first. One that got back
  * more than it spent has no part in it.
  */
-export function slicesOf(rows: readonly SpendingRow[]): Slice[] {
+export function slicesOf(rows: readonly ReportRow[]): Slice[] {
   const spent = rows.filter((row) => row.share > 0);
   // A "1 other" would hide the only name there's room for.
   const own = spent.length > OWN + 1 ? spent.slice(0, OWN) : spent;

@@ -1,11 +1,17 @@
-import type { SpendingBy, SpendingPeriod } from "@monimata/shared-types";
+import type { ReportRest, ReportRow } from "@monimata/shared-types";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Tag01 } from "@untitledui/icons/Tag01";
 import { Users01 } from "@untitledui/icons/Users01";
 import { StyleSheet, View } from "react-native";
 
 import { useMoneyText } from "@/lib/money/useMoneyText";
-import { Amount, LIST_GAP, ListItem, positionOf } from "@/ui";
+import {
+  Amount,
+  LIST_GAP,
+  ListItem,
+  positionOf,
+  type UntitledIcon,
+} from "@/ui";
 
 import { NO_CATEGORY } from "../scope";
 import { percent } from "../slices";
@@ -17,16 +23,25 @@ export type Picked = {
 };
 
 type Props = {
-  period: SpendingPeriod;
-  by: SpendingBy;
+  rows: readonly ReportRow[];
+  rest?: ReportRest | null;
+  by: "category" | "merchant";
+  /** Leads the ones without an emoji. */
+  icon?: UntitledIcon;
   currency: string;
   onPick: (row: Picked) => void;
 };
 
-/** A month's spending, or every month's, by category or merchant. */
-export function SpendingRows({ period, by, currency, onPick }: Props) {
+/** What a period's figure is made of, by category or merchant. */
+export function ReportRows({
+  rows,
+  rest,
+  by,
+  icon = Tag01,
+  currency,
+  onPick,
+}: Props) {
   const { spoken } = useMoneyText(currency);
-  const { rows, rest } = period;
   const count = rows.length + (rest ? 1 : 0);
   return (
     <View style={styles.rows}>
@@ -42,12 +57,12 @@ export function SpendingRows({ period, by, currency, onPick }: Props) {
         return (
           <ListItem
             key={row.category_id ?? row.merchant ?? "none"}
-            icon={row.emoji ?? (nameless ? HelpCircle : Tag01)}
+            icon={row.emoji ?? (nameless ? HelpCircle : icon)}
             position={positionOf(i, count)}
             title={name}
             supporting={line}
-            accessibilityLabel={`${name}, ${spoken(row.spent)}, ${line}`}
-            trailing={<Amount amount={row.spent} currency={currency} />}
+            accessibilityLabel={`${name}, ${spoken(row.amount)}, ${line}`}
+            trailing={<Amount amount={row.amount} currency={currency} />}
             // Transactions that don't say who they were with aren't one
             // merchant's, so there's nothing of theirs to open.
             onPress={
@@ -60,7 +75,7 @@ export function SpendingRows({ period, by, currency, onPick }: Props) {
                       merchant: row.merchant,
                     })
             }
-            testID={`spending-${row.category_id ?? row.merchant ?? "none"}`}
+            testID={`report-${row.category_id ?? row.merchant ?? "none"}`}
           />
         );
       })}
@@ -70,9 +85,9 @@ export function SpendingRows({ period, by, currency, onPick }: Props) {
           position={positionOf(count - 1, count)}
           title={`${rest.merchants} others`}
           supporting={percent(rest.share)}
-          accessibilityLabel={`${rest.merchants} others, ${spoken(rest.spent)}, ${percent(rest.share)}`}
-          trailing={<Amount amount={rest.spent} currency={currency} />}
-          testID="spending-rest"
+          accessibilityLabel={`${rest.merchants} others, ${spoken(rest.amount)}, ${percent(rest.share)}`}
+          trailing={<Amount amount={rest.amount} currency={currency} />}
+          testID="report-rest"
         />
       ) : null}
     </View>

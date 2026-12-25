@@ -16,6 +16,12 @@ import { AppState } from "react-native";
 import type { MMKV } from "react-native-mmkv";
 
 const CACHE_KEY = "query-cache";
+/**
+ * Add one when a response the app saves changes in a way its screens rely on
+ * (a new field, a renamed one). A release drops the cache by its version, but
+ * two builds of the same version would open with the old response.
+ */
+const SAVED_SHAPE = 2;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Cached data older than this is dropped. */
@@ -85,20 +91,20 @@ export function createMmkvPersister(
 
 /**
  * Restores the saved cache into `queryClient`, then saves every change.
- * `buster` (the app version) discards a cache saved by another version.
+ * A cache saved by another version of the app is discarded.
  * Resolves, once restored, to a function that stops saving.
  */
 export async function persistCache(
   queryClient: QueryClient,
   storage: MMKV,
-  buster: string,
+  appVersion: string,
 ): Promise<() => void> {
   const persister = createMmkvPersister(storage);
   const [unsubscribe, restored] = persistQueryClient({
     queryClient,
     persister,
     maxAge: CACHE_MAX_AGE,
-    buster,
+    buster: `${appVersion}/${SAVED_SHAPE}`,
     dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery },
   });
   // The phone may end the app any time after it leaves the foreground.

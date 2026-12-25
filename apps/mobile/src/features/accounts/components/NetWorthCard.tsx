@@ -1,3 +1,4 @@
+import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
@@ -5,9 +6,11 @@ import Animated, {
   type CSSTransitionProperties,
 } from "react-native-reanimated";
 
+import { useMoneyText } from "@/lib/money/useMoneyText";
 import {
   Amount,
   Card,
+  Icon,
   Text,
   cssEasing,
   motion,
@@ -26,12 +29,15 @@ type Props = {
   slices: readonly Slice[] | null;
   selected: string | null;
   onSelect: (key: string | null) => void;
+  /** Opens net worth over time. */
+  onOpen: () => void;
 };
 
 /**
  * Net worth and how it's spread across accounts: one bar, a segment
  * per account, largest first. The account list below is its legend. The
- * segments grow in from the left the first time the card shows.
+ * segments grow in from the left the first time the card shows. The figure
+ * leads to how it got there.
  */
 export function NetWorthCard({
   netWorth,
@@ -39,7 +45,9 @@ export function NetWorthCard({
   slices,
   selected,
   onSelect,
+  onOpen,
 }: Props) {
+  const { spoken } = useMoneyText(currency);
   const { colors } = useTheme();
   const reduceMotion = useReducedMotion();
   // Zero widths for the first frame, so the transition grows them in.
@@ -52,18 +60,28 @@ export function NetWorthCard({
 
   return (
     <Card padded style={styles.card} testID="net-worth">
-      <View style={styles.figure}>
-        <Text variant="bodyMedium" tone="secondary">
-          Net worth
-        </Text>
-        <Amount
-          amount={netWorth}
-          currency={currency}
-          variant="headlineSmall"
-          tone={netWorth < 0 ? "danger" : "primary"}
-          testID="net-worth-amount"
-        />
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Net worth, ${spoken(netWorth)}`}
+        accessibilityHint="Shows it over time"
+        onPress={onOpen}
+        style={({ pressed }) => [styles.top, pressed && styles.pressed]}
+        testID="net-worth-open"
+      >
+        <View style={styles.figure}>
+          <Text variant="bodyMedium" tone="secondary">
+            Net worth
+          </Text>
+          <Amount
+            amount={netWorth}
+            currency={currency}
+            variant="headlineSmall"
+            tone={netWorth < 0 ? "danger" : "primary"}
+            testID="net-worth-amount"
+          />
+        </View>
+        <Icon icon={ChevronRight} size="md" tone="secondary" />
+      </Pressable>
       {slices ? (
         <>
           <View style={styles.bar} testID="net-worth-bar">
@@ -145,7 +163,9 @@ const BAR = 12;
 
 const styles = StyleSheet.create({
   card: { gap: space[3] },
-  figure: { gap: space[1] },
+  top: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  pressed: { opacity: 0.6 },
+  figure: { flex: 1, gap: space[1] },
   bar: {
     flexDirection: "row",
     height: BAR,

@@ -159,6 +159,7 @@ export function AccountsScreen() {
                 slices={slices}
                 selected={selected}
                 onSelect={setSelected}
+                onOpen={() => router.push("/net-worth")}
               />
               <Animated.View
                 layout={LinearTransition.duration(motion.duration.base)}

@@ -1,6 +1,15 @@
-import type { SpendingReport, SpendingRow } from "@monimata/shared-types";
+import type { ReportRow, SpendingReport } from "@monimata/shared-types";
 
-import { dayAndMonth, monthTitle, shownOf, spanTitle } from "../periods";
+import { ageChange, days, paymentsLeft } from "../age";
+import {
+  columnOf,
+  dayAndMonth,
+  momentTitle,
+  monthBefore,
+  monthTitle,
+  shownOf,
+  spanTitle,
+} from "../periods";
 import { EVERYTHING, describeScope, isNarrowed, scopeQuery } from "../scope";
 import { percent, slicesOf } from "../slices";
 import { paramsOf, subjectOf } from "../subject";
@@ -16,6 +25,20 @@ test("periods are named in full, and this month as unfinished", () => {
     "November 2025 to December 2026",
   );
   expect(spanTitle("2026-12", "2026-12", now)).toBe("December so far");
+  expect(momentTitle("2026-12", now)).toBe("Now");
+  expect(momentTitle("2026-11", now)).toBe("End of November 2026");
+  expect(monthBefore("2027-01")).toBe("Dec");
+  expect(columnOf("2027-01")).toMatchObject({ label: "Jan", sublabel: "2027" });
+  expect(columnOf("2026-12").sublabel).toBeUndefined();
+});
+
+test("the age of money is in whole days", () => {
+  expect(days(1)).toBe("1 day");
+  expect(days(0)).toBe("0 days");
+  expect(ageChange(5)).toBe("Up 5 days");
+  expect(ageChange(-1)).toBe("Down 1 day");
+  expect(paymentsLeft(1)).toBe("after 1 more payment");
+  expect(paymentsLeft(4)).toBe("after 4 more payments");
 });
 
 const report: SpendingReport = {
@@ -71,12 +94,12 @@ test("a filter is sent and described by what it keeps", () => {
   ).toBe("Rent");
 });
 
-const row = (id: string | null, share: number): SpendingRow => ({
+const row = (id: string | null, share: number): ReportRow => ({
   category_id: id,
   merchant: null,
   name: id,
   emoji: null,
-  spent: share * 1000,
+  amount: share * 1000,
   share,
   transactions: 1,
 });
@@ -116,7 +139,7 @@ test("what a row opens survives being search params", () => {
   expect(subjectOf(paramsOf(subject))).toEqual(subject);
   // A link from outside may say anything.
   expect(subjectOf({ range: "99" })).toEqual({
-    name: "Spending",
+    name: undefined,
     range: "6",
     month: null,
     scope: { ...EVERYTHING, merchant: undefined },

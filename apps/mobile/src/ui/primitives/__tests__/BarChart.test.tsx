@@ -4,13 +4,23 @@ import { StyleSheet } from "react-native";
 import { BarChart, type ChartColumn } from "../BarChart";
 
 const columns: ChartColumn[] = [
-  { key: "nov", label: "Nov", value: 100, accessibilityLabel: "November, 100" },
-  { key: "dec", label: "Dec", value: -50, accessibilityLabel: "December, −50" },
+  {
+    key: "nov",
+    label: "Nov",
+    values: [100],
+    accessibilityLabel: "November, 100",
+  },
+  {
+    key: "dec",
+    label: "Dec",
+    values: [-50],
+    accessibilityLabel: "December, −50",
+  },
   {
     key: "jan",
     label: "Jan",
     sublabel: "2027",
-    value: 0,
+    values: [0],
     accessibilityLabel: "January, 0",
   },
 ];
@@ -47,8 +57,8 @@ test("a value too small to draw to scale still shows", async () => {
   await render(
     show({
       columns: [
-        { ...columns[0], value: 10_000 },
-        { ...columns[1], value: 1 },
+        { ...columns[0], values: [10_000] },
+        { ...columns[1], values: [1] },
       ],
     }),
   );
@@ -86,4 +96,63 @@ test("gridlines without a label leave out the axis", async () => {
   ).toBeGreaterThan(3);
   await screen.rerender(show({ formatTick: () => "" }));
   expect(screen.queryByText(/k$/, { includeHiddenElements: true })).toBeNull();
+});
+
+test("two values stand side by side, or share a place", async () => {
+  const both = {
+    columns: [
+      { ...columns[0], values: [100, 50] },
+      { ...columns[1], values: [40, -100] },
+    ],
+    series: ["slate", "danger"] as const,
+  };
+  await render(show(both));
+  expect(bars().map((bar) => [bar.top, bar.height])).toEqual([
+    [0, 100],
+    [50, 50],
+    [60, 40],
+    [100, 100],
+  ]);
+  const slots = () =>
+    new Set(
+      screen
+        .getAllByTestId("chart-bar", { includeHiddenElements: true })
+        .map((bar) => bar.parent),
+    ).size;
+  expect(slots()).toBe(4);
+  await screen.rerender(show({ ...both, stacked: true }));
+  expect(slots()).toBe(2);
+});
+
+test("zero leaves a sliver where it's a figure of its own", async () => {
+  const some = [
+    { ...columns[0], values: [100] },
+    { ...columns[1], values: [0] },
+    { ...columns[2], values: [] },
+  ];
+  await render(show({ columns: some }));
+  expect(bars().map((bar) => bar.height)).toEqual([200, 0]);
+  await screen.rerender(show({ columns: some, marksZero: true }));
+  expect(bars().map((bar) => bar.height)).toEqual([200, 2]);
+});
+
+test("the line passes through the columns that have a place on it", async () => {
+  await render(
+    show({
+      columns: [
+        { ...columns[0], line: 100 },
+        { ...columns[1], line: null },
+        { ...columns[2], line: -50 },
+      ],
+    }),
+  );
+  // It waits for the chart's width.
+  expect(screen.queryByTestId("chart-line")).toBeNull();
+  await fireEvent(
+    screen.getByTestId("chart-scroll"),
+    "contentSizeChange",
+    300,
+    240,
+  );
+  expect(screen.getByTestId("chart-line")).toBeTruthy();
 });

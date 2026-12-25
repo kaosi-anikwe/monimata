@@ -8,7 +8,8 @@ import { RANGES, type Range } from "./periods";
 import type { Scope } from "./scope";
 
 export type Subject = {
-  name: string;
+  /** Missing from a link that doesn't say. */
+  name?: string;
   scope: Scope;
   range: Range;
   /** The month on show; null for all of them. */
@@ -46,7 +47,7 @@ export function paramsOf({
 export function subjectOf(params: SubjectParams): Subject {
   const ids = (list: string | undefined) => list?.split(",") ?? [];
   return {
-    name: params.name ?? "Spending",
+    name: params.name,
     range: RANGES.find((r) => r.value === params.range)?.value ?? "6",
     month: params.month ?? null,
     scope: {

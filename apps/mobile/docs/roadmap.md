@@ -225,10 +225,14 @@ The **Reports**, on the Reflect tab. In three PRs: 7p has the figures, the tab, 
 
 ### 7p2: the other Reports
 
-- **Income and spending (Q292, Q297):** two bars a month with a line for the net, which goes below zero. It takes in the legacy cash flow.
-- **Net worth (Q301)** (`183:46610`): a bar for what the user has, and a red one with a net line only when an **Account** is overdrawn. It goes back as far as the **Statements** do, by the balances the bank printed. The Accounts tab's net worth card opens it.
-- **Age of money (Q296):** the YNAB way: how long money sat before it was spent, oldest first, averaged over the last 10 payments.
-- **What repeats (Q232):** from `/reports/recurring-commitments`. Tapping one opens its latest **Transaction**.
+- **The tab:** its first card is Income and spending, this month against last, and opens that **Report**. Net worth, Age of money and what repeats have a card each. Net worth's stays away until an **Account** counts in it, and Repeats' until something does.
+- **Income and spending (Q292, Q297):** two bars a month, lime for **Income** and slate for spending, with a thin curve for what's left over, which goes below zero. Under it: the share of **Income** kept, spending a day, the monthly average with its verdict, and who paid. Tapping a payer opens what they paid. It takes in the legacy cash flow. **Income** has no **Category**, so a filter by **Category** narrows only the spending, and what's left over isn't shown with one.
+- **Net worth (Q301)** (`183:46610`): a bar for what the user has at the end of each month, and a red one with a curve for the net only when an **Account** is overdrawn. What it changed by is under the total, away from the chart's figures. It goes back as far as the **Statements** do, by the balances the bank printed. An **Account** nothing is known about yet is "Not known", and what it already held when it joined isn't counted as a gain. The Accounts tab's net worth card opens it.
+- **Age of money (Q296):** the YNAB way: how long money sat before it was spent, oldest first, averaged over the last 10 payments. The **Plan**'s **Accounts** are one pot. Money spent before it came in is 0 days old, which keeps a sliver on the chart so it doesn't look like a month that isn't known.
+- **Letting a bar go:** months of Net worth and Age of money don't add up, so tapping the chosen bar again comes back to now.
+- **What repeats (Q232):** from `/reports/repeats`: what goes out and comes in each month, and each one with its next day, soonest first. Tapping one opens its latest **Transaction**.
+- **Departures from Figma** (`183:46610`): no Assets and Debts tiles, since figures are rows and MoniMata has no loans, and bars are tapped in place of a tooltip.
+- **Closes:** "Reflect lists what repeats" and "Net worth over time".
 
 ### 7p3: Reflect for new users
 

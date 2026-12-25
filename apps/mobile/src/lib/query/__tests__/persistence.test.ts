@@ -84,6 +84,22 @@ it("drops data older than 30 days", async () => {
   expect(restored.getQueryData(["recent"])).toBe(3);
 });
 
+it("discards a cache whose responses have an older shape", async () => {
+  const store = newStore();
+  // As a build of this version saved it, before the shape was counted.
+  store.set(
+    "query-cache",
+    JSON.stringify({
+      timestamp: Date.now(),
+      buster: VERSION,
+      clientState: { queries: [], mutations: [] },
+    }),
+  );
+  const stop = await persistCache(createQueryClient(), store, VERSION);
+  stop();
+  expect(store.getString("query-cache")).toBeUndefined();
+});
+
 it("discards a cache saved by another app version", async () => {
   const { restored, store } = await saveAndRestore(
     (client) => {

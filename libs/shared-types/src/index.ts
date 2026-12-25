@@ -150,6 +150,7 @@ export type ReportRow = components['schemas']['ReportRow'];
 export type ReportRest = components['schemas']['ReportRest'];
 export type SpendingBy = components['schemas']['SpendingBy'];
 export type FlowReport = components['schemas']['FlowResponse'];
+export type FlowAverage = components['schemas']['FlowAverage'];
 export type FlowPeriod = components['schemas']['FlowPeriod'];
 export type NetWorthReport = components['schemas']['NetWorthResponse'];
 export type NetWorthMonth = components['schemas']['NetWorthMonth'];
