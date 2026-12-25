@@ -170,6 +170,20 @@ export async function showPushAgain(
   });
 }
 
+/** One set at a time: given several at once, an iPhone loses some. */
+async function setUpButtons(): Promise<void> {
+  for (const [set, buttons] of Object.entries(BUTTONS)) {
+    await Notifications.setNotificationCategoryAsync(
+      set,
+      buttons.map(({ id, title }) => ({
+        identifier: id,
+        buttonTitle: title,
+        options: { opensAppToForeground: !worksInBackground(id) },
+      })),
+    ).catch(() => {});
+  }
+}
+
 let setUp = false;
 
 /** Call once at start-up. */
@@ -201,16 +215,7 @@ export function setUpNotifications(): void {
     }
   }
   if (apiUrl) iosButtons?.confirmAt(`${apiUrl}/pushes/confirm`);
-  for (const [set, buttons] of Object.entries(BUTTONS)) {
-    void Notifications.setNotificationCategoryAsync(
-      set,
-      buttons.map(({ id, title }) => ({
-        identifier: id,
-        buttonTitle: title,
-        options: { opensAppToForeground: !worksInBackground(id) },
-      })),
-    ).catch(() => {});
-  }
+  void setUpButtons();
   onSignOut(forgetDevice);
   // Signed out offline: the phone couldn't give up its token then.
   if (deviceStorage().getBoolean(LEAVING_KEY)) {

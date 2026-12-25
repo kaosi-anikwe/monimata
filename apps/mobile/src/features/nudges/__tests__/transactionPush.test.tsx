@@ -128,8 +128,16 @@ function startInBackground() {
 
 const CONFIRMED = [{ transaction_ids: ["tx-1"], category_id: "groceries" }];
 
-test("only Confirm works without opening the app", () => {
+test("only Confirm works without opening the app", async () => {
   setUpNotifications();
+  // Every set is there, though the phone takes in one at a time.
+  await act(async () => {});
+  expect(Object.keys(notifications.buttons).sort()).toEqual([
+    "tx_assign",
+    "tx_change",
+    "tx_choose",
+    "tx_confirm",
+  ]);
   // Where an iPhone sends it.
   expect(notifications.confirmAt).toBe(`${apiUrl}/pushes/confirm`);
   const opens = (set: string) =>

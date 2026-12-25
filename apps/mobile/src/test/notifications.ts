@@ -214,8 +214,12 @@ export function notificationsMock() {
     addNotificationResponseReceivedListener: (
       listener: (r: Response) => void,
     ) => subscribe(responded, listener),
+    // As on an iPhone: it adds to the sets it read, so one given meanwhile is
+    // lost.
     setNotificationCategoryAsync: async (set: string, buttons: Button[]) => {
-      notifications.buttons[set] = buttons;
+      const known = { ...notifications.buttons };
+      await Promise.resolve();
+      notifications.buttons = { ...known, [set]: buttons };
     },
     registerTaskAsync: async () => null,
     dismissNotificationAsync: async (id: string) => {
