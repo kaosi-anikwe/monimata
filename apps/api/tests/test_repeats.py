@@ -447,7 +447,7 @@ class TestSendingTwice:
         assert [(t.id, t.amount) for t in _all(db)] == [(third, -5000)]
 
 
-def test_commitments(client: TestClient, db: Session):
+def test_the_report_of_what_repeats(client: TestClient, db: Session):
     make_user(db)
     a, b = make_account(db), make_account(db, bank_slug="gtbank")
     monthly = _repeating(db, a, narration="Rent", amount=-9000)
@@ -456,7 +456,7 @@ def test_commitments(client: TestClient, db: Session):
     tx = _all(db, moved.id)[0].id
     client.post(f"{URL}/{tx}/transfer", json={"account_id": b})
 
-    body = client.get(f"{PLAN_URL}/reports/recurring-commitments").json()
-    assert (body["total_monthly_outflow"], body["total_monthly_inflow"]) == (9000, 1000)
-    assert [c["type"] for c in body["commitments"]] == ["debit", "transfer", "credit"]
-    assert body["commitments"][0]["transaction_id"] == _all(db, monthly.id)[0].id
+    body = client.get(f"{PLAN_URL}/reports/repeats").json()
+    assert (body["out_a_month"], body["in_a_month"]) == (9000, 1000)
+    assert [r["type"] for r in body["repeats"]] == ["debit", "transfer", "credit"]
+    assert body["repeats"][0]["transaction_id"] == _all(db, monthly.id)[0].id
