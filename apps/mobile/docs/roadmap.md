@@ -211,14 +211,30 @@ The last tier of the categorisation pipeline, with the user's own AI key.
 
 ## 7p. Reflect
 
-The Reflect tab, porting the legacy reports into the new design. Every chart is interactive (touch to read a value, change the range) and animates as its data changes.
+The **Reports**, on the Reflect tab. In three PRs: 7p has the figures, the tab, the chart and Spending; 7p2 the other **Reports**; 7p3 what a new user needs to get something from them.
 
-- **Screens:** Reflect `160:45156` (summary of the month, age of money, account balances), Spending breakdown `172:45876` and `183:46315`, Net worth `183:46610`, and from legacy: income and expenses, category trend, top merchants, budget performance, cash flow, recurring commitments.
-- **Charts (Q139):** Victory Native XL, on React Native Skia and Reanimated.
-- **What Reports cover:** history before an account's **Start Date** as well (Q152); **Transfers** are neither spending nor **Income**.
-- **Legacy:** every screen in `(reports)`.
-- **API:** exists (`/reports/*`); add month presets and a net worth history series.
+- **The Reports (Q292):** Spending, Income and spending, Net worth, Age of money, and what repeats. Budget performance is dropped, since the Plan and Spotlight show it, and so are the daily and weekly cash flow. The share of **Income** kept and the average spending a day carry over from legacy. From YNAB: **Income** by who paid it, monthly averages, and a plain verdict ("On average, you're spending less than you make.").
+- **What counts:** the same in every **Report** (`app/services/reports.py`). **Income** is money in without a **Category**. Spending is everything with a **Category**, plus money out without one, so a refund given a **Category** comes off it. A split counts by its lines. **Transfers**, starting balances and the adjustments MoniMata records itself are neither. History before an **Account**'s **Start Date** counts (Q152).
+- **The tab:** this month's **Income**, spending and what's left over as plain rows, each compared with the same days of last month (Q294: "₦12,000 less than by 26 Nov"), then a card for each **Report**, which opens it full screen.
+- **A Report's screen (Q293, Q297):** a range (6 months, 1 year, All), a bar for each month, the figures as rows, and an "Understanding…" part in plain words. It opens on this month. Tapping a bar shows that month, and tapping it again shows them all together. A dashed line marks the monthly average, which leaves out this month and the first one, since neither is whole.
+- **Spending:** by **Category** or by **Merchant**. Tapping one opens its own chart with its **Transactions**.
+- **Filter (Q295):** one sheet with **Categories** and **Accounts**, on Spending and on Income and spending. It clears when the user leaves.
+- **Charts (Q297, in place of Q139):** our own bars, drawn with views and Reanimated (`BarChart`). Victory Native needs a newer Skia than Expo SDK 58 has, and the bars are all we need.
+- **Departures from Figma** (`160:45156`, `172:45876`, `183:46315`): the bars are tapped in place of a tooltip, and the range replaces Month and Preset. The month and its arrows are gone, since the chart is how a month is chosen. No Assets and Debts tiles: figures are rows, and MoniMata has no loans.
 - **Closes:** the Reflect tab.
+
+### 7p2: the other Reports
+
+- **Income and spending (Q292, Q297):** two bars a month with a line for the net, which goes below zero. It takes in the legacy cash flow.
+- **Net worth (Q301)** (`183:46610`): a bar for what the user has, and a red one with a net line only when an **Account** is overdrawn. It goes back as far as the **Statements** do, by the balances the bank printed. The Accounts tab's net worth card opens it.
+- **Age of money (Q296):** the YNAB way: how long money sat before it was spent, oldest first, averaged over the last 10 payments.
+- **What repeats (Q232):** from `/reports/recurring-commitments`. Tapping one opens its latest **Transaction**.
+
+### 7p3: Reflect for new users
+
+- **Sort your history (Q299):** a row on Spending opens **Review**'s grouped list for past **Transactions**, by **Merchant**. Each answer teaches a rule, and the user's AI key helps. It never touches the Plan, the **Streak**, **Review**'s badge or **Nudges**.
+- **Old transfers (Q300):** paired by themselves when exactly one matches: the same amount, opposite ways, between the user's own **Accounts**, within a day. When several could, "Sort your history" asks. It can be undone on the **Transaction**.
+- **Uploading a Statement (Q302):** Reflect offers it until there are three months to show ("See further back. Upload a statement."), finding the **Account** from the file as sharing does. Account added offers it beside Set up alerts.
 
 ## 7q. Profile, Settings and Help
 

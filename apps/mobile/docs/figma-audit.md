@@ -130,7 +130,7 @@ Grouped by where they first appear. "Reused" means two or more features use it, 
 - MoniMata Together (members, progress, invite).
 - Help center tiles (Watch, Read, Listen), support button, FAQs.
 
-**Charts and illustrations.** Charts (gauge, stacked bar, bar chart with tooltip, rings) are drawn with Skia or SVG. Illustrations and the 3D logo are exported from Figma as images.
+**Charts and illustrations.** Charts (gauge, stacked bar, bar chart, rings) are drawn with views and SVG. Illustrations and the 3D logo are exported from Figma as images.
 
 ## What the design needs from the API
 
@@ -141,7 +141,7 @@ Checked against `apps/api` on 2026-12-19; `roadmap.md` has the current scope. Th
 | Budget view, assign, move money, hide / reorder / create categories, targets (monthly, weekly, yearly, by date, refill, set aside) | Plan, Edit plan, category detail, targets, cover overspending | Supported, with the gaps already planned in step 6 (bulk reorder, auto-assign preview).                                       |
 | Nudges list, read and dismiss                                                                                                      | Bell on Plan                                                  | Supported.                                                                                                                    |
 | Age of money                                                                                                                       | Profile                                                       | Supported, as balance ÷ average daily spend.                                                                                  |
-| Spending breakdown by month, category trend                                                                                        | Reflect                                                       | Supported for a single month. No "Preset" ranges.                                                                             |
+| Spending breakdown by month, category trend                                                                                        | Reflect                                                       | Supported: `/reports/spending`, by category or merchant (7p).                                                                 |
 | Articles                                                                                                                           | Help center ("Read")                                          | Supported (CMS posts).                                                                                                        |
 | New-transactions review                                                                                                            | Plan, Review transactions                                     | Partial: review queue and confirm-category exist. No separate "approved" state.                                               |
 | Reconcile                                                                                                                          | Account detail                                                | Partial: adjusts the balance. No cleared flag, no locking, no "hide reconciled".                                              |

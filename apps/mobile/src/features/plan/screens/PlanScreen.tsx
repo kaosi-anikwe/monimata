@@ -1,5 +1,4 @@
 import { Plus } from "@untitledui/icons/Plus";
-import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -29,11 +28,11 @@ import {
   Button,
   EmptyState,
   FAB_CLEARANCE,
-  Icon,
   SegmentedPill,
   Snackbar,
   SnackbarSlot,
   StatusBarFade,
+  OfflineNote,
   Text,
   layout,
   motion,
@@ -232,12 +231,9 @@ export function PlanScreen() {
             onOpenMoves={() => router.push("/moves")}
           />
           {!online && (
-            <View style={styles.offline} accessible>
-              <Icon icon={WifiOff} size="xs" tone="secondary" />
-              <Text variant="bodyMedium" tone="secondary">
-                Offline. These are your last saved figures.
-              </Text>
-            </View>
+            <OfflineNote>
+              Offline. These are your last saved figures.
+            </OfflineNote>
           )}
           <SegmentedPill
             options={MODES}
@@ -490,7 +486,6 @@ const styles = StyleSheet.create({
   filtered: { flexDirection: "row", alignItems: "center", gap: space[3] },
   filteredLabel: { flex: 1 },
   hero: { alignItems: "center", gap: space[3], paddingVertical: space[6] },
-  offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   mode: { alignSelf: "stretch", marginTop: space[3] },
   loading: { marginTop: space[10] },
 });

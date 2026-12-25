@@ -13,7 +13,7 @@ import {
   useTheme,
 } from "@/ui";
 
-import { usePlanAccounts } from "../api/transactions";
+import { usePlanAccounts, useTransactions } from "../api/transactions";
 import {
   useAddTransactionAction,
   TransactionSnackbar,
@@ -31,6 +31,11 @@ export function CategoryTransactionsScreen() {
   const names = useCategoryNames();
   const accounts = usePlanAccounts();
   const [search, setSearch] = useState("");
+  const list = useTransactions({
+    categoryId: id,
+    search,
+    ...(month ? daysOf(month) : {}),
+  });
   const accountNames = useMemo(
     () => new Map((accounts.data ?? []).map((a) => [a.id, a.name])),
     [accounts.data],
@@ -47,11 +52,7 @@ export function CategoryTransactionsScreen() {
         }}
       />
       <TransactionList
-        filters={{
-          categoryId: id,
-          search,
-          ...(month ? daysOf(month) : {}),
-        }}
+        list={list}
         accountNames={accountNames}
         empty={
           search.trim()

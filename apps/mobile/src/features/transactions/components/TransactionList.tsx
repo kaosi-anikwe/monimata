@@ -23,12 +23,12 @@ import {
   type ListPosition,
 } from "@/ui";
 
-import { useTransactions } from "../api/transactions";
+import type { TransactionPages } from "../api/transactions";
 import { TransactionRow } from "./TransactionRow";
 
 type Props = {
-  /** What to show. Changing it keeps the last rows until the new ones come. */
-  filters: Parameters<typeof useTransactions>[0];
+  /** What to show (`useTransactions`). */
+  list: TransactionPages;
   /** Above the rows, scrolling with them: a title, the search, filters. */
   header: ReactElement;
   /** Names each row's account, where they come from several. */
@@ -52,7 +52,7 @@ function Gap() {
 
 /** Transactions under their days, newest first, more as the user scrolls. */
 export function TransactionList({
-  filters,
+  list,
   header,
   accountNames,
   empty,
@@ -63,7 +63,6 @@ export function TransactionList({
   const currency = usePlanCurrency();
   const categories = useCategoryLabels();
   const [refreshing, setRefreshing] = useState(false);
-  const list = useTransactions(filters);
   const items = useMemo(
     () =>
       groupByDate(

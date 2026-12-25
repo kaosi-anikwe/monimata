@@ -15,6 +15,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiQuery, apiRequest } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
+import { refreshReports } from "@/lib/api/reports";
 import { useSession } from "@/lib/auth/session";
 
 import type { Month } from "../month";
@@ -32,7 +33,11 @@ function useBudgetMutation<T, R>(
   const planId = usePlanId();
   return useMutation({
     mutationFn: (input: T) => run(planId, input),
-    onSuccess: () => refreshBudget(queryClient),
+    onSuccess: () => {
+      // They name the category, and list where a deleted one's spending went.
+      void refreshReports(queryClient);
+      return refreshBudget(queryClient);
+    },
   });
 }
 

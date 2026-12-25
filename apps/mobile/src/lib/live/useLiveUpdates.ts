@@ -7,6 +7,7 @@ import {
 import { useEffect } from "react";
 
 import { apiKey } from "../api/client";
+import { REPORTS } from "../api/reports";
 import { useHasAccess, useSession } from "../auth/session";
 import { openLive } from "./socket";
 
@@ -18,6 +19,7 @@ const QUERIES: Record<string, readonly (readonly string[])[]> = {
     apiKey("/plans/{plan_id}/review"),
     apiKey("/plans/{plan_id}/review/count"),
     apiKey("/streak"),
+    ...REPORTS,
   ],
   budget: [apiKey("/plans/{plan_id}/budget")],
   accounts: [apiKey("/plans/{plan_id}/accounts")],
