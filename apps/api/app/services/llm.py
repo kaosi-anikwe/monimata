@@ -28,8 +28,9 @@ from app.models.ai_key import AiProvider
 
 logger = logging.getLogger(__name__)
 
-# A push about the Transaction waits for the answer, so it can't take long.
-_TIMEOUT = httpx.Timeout(20, connect=5)
+# In seconds. A push about the Transaction waits for the answer, so it can't
+# take long.
+_WAIT = 20
 # Room for a full batch's answers several times over.
 _MAX_TOKENS = 8_000
 
@@ -208,7 +209,12 @@ def _failed(provider: AiProvider, response: httpx.Response) -> AiError:
 
 
 def ask(
-    provider: AiProvider, key: str, instructions: str, question: str, schema: dict[str, Any]
+    provider: AiProvider,
+    key: str,
+    instructions: str,
+    question: str,
+    schema: dict[str, Any],
+    wait: float = _WAIT,
 ) -> Any:
     """The model's answer, as ``schema`` has it. Raises only ``AiError``."""
     api = APIS[provider]
@@ -217,7 +223,7 @@ def ask(
             api.url,
             headers=api.headers(key),
             json=api.body(api.model, instructions, question, schema),
-            timeout=_TIMEOUT,
+            timeout=httpx.Timeout(wait, connect=5),
         )
     except httpx.HTTPError as exc:
         raise AiError(provider, "down", f"({type(exc).__name__})") from None

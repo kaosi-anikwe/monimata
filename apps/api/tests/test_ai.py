@@ -287,6 +287,28 @@ class TestFiling:
         for private in ("7654", "0123456789", "71625372", "party", "Test Bank", str(tx.id)):
             assert private not in everything
 
+    @pytest.mark.parametrize(
+        ("narration", "sent"),
+        [
+            ("POS PURCHASE 5399********1234 SHOPRITE LEKKI", ["shoprite lekki"]),
+            ("Transfer to 012****789 ADA OBI", ["ada obi"]),
+            ("TRF/AB12345X/9MOBILE DATA", ["trf 9mobile data"]),
+            ("0123456789", []),
+        ],
+    )
+    def test_no_piece_of_a_number_is_sent(
+        self,
+        db: Session,
+        ai: Provider,
+        account: str,
+        food: str,
+        narration: str,
+        sent: list[str],
+    ):
+        _key(db)
+        _file(db, _tx(db, account, narration))
+        assert ai.asked == sent
+
     def test_none_or_a_made_up_category_leaves_it(
         self, db: Session, ai: Provider, account: str, food: str
     ):

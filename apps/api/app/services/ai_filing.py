@@ -10,7 +10,7 @@ It runs by itself, for each new Transaction and for what's already waiting when
 a key is added, and only for Transactions that came to that user from a bank. The
 provider gets their Descriptions as ``clean_narration`` tidies them, and the
 names of the Plan's Categories. It never gets an amount, a balance, a date, an
-account or a Memo.
+account, a number out of a Description, or a Memo.
 
 An answer is a Prediction like any other, so it waits in Review.
 """
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -44,6 +45,9 @@ logger = logging.getLogger(__name__)
 BATCH = 50
 # The model isn't asked how sure it is: it would only guess at that too.
 CONFIDENCE = 70
+
+# What's left of masked account and card numbers, and references.
+_NUMBERS = re.compile(r"\b\w*\d{3,}\w*\b")
 
 NONE = "none"
 INSTRUCTIONS = f"""\
@@ -80,7 +84,11 @@ SCHEMA: dict[str, Any] = {
 
 
 def _ask(
-    provider: AiProvider, key: str, descriptions: list[str], categories: list[str]
+    provider: AiProvider,
+    key: str,
+    descriptions: list[str],
+    categories: list[str],
+    **options: float,
 ) -> dict[str, str]:
     """The Category's name the model gave each Description, where it gave one."""
     question = {
@@ -89,7 +97,14 @@ def _ask(
             {"number": n, "description": text} for n, text in enumerate(descriptions, 1)
         ],
     }
-    said = llm.ask(provider, key, INSTRUCTIONS, json.dumps(question, ensure_ascii=False), SCHEMA)
+    said = llm.ask(
+        provider,
+        key,
+        INSTRUCTIONS,
+        json.dumps(question, ensure_ascii=False),
+        SCHEMA,
+        **options,
+    )
     return {
         descriptions[a["number"] - 1]: a["category"]
         for a in said["answers"]
@@ -99,8 +114,9 @@ def _ask(
 
 def check(provider: AiProvider, key: str) -> None:
     """Ask one made-up question, as a real one would be: it shows whether the
-    key, its credit and the model all work. Raises ``AiError``."""
-    _ask(provider, key, ["shoprite lekki"], ["Groceries", "Transport"])
+    key, its credit and the model all work. The app is waiting, and gives up
+    after 20 seconds. Raises ``AiError``."""
+    _ask(provider, key, ["shoprite lekki"], ["Groceries", "Transport"], wait=12)
 
 
 # ── The key ──────────────────────────────────────────────────────────────────
@@ -174,6 +190,10 @@ def _waiting(db: Session, user_id: str, plan_id: str | None) -> Query[Transactio
     return query if plan_id is None else query.filter(Transaction.plan_id == plan_id)
 
 
+def _description(tx: Transaction) -> str:
+    return " ".join(_NUMBERS.sub(" ", tx.cleaned_narration or "").split())
+
+
 def _by_description(
     db: Session, plan_id: str, txs: list[Transaction]
 ) -> dict[str, list[Transaction]]:
@@ -184,8 +204,9 @@ def _by_description(
     )
     found: dict[str, list[Transaction]] = {}
     for tx in txs:
-        if tx.cleaned_narration and str(tx.id) not in halves:
-            found.setdefault(tx.cleaned_narration, []).append(tx)
+        description = _description(tx)
+        if description and str(tx.id) not in halves:
+            found.setdefault(description, []).append(tx)
     return found
 
 
