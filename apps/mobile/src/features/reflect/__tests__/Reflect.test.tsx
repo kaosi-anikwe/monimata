@@ -548,10 +548,10 @@ describe("Income and spending", () => {
       "Income₦350,000.00",
     );
     expect(screen.getByTestId("report-left")).toHaveTextContent(
-      "Left over₦270,000.00",
+      "Left over77% of your income₦270,000.00",
     );
-    expect(screen.getByTestId("report-kept")).toHaveTextContent(
-      "Kept77% of your income",
+    expect(screen.getByTestId("report-spent")).toHaveTextContent(
+      "Spending₦4,000.00 a day₦80,000.00",
     );
     expect(screen.getByTestId("report-verdict")).toHaveTextContent(
       "On average, you're spending more than you make.",
@@ -580,7 +580,7 @@ describe("Income and spending", () => {
     await fireEvent.press(screen.getByTestId("filter-apply"));
     await settleQueries(queryClient);
     expect(asked.at(-1)?.getAll("category_id")).toEqual(["rent"]);
-    for (const id of ["report-left", "report-kept", "report-verdict"]) {
+    for (const id of ["report-left", "report-verdict"]) {
       expect(screen.queryByTestId(id)).toBeNull();
     }
     expect(screen.getByText(/^Income has no category/)).toBeTruthy();

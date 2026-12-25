@@ -89,6 +89,17 @@ export function IncomeAndSpendingScreen() {
               <FigureRow
                 mark={<ChartKey mark="slate" />}
                 label="Spending"
+                detail={
+                  <>
+                    <Amount
+                      amount={shown.period.spent_a_day}
+                      currency={currency}
+                      variant="bodyMedium"
+                      tone="secondary"
+                    />{" "}
+                    a day
+                  </>
+                }
                 testID="report-spent"
               >
                 <Amount amount={shown.period.spent} currency={currency} />
@@ -97,6 +108,11 @@ export function IncomeAndSpendingScreen() {
                 <FigureRow
                   mark={<ChartKey mark="line" />}
                   label="Left over"
+                  detail={
+                    shown.period.kept !== null && shown.period.kept > 0
+                      ? `${percent(shown.period.kept)} of your income`
+                      : undefined
+                  }
                   testID="report-left"
                 >
                   <Amount
@@ -131,16 +147,6 @@ export function IncomeAndSpendingScreen() {
               formatTick={(value) => (hidden ? "" : shortMoney(value))}
               testID="report-chart"
             />
-            <View style={styles.figures}>
-              {!partial && shown.period.kept !== null ? (
-                <FigureRow label="Kept" testID="report-kept">
-                  {`${percent(shown.period.kept)} of your income`}
-                </FigureRow>
-              ) : null}
-              <FigureRow label="Spent a day" testID="report-day">
-                <Amount amount={shown.period.spent_a_day} currency={currency} />
-              </FigureRow>
-            </View>
             {partial ? (
               <Text variant="bodyMedium" tone="secondary">
                 Income has no category, so your filter only changes the
