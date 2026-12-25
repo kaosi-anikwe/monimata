@@ -339,7 +339,7 @@ class TestFiling:
         self, db: Session, ai: Provider, account: str, food: str
     ):
         """What the user typed, money in, what someone else in the Plan
-        brought, history, and what they've already reviewed."""
+        brought, and what they've already reviewed."""
         make_user(db, TEST_USER_ID_2)
         db.add(PlanMember(plan_id=TEST_PLAN_ID, user_id=TEST_USER_ID_2, role=PlanRole.member))
         _key(db)
@@ -348,11 +348,18 @@ class TestFiling:
         _tx(db, account, "From someone else", created_by=TEST_USER_ID_2)
         _tx(db, account, "Has a category", category_id=food)
         _tx(db, account, "Reviewed").confirmed_at = datetime.now(UTC)
-        later = make_account(db, start_date=clock.today())
-        _tx(db, later, "History", date=clock.now() - timedelta(days=9), source="statement")
         db.commit()
         _file(db)
         assert ai.sent == []
+
+    def test_history_is_asked_about_too(self, db: Session, ai: Provider, account: str, food: str):
+        _key(db)
+        later = make_account(db, start_date=clock.today())
+        past = clock.now() - timedelta(days=9)
+        tx = _tx(db, later, "Mama Put Yaba", date=past, source="statement")
+        ai.answers = {tx.cleaned_narration or "": "chop money"}
+        _file(db)
+        assert tx.category_id == food
 
     def test_what_may_be_a_transfer_is_for_review_to_ask(
         self, db: Session, ai: Provider, account: str, food: str

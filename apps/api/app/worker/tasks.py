@@ -59,6 +59,7 @@ def categorize_transactions(
     from app.services.categorization import Filed, file_transactions
     from app.services.nudge_engine import evaluate_transaction_nudges
     from app.services.transaction_push import tell
+    from app.services.transfers import pair_history
     from app.ws_manager import notify_plan
 
     db = SessionLocal()
@@ -66,6 +67,8 @@ def categorize_transactions(
         txs = db.query(Transaction).filter(Transaction.id.in_(transaction_ids)).all()
         plan_ids = {str(tx.plan_id) for tx in txs}
         try:
+            for pid in {str(tx.plan_id) for tx in txs if not tx.counts}:
+                pair_history(db, pid)
             done = file_transactions(db, txs)
             db.commit()
         except Exception:

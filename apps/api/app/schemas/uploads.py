@@ -45,6 +45,12 @@ class ReceiptReadResponse(BaseModel):
     draft: ReceiptDraft | None = None
 
 
+class StatementAccepted(BaseModel):
+    """The statement is being read into this account."""
+
+    account_id: str
+
+
 class UploadPassResponse(BaseModel):
     """Sent back with each file shared from another app, until ``until``."""
 

@@ -23,6 +23,10 @@ The user says a transaction is half of one. Its other half is a transaction
 already in the other account, or one MoniMata records there
 (``recorded_half``) until the bank's own alert or statement brings it. A half
 from the bank is always kept; a recorded one exists only for its Transfer.
+
+History is different: nothing in the Plan rests on it, and there can be years
+of it. ``pair_history`` links the halves that can only be each other's without
+asking.
 """
 
 from __future__ import annotations
@@ -30,8 +34,8 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import not_, or_
+from sqlalchemy.orm import Session, contains_eager
 
 from app.core import clock
 from app.models.bank_account import BankAccount
@@ -133,7 +137,6 @@ def could_be_half(tx: Transaction) -> bool:
         and tx.possible_duplicate_of is None
         and tx.source != TransactionSource.system
         and tx.narration != STARTING_BALANCE
-        and tx.counts
         and not is_bank_charge(tx)
         and not known_kinds(tx)
     )
@@ -144,7 +147,10 @@ def possible_halves(
 ) -> dict[str, list[Transaction]]:
     """For each of ``txs``, what could be its other half: the same amount the
     other way in another account within a day, that nobody has settled. By id,
-    nearest first; one without any is left out."""
+    nearest first; one without any is left out.
+
+    Money out that's history only goes with history: linking it to money in
+    that counts would take that out of the Plan."""
     if not txs:
         return {}
     start, _ = near(min(t.date for t in txs), HALF_DAYS_APART)
@@ -165,8 +171,8 @@ def possible_halves(
             Transaction.narration != STARTING_BALANCE,
             # Money in with a Category is a Refund, or follows the user's rule.
             or_(Transaction.type == "debit", Transaction.category_id.is_(None)),
-            counts_in_plan(),
         )
+        .options(contains_eager(Transaction.account))
     ):
         by_amount.setdefault(other.amount, []).append(other)
     found = {}
@@ -176,13 +182,61 @@ def possible_halves(
             (
                 other
                 for other in by_amount.get(-tx.amount, [])
-                if other.account_id != tx.account_id and first <= other.date < last
+                if other.account_id != tx.account_id
+                and first <= other.date < last
+                and (_out(tx, other).counts or not _into(tx, other).counts)
             ),
             key=lambda other: abs(other.date - tx.date),
         )
         if halves:
             found[str(tx.id)] = halves
     return found
+
+
+def _out(one: Transaction, other: Transaction) -> Transaction:
+    return one if one.type == "debit" else other
+
+
+def _into(one: Transaction, other: Transaction) -> Transaction:
+    return other if one.type == "debit" else one
+
+
+def pair_history(db: Session, plan_id: str) -> int:
+    """Make Transfers of the history that can't be anything else: money out and
+    money in that are each other's only possible half, neither counting in the
+    Plan. Returns how many. Flushes."""
+    out = [
+        tx
+        for tx in db.query(Transaction)
+        .join(BankAccount, BankAccount.id == Transaction.account_id)
+        .options(contains_eager(Transaction.account))
+        .filter(
+            Transaction.plan_id == plan_id,
+            Transaction.type == "debit",
+            Transaction.transfer_id.is_(None),
+            Transaction.confirmed_at.is_(None),
+            not_(counts_in_plan()),
+        )
+        .order_by(Transaction.date)
+        if could_be_half(tx)
+    ]
+    halves = possible_halves(db, plan_id, out)
+    only = {tx_id: found[0] for tx_id, found in halves.items() if len(found) == 1}
+    # The money in may be another's half just as well.
+    wanted = possible_halves(db, plan_id, list(only.values()))
+    pairs = 0
+    for tx in out:
+        into = only.get(str(tx.id))
+        if (
+            into is not None
+            and [half for half in wanted.get(str(into.id), []) if could_be_half(half)] == [tx]
+            # The user said it's no Transfer, or it may not have happened.
+            and not into.not_transfer
+            and into.possible_duplicate_of is None
+        ):
+            mark(db, tx, into.account, into, None)
+            pairs += 1
+    return pairs
 
 
 def open_cash_account(db: Session, plan_id: str) -> BankAccount | None:
@@ -253,7 +307,11 @@ def _record_half(
 
 
 def mark(
-    db: Session, tx: Transaction, account: BankAccount, match: Transaction | None, user_id: str
+    db: Session,
+    tx: Transaction,
+    account: BankAccount,
+    match: Transaction | None,
+    user_id: str | None,
 ) -> Transaction:
     """Make ``tx`` half of a Transfer with ``account``: with ``match``, or with
     a half recorded there. Returns that half. Flushes."""

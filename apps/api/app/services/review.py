@@ -20,6 +20,10 @@
 Prediction, and cards for the rest. A card asks one thing: which Category,
 whether it's a Transfer, whether it's a Refund, or whether two are the same.
 
+History never waits in Review. ``read_history`` arranges what's left of it to
+sort (``unsorted``) the same way, for Reports, and it takes the same answers.
+One about history teaches the Merchant's rule and changes only history.
+
 Everything the user does here can be undone (``review_undo``).
 """
 
@@ -30,12 +34,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Query, Session, joinedload, selectinload
 
 from app.models.bank_account import BankAccount
 from app.models.category import Category, CategoryGroup
-from app.models.transaction import Transaction, TransactionSource, in_review
+from app.models.transaction import Transaction, TransactionSource, in_review, unsorted
 from app.services import transfers
 from app.services.categorization.kinds import KINDS, CategoryKind
 from app.services.categorization.merchants import is_withdrawal
@@ -45,16 +49,32 @@ from app.services.review_undo import Undoable
 
 # How many cards are read at once. The app reads again once they're answered.
 CARDS = 50
+# And how many of history's Merchants, which can be hundreds.
+MERCHANTS = 50
 
 Ask = Literal["category", "transfer", "refund", "duplicate"]
 
 
-def waiting(db: Session, plan_id: str) -> Query[Transaction]:
+def _in_plan(db: Session, plan_id: str) -> Query[Transaction]:
     return (
         db.query(Transaction)
         .join(BankAccount, BankAccount.id == Transaction.account_id)
-        .filter(Transaction.plan_id == plan_id, in_review())
+        .filter(Transaction.plan_id == plan_id)
     )
+
+
+def waiting(db: Session, plan_id: str) -> Query[Transaction]:
+    return _in_plan(db, plan_id).filter(in_review())
+
+
+def history(db: Session, plan_id: str) -> Query[Transaction]:
+    """What's left to sort from before the accounts started."""
+    return _in_plan(db, plan_id).filter(unsorted())
+
+
+def unanswered(db: Session, plan_id: str) -> Query[Transaction]:
+    """What the user can still answer about, in either."""
+    return _in_plan(db, plan_id).filter(or_(in_review(), unsorted()))
 
 
 # ── Reading it ───────────────────────────────────────────────────────────────
@@ -106,7 +126,8 @@ class Questions:
         )
         self.cash = (
             transfers.open_cash_account(db, plan_id)
-            if any(is_withdrawal(t) and not t.not_transfer for t in txs)
+            # In history it was spent: the cash account may not go back that far.
+            if any(is_withdrawal(t) and not t.not_transfer and t.counts for t in txs)
             else None
         )
 
@@ -118,6 +139,7 @@ class Questions:
         withdrawn = (
             self.cash is not None
             and self.cash.id != tx.account_id
+            and tx.counts
             and tx.category_id is None
             and not tx.not_transfer
             and is_withdrawal(tx)
@@ -138,8 +160,19 @@ def _offer(categoriser: Categoriser, tx: Transaction) -> Offer:
 
 def read(db: Session, plan_id: str) -> Review:
     """What waits in Review, newest first; groups with the most first."""
+    return _arrange(db, plan_id, past=False)
+
+
+def read_history(db: Session, plan_id: str) -> Review:
+    """History to sort. Every Merchant is a group, even with one Transaction,
+    and those the most was spent with come first: they say the most about where
+    money goes."""
+    return _arrange(db, plan_id, past=True)
+
+
+def _arrange(db: Session, plan_id: str, *, past: bool) -> Review:
     txs = (
-        waiting(db, plan_id)
+        (history if past else waiting)(db, plan_id)
         .options(joinedload(Transaction.account), selectinload(Transaction.splits))
         .order_by(Transaction.date.desc(), Transaction.created_at.desc())
         .all()
@@ -156,14 +189,14 @@ def read(db: Session, plan_id: str) -> Review:
             alike.setdefault((tx.merchant or str(tx.id), tx.category_id), []).append(tx)
         else:
             single.append((about, tx))
-    groups = []
-    for same in alike.values():
-        if len(same) > 1:
-            groups.append(Group(same, _offer(categoriser, same[0])))
-        else:
-            single.append(("category", same[0]))
     order = {str(t.id): n for n, t in enumerate(txs)}
-    groups.sort(key=lambda g: (-len(g.transactions), order[str(g.transactions[0].id)]))
+    if past:
+        together = sorted(alike.values(), key=lambda same: sum(t.amount for t in same))[:MERCHANTS]
+    else:
+        together = [same for same in alike.values() if len(same) > 1]
+        together.sort(key=lambda same: (-len(same), order[str(same[0].id)]))
+        single += [("category", same[0]) for same in alike.values() if len(same) == 1]
+    groups = [Group(same, _offer(categoriser, same[0])) for same in together]
     single.sort(key=lambda s: order[str(s[1].id)])
     single = single[:CARDS]
     twins = {
@@ -192,6 +225,11 @@ def read(db: Session, plan_id: str) -> Review:
 # ── What the user says ───────────────────────────────────────────────────────
 
 
+def only_history(txs: list[Transaction]) -> bool:
+    """Whether an answer was about history, which changes nothing in the Plan."""
+    return bool(txs) and not any(tx.counts for tx in txs)
+
+
 def settle(tx: Transaction, category_id: str | None) -> None:
     """The user's word on a Transaction's Category. None: it's Income."""
     tx.splits.clear()
@@ -207,14 +245,18 @@ def after_choice(
     db: Session, plan_id: str, txs: Iterable[Transaction], change: Undoable | None = None
 ) -> None:
     """Work out the Merchants' rules again, and predict their others that had
-    no Category. Flushes."""
+    no Category, in Review and in history. Flushes.
+
+    A choice about history only teaches the rule. It doesn't reach into the
+    Plan, and the user saw the Merchant's others in history and left them."""
     db.flush()
-    merchants = {t.merchant for t in txs if t.type == "debit" and t.merchant}
+    chosen = [t for t in txs if t.type == "debit" and t.merchant]
+    refresh_rules(db, plan_id, {t.merchant for t in chosen})
+    merchants = {t.merchant for t in chosen if t.counts}
     if not merchants:
         return
-    refresh_rules(db, plan_id, merchants)
     others = (
-        waiting(db, plan_id)
+        unanswered(db, plan_id)
         .filter(
             Transaction.merchant.in_(merchants),
             Transaction.category_id.is_(None),
@@ -229,8 +271,8 @@ def after_choice(
 
 
 def _asked(db: Session, plan_id: str, ids: Iterable[str]) -> list[Transaction]:
-    """The ones still in Review: another member may have been faster."""
-    return waiting(db, plan_id).filter(Transaction.id.in_(list(ids))).all()
+    """The ones not answered yet: another member may have been faster."""
+    return unanswered(db, plan_id).filter(Transaction.id.in_(list(ids))).all()
 
 
 def confirm(db: Session, change: Undoable, plan_id: str, ids: Iterable[str]) -> list[Transaction]:
@@ -264,8 +306,10 @@ def categorise(
 
 
 def others_like(db: Session, tx: Transaction) -> Query[Transaction]:
-    """The same Merchant's others in Review, going the same way."""
-    return waiting(db, str(tx.plan_id)).filter(
+    """The same Merchant's others going the same way: in Review, or in history
+    when it's history too."""
+    pile = waiting if tx.counts else history
+    return pile(db, str(tx.plan_id)).filter(
         Transaction.merchant == tx.merchant,
         Transaction.type == tx.type,
         Transaction.id != tx.id,
@@ -402,14 +446,27 @@ def add_kind(db: Session, change: Undoable, plan_id: str, kind: CategoryKind) ->
     return category
 
 
-def predict_all(db: Session, plan_id: str, change: Undoable | None = None) -> None:
+def predict_all(
+    db: Session,
+    plan_id: str,
+    change: Undoable | None = None,
+    *,
+    for_history: Iterable[Transaction] | None = None,
+) -> None:
     """Predict again for everything without a Category, after the Plan gained
-    one. Flushes."""
-    txs = (
-        waiting(db, plan_id)
-        .filter(Transaction.category_id.is_(None), Transaction.possible_duplicate_of.is_(None))
-        .all()
+    one. Flushes.
+
+    ``for_history`` is what was filed when it was added while sorting history:
+    only history is predicted then, without those Merchants' others, which the
+    user left."""
+    pile = unanswered if for_history is None else history
+    query = pile(db, plan_id).filter(
+        Transaction.category_id.is_(None), Transaction.possible_duplicate_of.is_(None)
     )
+    if for_history is not None:
+        left = {t.merchant for t in for_history if t.merchant}
+        query = query.filter(or_(Transaction.merchant.is_(None), Transaction.merchant.not_in(left)))
+    txs = query.all()
     if change is not None:
         for tx in txs:
             change.keep(tx)

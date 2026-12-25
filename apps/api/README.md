@@ -310,7 +310,7 @@ What isn't settled is a **Prediction**: it counts at once and waits in Review ([
 - **Rules are worked out** from the choices that stand, never written by hand, so correcting or undoing one corrects the rule.
 - **After changing the merchant list**, or how a description is read, `python -m scripts.refresh_merchants` reads every transaction again. The container runs it on start, and it does nothing when neither changed.
 
-**Review** (`app/services/review.py`, routes under `/plans/{plan_id}/review`) arranges what waits into groups of one merchant and cards that ask one thing each. Every answer returns an `undo_id`.
+**Review** (`app/services/review.py`, routes under `/plans/{plan_id}/review`) arranges what waits into groups of one merchant and cards that ask one thing each. Every answer returns an `undo_id`. History that has no category is arranged the same way under `/review/history`, for reports, and takes the same answers: one about history teaches the merchant's rule and changes nothing in the plan. When statements bring both halves of an old transfer and only one pairing is possible, `pair_history()` links them by itself.
 
 [`docs/CATEGORISATION.md`](../../docs/CATEGORISATION.md) has the whole system: confidences, scoring rules, what the AI provider is sent, and how to extend it.
 

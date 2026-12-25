@@ -18,8 +18,8 @@
 Review router — what waits for the user, each answer they can give, and
 undoing one.
 
-An answer changes only what's still in Review, so one sent twice, or after
-another member's, does nothing.
+An answer changes only what still waits for one, in Review or in history, so one
+sent twice, or after another member's, does nothing.
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def _tx(tx: Transaction) -> TransactionResponse:
 
 
 def _waiting(db: Session, plan: CurrentPlan, tx_id: UUID) -> Transaction:
-    tx = review.waiting(db, plan.id).filter(Transaction.id == str(tx_id)).first()
+    tx = review.unanswered(db, plan.id).filter(Transaction.id == str(tx_id)).first()
     if tx is None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail="This has already been reviewed."
@@ -103,11 +103,13 @@ def _done(
     txs: Iterable[Transaction],
     category: Category | None = None,
 ) -> ReviewDone:
-    """Commit, and tell the plan's members' phones."""
+    """Commit, and tell the plan's members' phones. Sorting history isn't
+    keeping up with Review, so it does nothing for the Streak."""
     changed = list(txs)
     undo_id = change.save()
-    streak = reviewed(db, plan.user_id) if undo_id is not None else None
-    filed = evaluate_filed(db, changed)
+    past = review.only_history(changed)
+    streak = reviewed(db, plan.user_id) if undo_id is not None and not past else None
+    filed = evaluate_filed(db, changed) if not past else False
     db.commit()
     if undo_id is not None:
         names = ["transactions", "budget", "accounts"]
@@ -123,16 +125,10 @@ def _done(
 # ── Reading ───────────────────────────────────────────────────────────────────
 
 
-@router.get("", response_model=ReviewResponse)
-def get_review(
-    plan: CurrentPlan = Depends(get_current_plan), db: Session = Depends(get_db)
-) -> ReviewResponse:
-    """What waits for the user: groups to confirm together, then cards for the
-    rest, newest first. At most 50 cards; ask again once they're answered."""
-    found = review.read(db, plan.id)
+def _response(found: review.Review, held: int = 0) -> ReviewResponse:
     return ReviewResponse(
         count=found.total,
-        held=held_groups(db, plan.user_id),
+        held=held,
         groups=[
             ReviewGroup.model_validate(
                 {
@@ -158,6 +154,33 @@ def get_review(
             for card in found.cards
         ],
     )
+
+
+@router.get("", response_model=ReviewResponse)
+def get_review(
+    plan: CurrentPlan = Depends(get_current_plan), db: Session = Depends(get_db)
+) -> ReviewResponse:
+    """What waits for the user: groups to confirm together, then cards for the
+    rest, newest first. At most 50 cards; ask again once they're answered."""
+    return _response(review.read(db, plan.id), held_groups(db, plan.user_id))
+
+
+@router.get("/history", response_model=ReviewResponse)
+def get_history(
+    plan: CurrentPlan = Depends(get_current_plan), db: Session = Depends(get_db)
+) -> ReviewResponse:
+    """What's left to sort from before the accounts started, for Reports: a
+    group for each Merchant, those with the most spent first, and cards for
+    possible Transfers and duplicates. At most 50 of each. It takes the same
+    answers as Review, which change nothing in the Plan."""
+    return _response(review.read_history(db, plan.id))
+
+
+@router.get("/history/count", response_model=ReviewCount)
+def count_history(
+    plan: CurrentPlan = Depends(get_current_plan), db: Session = Depends(get_db)
+) -> ReviewCount:
+    return ReviewCount(count=review.history(db, plan.id).count())
 
 
 @router.get("/count", response_model=ReviewCount)
@@ -214,7 +237,9 @@ def categorise(
         str(category.id) if category else None,
     )
     if body.add is not None:
-        review.predict_all(db, plan.id, change)
+        review.predict_all(
+            db, plan.id, change, for_history=done if review.only_history(done) else None
+        )
     return _done(db, plan, change, done, category)
 
 
