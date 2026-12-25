@@ -18,7 +18,7 @@ export function StreakInReview({
   /** The Streak, once an answer here made today count. */
   earned: Streak | null;
   finished: boolean;
-  /** How tall the buttons at the bottom are. */
+  /** How far up the moment sits: over the buttons at the bottom. */
   above: number;
 }) {
   const { explained } = useExplained();

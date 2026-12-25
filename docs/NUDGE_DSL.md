@@ -420,7 +420,7 @@ The client can render a rich nudge card immediately from the push data — no fo
 }
 ```
 
-`category_id` is where the push says the transaction was filed, which is what Confirm files it under. `screen` is `review` when it has a question only Review can ask (a transfer, a refund, a duplicate), and `transaction_id` is then the card to open on. The buttons are a set the app knows, sent as `categoryId`:
+`category_id` is where the push says the transaction was filed, which is what Confirm files it under. `screen` is `review` when it has a question only Review can ask (a transfer, a refund, a duplicate), and `transaction_id` is then the card to open on. An iPhone's also has `confirm_pass` when it can be confirmed: Confirm sends it to `POST /pushes/confirm`, which files that one transaction for a week, without a sign-in. The buttons are a set the app knows, sent as `categoryId`:
 
 | Set          | Buttons         | For                                                       |
 | ------------ | --------------- | --------------------------------------------------------- |

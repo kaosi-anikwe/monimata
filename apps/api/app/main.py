@@ -161,6 +161,9 @@ app.include_router(webhooks.router, prefix="/webhooks", tags=["webhooks"])
 # without access.
 app.include_router(nudges.devices_router, prefix="/devices", tags=["nudges"])
 
+# A push's Confirm button on an iPhone, which has a pass in place of a sign-in.
+app.include_router(review.pushes_router, prefix="/pushes", tags=["review"])
+
 # Per user: needs access. The plans router guards its own routes.
 ACCESS = [Depends(require_access)]
 app.include_router(plans.router, prefix="/plans", tags=["plans"])

@@ -10,6 +10,7 @@ import { AppState, Platform } from "react-native";
 import { useTransactionNotice } from "@/features/transactions/notice";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { apiUrl } from "@/lib/config";
 import { setUpNotifications } from "@/lib/notifications/push";
 import { queryClient } from "@/lib/query/queryClient";
 import { deviceStorage } from "@/lib/storage/storage";
@@ -127,17 +128,10 @@ function startInBackground() {
 
 const CONFIRMED = [{ transaction_ids: ["tx-1"], category_id: "groceries" }];
 
-test("only Confirm on Android works without opening the app", () => {
-  jest.isolateModules(() => {
-    const phone =
-      jest.requireActual<typeof import("react-native")>("react-native");
-    phone.Platform.OS = "android";
-    jest
-      .requireActual<typeof import("@/lib/notifications/push")>(
-        "@/lib/notifications/push",
-      )
-      .setUpNotifications();
-  });
+test("only Confirm works without opening the app", () => {
+  setUpNotifications();
+  // Where an iPhone sends it.
+  expect(notifications.confirmAt).toBe(`${apiUrl}/pushes/confirm`);
   const opens = (set: string) =>
     notifications.buttons[set]!.map((b) => [
       b.buttonTitle,
@@ -150,13 +144,6 @@ test("only Confirm on Android works without opening the app", () => {
   expect(opens("tx_choose")).toEqual([["Choose category", true]]);
   expect(opens("tx_change")).toEqual([["Change", true]]);
   expect(opens("tx_assign")).toEqual([["Assign", true]]);
-  expect(notifications.channels).toContain("transactions");
-});
-
-test("on iPhone, Confirm opens the app too", () => {
-  setUpNotifications();
-  const [confirm] = notifications.buttons.tx_confirm!;
-  expect(confirm!.options?.opensAppToForeground).toBe(true);
 });
 
 test("tapping one opens the transaction", async () => {
@@ -213,15 +200,12 @@ test("Assign opens the Plan on assigning", async () => {
   ]);
 });
 
-test("Confirm on iPhone opens the transaction and says what it did", async () => {
+test("an iPhone has sent its Confirm, so the app doesn't", async () => {
   await openApp();
   await act(async () => press("confirm", push));
-  expect(router.calls).toEqual([
-    ["navigate", { pathname: "/transaction/[id]", params: { id: "tx-1" } }],
-  ]);
-  await waitFor(() => expect(said()).toBe("Filed under Groceries"));
-  expect(useTransactionNotice.getState().notice?.action?.label).toBe("Undo");
-  expect(filed).toEqual(CONFIRMED);
+  await act(async () => {});
+  expect(filed).toEqual([]);
+  expect(router.calls).toEqual([]);
 });
 
 test("a button on a push for an earlier user of the phone does nothing", async () => {
@@ -239,6 +223,7 @@ describe("on Android", () => {
     await openApp();
     await act(async () => press("confirm", push));
     await waitFor(() => expect(said()).toBe("Filed under Groceries"));
+    expect(useTransactionNotice.getState().notice?.action?.label).toBe("Undo");
     expect(router.calls).toEqual([]);
     await waitFor(() =>
       expect(notifications.dismissed).toEqual([notifications.pushId]),

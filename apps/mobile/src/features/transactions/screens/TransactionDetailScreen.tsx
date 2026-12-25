@@ -11,7 +11,7 @@ import {
   useTransactionNudges,
 } from "@/features/nudges";
 import { useCategoryNames } from "@/features/plan";
-import { offerOthers, useAnswer } from "@/features/review/api/review";
+import { offerOthers, useConfirm } from "@/features/review/api/review";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -420,7 +420,7 @@ function Filed({
 /** What Review asks about it: a Prediction is confirmed here, the rest there. */
 function Asked({ tx }: { tx: TransactionDetail }) {
   const router = useRouter();
-  const { answer, answering } = useAnswer();
+  const { confirm, confirming } = useConfirm();
   const confirms = tx.predicted && !tx.possible_duplicate_of;
   // Spending with no category is asked by the empty field above.
   const asks = confirms || tx.possible_duplicate_of || tx.type === "credit";
@@ -443,13 +443,8 @@ function Asked({ tx }: { tx: TransactionDetail }) {
         <Button
           label="Confirm"
           size="sm"
-          disabled={answering.length > 0}
-          onPress={() =>
-            void answer(
-              { kind: "confirm", ids: [tx.id] },
-              { keys: [tx.id], name: tx.display_name || tx.narration },
-            )
-          }
+          disabled={confirming}
+          onPress={() => void confirm(tx.id, tx.display_name || tx.narration)}
           testID="transaction-confirm"
         />
       ) : (

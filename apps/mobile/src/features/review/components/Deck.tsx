@@ -35,10 +35,12 @@ type Props = {
   right: string | null;
   /** What swiping left says. */
   left: string;
-  /** Sends the top card off, for an answer given with a button. */
-  leaving: Side | null;
-  /** The top card has gone to that side. */
-  onGone: (side: Side) => void;
+  /** Sends a card off, for an answer given with a button. */
+  leaving: { key: string; side: Side } | null;
+  /** That card has gone to that side. It may not be the top one any more. */
+  onGone: (key: string, side: Side) => void;
+  /** The side the top card comes back from, when it was undone. */
+  returning?: Side | null;
   /** Lean the top card each way, once, to show that it can be swiped. */
   teach?: boolean;
   onTaught?: () => void;
@@ -72,6 +74,7 @@ export function Deck({
   left,
   leaving,
   onGone,
+  returning = null,
   teach = false,
   onTaught,
 }: Props) {
@@ -85,8 +88,9 @@ export function Deck({
             depth={depth}
             right={right}
             left={left}
-            leaving={depth === 0 ? leaving : null}
-            onGone={onGone}
+            leaving={leaving?.key === card.key ? leaving.side : null}
+            onGone={(side) => onGone(card.key, side)}
+            returning={depth === 0 ? returning : null}
             teach={depth === 0 && teach}
             onTaught={onTaught}
           >
@@ -104,6 +108,7 @@ function DeckCard({
   left,
   leaving,
   onGone,
+  returning,
   teach,
   onTaught,
   children,
@@ -113,6 +118,7 @@ function DeckCard({
   left: string;
   leaving: Side | null;
   onGone: (side: Side) => void;
+  returning: Side | null;
   teach: boolean;
   onTaught?: () => void;
   children: ReactNode;
@@ -120,10 +126,18 @@ function DeckCard({
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const x = useSharedValue(0);
+  const away = (side: Side) => (side === "right" ? 1 : -1) * width * 1.2;
+  // Where it starts: undone, it comes back the way it went.
+  const x = useSharedValue(returning && !reduceMotion ? away(returning) : 0);
   const fade = useSharedValue(1);
   const armed = useSharedValue(false);
   const canGoRight = right !== null;
+
+  useEffect(() => {
+    if (returning && !reduceMotion) x.set(withTiming(0, AWAY));
+    // Only as it arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!leaving) return;
@@ -134,8 +148,7 @@ function DeckCard({
     if (reduceMotion) {
       fade.set(withTiming(0, { duration: motion.duration.fast }, gone));
     } else {
-      const to = (leaving === "right" ? 1 : -1) * width * 1.2;
-      x.set(withTiming(to, AWAY, gone));
+      x.set(withTiming(away(leaving), AWAY, gone));
     }
     // It leaves once: a new onGone, from a render meanwhile, isn't another.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -224,8 +237,12 @@ function DeckCard({
 
   return (
     <Animated.View
-      // A card that comes back, undone or refused, does so softly.
-      entering={FadeIn.duration(motion.duration.base)}
+      // One whose answer didn't go through comes back softly.
+      entering={
+        returning && !reduceMotion
+          ? undefined
+          : FadeIn.duration(motion.duration.base)
+      }
       pointerEvents={depth === 0 ? "auto" : "none"}
       importantForAccessibility={depth === 0 ? "auto" : "no-hide-descendants"}
       accessibilityElementsHidden={depth !== 0}

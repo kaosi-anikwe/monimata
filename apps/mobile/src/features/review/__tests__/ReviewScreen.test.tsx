@@ -113,7 +113,13 @@ let review: Review;
 /** Every answer sent, as [route, body]. */
 let sent: [string, unknown][];
 let undone: string[];
+/** What waited before each answer, which undoing it brings back. */
+let earlier: Record<string, Review>;
 let fails: boolean;
+/** The status that undoing fails with. */
+let undoFails: number | null;
+/** Holds answers back, as on a slow connection. */
+let slow: Promise<void> | null;
 /** The Streak before the first answer, and what that makes it. */
 let before: Streak;
 let after: Streak | null;
@@ -144,7 +150,10 @@ beforeEach(async () => {
   review = { count: 0, held: 0, groups: [], cards: [] };
   sent = [];
   undone = [];
+  earlier = {};
   fails = false;
+  undoFails = null;
+  slow = null;
   before = streak(11, { reviewed_today: false }, ["reviewed", "reviewed"]);
   after = null;
   useExplained.setState({ explained: true });
@@ -158,6 +167,7 @@ beforeEach(async () => {
     fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
   );
   const done = (ids: string[], category: typeof food | null = food) => {
+    earlier[`undo-${sent.length}`] = review;
     settle(ids);
     const counted = after;
     if (after) before = after;
@@ -198,6 +208,7 @@ beforeEach(async () => {
     api.post(`${path}/confirm`, async ({ request, response }) => {
       const body = await request.json();
       sent.push(["confirm", body]);
+      await slow;
       if (fails) return response.untyped(new Response(null, { status: 500 }));
       return response(200).json(done(body.transaction_ids));
     }),
@@ -214,7 +225,11 @@ beforeEach(async () => {
       return response(200).json(done([body.transaction_id], null));
     }),
     api.post(`${path}/undo/{undo_id}`, ({ params, response }) => {
+      if (undoFails) {
+        return response.untyped(new Response(null, { status: undoFails }));
+      }
       undone.push(params.undo_id);
+      review = earlier[params.undo_id]!;
       return response(204).empty();
     }),
   );
@@ -267,11 +282,27 @@ describe("A merchant's transactions together", () => {
     await waitFor(() =>
       expect(sent).toEqual([["confirm", { transaction_ids: ["a", "b"] }]]),
     );
-    await waitFor(() => expect(notice()?.message).toBe("2 confirmed"));
     expect(screen.queryByTestId("review-group-Chicken Republic")).toBeNull();
-    await act(async () => notice()?.action?.run());
+    await press("review-undo");
+    expect(screen.getByTestId("review-group-Chicken Republic")).toBeTruthy();
     await waitFor(() => expect(undone).toEqual(["undo-1"]));
-    expect(notice()?.message).toBe("Undone");
+    expect(screen.queryByTestId("review-undo")).toBeNull();
+    // The one leaving and the one coming back say it all.
+    expect(notice()).toBeNull();
+  });
+
+  test("undoing brings back the list from the cards", async () => {
+    await show();
+    fireEvent.press(await screen.findByText("Confirm all 4"));
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    await press("review-undo");
+    expect(await screen.findByText("Confirm all 4")).toBeTruthy();
+    // In the order they were in.
+    const names = screen.getAllByText(/^(Chicken Republic|MTN)$/);
+    expect(names.map((n) => n.props.children)).toEqual([
+      "Chicken Republic",
+      "MTN",
+    ]);
   });
 
   test("Confirm all settles every prediction, then the cards come", async () => {
@@ -342,9 +373,9 @@ describe("The deck", () => {
       expect(sent).toEqual([["confirm", { transaction_ids: ["e"] }]]),
     );
     expect(await screen.findByText("Last one")).toBeTruthy();
-    await waitFor(() => expect(notice()?.message).toBe("Uber confirmed"));
     await press("review-yes");
     expect(await screen.findByText("All caught up")).toBeTruthy();
+    expect(notice()).toBeNull();
     await press("review-done");
     expect(router.calls).toEqual([["back", undefined]]);
   });
@@ -481,6 +512,133 @@ describe("The deck", () => {
   });
 });
 
+describe("Undo", () => {
+  beforeEach(() => {
+    review = {
+      ...review,
+      count: 3,
+      cards: [card("e", "Uber"), card("f", "Shoprite"), card("g", "Netflix")],
+    };
+  });
+  /** The card on top, which is the one the buttons answer. */
+  const answerTop = async () => {
+    const before = sent.length;
+    await press("review-yes");
+    await waitFor(() => expect(sent).toHaveLength(before + 1));
+    return (sent.at(-1)![1] as { transaction_ids: string[] })
+      .transaction_ids[0];
+  };
+
+  test("there's nothing to undo at first", async () => {
+    await show();
+    await screen.findByText("3 to go");
+    expect(screen.queryByTestId("review-undo")).toBeNull();
+  });
+
+  test("takes back one thing at a time, the last first", async () => {
+    await show();
+    expect(await answerTop()).toBe("e");
+    await press("review-later"); // f
+    expect(await screen.findByText("Last one")).toBeTruthy();
+    // One put off was never sent.
+    await press("review-undo");
+    expect(screen.getByText("2 to go")).toBeTruthy();
+    expect(undone).toEqual([]);
+    await press("review-undo");
+    expect(screen.getByText("3 to go")).toBeTruthy();
+    await waitFor(() => expect(undone).toEqual(["undo-1"]));
+    expect(screen.queryByTestId("review-undo")).toBeNull();
+    // They come back in front, the last to come back on top.
+    expect(await answerTop()).toBe("e");
+    expect(await answerTop()).toBe("f");
+  });
+
+  test("pressed again before the screen catches up, it takes back the one before", async () => {
+    await show();
+    await answerTop();
+    await answerTop();
+    const button = await screen.findByTestId("review-undo");
+    await act(async () => {
+      for (let i = 0; i < 3; i++) fireEvent.press(button);
+    });
+    await waitFor(() => expect(undone).toEqual(["undo-2", "undo-1"]));
+    expect(screen.getByText("3 to go")).toBeTruthy();
+    expect(notice()).toBeNull();
+  });
+
+  test("a swipe the wrong way is taken back too", async () => {
+    await show();
+    await screen.findByText("3 to go");
+    await swipe(-500);
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    await press("review-undo");
+    expect(await answerTop()).toBe("e");
+  });
+
+  test("works before the answer is through, and answering again waits", async () => {
+    let through = () => {};
+    slow = new Promise((resolve) => (through = resolve));
+    await show();
+    expect(await answerTop()).toBe("e");
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    await press("review-undo");
+    expect(screen.getByText("3 to go")).toBeTruthy();
+    await press("review-later");
+    await press("review-undo");
+    await press("review-yes"); // e again
+    await act(async () => {});
+    expect(sent).toHaveLength(1);
+    expect(undone).toEqual([]);
+    await act(async () => through());
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(undone).toEqual(["undo-1"]);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+  });
+
+  test("one that didn't go through can be tried again", async () => {
+    undoFails = 500;
+    await show();
+    await answerTop();
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    await press("review-undo");
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    undoFails = null;
+    await press("review-undo");
+    await waitFor(() => expect(undone).toEqual(["undo-1"]));
+    expect(screen.getByText("3 to go")).toBeTruthy();
+  });
+
+  test("one that has changed since can't be", async () => {
+    undoFails = 409;
+    await show();
+    await answerTop();
+    await press("review-undo");
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(await screen.findByText("2 to go")).toBeTruthy();
+    expect(screen.queryByTestId("review-undo")).toBeNull();
+  });
+
+  test("an answer that didn't go through leaves nothing to undo", async () => {
+    fails = true;
+    await show();
+    await answerTop();
+    expect(await screen.findByText("3 to go")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId("review-undo")).toBeNull());
+  });
+
+  test("is still there once it's finished", async () => {
+    review = { ...review, count: 1, cards: [card("e", "Uber")] };
+    await show();
+    await press("review-yes");
+    expect(await screen.findByText("All caught up")).toBeTruthy();
+    await press("review-undo");
+    expect(await screen.findByText("Last one")).toBeTruthy();
+    expect(screen.getByTestId("review-card-e")).toBeTruthy();
+  });
+});
+
 test("nothing to review, but alerts wait for an account", async () => {
   review = { ...review, held: 1 };
   await show();
@@ -513,7 +671,8 @@ describe("The Streak", () => {
   test("later answers don't", async () => {
     await show();
     await press("review-yes");
-    await waitFor(() => expect(notice()?.message).toBe("Uber confirmed"));
+    await waitFor(() => expect(review.count).toBe(1));
+    await settleQueries(queryClient);
     expect(screen.queryByTestId("streak-moment")).toBeNull();
   });
 

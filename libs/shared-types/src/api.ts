@@ -84,6 +84,14 @@ export interface paths {
      */
     delete: operations["unregister_device_devices__token__delete"];
   };
+  "/pushes/confirm": {
+    /**
+     * Confirm From Push
+     * @description An iPhone's Confirm button, which works with the app closed: the pass in
+     * the push stands in for a sign-in. The app itself doesn't call this.
+     */
+    post: operations["confirm_from_push_pushes_confirm_post"];
+  };
   "/plans": {
     /**
      * List Plans
@@ -2363,6 +2371,14 @@ export interface components {
       author?: components["schemas"]["AuthorSummary"] | null;
     };
     /**
+     * PushConfirm
+     * @description What an iPhone sends back when Confirm is pressed on a push.
+     */
+    PushConfirm: {
+      /** Confirm Pass */
+      confirm_pass: string;
+    };
+    /**
      * ReconcileRequest
      * @description The balance the user's bank shows right now.
      */
@@ -3436,6 +3452,42 @@ export interface operations {
       /** @description Successful Response */
       204: {
         content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Confirm From Push
+   * @description An iPhone's Confirm button, which works with the app closed: the pass in
+   * the push stands in for a sign-in. The app itself doesn't call this.
+   */
+  confirm_from_push_pushes_confirm_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PushConfirm"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
       };
       /** @description Validation Error */
       422: {

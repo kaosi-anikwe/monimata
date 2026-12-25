@@ -60,6 +60,8 @@ class Push:
     buttons: str | None = None
     # Pushes that share one are stacked together.
     stack: str | None = None
+    # Lets an iPhone confirm without opening the app (``ConfirmPass``).
+    confirm_pass: str | None = None
 
     def message(self, device: PushDevice) -> dict[str, Any]:
         """What Expo is sent for one phone."""
@@ -80,6 +82,9 @@ class Push:
             message["categoryId"] = self.buttons
         if self.stack:
             message["threadId"] = self.stack
+        # Android runs the app's own code for the button, which is signed in.
+        if self.confirm_pass and device.platform == "ios":
+            message["data"] = {**self.data, "confirm_pass": self.confirm_pass}
         return message
 
 

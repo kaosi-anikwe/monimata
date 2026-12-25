@@ -19,6 +19,7 @@ import { onSignOut, useSession } from "../auth/session";
 import { apiUrl } from "../config";
 import { useAmountsHidden } from "../preferences/amounts";
 import { deviceStorage } from "../storage/storage";
+import { iosButtons } from "./iosButtons";
 
 /** Device store key: the token this phone last gave the API. */
 const TOKEN_KEY = "push.token";
@@ -110,12 +111,9 @@ export function isForSignedInUser(data: PushData): boolean {
   return status === "signedIn" && !!userId && data.user_id === userId;
 }
 
-/**
- * Android confirms without opening the app. iOS can end an app it started for
- * a button before the answer is sent, so there Confirm opens it.
- */
+/** The rest open the screen they need. */
 function worksInBackground(button: PushButton): boolean {
-  return Platform.OS === "android" && button === "confirm";
+  return button === "confirm";
 }
 
 const BACKGROUND_TASK = "push-button";
@@ -202,6 +200,7 @@ export function setUpNotifications(): void {
       }).catch(() => {});
     }
   }
+  if (apiUrl) iosButtons?.confirmAt(`${apiUrl}/pushes/confirm`);
   for (const [set, buttons] of Object.entries(BUTTONS)) {
     void Notifications.setNotificationCategoryAsync(
       set,
@@ -323,11 +322,12 @@ async function giveUpToken(): Promise<void> {
 }
 
 /**
- * At sign-out: this user's pushes stop coming to this phone. The phone gives
- * up its token, which works even when the session has expired and the API
- * can't be told; when it can, it forgets the phone at once.
+ * At sign-out: this user's pushes stop coming to this phone, and those on it
+ * go. The phone gives up its token, which works even when the session has
+ * expired and the API can't be told; when it can, it forgets the phone at once.
  */
 function forgetDevice(accessToken: string | null): Promise<void> {
+  void Notifications.dismissAllNotificationsAsync().catch(() => {});
   // Kept until it's done, in case the app is closed first.
   deviceStorage().set(LEAVING_KEY, true);
   return inTurn(async () => {

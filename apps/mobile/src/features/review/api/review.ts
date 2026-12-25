@@ -1,17 +1,16 @@
 /**
  * Review: what waits for the user, their answers, and undoing one. An answer
- * moves the budget, so each refreshes the rest too.
+ * moves the budget, so each refreshes the rest too. `answers.ts` keeps what the
+ * user does on its screen.
  */
 import type {
   CategoryToAdd,
-  Review,
   ReviewCard,
   ReviewDone,
   ReviewGroup,
-  Streak,
   TransactionEdited,
 } from "@monimata/shared-types";
-import { notifyManager, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { keepStreak } from "@/features/streak";
@@ -22,7 +21,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { queryClient } from "@/lib/query/queryClient";
 
-function usePlanId(): string {
+export function usePlanId(): string {
   return useSession((state) => state.planId) ?? "";
 }
 
@@ -30,7 +29,7 @@ const inPlan = (planId: string) => ({
   params: { path: { plan_id: planId } },
 });
 
-const reviewQuery = (planId: string) =>
+export const reviewQuery = (planId: string) =>
   apiQuery("/plans/{plan_id}/review", inPlan(planId));
 
 export function useReview() {
@@ -62,7 +61,10 @@ export type Answer =
   /** The same Merchant's others go where this one is. */
   | { kind: "others"; id: string };
 
-function send(planId: string, answer: Answer): Promise<ReviewDone> {
+export function sendAnswer(
+  planId: string,
+  answer: Answer,
+): Promise<ReviewDone> {
   const plan = inPlan(planId);
   switch (answer.kind) {
     case "confirm":
@@ -108,8 +110,12 @@ function send(planId: string, answer: Answer): Promise<ReviewDone> {
   }
 }
 
-/** What the snackbar says an answer did. `name` is the one transaction's. */
-function outcome(answer: Answer, done: ReviewDone, name?: string): string {
+/** What an answer did, in words. `name` is the one transaction's. */
+export function outcome(
+  answer: Answer,
+  done: ReviewDone,
+  name?: string,
+): string {
   const what = done.changed === 1 && name ? name : `${done.changed}`;
   switch (answer.kind) {
     case "confirm":
@@ -136,11 +142,19 @@ function outcome(answer: Answer, done: ReviewDone, name?: string): string {
   }
 }
 
+/** Fails when something has changed since. */
+export async function undoAnswer(
+  planId: string,
+  undoId: string,
+): Promise<void> {
+  await apiRequest("post", "/plans/{plan_id}/review/undo/{undo_id}", {
+    params: { path: { plan_id: planId, undo_id: undoId } },
+  });
+}
+
 async function undo(planId: string, undoId: string): Promise<void> {
   try {
-    await apiRequest("post", "/plans/{plan_id}/review/undo/{undo_id}", {
-      params: { path: { plan_id: planId, undo_id: undoId } },
-    });
+    await undoAnswer(planId, undoId);
     say("Undone");
   } catch (error) {
     say(errorMessage(error));
@@ -148,7 +162,7 @@ async function undo(planId: string, undoId: string): Promise<void> {
   void refreshTransactions(queryClient);
 }
 
-/** Says what an answer did, with Undo. */
+/** Says what an answer outside Review did, with Undo. */
 function sayDone(
   planId: string,
   answer: Answer,
@@ -192,7 +206,7 @@ export function offerOthers(planId: string, tx: TransactionEdited): boolean {
   const file = async () => {
     const answer: Answer = { kind: "others", id: tx.id };
     try {
-      sayDone(planId, answer, await send(planId, answer));
+      sayDone(planId, answer, await sendAnswer(planId, answer));
     } catch (error) {
       say(errorMessage(error));
     }
@@ -213,54 +227,23 @@ export const groupKey = (group: ReviewGroup): string =>
 export const cardKey = (card: ReviewCard): string =>
   `${card.ask}-${card.transaction.id}`;
 
-/** The review without what was just answered. */
-function without(review: Review, keys: readonly string[]): Review {
-  return {
-    ...review,
-    groups: review.groups.filter((g) => !keys.includes(groupKey(g))),
-    cards: review.cards.filter((c) => !keys.includes(cardKey(c))),
-  };
-}
-
-/**
- * Sends answers, and says what each did with Undo. What's answered (`keys`)
- * leaves the screen at once, and comes back if it didn't go through. `earned`
- * is the user's Streak once one of them made today count.
- */
-export function useAnswer() {
+/** Confirms a transaction outside Review, where a snackbar says so. */
+export function useConfirm() {
   const client = useQueryClient();
   const planId = usePlanId();
-  const [answering, setAnswering] = useState<readonly string[]>([]);
-  const [answered, setAnswered] = useState(false);
-  const [earned, setEarned] = useState<Streak | null>(null);
-
-  const answer = async (
-    next: Answer,
-    { keys = [], name }: { keys?: readonly string[]; name?: string } = {},
-  ): Promise<void> => {
-    setAnswering((now) => [...now, ...keys]);
-    let done: ReviewDone | null = null;
+  const [confirming, setConfirming] = useState(false);
+  const confirm = async (id: string, name: string): Promise<void> => {
+    const answer: Answer = { kind: "confirm", ids: [id] };
+    setConfirming(true);
     try {
-      done = await send(planId, next);
-      sayDone(planId, next, done, name);
-      client.setQueryData(
-        reviewQuery(planId).queryKey,
-        (review: Review | undefined) => review && without(review, keys),
-      );
+      const done = await sendAnswer(planId, answer);
+      sayDone(planId, answer, done, name);
       if (done.streak) keepStreak(client, done.streak);
     } catch (error) {
       say(errorMessage(error));
     }
-    // React Query tells the screen about the data above a moment later. In
-    // the same queue, this comes after it: any sooner and what was answered
-    // would show again until then.
-    notifyManager.schedule(() => {
-      if (done) setAnswered(true);
-      if (done?.streak) setEarned(done.streak);
-      setAnswering((now) => now.filter((key) => !keys.includes(key)));
-    });
+    setConfirming(false);
     void refreshTransactions(client);
   };
-
-  return { answer, answering, answered, earned };
+  return { confirm, confirming };
 }

@@ -28,6 +28,7 @@ import { StreakFinish, StreakInReview, useStreak } from "@/features/streak";
 import { usePlanAccounts } from "@/features/transactions/api/transactions";
 import { TransactionSnackbar } from "@/features/transactions/components/AddTransactionButton";
 import { CategoryPicker } from "@/features/transactions/components/CategoryPicker";
+import { useTransactionNotice } from "@/features/transactions/notice";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
@@ -37,6 +38,8 @@ import {
   LIST_GAP,
   ListItem,
   Text,
+  headerActions,
+  impactFeedback,
   layout,
   motion,
   positionOf,
@@ -47,13 +50,8 @@ import {
   useTheme,
 } from "@/ui";
 
-import {
-  cardKey,
-  groupKey,
-  useAnswer,
-  useReview,
-  type Answer,
-} from "../api/review";
+import { useAnswers } from "../answers";
+import { cardKey, groupKey, useReview, type Answer } from "../api/review";
 import { CardContent } from "../components/CardContent";
 import { Deck, type Side } from "../components/Deck";
 import { GroupRow } from "../components/GroupRow";
@@ -133,14 +131,26 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
   const { fontScale } = useWindowDimensions();
   const accounts = usePlanAccounts().data ?? [];
   const currency = usePlanCurrency();
-  const { answer, answering, answered, earned } = useAnswer();
+  const {
+    undo,
+    answer,
+    putOff,
+    lookAgain,
+    groups,
+    cards,
+    later,
+    returned,
+    sending,
+    answered,
+    earned,
+  } = useAnswers(review);
+  const saying = useTransactionNotice((state) => state.notice !== null);
   const known = useStreak().data;
   const hint = useSwipeHint();
-  // For later: they stay in Review, and are passed over until next time.
-  const [later, setLater] = useState<readonly string[]>([]);
   const [passedGroups, setPassedGroups] = useState(first !== undefined);
-  // The top card on its way out, for a button; a null answer is for later.
+  // A card on its way out, for a button; a null answer is for later.
   const [leaving, setLeaving] = useState<{
+    key: string;
     side: Side;
     answer: Answer | null;
   } | null>(null);
@@ -151,13 +161,15 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
   const [showing, setShowing] = useState(false);
   const [openings, setOpenings] = useState(0);
 
-  const groups = review.groups.filter((g) => !answering.includes(groupKey(g)));
-  const cards = review.cards.filter((c) => !answering.includes(cardKey(c)));
-  const isFirst = (card: ReviewCard) => card.transaction.id === first;
-  const deck = [
-    ...cards.filter(isFirst),
-    ...cards.filter((c) => !isFirst(c)),
-  ].filter((c) => !later.includes(cardKey(c)));
+  // What was just undone comes before all, then the one Review was opened for.
+  const turn = (card: ReviewCard) => {
+    const undone = returned.findIndex(({ key }) => key === cardKey(card));
+    if (undone >= 0) return undone;
+    return returned.length + (card.transaction.id === first ? 0 : 1);
+  };
+  const deck = cards
+    .filter((card) => !later.includes(cardKey(card)))
+    .sort((a, b) => turn(a) - turn(b));
   const [top] = deck;
   const question = top ? questionOf(top, accounts) : null;
   const inGroups = groups.length > 0 && !passedGroups;
@@ -165,7 +177,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
   const ready = predicted.flatMap((g) => g.transactions.map((t) => t.id));
 
   // Not while an answer is on its way: it may come back.
-  const finished = cards.length + groups.length === 0 && answering.length === 0;
+  const finished = cards.length + groups.length === 0 && !sending;
 
   const choose = (next: Choosing) => {
     setOpenings((n) => n + 1);
@@ -173,12 +185,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
     setPicking(true);
   };
   const answerGroup = (group: ReviewGroup, next: Answer) =>
-    void answer(next, { keys: [groupKey(group)], name: group.name });
-  const answerCard = (card: ReviewCard, next: Answer) =>
-    void answer(next, {
-      keys: [cardKey(card)],
-      name: card.transaction.display_name || card.transaction.narration,
-    });
+    answer(next, { keys: [groupKey(group)], name: group.name });
   const chooseForGroup = (group: ReviewGroup, ids: string[]) =>
     choose({
       ids,
@@ -189,15 +196,19 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
 
   // An answer given with a button or a chip sends the card off first.
   const sendOff = (next: Answer | null, side: Side = "right") =>
-    setLeaving((now) => now ?? { side, answer: next });
-  const gone = (side: Side) => {
-    const swiped = side === "right" ? question?.yes?.answer : null;
-    const next = leaving ? leaving.answer : swiped;
-    if (!leaving) swipeLearned();
-    setLeaving(null);
-    if (!top) return;
-    if (next) answerCard(top, next);
-    else setLater((now) => [...now, cardKey(top)]);
+    top &&
+    setLeaving((now) => now ?? { key: cardKey(top), side, answer: next });
+  const gone = (key: string, side: Side) => {
+    const card = cards.find((c) => cardKey(c) === key);
+    const pressed = leaving?.key === key;
+    if (pressed) setLeaving(null);
+    else swipeLearned();
+    if (!card) return;
+    const yes = side === "right" ? questionOf(card, accounts).yes : null;
+    const next = pressed ? leaving.answer : yes?.answer;
+    if (!next) return putOff(key);
+    const { display_name, narration } = card.transaction;
+    answer(next, { keys: [key], side, name: display_name || narration });
   };
 
   const footerStyle = [styles.footer, { paddingBottom: bottom + space[4] }];
@@ -229,6 +240,11 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
             {groups.map((group, i) => (
               <Animated.View
                 key={groupKey(group)}
+                entering={
+                  returned.some(({ key }) => key === groupKey(group))
+                    ? FadeIn.duration(motion.duration.base)
+                    : undefined
+                }
                 exiting={FadeOut.duration(motion.duration.fast)}
                 layout={CLOSE_UP}
               >
@@ -263,7 +279,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
             <Button
               label={`Confirm all ${ready.length}`}
               onPress={() =>
-                void answer(
+                answer(
                   { kind: "confirm", ids: ready },
                   { keys: predicted.map(groupKey) },
                 )
@@ -341,8 +357,11 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
               }))}
               right={question.yes?.label ?? null}
               left="Later"
-              leaving={leaving?.side ?? null}
+              leaving={leaving}
               onGone={gone}
+              returning={
+                returned.find(({ key }) => key === cardKey(top))?.side ?? null
+              }
               // On a card that shows both ways.
               teach={question.yes !== null && !hint.shown && !hint.swiped}
               onTaught={swipeShown}
@@ -396,7 +415,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         </View>
       </>
     );
-  } else if (answering.length > 0) {
+  } else if (sending) {
     body = (
       <Animated.View
         entering={FadeIn.delay(motion.duration.slow)}
@@ -420,7 +439,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         }
         held={review.held}
         onAgain={() => {
-          setLater([]);
+          lookAgain();
           setPassedGroups(false);
         }}
         onHeld={() => router.push("/bank-alerts")}
@@ -432,6 +451,26 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
 
   return (
     <>
+      <Stack.Screen
+        options={headerActions(
+          colors,
+          undo
+            ? [
+                {
+                  icon: "undo",
+                  accessibilityLabel: "Undo",
+                  onPress: () => {
+                    const undone = undo();
+                    if (!undone) return;
+                    impactFeedback();
+                    setPassedGroups(undone === "cards");
+                  },
+                  testID: "review-undo",
+                },
+              ]
+            : [],
+        )}
+      />
       {body}
       <GroupSheet
         key={`group-${openings}`}
@@ -462,7 +501,11 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
         }
       />
       <TransactionSnackbar above={footer} />
-      <StreakInReview earned={earned} finished={finished} above={footer} />
+      <StreakInReview
+        earned={earned}
+        finished={finished}
+        above={saying ? footer + SNACKBAR : footer}
+      />
     </>
   );
 }
@@ -589,6 +632,8 @@ function Finished({
   );
 }
 
+/** Room for a snackbar of two lines, and the gaps around it. */
+const SNACKBAR = 84;
 /** As tall as a card gets, for text at its usual size. */
 const CARD_HEIGHT = 480;
 const CLOSE_UP = LinearTransition.duration(motion.duration.base);

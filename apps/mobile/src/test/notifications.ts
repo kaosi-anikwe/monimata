@@ -31,6 +31,8 @@ export type FakeNotifications = {
   /** Pushes the app took off the phone, and ones it put there itself. */
   dismissed: string[];
   shown: Shown[];
+  /** Where an iPhone's Confirm is sent, once the app has said. */
+  confirmAt: string | null;
   /** A push that started the app, read once. */
   lastResponse: Response | null;
 };
@@ -73,6 +75,7 @@ export const notifications: FakeNotifications = (g.__notifications ??= {
   pushId: "push-1",
   dismissed: [],
   shown: [],
+  confirmAt: null,
   lastResponse: null,
 });
 
@@ -99,6 +102,7 @@ export function resetNotifications(): void {
     pushId: "push-1",
     dismissed: [],
     shown: [],
+    confirmAt: null,
     lastResponse: null,
   });
 }
@@ -154,6 +158,17 @@ export function taskManagerMock() {
   };
 }
 
+/** Our own iOS module, which answers Confirm. */
+export function iosButtonsMock() {
+  return {
+    iosButtons: {
+      confirmAt: (address: string) => {
+        notifications.confirmAt = address;
+      },
+    },
+  };
+}
+
 export function notificationsMock() {
   const subscribe = <T>(set: Set<T>, listener: T) => {
     set.add(listener);
@@ -205,6 +220,9 @@ export function notificationsMock() {
     registerTaskAsync: async () => null,
     dismissNotificationAsync: async (id: string) => {
       notifications.dismissed.push(id);
+    },
+    dismissAllNotificationsAsync: async () => {
+      notifications.dismissed.push("all");
     },
     scheduleNotificationAsync: async (notification: Shown) => {
       notifications.shown.push(notification);
