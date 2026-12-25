@@ -20,7 +20,7 @@ from app.services.nudge_engine import (
     deliver_queued,
     evaluate_transaction_nudges,
     runs_in,
-    send_receipt_failed_push,
+    send_receipt_duplicate_push,
     user_zone,
 )
 from app.services.update_copy import pick_template
@@ -209,23 +209,23 @@ class TestPush:
 
 class TestUpdates:
     def test_in_the_users_voice(self, db: Session):
-        from app.services.nudge_engine import send_receipt_processed_push
-
         user = _user(db, language="pidgin")
-        update = send_receipt_processed_push(
-            db, user, "OPay", 5_000_000, "debit", "tx-1", plan_id=TEST_PLAN_ID
-        )
-        assert update.trigger_type == "receipt_processed"
+        update = send_receipt_duplicate_push(db, user, 5_000_000, "tx-1", plan_id=TEST_PLAN_ID)
+        assert update.trigger_type == "receipt_duplicate"
         assert update.plan_id == TEST_PLAN_ID
-        assert update.message == "We don record the ₦5,000.00 debit from your OPay receipt."
+        assert update.message == "The ₦5,000.00 for that receipt don already dey here."
         assert update.context["screen"] == "transaction"
         assert update.context["transaction_id"] == "tx-1"
 
-    def test_receipt_failed_without_a_bank_says_unrecognised(self, db: Session):
-        user = _user(db, language="formal")
-        update = send_receipt_failed_push(db, user, reason="no_account")
-        assert update.message.startswith("We couldn't recognise this receipt.")
-        assert update.context["reason"] == "no_account"
+    @pytest.mark.parametrize(("asked", "pushed"), [(True, 1), (False, 0)])
+    def test_an_answer_goes_at_night_and_with_updates_off(
+        self, db: Session, asked: bool, pushed: int
+    ):
+        user = _user(db, quiet_hours_start="00:00", quiet_hours_end="23:59", updates_push=False)
+        _phone(db, "ExponentPushToken[a]")
+        with patch(SEND, return_value=[]) as send:
+            create_nudge(db, user, "receipt_failed", "T", "B", {}, asked=asked)
+        assert send.call_count == pushed
 
 
 class TestTemplates:

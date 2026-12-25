@@ -59,6 +59,9 @@ build:
           set -euo pipefail
           mkdir Payload
           cp -R unsigned.xcarchive/Products/Applications/*.app Payload/
+          # The share extension is built but can't be used: without a
+          # signature that has the App Group, it can't get the app's pass.
+          rm -r Payload/*.app/PlugIns
           zip -qry unsigned.ipa Payload
           ls -lh unsigned.ipa
 

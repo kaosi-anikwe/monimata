@@ -98,7 +98,8 @@
         }
       ],
       "expo-sharing",
-      "./plugins/withShortcuts"
+      "./plugins/withShortcuts",
+      "./plugins/withShareExtension"
     ],
     "experiments": {
       "typedRoutes": true,

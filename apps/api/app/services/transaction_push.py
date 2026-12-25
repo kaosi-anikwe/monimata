@@ -50,7 +50,7 @@ from app.services import review, transfers
 from app.services.budget_engine import Ledger
 from app.services.categorization import merchant_name
 from app.services.categorization.merchants import is_bank_charge, is_withdrawal
-from app.services.confirm_pass import ConfirmPass
+from app.services.passes import ConfirmPass
 from app.services.push_service import Push, push_to_user
 from app.services.update_copy import TRANSACTION_TITLES, Voice, say, voice_of
 
@@ -130,6 +130,9 @@ def _from_us(db: Session, tx: Transaction) -> Transaction | None:
 
 
 def _body(db: Session, tx: Transaction, currency: str, voice: Voice) -> _Body:
+    if not tx.counts:
+        account = tx.account.alias or tx.account.institution
+        return _Body(say("tx_history", voice, account=account))
     if tx.transfer_id is not None:
         other = transfers.other_half(db, tx)
         out = other if other is not None and tx.type == "credit" else tx
@@ -230,16 +233,19 @@ def _quiet(user: User) -> bool:
     return is_quiet(user)
 
 
-def tell(db: Session, user_id: str, txs: Iterable[Transaction]) -> None:
+def tell(db: Session, user_id: str, txs: Iterable[Transaction], *, asked: bool = False) -> None:
     """Push each Transaction to the user, or keep it for after their quiet
     hours. History isn't in the Plan, and isn't news. Commits, and never raises:
-    the Transactions stand whatever happens to their pushes."""
+    the Transactions stand whatever happens to their pushes.
+
+    ``asked`` is for one the user just shared: they're told at once, whatever it
+    is and whether or not they turned these pushes off."""
     try:
         user = db.get(User, user_id)
-        if user is None or not _wanted(user):
+        if user is None or not (asked or _wanted(user)):
             return
-        news = [tx for tx in txs if tx.counts]
-        if _quiet(user):
+        news = [tx for tx in txs if asked or tx.counts]
+        if not asked and _quiet(user):
             for tx in news:
                 db.execute(
                     insert(WaitingPush)

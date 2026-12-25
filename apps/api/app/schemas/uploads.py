@@ -43,3 +43,10 @@ class ReceiptReadResponse(BaseModel):
 
     transaction_id: str | None = None
     draft: ReceiptDraft | None = None
+
+
+class UploadPassResponse(BaseModel):
+    """Sent back with each file shared from another app, until ``until``."""
+
+    upload_pass: str
+    until: datetime

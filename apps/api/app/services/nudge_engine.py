@@ -27,7 +27,9 @@ Two kinds of row live in ``nudges``:
   still listed, without a push. The "Nudges" switch (``enabled``) turns them off.
 - **Updates** (every other ``trigger_type``): operational messages about bank
   alerts, statements, receipts and AI categorisation. Never limited and always
-  listed; the "Updates" switch (``updates_push``) only stops their push.
+  listed; the "Updates" switch (``updates_push``) only stops their push. One
+  that answers what the user just did (``asked``) is pushed all the same, quiet
+  hours or not: they gave MoniMata a file, and are waiting to hear.
 
 The nudge to review comes from ``review_nudge``, and the push for each Transaction
 from ``transaction_push``, which isn't kept here.
@@ -44,7 +46,7 @@ import logging
 import random
 from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Literal, cast
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import Session
@@ -73,8 +75,6 @@ REVIEW_WAITING = "review_waiting"
 PUSH_SCREEN: dict[str, str] = {
     "statement_processed": "accounts",
     "statement_failed": "accounts",
-    "receipt_received": "transactions",
-    "receipt_processed": "transaction",
     "receipt_duplicate": "transaction",
     "receipt_failed": "transactions",
     "ai_credential_invalid": "ai_settings",
@@ -179,13 +179,14 @@ def _take_push_slot(user: User) -> bool:
     return used <= limit
 
 
-def push_nudge(db: Session, user: User, nudge: Nudge) -> None:
+def push_nudge(db: Session, user: User, nudge: Nudge, *, asked: bool = False) -> None:
     """Push a row to the user's phones, in the Android channel for its kind,
     unless the user turned that kind off or has had today's nudge pushes. The
-    evening nudge to review goes whatever others went, and leaves them theirs."""
+    evening nudge to review goes whatever others went, and leaves them theirs.
+    An answer to what the user just did (``asked``) goes with its kind off too."""
     from app.services.push_service import Push, push_to_user
 
-    if not wants_push(user, nudge.trigger_type):
+    if not asked and not wants_push(user, nudge.trigger_type):
         return
     evening = (nudge.context or {}).get("nudge_type") == REVIEW_WAITING
     limited = not evening and not is_update(nudge.trigger_type)
@@ -219,15 +220,17 @@ def create_nudge(
     plan_id: str | None = None,
     rule_id: str | None = None,
     send_push: bool = True,
+    asked: bool = False,
 ) -> Nudge:
     """Save a nudge or update and push it, or keep it for after quiet hours.
+    One that answers what the user just did (``asked``) doesn't wait.
 
     The push swallows its errors: the row is kept whatever happens to it.
     """
     from app.models.nudge import Nudge
 
     now = datetime.now(UTC)
-    quiet = is_quiet(user, now)
+    quiet = not asked and is_quiet(user, now)
 
     nudge = Nudge(
         user_id=user.id,
@@ -244,7 +247,7 @@ def create_nudge(
     db.flush()  # gives nudge.id without committing the caller's transaction
 
     if send_push and not quiet:
-        push_nudge(db, user, nudge)
+        push_nudge(db, user, nudge, asked=asked)
 
     logger.info(
         "Nudge created: type=%s user=%s plan=%s queued=%s",
@@ -296,9 +299,11 @@ def _update(
     context: dict,
     *,
     plan_id: str | None,
+    asked: bool = False,
     **values: object,
 ) -> Nudge:
-    """Create an update whose title and message are ``key`` in the user's voice."""
+    """Create an update whose title and message are ``key`` in the user's voice.
+    ``asked`` as for ``create_nudge``."""
     nudge = create_nudge(
         db,
         user,
@@ -307,6 +312,7 @@ def _update(
         say(key, voice_of(user.nudge_settings), **values),
         context={"nudge_type": trigger_type, "screen": PUSH_SCREEN[trigger_type], **context},
         plan_id=plan_id,
+        asked=asked,
     )
     db.commit()
     return nudge
@@ -320,6 +326,7 @@ def send_statement_processed_push(
     *,
     plan_id: str,
     account_id: str,
+    asked: bool = False,
 ) -> Nudge:
     """Update: a statement was read. Says only the counts that aren't zero."""
     parts = [
@@ -340,6 +347,7 @@ def send_statement_processed_push(
             "account_id": account_id,
         },
         plan_id=plan_id,
+        asked=asked,
         bank_name=bank_name,
         summary=summary,
     )
@@ -352,6 +360,7 @@ def send_statement_failed_push(
     *,
     plan_id: str | None = None,
     account_id: str | None = None,
+    asked: bool = False,
 ) -> Nudge:
     return _update(
         db,
@@ -360,65 +369,21 @@ def send_statement_failed_push(
         "statement_failed",
         {"bank_name": bank_name, "account_id": account_id},
         plan_id=plan_id,
+        asked=asked,
         bank_name=bank_name,
-    )
-
-
-def send_receipt_received_push(
-    db: Session, user: User, bank_name: str, *, plan_id: str | None = None
-) -> Nudge:
-    return _update(
-        db,
-        user,
-        "receipt_received",
-        "receipt_received",
-        {"bank_name": bank_name},
-        plan_id=plan_id,
-        bank_name=bank_name,
-    )
-
-
-def send_receipt_processed_push(
-    db: Session,
-    user: User,
-    bank_name: str,
-    amount: int,
-    direction: str,
-    transaction_id: str,
-    *,
-    plan_id: str | None = None,
-) -> Nudge:
-    """``amount`` is the absolute amount in naira milliunits."""
-    amount_display = format_money(amount, ALERT_CURRENCY)
-    return _update(
-        db,
-        user,
-        "receipt_processed",
-        "receipt_processed",
-        {
-            "bank_name": bank_name,
-            "amount": amount,
-            "amount_display": amount_display,
-            "currency": ALERT_CURRENCY,
-            "direction": direction,
-            "transaction_id": transaction_id,
-        },
-        plan_id=plan_id,
-        bank_name=bank_name,
-        amount=amount_display,
-        direction=direction,
     )
 
 
 def send_receipt_duplicate_push(
     db: Session,
     user: User,
-    bank_name: str,
     amount: int,
     transaction_id: str,
     *,
-    plan_id: str | None = None,
+    plan_id: str,
 ) -> Nudge:
+    """Update: a receipt shared from another app is of a transaction that's
+    already there. ``amount`` is the absolute amount in naira milliunits."""
     amount_display = format_money(amount, ALERT_CURRENCY)
     return _update(
         db,
@@ -426,41 +391,37 @@ def send_receipt_duplicate_push(
         "receipt_duplicate",
         "receipt_duplicate",
         {
-            "bank_name": bank_name,
             "amount": amount,
             "amount_display": amount_display,
             "currency": ALERT_CURRENCY,
             "transaction_id": transaction_id,
         },
         plan_id=plan_id,
-        bank_name=bank_name,
+        asked=True,
         amount=amount_display,
     )
 
 
-def send_receipt_failed_push(
+def send_shared_file_failed_push(
     db: Session,
     user: User,
-    reason: str,
-    bank_name: str = "",
+    reason: Literal["unreadable", "no_account", "closed", "no_access"],
     *,
-    plan_id: str | None = None,
+    kind: Literal["receipt", "statement"] = "receipt",
+    account: str = "",
 ) -> Nudge:
-    """``reason`` is ``unrecognised``, ``no_account`` or ``parse_failed``; the
-    message tells the user what to do about it. Without a bank, it can only
-    be ``unrecognised``."""
-    if reason not in ("unrecognised", "no_account", "parse_failed") or not bank_name:
-        reason_key = "unrecognised"
-    else:
-        reason_key = reason
+    """Update: nothing came of a file shared from another app, and why.
+    ``account`` is the name of the closed one it's for."""
     return _update(
         db,
         user,
-        f"receipt_failed_{reason_key}",
-        "receipt_failed",
-        {"reason": reason, "bank_name": bank_name},
-        plan_id=plan_id,
-        bank_name=bank_name,
+        f"shared_{reason}",
+        f"{kind}_failed",
+        {"reason": reason} | ({"screen": "accounts"} if reason in ("no_account", "closed") else {}),
+        plan_id=None,
+        asked=True,
+        kind=kind,
+        account=account,
     )
 
 

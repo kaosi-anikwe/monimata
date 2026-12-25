@@ -20,6 +20,7 @@ MoniMata (Pidgin: _Money Matters_) is a zero-based budgeting app built specifica
 
 - **Automatic Transaction Capture** — Bank alert emails are forwarded by a Cloudflare Worker and parsed into transactions automatically
 - **Receipt Upload** — Pick a receipt (a screenshot or PDF) and the transaction is filled in from it to check and save; the bank and account are identified automatically via OCR and a pluggable parser registry
+- **Sharing** — Share receipts and statements to MoniMata from any other app, without leaving it; a notification says what was added
 - **Statement Upload** — Upload a bank statement PDF directly from the app; all transactions are imported in the background with full deduplication
 - **Manual Transaction Entry** — Log cash purchases and any transaction not covered by the above channels
 - **Zero-Based Budgeting** — Every Naira assigned to a category before it is spent (YNAB model: TBB, Assigned, Activity, Available)
@@ -335,6 +336,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `/category-groups`      | Category group CRUD                                                           |
 | `/uploads/receipt`      | Read a receipt image or PDF — says what it's for, adds nothing itself         |
 | `/uploads/statement`    | Upload a bank statement PDF — transactions bulk-imported                      |
+| `/shared-files`         | A receipt or statement shared from another app, read in the background        |
 | `/ws/events`            | WebSocket real-time events                                                    |
 | `/nudges`               | AI-generated spending nudges                                                  |
 | `/reports`              | Spending, income vs. expense, net worth                                       |

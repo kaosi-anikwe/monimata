@@ -125,8 +125,11 @@ def start_reading(
     opened: OpenedStatement,
     account: BankAccount,
     user_id: str,
+    *,
+    asked: bool = False,
 ) -> None:
-    """Read the statement in the background. Raises when it can't be queued."""
+    """Read the statement in the background. Raises when it can't be queued.
+    ``asked`` when the user gave it themselves, so is waiting to hear."""
     from app.worker.celery_app import CeleryTask
     from app.worker.tasks import process_bank_statement
     from app.ws_manager import notify_plan
@@ -141,6 +144,7 @@ def start_reading(
             str(account.id),
             user_id,
             opened.password,
+            asked=asked,
         )
     except Exception:
         account.statement_reading_at = None

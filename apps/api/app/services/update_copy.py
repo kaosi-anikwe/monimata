@@ -34,10 +34,11 @@ DEFAULT_VOICE: Voice = "pidgin"
 TITLES: dict[str, str] = {
     "statement_processed": "Statement imported",
     "statement_failed": "Statement not imported",
-    "receipt_received": "Receipt received",
-    "receipt_processed": "Receipt imported",
-    "receipt_duplicate": "Already recorded",
-    "receipt_failed": "Receipt not imported",
+    "receipt_duplicate": "Already in your plan",
+    "shared_unreadable": "Couldn't read that file",
+    "shared_no_account": "Account not in your plan",
+    "shared_closed": "That account is closed",
+    "shared_no_access": "Your subscription has ended",
     "ai_key_refused": "Your AI key stopped working",
     "ai_key_no_credit": "Your AI account is out of credit",
     "alert_held": "Alert waiting for an account",
@@ -70,47 +71,26 @@ MESSAGES: dict[str, dict[Voice, str]] = {
             "send, and say the account dey MoniMata."
         ),
     },
-    "receipt_received": {
-        "formal": "Your {bank_name} receipt arrived. We're importing it now.",
-        "pidgin": "Your {bank_name} receipt don land. We dey import am now.",
-    },
-    "receipt_processed": {
-        "formal": "Recorded the {amount} {direction} from your {bank_name} receipt.",
-        "pidgin": "We don record the {amount} {direction} from your {bank_name} receipt.",
-    },
     "receipt_duplicate": {
-        "formal": "That {amount} {bank_name} transaction is already in your records.",
-        "pidgin": "That {amount} {bank_name} transaction don already dey your records.",
+        "formal": "The {amount} on that receipt is already here.",
+        "pidgin": "The {amount} for that receipt don already dey here.",
     },
-    "receipt_failed_unrecognised": {
-        "formal": (
-            "We couldn't recognise this receipt. "
-            "Upload a clear, unedited photo or PDF of your bank's receipt."
-        ),
-        "pidgin": (
-            "We no fit recognise this receipt. "
-            "Upload clear photo or PDF of your bank receipt wey nobody edit."
-        ),
+    # Files shared from another app.
+    "shared_unreadable": {
+        "formal": "Share the receipt or statement just as your bank made it.",
+        "pidgin": "Share the receipt or statement as your bank take make am.",
     },
-    "receipt_failed_no_account": {
-        "formal": (
-            "This is a {bank_name} receipt, but you have no {bank_name} account in MoniMata. "
-            "Add the account, then upload it again."
-        ),
-        "pidgin": (
-            "This na {bank_name} receipt, but you never add your {bank_name} account "
-            "for MoniMata. Add am, then upload am again."
-        ),
+    "shared_no_account": {
+        "formal": "That {kind} is for another account. Add it, then share the {kind} again.",
+        "pidgin": "That {kind} na for another account. Add am, then share the {kind} again.",
     },
-    "receipt_failed_parse_failed": {
-        "formal": (
-            "We found a {bank_name} receipt but couldn't read its details. "
-            "Try a clearer photo, or the receipt as a PDF."
-        ),
-        "pidgin": (
-            "We see say na {bank_name} receipt, but we no fit read the details. "
-            "Try clearer photo, or send am as PDF."
-        ),
+    "shared_closed": {
+        "formal": "{account} is closed. Reopen it, then share the {kind} again.",
+        "pidgin": "{account} don close. Open am again, then share the {kind} again.",
+    },
+    "shared_no_access": {
+        "formal": "The file you shared wasn't added. Renew, then share it again.",
+        "pidgin": "We no add the file wey you share. Renew, then share am again.",
     },
     "alert_held_unknown": {
         "formal": (
@@ -213,6 +193,10 @@ MESSAGES |= {
     "tx_refund_filed": {
         "formal": "A refund to {category}.",
         "pidgin": "Na refund to {category}.",
+    },
+    "tx_history": {
+        "formal": "From before {account} started, so your plan stays the same.",
+        "pidgin": "E don happen before {account} start, so your plan no change.",
     },
     "tx_transferred": {"formal": "From {account}.", "pidgin": "E comot from {account}."},
     # Questions only Review can put.

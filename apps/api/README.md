@@ -76,6 +76,8 @@ apps/api/
 │   │   │   ├── embeddings.py       # all-MiniLM-L6-v2 vector embeddings helper
 │   │   │   ├── scoring.py          # Heuristic scoring engine
 │   │   │   └── global_merchants.json  # The merchant list: text → kind and display name
+│   │   ├── shared_files.py         # Receipts and statements shared from other apps
+│   │   ├── passes.py               # What stands in for a sign-in: Confirm on a push, sharing a file
 │   │   ├── review.py               # What waits in Review, and the answers to it
 │   │   ├── review_undo.py          # Putting an answer back as it was
 │   │   └── ingestion/
@@ -225,6 +227,9 @@ Transactions enter MoniMata through three independent channels. Alerts and state
 | **Email alert**         | `POST /webhooks/bank-alerts`         | Bank alert email forwarded by Cloudflare Worker → postal-mime → HTTP POST       |
 | **Statement PDF**       | `POST /plans/{id}/uploads/statement` | User uploads PDF in the app; dispatched to `process_bank_statement` Celery task |
 | **Receipt image / PDF** | `POST /plans/{id}/uploads/receipt`   | Read while the user waits; they check it and save it as a transaction           |
+| **From another app**    | `POST /shared-files`                 | A receipt or statement shared to MoniMata; read by the `read_shared_file` task  |
+
+**Shared files.** The phone's own code sends them, without opening the app, so there's no sign-in. It sends an upload pass instead (`X-Upload-Pass`), which the app gets from `POST /shared-files/pass` each time it opens. A pass allows this one route, for 90 days (`app/services/passes.py`). `app/services/shared_files.py` works out which it is, a receipt or a statement, and whose account it's for among all the user's plans. Nobody checks a shared receipt, so its transaction is added as a bank alert's is, and a push says how it went. That push goes even in quiet hours and with its kind turned off, since the user is waiting for it (`asked`).
 
 ### The bank parser protocol
 
@@ -392,6 +397,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | ---------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `categorize_transactions`          | After any new transaction is inserted | Runs the five-tier categorisation pipeline; writes `UserCategoryRule` on success                                           |
 | `process_bank_statement`           | `POST /uploads/statement`             | Reads the PDF into its account (`app/services/statements.py`), then sends one Update saying what came in or that it couldn't be read |
+| `read_shared_file`                 | `POST /shared-files`                  | Brings in a file shared from another app (`app/services/shared_files.py`), or sends an Update saying why not                         |
 | `evaluate_nudges`                  | After categorisation completes        | Evaluates threshold / large-tx / pay-received triggers; creates `Nudge` rows                                               |
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |
 | `weekly_review_nudges`             | Beat — Friday 5:00 PM WAT             | Sends weekly spending summary nudges                                                                                       |

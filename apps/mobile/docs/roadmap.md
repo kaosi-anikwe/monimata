@@ -201,9 +201,12 @@ The last tier of the categorisation pipeline, with the user's own AI key.
 
 ## 7o2. Sharing to MoniMata
 
-- **Without leaving the other app:** Share, MoniMata, "Sent to MoniMata", and the user stays where they were. It's sent and read in the background, and a push says what was added or why not.
-- **What can be shared (Q285, Q291):** images and PDFs, several at once. A **Receipt**'s **Transaction** is added, as a **Bank Alert**'s is (Q289); a **Statement** goes to its **Account**.
-- **iOS (Q290):** a share extension of our own, which sends without opening the app. It shares the sign-in through an App Group, so it can only be tested with a signed build.
+- **Without leaving the other app:** Share, MoniMata, "Sent to MoniMata", and the user stays where they were. It's read in the background, and a push says what was added or why not.
+- **What can be shared (Q285, Q291):** images and PDFs up to 5 MB, 10 at a time. MoniMata tells a **Receipt** from a **Statement**, and finds its **Account** in any **Plan** the user is in. A **Receipt**'s **Transaction** is added as a **Bank Alert**'s is, with no other check (Q289), and both sides the user's make a **Transfer**. A **Statement** goes to its **Account**.
+- **The push:** one for each file. For a new **Transaction** it's the usual one, with its buttons. Otherwise an Update: it's already there, its **Account** isn't in the **Plan** or is closed, or the file can't be read. These go at once, in quiet hours and with their switches off too, because the user is waiting for them. So does a **Statement**'s result, uploaded in the app or shared.
+- **In place of the sign-in:** only the app's JavaScript has that, and it isn't running. The app leaves the phone an upload pass each time it opens (`@/lib/sharing`), which can only give MoniMata a file. It lasts 90 days, like a sign-in, and goes at sign-out. Without one: "Open MoniMata and sign in, then share it again."
+- **Android** (`modules/sharing/android`): a share target with no screen copies the file and shows the message, and a background job sends it. Offline, it waits: "MoniMata will get it when you're back online". It has to be native: a share otherwise opens the app, which is what `expo-sharing` does with it.
+- **iOS (Q290)** (`modules/sharing/ios`, added to the Xcode project by `plugins/withShareExtension.js`): a share extension of our own. iOS always shows one's own screen, so ours is a small card that sends the file, says "Sent to MoniMata" and closes. Offline, it says so and can try again. The pass is in an App Group, so it can only be tested with a signed build.
 - **Legacy:** the share intent in the root layout.
 
 ## 7p. Reflect
