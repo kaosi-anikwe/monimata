@@ -98,9 +98,26 @@ def test_firstbank(narration: str, shown: str) -> None:
     assert display_description("firstbank", narration) == shown
 
 
-def test_a_bank_without_a_cleaner_shows_its_text() -> None:
-    assert display_description("gtbank", "POS/ATM WITHDRAWAL") == "POS/ATM WITHDRAWAL"
-    assert display_description(None, "Lunch with Ada") == "Lunch with Ada"
+@pytest.mark.parametrize(
+    ("narration", "shown"),
+    [
+        ("TRF FROM CHIOMA EZE", "Chioma Eze"),
+        ("NIP TRANSFER TO ADA OBI", "Ada Obi"),
+        ("NIP/ACME LTD/SALARY DEC", "Acme LTD Salary Dec"),
+        ("TRANSFER/000012345678/ADA OBI", "Ada Obi"),
+        ("POS SHOPRITE ALAUSA", "Shoprite Alausa"),
+        ("POS/ATM WITHDRAWAL", "ATM Withdrawal"),
+        # What it was for, not how it moved.
+        ("NIP CHARGE", "NIP Charge"),
+        ("TRANSFER LEVY", "Transfer Levy"),
+        ("POS CHARGE", "POS Charge"),
+        ("TRANSFER TO", "TRANSFER TO"),
+        ("Lunch with Ada", "Lunch with Ada"),
+    ],
+)
+def test_a_bank_without_a_cleaner_loses_only_the_channel(narration: str, shown: str) -> None:
+    assert display_description("gtbank", narration) == shown
+    assert display_description(None, narration) == shown
 
 
 def test_name_case_leaves_mixed_case_and_acronyms() -> None:

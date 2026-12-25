@@ -292,10 +292,10 @@ class TestMerchants:
 
     def test_a_name_comes_from_what_was_paid_them(self, client, db, plan):
         _add(db, plan, -3_000, 6, 1, narration="TRF TO ADA OBI", source="statement")
-        _add(db, plan, 1_000, 6, 9, narration="TRF FROM ADA OBI", source="statement")
+        _add(db, plan, 1_000, 6, 9, narration="Trf from ada obi", source="statement")
 
         whole = _get(client, SPENDING, by="merchant")["whole"]
-        assert _rows(whole) == [("TRF TO ADA OBI", 3_000)]
+        assert _rows(whole) == [("Ada Obi", 3_000)]
 
     def test_the_smallest_are_counted_together(self, client, db, plan):
         for i in range(33):
@@ -357,7 +357,7 @@ class TestIncomeAndSpending:
         assert june["kept"] == 0.75
         # From the 1st to today, the 20th.
         assert june["spent_a_day"] == 1_250
-        assert _rows(june) == [("SALARY ACME", 100_000)]
+        assert _rows(june) == [("Salary Acme", 100_000)]
 
     def test_nothing_is_kept_when_more_is_spent(self, client, db, plan):
         _add(db, plan, 10_000, 6, 1)
@@ -401,7 +401,7 @@ class TestIncomeAndSpending:
         _add(db, plan, -2_000, 6, narration="TRF TO ADA OBI", source="statement")
 
         whole = _get(client, FLOW)["whole"]
-        assert _rows(whole) == [("SALARY ACME", 160_000), ("TRF FROM ADA OBI", 7_000)]
+        assert _rows(whole) == [("Salary Acme", 160_000), ("Ada Obi", 7_000)]
         ada = whole["rows"][1]["merchant"]
         only = _get(client, FLOW, merchant=ada)
         assert [m["income"] for m in only["months"][-2:]] == [0, 7_000]

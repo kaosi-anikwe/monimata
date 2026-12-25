@@ -218,7 +218,8 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Tran
         account_id=last.account_id,
         date=when,
         amount=last.amount,
-        narration=last.narration,
+        # MoniMata writes this one, and only the bank's own text is tidied.
+        narration=last.display_name if last.narration else last.narration,
         cleaned_narration=last.cleaned_narration,
         merchant=last.merchant,
         type=last.type,

@@ -157,16 +157,15 @@ def merchant_name(text: str) -> str | None:
 def _parts(tx: Any) -> tuple[str, str]:
     """The Description's words for the other party, and the sender's note, which
     can name a merchant the money didn't go to ("Ada Obi · Netflix")."""
-    from app.services.ingestion import display_description
+    from app.services.ingestion.describe import display_description, has_cleaner
 
     # A draft the user is still typing has no account yet.
     slug = tx.account.bank_slug if tx.account is not None else None
     typed = tx.source in (None, "manual", "system")
+    if not typed and not has_cleaner(slug):
+        return clean_narration(tx.narration) or tx.narration, ""
     shown = tx.narration if typed else display_description(slug, tx.narration)
     who, _, note = shown.partition(" · ")
-    # A bank without a cleaner of its own: its text as written.
-    if not typed and shown == tx.narration:
-        who = clean_narration(who) or who
     return who, note
 
 
