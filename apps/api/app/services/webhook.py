@@ -50,7 +50,7 @@ GMAIL_VERIFICATION_RE = re.compile(
     r"(https://mail\.google\.com/mail/vf-[^\s]+)",
     re.IGNORECASE,
 )
-# The requester address lives in the body: "anikwehenryasa@gmail.com has requested …"
+# The requester address lives in the body: "ada@example.com has requested …"
 GMAIL_REQUESTER_RE = re.compile(
     r"^([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})\s+has requested",
     re.MULTILINE,

@@ -28,7 +28,7 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 - **Account card redesign** — removed the card footer and "Manual" badge;
   more-actions button (⋮) moved to the top-right corner alongside the bank
   info. Account number is now displayed inline with the account type
-  (`SAVINGS  ·  3167435395`). Balance amount sits directly below the bank
+  (`SAVINGS  ·  3010001234`). Balance amount sits directly below the bank
   info with consistent vertical spacing.
 - **Accounts scroll** — bottom content padding now uses safe area insets
   (`tabBarHeight + insets.bottom + spacing.lg`), matching the nudges screen.
