@@ -220,6 +220,7 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Tran
         amount=last.amount,
         narration=last.narration,
         cleaned_narration=last.cleaned_narration,
+        merchant=last.merchant,
         type=last.type,
         source=TransactionSource.manual,
         recurrence_id=rule.id,

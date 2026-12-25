@@ -15,7 +15,7 @@ from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSplit
 from app.services.balances import balances
 from app.services.budget_engine import Ledger
-from app.services.recurring import due_after, generate_due_transactions
+from app.services.recurring import due_after, generate_due_transactions, generate_for_rule
 from app.services.statements import import_statement
 from tests.conftest import (
     PLAN_URL,
@@ -174,6 +174,20 @@ class TestAddingWhatIsDue:
         monkeypatch.setattr(db, "rollback", lambda: None)
         assert generate_due_transactions(db, date(2026, 6, 1)) == 1
         assert len(_all(db, good.id)) == 2
+
+
+def test_a_copy_is_with_the_same_merchant(db: Session):
+    """The bank's words are read for who it was with, and typed ones aren't. A
+    copy is MoniMata's own, but its description can be the bank's."""
+    make_user(db)
+    rule = _repeating(
+        db, make_account(db), narration="NIP/ACME LTD/SALARY", source="statement", tx_type="credit"
+    )
+    generate_for_rule(db, rule, date(2026, 7, 2))
+    db.commit()
+    first, *copies = _all(db, rule.id)
+    assert first.merchant == "acme ltd salary"
+    assert [t.merchant for t in copies] == ["acme ltd salary"] * 2
 
 
 class TestSettingARepeat:
