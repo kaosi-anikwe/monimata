@@ -24,6 +24,7 @@ import {
   AverageKey,
   Badge,
   BarChart,
+  ChartKey,
   Button,
   Card,
   Chip,
@@ -514,7 +515,7 @@ function Bars() {
           key: label,
           label,
           sublabel: label === "Jan" ? "2027" : undefined,
-          value: values[i],
+          values: [values[i]],
           accessibilityLabel: `${label}, ${values[i]}`,
         }))}
         selected={selected}
@@ -525,6 +526,43 @@ function Bars() {
       <View style={styles.wrap}>
         <AverageKey />
         <Text>Average</Text>
+      </View>
+      <BarChart
+        columns={months.map((label, i) => ({
+          key: label,
+          label,
+          values: [monthly[1][i], Math.abs(values[i])],
+          line: monthly[1][i] - Math.abs(values[i]),
+          accessibilityLabel: `${label}, ${monthly[1][i]} and ${values[i]}`,
+        }))}
+        series={["lime", "slate"]}
+        selected={null}
+        onSelect={() => {}}
+        formatTick={String}
+      />
+      <BarChart
+        columns={months.map((label, i) => ({
+          key: label,
+          label,
+          values: [monthly[1][i], -(i % 3) * 40],
+          line: monthly[1][i] - (i % 3) * 40,
+          accessibilityLabel: `${label}, ${monthly[1][i]}`,
+        }))}
+        series={["lime", "danger"]}
+        stacked
+        selected={null}
+        onSelect={() => {}}
+        formatTick={String}
+      />
+      <View style={styles.wrap}>
+        <ChartKey mark="lime" />
+        <Text>In</Text>
+        <ChartKey mark="slate" />
+        <Text>Out</Text>
+        <ChartKey mark="danger" />
+        <Text>Overdrawn</Text>
+        <ChartKey mark="line" />
+        <Text>Net</Text>
       </View>
       <Button
         size="sm"

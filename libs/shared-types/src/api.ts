@@ -614,7 +614,7 @@ export interface paths {
   "/plans/{plan_id}/reports/overview": {
     /**
      * Overview
-     * @description This month so far, for the Reflect tab.
+     * @description This month so far and each report in brief, for the Reflect tab.
      */
     get: operations["overview_plans__plan_id__reports_overview_get"];
   };
@@ -633,13 +633,43 @@ export interface paths {
      */
     get: operations["spending_transactions_plans__plan_id__reports_spending_transactions_get"];
   };
-  "/plans/{plan_id}/reports/recurring-commitments": {
+  "/plans/{plan_id}/reports/income-and-spending": {
     /**
-     * Recurring Commitments
-     * @description What repeats, soonest first, with the money in and out it comes to in a
-     * month. A Transfer moves money within the Plan, so it's in neither.
+     * Income And Spending
+     * @description What came in and what was spent in every month, and in all of them
+     * together, with who paid. Categories only narrow the spending: income has
+     * none.
      */
-    get: operations["recurring_commitments_plans__plan_id__reports_recurring_commitments_get"];
+    get: operations["income_and_spending_plans__plan_id__reports_income_and_spending_get"];
+  };
+  "/plans/{plan_id}/reports/income/transactions": {
+    /**
+     * Income Transactions
+     * @description The transactions behind a report's income.
+     */
+    get: operations["income_transactions_plans__plan_id__reports_income_transactions_get"];
+  };
+  "/plans/{plan_id}/reports/net-worth": {
+    /**
+     * Net Worth
+     * @description What the accounts held at the end of every month, and hold now.
+     */
+    get: operations["net_worth_plans__plan_id__reports_net_worth_get"];
+  };
+  "/plans/{plan_id}/reports/age-of-money": {
+    /**
+     * Age Of Money
+     * @description How long money sat before it was spent, at the end of every month and
+     * now.
+     */
+    get: operations["age_of_money_plans__plan_id__reports_age_of_money_get"];
+  };
+  "/plans/{plan_id}/reports/repeats": {
+    /**
+     * Repeats
+     * @description What repeats, soonest first, with what it comes to in a month.
+     */
+    get: operations["repeats_plans__plan_id__reports_repeats_get"];
   };
   "/plans/{plan_id}/uploads/receipt": {
     /**
@@ -676,6 +706,16 @@ export type webhooks = Record<string, never>;
 
 export interface components {
   schemas: {
+    /** AccountBalance */
+    AccountBalance: {
+      /**
+       * Account Id
+       * Format: uuid
+       */
+      account_id: string;
+      /** Balance */
+      balance: number;
+    };
     /**
      * AccountCreate
      * @description A new account.
@@ -800,6 +840,27 @@ export interface components {
       note?: string | null;
       /** Exclude From Net Worth */
       exclude_from_net_worth?: boolean | null;
+    };
+    /**
+     * AgeOfMoneyMonth
+     * @description How old money was when it was spent, at the end of a month, or now.
+     */
+    AgeOfMoneyMonth: {
+      /** Month */
+      month: string;
+      /** Days */
+      days: number | null;
+      /** Change */
+      change: number | null;
+    };
+    /** AgeOfMoneyResponse */
+    AgeOfMoneyResponse: {
+      /** Months */
+      months: components["schemas"]["AgeOfMoneyMonth"][];
+      /** First Month */
+      first_month: string | null;
+      /** Payments Left */
+      payments_left: number;
     };
     /**
      * AiKeyResponse
@@ -1516,6 +1577,42 @@ export interface components {
        */
       available?: number;
     };
+    /** FlowAverage */
+    FlowAverage: {
+      /** Income */
+      income: number;
+      /** Spent */
+      spent: number;
+      /** Left */
+      left: number;
+    };
+    /** FlowPeriod */
+    FlowPeriod: {
+      /** Month */
+      month: string | null;
+      /** Income */
+      income: number;
+      /** Spent */
+      spent: number;
+      /** Left */
+      left: number;
+      /** Kept */
+      kept: number | null;
+      /** Spent A Day */
+      spent_a_day: number;
+      /** Rows */
+      rows: components["schemas"]["ReportRow"][];
+      rest?: components["schemas"]["ReportRest"] | null;
+    };
+    /** FlowResponse */
+    FlowResponse: {
+      /** Months */
+      months: components["schemas"]["FlowPeriod"][];
+      whole: components["schemas"]["FlowPeriod"];
+      /** First Month */
+      first_month: string | null;
+      average: components["schemas"]["FlowAverage"] | null;
+    };
     /**
      * ForwardingResponse
      * @description The user's Forwarding Address, and whether Gmail has asked to use it.
@@ -1720,6 +1817,31 @@ export interface components {
       to_category_id?: string | null;
       /** Amount */
       amount: number;
+    };
+    /**
+     * NetWorthMonth
+     * @description The accounts at the end of a month, or now for this one.
+     */
+    NetWorthMonth: {
+      /** Month */
+      month: string;
+      /** Total */
+      total: number | null;
+      /** Have */
+      have: number;
+      /** Overdrawn */
+      overdrawn: number;
+      /** Change */
+      change: number | null;
+      /** Accounts */
+      accounts: components["schemas"]["AccountBalance"][];
+    };
+    /** NetWorthResponse */
+    NetWorthResponse: {
+      /** Months */
+      months: components["schemas"]["NetWorthMonth"][];
+      /** First Month */
+      first_month: string | null;
     };
     /**
      * NudgeKind
@@ -1943,6 +2065,11 @@ export interface components {
       this_month: components["schemas"]["MonthSoFar"];
       last_month: components["schemas"]["MonthSoFar"] | null;
       spending: components["schemas"]["SpendingPeriod"];
+      net_worth: components["schemas"]["NetWorthMonth"] | null;
+      age_of_money: components["schemas"]["AgeOfMoneyMonth"];
+      /** Payments Left */
+      payments_left: number;
+      repeats: components["schemas"]["RepeatsResponse"];
       /** First Month */
       first_month: string | null;
     };
@@ -2177,41 +2304,6 @@ export interface components {
       /** Transaction Id */
       transaction_id?: string | null;
     };
-    /** RecurringCommitment */
-    RecurringCommitment: {
-      /** Transaction Id */
-      transaction_id: string;
-      /** Narration */
-      narration: string;
-      /** Amount */
-      amount: number;
-      /** Type */
-      type: string;
-      /** Frequency */
-      frequency: string;
-      /**
-       * Next Due
-       * Format: date
-       */
-      next_due: string;
-      /** Ends On */
-      ends_on: string | null;
-      /** Category Name */
-      category_name: string | null;
-      /** Account Name */
-      account_name: string | null;
-    };
-    /** RecurringCommitmentsResponse */
-    RecurringCommitmentsResponse: {
-      /** Total Monthly Outflow */
-      total_monthly_outflow: number;
-      /** Total Monthly Inflow */
-      total_monthly_inflow: number;
-      /** Active Count */
-      active_count: number;
-      /** Commitments */
-      commitments: components["schemas"]["RecurringCommitment"][];
-    };
     /** RegisterDeviceRequest */
     RegisterDeviceRequest: {
       /**
@@ -2266,6 +2358,80 @@ export interface components {
        * @default false
        */
       only_one?: boolean;
+    };
+    /** RepeatsResponse */
+    RepeatsResponse: {
+      /** Out A Month */
+      out_a_month: number;
+      /** In A Month */
+      in_a_month: number;
+      /** Repeats */
+      repeats: components["schemas"]["ReportRepeat"][];
+    };
+    /** ReportRepeat */
+    ReportRepeat: {
+      /**
+       * Transaction Id
+       * Format: uuid
+       */
+      transaction_id: string;
+      /** Name */
+      name: string;
+      /** Emoji */
+      emoji: string | null;
+      /** Amount */
+      amount: number;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "debit" | "credit" | "transfer";
+      /**
+       * Frequency
+       * @enum {string}
+       */
+      frequency: "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
+      /**
+       * Next Due
+       * Format: date
+       */
+      next_due: string;
+      /** Ends On */
+      ends_on: string | null;
+      /** Account Name */
+      account_name: string;
+    };
+    /**
+     * ReportRest
+     * @description The merchants after the ones listed, together.
+     */
+    ReportRest: {
+      /** Merchants */
+      merchants: number;
+      /** Amount */
+      amount: number;
+      /** Share */
+      share: number;
+    };
+    /**
+     * ReportRow
+     * @description One category's or merchant's part of a period.
+     */
+    ReportRow: {
+      /** Category Id */
+      category_id: string | null;
+      /** Merchant */
+      merchant: string | null;
+      /** Name */
+      name: string | null;
+      /** Emoji */
+      emoji: string | null;
+      /** Amount */
+      amount: number;
+      /** Share */
+      share: number;
+      /** Transactions */
+      transactions: number;
     };
     /**
      * ReviewCard
@@ -2407,8 +2573,8 @@ export interface components {
       /** Spent */
       spent: number;
       /** Rows */
-      rows: components["schemas"]["SpendingRow"][];
-      rest?: components["schemas"]["SpendingRest"] | null;
+      rows: components["schemas"]["ReportRow"][];
+      rest?: components["schemas"]["ReportRest"] | null;
     };
     /** SpendingResponse */
     SpendingResponse: {
@@ -2420,38 +2586,6 @@ export interface components {
       first_month: string | null;
       /** Average */
       average: number | null;
-    };
-    /**
-     * SpendingRest
-     * @description The merchants after the ones listed, together.
-     */
-    SpendingRest: {
-      /** Merchants */
-      merchants: number;
-      /** Spent */
-      spent: number;
-      /** Share */
-      share: number;
-    };
-    /**
-     * SpendingRow
-     * @description What one category or merchant took of a period.
-     */
-    SpendingRow: {
-      /** Category Id */
-      category_id: string | null;
-      /** Merchant */
-      merchant: string | null;
-      /** Name */
-      name: string | null;
-      /** Emoji */
-      emoji: string | null;
-      /** Spent */
-      spent: number;
-      /** Share */
-      share: number;
-      /** Transactions */
-      transactions: number;
     };
     /**
      * StreakResponse
@@ -5639,7 +5773,7 @@ export interface operations {
   };
   /**
    * Overview
-   * @description This month so far, for the Reflect tab.
+   * @description This month so far and each report in brief, for the Reflect tab.
    */
   overview_plans__plan_id__reports_overview_get: {
     parameters: {
@@ -5671,9 +5805,9 @@ export interface operations {
   spending_plans__plan_id__reports_spending_get: {
     parameters: {
       query?: {
+        by?: components["schemas"]["SpendingBy"];
         /** @description How many; all when left out */
         months?: number | null;
-        by?: components["schemas"]["SpendingBy"];
         /** @description Only these accounts; all when left out */
         account_id?: string[];
         /** @description Only these categories; all when left out */
@@ -5746,11 +5880,153 @@ export interface operations {
     };
   };
   /**
-   * Recurring Commitments
-   * @description What repeats, soonest first, with the money in and out it comes to in a
-   * month. A Transfer moves money within the Plan, so it's in neither.
+   * Income And Spending
+   * @description What came in and what was spent in every month, and in all of them
+   * together, with who paid. Categories only narrow the spending: income has
+   * none.
    */
-  recurring_commitments_plans__plan_id__reports_recurring_commitments_get: {
+  income_and_spending_plans__plan_id__reports_income_and_spending_get: {
+    parameters: {
+      query?: {
+        /** @description How many; all when left out */
+        months?: number | null;
+        /** @description Only these accounts; all when left out */
+        account_id?: string[];
+        /** @description Only these categories; all when left out */
+        category_id?: string[];
+        /** @description Money out without a category as well */
+        uncategorised?: boolean;
+        /** @description Only this merchant, as a row names it */
+        merchant?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["FlowResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Income Transactions
+   * @description The transactions behind a report's income.
+   */
+  income_transactions_plans__plan_id__reports_income_transactions_get: {
+    parameters: {
+      query: {
+        /** @description YYYY-MM */
+        first: string;
+        /** @description YYYY-MM, included */
+        last: string;
+        page?: number;
+        limit?: number;
+        /** @description Only these accounts; all when left out */
+        account_id?: string[];
+        /** @description Only these categories; all when left out */
+        category_id?: string[];
+        /** @description Money out without a category as well */
+        uncategorised?: boolean;
+        /** @description Only this merchant, as a row names it */
+        merchant?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TransactionListResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Net Worth
+   * @description What the accounts held at the end of every month, and hold now.
+   */
+  net_worth_plans__plan_id__reports_net_worth_get: {
+    parameters: {
+      query?: {
+        /** @description How many; all when left out */
+        months?: number | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["NetWorthResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Age Of Money
+   * @description How long money sat before it was spent, at the end of every month and
+   * now.
+   */
+  age_of_money_plans__plan_id__reports_age_of_money_get: {
+    parameters: {
+      query?: {
+        /** @description How many; all when left out */
+        months?: number | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AgeOfMoneyResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Repeats
+   * @description What repeats, soonest first, with what it comes to in a month.
+   */
+  repeats_plans__plan_id__reports_repeats_get: {
     parameters: {
       path: {
         /** @description The plan the request works in */
@@ -5761,7 +6037,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["RecurringCommitmentsResponse"];
+          "application/json": components["schemas"]["RepeatsResponse"];
         };
       };
       /** @description Validation Error */

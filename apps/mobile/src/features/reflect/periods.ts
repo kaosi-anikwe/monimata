@@ -1,6 +1,5 @@
-import type { SpendingPeriod, SpendingReport } from "@monimata/shared-types";
-
 import {
+  addMonths,
   currentMonth,
   longMonthLabel,
   monthName,
@@ -44,8 +43,29 @@ export function spanTitle(first: Month, last: Month, now?: Date): string {
     : `${longMonthLabel(first)} to ${longMonthLabel(last)}`;
 }
 
-export type Shown = {
-  period: SpendingPeriod;
+/** "Now", or "End of November 2026", for what's true at one moment. */
+export function momentTitle(month: Month, now?: Date): string {
+  return month === currentMonth(now)
+    ? "Now"
+    : `End of ${longMonthLabel(month)}`;
+}
+
+/** "Oct": the month before, for what a figure changed since. */
+export function monthBefore(month: Month): string {
+  return shortMonthName(parseMonth(addMonths(month, -1)).index);
+}
+
+type Period = { month: string | null };
+
+/** A report that adds its months up. */
+type Report<P extends Period> = {
+  months: readonly P[];
+  whole: P;
+  first_month: string | null;
+};
+
+export type Shown<P extends Period> = {
+  period: P;
   title: string;
   /** The months it covers. */
   first: Month;
@@ -53,11 +73,11 @@ export type Shown = {
 };
 
 /** What a report shows for the chosen month, or for all of them together. */
-export function shownOf(
-  report: SpendingReport,
+export function shownOf<P extends Period>(
+  report: Report<P>,
   chosen: Month | null,
   now?: Date,
-): Shown {
+): Shown<P> {
   const month = report.months.find((m) => m.month === chosen);
   if (month?.month) {
     return {
@@ -77,5 +97,15 @@ export function shownOf(
     title: spanTitle(first, last, now),
     first,
     last,
+  };
+}
+
+/** A bar's name under a chart, with the year where one starts. */
+export function columnOf(month: Month) {
+  const { year, index } = parseMonth(month);
+  return {
+    key: month,
+    label: shortMonthName(index),
+    sublabel: index === 0 ? String(year) : undefined,
   };
 }

@@ -50,7 +50,7 @@ Update this list as each step lands.
    - [x] 7o. Receipts that fill in the form, a statement's result on its account, quick actions on the app icon (Q280–Q288)
    - [x] 7o2. Sharing images and PDFs from other apps, without leaving them (Q285, Q289–Q291)
    - [x] 7p. Reflect: one way to count spending and income, the tab, the bar chart, and Spending by category and merchant (Q292–Q298)
-   - [ ] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
+   - [x] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
    - [ ] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
@@ -90,9 +90,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
+- [ ] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
 - [x] The Accounts tab (7j)
 - [x] The Reflect tab shows only its title (7p)
-- [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p2, Q232)
+- [x] Reflect lists what repeats, from `/reports/repeats` (7p2, Q232)
 - [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
 - [ ] Avatar in the Plan header opens Profile (7q)
 - [ ] Profile shows the Streak and opens `StreakSheet`, which is on `/dev/streak` until then (7q, Q267); the widget with transactions to review does too (7s)
@@ -104,7 +105,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
 - [x] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
 - [x] Tapping a transaction on account detail opens it (7l)
-- [ ] Net worth over time, from the Accounts tab's net worth card (7p2)
+- [x] Net worth over time, from the Accounts tab's net worth card (7p2)
 - [x] Opening a transaction update (a row or its push) opens the transaction; a Nudge's row opens its sheet, with a button there (7l, Q96, Q138)
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)
@@ -149,7 +150,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
 - **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
-- **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
+- **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. When a saved response changes shape, add one to `SAVED_SHAPE` (`@/lib/query/persistence`), or builds of the same version open with the old one and crash. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Any button that signs out uses `useSignOut` with `SignOutSheet`, since signing out erases what's waiting.
 - **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.

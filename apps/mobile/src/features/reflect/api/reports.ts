@@ -51,12 +51,76 @@ export function useSpending(range: Range, scope: Scope, by: SpendingBy) {
   });
 }
 
+/** What came in and what was spent in each month of a range. */
+export function useIncomeAndSpending(range: Range, scope: Scope) {
+  const planId = usePlanId();
+  return useQuery({
+    ...apiQuery("/plans/{plan_id}/reports/income-and-spending", {
+      params: {
+        path: { plan_id: planId },
+        query: { months: monthsIn(range), ...scopeQuery(scope) },
+      },
+    }),
+    enabled: planId !== "",
+    placeholderData: keepPreviousData,
+    meta: { persist: !isNarrowed(scope) },
+  });
+}
+
+/** What the accounts held at the end of each month of a range. */
+export function useNetWorth(range: Range) {
+  const planId = usePlanId();
+  return useQuery({
+    ...apiQuery("/plans/{plan_id}/reports/net-worth", {
+      params: {
+        path: { plan_id: planId },
+        query: { months: monthsIn(range) },
+      },
+    }),
+    enabled: planId !== "",
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** How long money sat before it was spent, in each month of a range. */
+export function useAgeOfMoney(range: Range) {
+  const planId = usePlanId();
+  return useQuery({
+    ...apiQuery("/plans/{plan_id}/reports/age-of-money", {
+      params: {
+        path: { plan_id: planId },
+        query: { months: monthsIn(range) },
+      },
+    }),
+    enabled: planId !== "",
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** What repeats, soonest first. */
+export function useRepeats() {
+  const planId = usePlanId();
+  return useQuery({
+    ...apiQuery("/plans/{plan_id}/reports/repeats", {
+      params: { path: { plan_id: planId } },
+    }),
+    enabled: planId !== "",
+  });
+}
+
+const BEHIND = {
+  spending: "/plans/{plan_id}/reports/spending/transactions",
+  income: "/plans/{plan_id}/reports/income/transactions",
+} as const;
+
 /** The transactions behind a report's figure, newest first. */
-export function useSpendingTransactions(
+export function useTransactionsBehind(
+  figure: keyof typeof BEHIND,
   scope: Scope,
   months: { first: string; last: string } | null,
 ): TransactionPages {
   const planId = usePlanId();
+  const path = BEHIND[figure];
   const query = {
     first: months?.first ?? "",
     last: months?.last ?? "",
@@ -64,13 +128,10 @@ export function useSpendingTransactions(
     ...scopeQuery(scope),
   };
   return useInfiniteQuery({
-    queryKey: [
-      ...apiKey("/plans/{plan_id}/reports/spending/transactions"),
-      { planId, ...query },
-    ],
+    queryKey: [...apiKey(path), { planId, ...query }],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
-      apiRequest("get", "/plans/{plan_id}/reports/spending/transactions", {
+      apiRequest("get", path, {
         params: {
           path: { plan_id: planId },
           query: { ...query, page: pageParam },

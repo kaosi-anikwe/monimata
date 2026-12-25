@@ -351,7 +351,8 @@ class TransactionSplit(Base):
 
 @event.listens_for(Session, "before_flush")
 def _follow_merchant(session: Session, *_: object) -> None:
-    """Keep ``merchant`` true to what it's read from, wherever that changes."""
+    """Keep ``merchant`` true to what it's read from, wherever that changes.
+    One added with a merchant of its own (a repeat's copy) keeps it till then."""
     from app.services.categorization.merchants import merchant_key
 
     with session.no_autoflush:
@@ -359,13 +360,16 @@ def _follow_merchant(session: Session, *_: object) -> None:
             if not isinstance(tx, Transaction):
                 continue
             state = inspect(tx)
-            if state.transient or not (
-                state.pending
-                or any(
+            if state.transient:
+                continue
+            if state.pending:
+                stays = tx.merchant is not None
+            else:
+                stays = not any(
                     state.attrs[name].history.has_changes()
                     for name in ("narration", "source", "account_id", "account")
                 )
-            ):
+            if stays:
                 continue
             if tx.account is None and tx.account_id is not None:
                 # Added by its account's id alone.

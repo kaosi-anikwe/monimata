@@ -10,6 +10,11 @@ export const REPORTS = [
   apiKey("/plans/{plan_id}/reports/overview"),
   apiKey("/plans/{plan_id}/reports/spending"),
   apiKey("/plans/{plan_id}/reports/spending/transactions"),
+  apiKey("/plans/{plan_id}/reports/income-and-spending"),
+  apiKey("/plans/{plan_id}/reports/income/transactions"),
+  apiKey("/plans/{plan_id}/reports/net-worth"),
+  apiKey("/plans/{plan_id}/reports/age-of-money"),
+  apiKey("/plans/{plan_id}/reports/repeats"),
 ] as const;
 
 export function refreshReports(queryClient: QueryClient): Promise<unknown> {

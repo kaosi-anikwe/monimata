@@ -12,8 +12,10 @@ export {
 export {
   AverageKey,
   BarChart,
+  ChartKey,
   type BarChartProps,
   type ChartColumn,
+  type ChartTone,
 } from "./primitives/BarChart";
 export { Badge, type BadgeProps, type BadgeTone } from "./primitives/Badge";
 export {

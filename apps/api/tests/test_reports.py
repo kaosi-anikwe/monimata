@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.models.bank_account import BankAccount
 from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSplit
 from tests.conftest import (
     PLAN_URL,
@@ -55,7 +56,8 @@ def _add(
     **more: Any,
 ) -> str:
     """A transaction in 2026, in the category ``to`` if any."""
-    return make_transaction(
+    transfer = more.pop("transfer", False)
+    tx_id = make_transaction(
         db,
         TEST_PLAN_ID,
         more.pop("account", plan["account"]),
@@ -65,6 +67,12 @@ def _add(
         date=datetime(2026, month, day, 12, tzinfo=UTC),
         **more,
     )
+    if transfer:
+        tx = db.get(Transaction, tx_id)
+        assert tx is not None
+        tx.transfer_id = str(uuid.uuid4())
+        db.commit()
+    return tx_id
 
 
 def _split(db: Session, tx_id: str, lines: dict[str, int]) -> None:
@@ -86,7 +94,7 @@ def _month(report: dict[str, Any], month: str) -> dict[str, Any]:
 
 
 def _rows(period: dict[str, Any]) -> list[tuple[str | None, int]]:
-    return [(r["name"], r["spent"]) for r in period["rows"]]
+    return [(r["name"], r["amount"]) for r in period["rows"]]
 
 
 class TestWhatCounts:
@@ -296,8 +304,8 @@ class TestMerchants:
         whole = _get(client, SPENDING, by="merchant")["whole"]
         assert len(whole["rows"]) == 30
         assert whole["rest"]["merchants"] == 3
-        assert whole["rest"]["spent"] == 1_000 + 1_001 + 1_002
-        assert sum(r["spent"] for r in whole["rows"]) + 3_003 == whole["spent"]
+        assert whole["rest"]["amount"] == 1_000 + 1_001 + 1_002
+        assert sum(r["amount"] for r in whole["rows"]) + 3_003 == whole["spent"]
 
 
 class TestSpendingTransactions:
@@ -333,3 +341,246 @@ class TestSpendingTransactions:
 
     def test_a_month_that_isnt_one_is_refused(self, client, plan):
         assert client.get(self.URL, params={"first": "2026-13", "last": "x"}).status_code == 422
+
+
+FLOW = f"{PLAN_URL}/reports/income-and-spending"
+
+
+class TestIncomeAndSpending:
+    def test_a_month(self, client, db, plan):
+        _add(db, plan, 100_000, 6, 1, narration="SALARY ACME", source="statement")
+        _add(db, plan, -20_000, 6, 2, to="food")
+        _add(db, plan, -5_000, 6, 3)
+
+        june = _month(_get(client, FLOW), "2026-06")
+        assert (june["income"], june["spent"], june["left"]) == (100_000, 25_000, 75_000)
+        assert june["kept"] == 0.75
+        # From the 1st to today, the 20th.
+        assert june["spent_a_day"] == 1_250
+        assert _rows(june) == [("SALARY ACME", 100_000)]
+
+    def test_nothing_is_kept_when_more_is_spent(self, client, db, plan):
+        _add(db, plan, 10_000, 6, 1)
+        _add(db, plan, -30_000, 6, 2)
+
+        june = _month(_get(client, FLOW), "2026-06")
+        assert (june["left"], june["kept"]) == (-20_000, None)
+
+    def test_a_day_counts_from_the_first_transaction(self, client, db, plan):
+        _add(db, plan, -6_000, 5, 22)
+        _add(db, plan, -30_000, 6, 1)
+
+        report = _get(client, FLOW)
+        # 22 to 31 May, then all 30 days to 20 June.
+        assert _month(report, "2026-05")["spent_a_day"] == 600
+        assert report["whole"]["spent_a_day"] == 1_200
+
+    def test_the_averages(self, client, db, plan):
+        for month, income, spent in ((3, 1, 1), (4, 90, 50), (5, 110, 70), (6, 5, 500)):
+            _add(db, plan, income * 1_000, month)
+            _add(db, plan, -spent * 1_000, month)
+
+        assert _get(client, FLOW)["average"] == {
+            "income": 100_000,
+            "spent": 60_000,
+            "left": 40_000,
+        }
+
+    def test_categories_only_narrow_the_spending(self, client, db, plan):
+        _add(db, plan, 100_000, 6, 1)
+        _add(db, plan, -20_000, 6, 2, to="food")
+        _add(db, plan, -30_000, 6, 2, to="rent")
+
+        june = _month(_get(client, FLOW, category_id=plan["food"]), "2026-06")
+        assert (june["income"], june["spent"]) == (100_000, 20_000)
+
+    def test_one_payer_and_what_they_paid(self, client, db, plan):
+        for month in (5, 6):
+            _add(db, plan, 80_000, month, narration="SALARY ACME", source="statement")
+        _add(db, plan, 7_000, 6, narration="TRF FROM ADA OBI", source="statement")
+        _add(db, plan, -2_000, 6, narration="TRF TO ADA OBI", source="statement")
+
+        whole = _get(client, FLOW)["whole"]
+        assert _rows(whole) == [("SALARY ACME", 160_000), ("TRF FROM ADA OBI", 7_000)]
+        ada = whole["rows"][1]["merchant"]
+        only = _get(client, FLOW, merchant=ada)
+        assert [m["income"] for m in only["months"][-2:]] == [0, 7_000]
+        found = _get(
+            client,
+            f"{PLAN_URL}/reports/income/transactions",
+            first="2026-05",
+            last="2026-06",
+            merchant=ada,
+        )
+        assert [t["amount"] for t in found["items"]] == [7_000]
+
+
+NET_WORTH = f"{PLAN_URL}/reports/net-worth"
+
+
+def _print(db: Session, tx_id: str, balance: int) -> None:
+    """The balance the bank printed after a transaction."""
+    tx = db.get(Transaction, tx_id)
+    assert tx is not None
+    tx.balance_after = balance
+    db.commit()
+
+
+def _start(db: Session, account: str, month: int, day: int, balance: int) -> None:
+    """Have the account start at noon on a day in 2026, holding ``balance``."""
+    found = db.get(BankAccount, account)
+    assert found is not None
+    found.starts_at = datetime(2026, month, day, 11, tzinfo=UTC)
+    make_transaction(
+        db,
+        TEST_PLAN_ID,
+        account,
+        amount=balance,
+        tx_type="credit",
+        narration=STARTING_BALANCE,
+        date=found.starts_at,
+    )
+
+
+def _totals(report: dict[str, Any]) -> list[int | None]:
+    return [m["total"] for m in report["months"]]
+
+
+class TestNetWorth:
+    def test_what_the_accounts_held_at_the_end_of_each_month(self, client, db, plan):
+        _start(db, plan["account"], 4, 5, 50_000)
+        _add(db, plan, -10_000, 4)
+        _add(db, plan, 30_000, 5)
+        _add(db, plan, -5_000, 6)
+
+        report = _get(client, NET_WORTH)
+        assert report["first_month"] == "2026-04"
+        assert _totals(report) == [None, None, None, 40_000, 70_000, 65_000]
+        assert [m["change"] for m in report["months"]][3:] == [None, 30_000, -5_000]
+
+    def test_before_an_account_started_the_bank_says(self, client, db, plan):
+        """Its history misses May, so April's last balance still stands then."""
+        _start(db, plan["account"], 6, 10, 90_000)
+        _print(db, _add(db, plan, -1_000, 3, 4, source="statement"), 9_000)
+        _print(db, _add(db, plan, 20_000, 3, 9, source="statement"), 29_000)
+        _print(db, _add(db, plan, -4_000, 4, 9, source="statement"), 25_000)
+        _add(db, plan, -15_000, 6, 12)
+
+        report = _get(client, NET_WORTH)
+        assert report["first_month"] == "2026-03"
+        assert _totals(report) == [None, None, 29_000, 25_000, 25_000, 75_000]
+
+    def test_of_a_day_the_last_row_added_is_the_last(self, client, db, plan):
+        _start(db, plan["account"], 6, 10, 0)
+        _print(db, _add(db, plan, -1_000, 5, 4, source="statement"), 9_000)
+        _print(db, _add(db, plan, -2_000, 5, 4, source="statement"), 7_000)
+
+        assert _totals(_get(client, NET_WORTH))[-2] == 7_000
+
+    def test_an_account_that_becomes_known_isnt_money_gained(self, client, db, plan):
+        """What it held isn't new, but a transfer into it leaves the other."""
+        _start(db, plan["account"], 4, 5, 50_000)
+        other = make_account(db, account_number="2222222222")
+        _start(db, other, 6, 2, 300_000)
+        _add(db, plan, -20_000, 6, transfer=True)
+        _add(db, plan, 20_000, 6, account=other, transfer=True)
+        _add(db, plan, -1_000, 6)
+
+        june = _month(_get(client, NET_WORTH), "2026-06")
+        assert (june["total"], june["change"]) == (349_000, -1_000)
+        assert {a["account_id"]: a["balance"] for a in june["accounts"]} == {
+            plan["account"]: 29_000,
+            other: 320_000,
+        }
+
+    def test_an_overdrawn_account_is_told_apart(self, client, db, plan):
+        _start(db, plan["account"], 6, 1, 10_000)
+        other = make_account(db, account_number="2222222222")
+        _start(db, other, 6, 1, 2_000)
+        _add(db, plan, -5_000, 6, account=other)
+
+        june = _month(_get(client, NET_WORTH), "2026-06")
+        assert (june["have"], june["overdrawn"], june["total"]) == (10_000, -3_000, 7_000)
+
+    def test_an_account_the_user_left_out(self, client, db, plan):
+        account = db.get(BankAccount, plan["account"])
+        assert account is not None
+        account.exclude_from_net_worth = True
+        db.commit()
+        _add(db, plan, 10_000, 6)
+
+        assert _get(client, NET_WORTH)["first_month"] is None
+        assert _get(client, f"{PLAN_URL}/reports/overview")["net_worth"] is None
+
+
+AGE = f"{PLAN_URL}/reports/age-of-money"
+
+
+class TestAgeOfMoney:
+    def test_the_oldest_money_is_spent_first(self, client, db, plan):
+        """100 from 1 June, then 100 from the 11th. The first five payments
+        spend the older money at 10 days old, the rest the newer at 2 days."""
+        _start(db, plan["account"], 6, 1, 0)
+        _add(db, plan, 100, 6, 1)
+        _add(db, plan, 100, 6, 11)
+        for _ in range(5):
+            _add(db, plan, -20, 6, 11)
+        for _ in range(5):
+            _add(db, plan, -20, 6, 13)
+
+        report = _get(client, AGE)
+        assert report["months"][-1]["days"] == 6
+        assert report["payments_left"] == 0
+
+    def test_it_needs_ten_payments(self, client, db, plan):
+        _add(db, plan, 1_000, 6, 1)
+        for _ in range(7):
+            _add(db, plan, -10, 6, 5)
+
+        report = _get(client, AGE)
+        assert (report["months"][-1]["days"], report["payments_left"]) == (None, 3)
+        assert report["first_month"] is None
+
+    def test_only_the_last_ten_count(self, client, db, plan):
+        _start(db, plan["account"], 4, 1, 0)
+        _add(db, plan, 10_000, 4, 1)
+        for _ in range(10):
+            _add(db, plan, -10, 4, 11)
+        for _ in range(10):
+            _add(db, plan, -10, 6, 10)
+
+        months = _get(client, AGE)["months"]
+        # May had no payments, so it ends as April did.
+        assert [(m["days"], m["change"]) for m in months[3:]] == [(10, None), (10, 0), (70, 60)]
+
+    def test_transfers_and_adjustments_arent_payments(self, client, db, plan):
+        _start(db, plan["account"], 6, 1, 10_000)
+        for _ in range(9):
+            _add(db, plan, -10, 6, 5)
+        _add(db, plan, -10, 6, 5, transfer=True)
+        _add(db, plan, -10, 6, 5, source="system")
+
+        assert _get(client, AGE)["payments_left"] == 1
+
+    def test_history_makes_money_older(self, client, db, plan):
+        """What the bank printed before the first row was there from then."""
+        _start(db, plan["account"], 6, 1, 4_000)
+        _print(db, _add(db, plan, -1_000, 4, 1, source="statement"), 4_000)
+        for _ in range(10):
+            _add(db, plan, -100, 6, 10)
+
+        assert _get(client, AGE)["months"][-1]["days"] == 70
+
+    def test_money_that_wasnt_there_has_no_age(self, client, db, plan):
+        """An overdrawn account's payments are 0 days old, and the next money
+        in pays that back first."""
+        _start(db, plan["account"], 6, 1, 0)
+        for _ in range(10):
+            _add(db, plan, -100, 6, 2)
+        assert _get(client, AGE)["months"][-1]["days"] == 0
+        _add(db, plan, 1_500, 6, 3)
+        for _ in range(10):
+            _add(db, plan, -100, 6, 13)
+
+        # Five from the 500 left, at 10 days old, then five from nothing.
+        assert _get(client, AGE)["months"][-1]["days"] == 5

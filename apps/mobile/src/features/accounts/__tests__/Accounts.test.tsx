@@ -231,6 +231,9 @@ test("shows net worth, each account, and an account's share when its segment is 
     "push",
     { pathname: "/account/[id]", params: { id: "cash" } },
   ]);
+  // Its figure opens how it changed.
+  await fireEvent.press(screen.getByTestId("net-worth-open"));
+  expect(router.calls.at(-1)).toEqual(["push", "/net-worth"]);
 });
 
 test("with no accounts, offers to add the first", async () => {

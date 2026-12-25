@@ -15,7 +15,7 @@ from app.models.recurring_rule import RecurringRule
 from app.models.transaction import Transaction, TransactionSplit
 from app.services.balances import balances
 from app.services.budget_engine import Ledger
-from app.services.recurring import due_after, generate_due_transactions
+from app.services.recurring import due_after, generate_due_transactions, generate_for_rule
 from app.services.statements import import_statement
 from tests.conftest import (
     PLAN_URL,
@@ -174,6 +174,20 @@ class TestAddingWhatIsDue:
         monkeypatch.setattr(db, "rollback", lambda: None)
         assert generate_due_transactions(db, date(2026, 6, 1)) == 1
         assert len(_all(db, good.id)) == 2
+
+
+def test_a_copy_is_with_the_same_merchant(db: Session):
+    """The bank's words are read for who it was with, and typed ones aren't. A
+    copy is MoniMata's own, but its description can be the bank's."""
+    make_user(db)
+    rule = _repeating(
+        db, make_account(db), narration="NIP/ACME LTD/SALARY", source="statement", tx_type="credit"
+    )
+    generate_for_rule(db, rule, date(2026, 7, 2))
+    db.commit()
+    first, *copies = _all(db, rule.id)
+    assert first.merchant == "acme ltd salary"
+    assert [t.merchant for t in copies] == ["acme ltd salary"] * 2
 
 
 class TestSettingARepeat:
@@ -447,7 +461,7 @@ class TestSendingTwice:
         assert [(t.id, t.amount) for t in _all(db)] == [(third, -5000)]
 
 
-def test_commitments(client: TestClient, db: Session):
+def test_the_report_of_what_repeats(client: TestClient, db: Session):
     make_user(db)
     a, b = make_account(db), make_account(db, bank_slug="gtbank")
     monthly = _repeating(db, a, narration="Rent", amount=-9000)
@@ -456,7 +470,7 @@ def test_commitments(client: TestClient, db: Session):
     tx = _all(db, moved.id)[0].id
     client.post(f"{URL}/{tx}/transfer", json={"account_id": b})
 
-    body = client.get(f"{PLAN_URL}/reports/recurring-commitments").json()
-    assert (body["total_monthly_outflow"], body["total_monthly_inflow"]) == (9000, 1000)
-    assert [c["type"] for c in body["commitments"]] == ["debit", "transfer", "credit"]
-    assert body["commitments"][0]["transaction_id"] == _all(db, monthly.id)[0].id
+    body = client.get(f"{PLAN_URL}/reports/repeats").json()
+    assert (body["out_a_month"], body["in_a_month"]) == (9000, 1000)
+    assert [r["type"] for r in body["repeats"]] == ["debit", "transfer", "credit"]
+    assert body["repeats"][0]["transaction_id"] == _all(db, monthly.id)[0].id
