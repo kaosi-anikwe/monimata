@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="SharingNothing" parent="@android:style/Theme.Translucent.NoTitleBar">
+    <item name="android:windowAnimationStyle">@null</item>
+    <item name="android:backgroundDimEnabled">false</item>
+  </style>
+
+  <plurals name="sharing_sent">
+    <item quantity="one">Sent to MoniMata</item>
+    <item quantity="other">%d files sent to MoniMata</item>
+  </plurals>
+  <string name="sharing_sent_some">%1$d of %2$d files sent to MoniMata</string>
+  <string name="sharing_offline">MoniMata will get it when you\'re back online</string>
+  <string name="sharing_sign_in">Open MoniMata and sign in, then share it again</string>
+  <string name="sharing_too_big">MoniMata takes files up to 5 MB</string>
+  <string name="sharing_too_many">Share up to 10 files at a time with MoniMata</string>
+  <string name="sharing_unreadable">MoniMata couldn\'t open that file</string>
+  <string name="sharing_failed_title">MoniMata didn\'t get your file</string>
+  <string name="sharing_failed_body">Open MoniMata, then share it again.</string>
+</resources>

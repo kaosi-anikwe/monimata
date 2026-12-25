@@ -4,6 +4,7 @@ import { Stack } from "expo-router";
 import { useNudgeNotifications } from "@/features/nudges";
 import { useSendWaiting } from "@/features/transactions";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
+import { useUploadPass } from "@/lib/sharing/uploadPass";
 
 // A link to a screen (the app icon's menu) opens it over the tabs, so there's
 // somewhere to go back to.
@@ -16,5 +17,7 @@ export default function AppLayout() {
   useLiveUpdates();
   // What was added without a connection goes once there is one.
   useSendWaiting();
+  // Lets the phone send what's shared from other apps with this one closed.
+  useUploadPass();
   return <Stack screenOptions={{ headerShown: false }} />;
 }
