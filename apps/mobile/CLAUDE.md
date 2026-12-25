@@ -90,7 +90,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
-- [ ] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
+- [x] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
 - [x] The Accounts tab (7j)
 - [x] The Reflect tab shows only its title (7p)
 - [x] Reflect lists what repeats, from `/reports/repeats` (7p2, Q232)
