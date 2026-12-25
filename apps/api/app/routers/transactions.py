@@ -652,7 +652,8 @@ def create_manual_transaction(
         category_confidence=100 if category else 0,
         confirmed_at=datetime.now(UTC) if category else None,
         memo=(body.memo or "").strip() or None,
-        source=TransactionSource.manual,
+        source=TransactionSource.receipt if body.from_receipt else TransactionSource.manual,
+        external_ref=body.reference if body.from_receipt else None,
     )
     if body.id:
         tx.id = str(body.id)

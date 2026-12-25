@@ -205,6 +205,9 @@ class ManualTransactionRequest(BaseModel):
     # In place of a category: money out filed under several.
     splits: list[TransactionSplitItem] | None = Field(None, min_length=2)
     repeat: RepeatRequest | None = None
+    # Filled in from a receipt, with its reference when it had one.
+    from_receipt: bool = False
+    reference: str | None = Field(None, max_length=64)
 
     @field_validator("amount")
     @classmethod

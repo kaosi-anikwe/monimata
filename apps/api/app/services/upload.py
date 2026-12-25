@@ -1,21 +1,6 @@
-"""
-Business logic for user-initiated receipt uploads. Statements are in
-``app.services.statements``.
-
-Extracted from ``app.routers.uploads`` so the router only handles HTTP
-concerns (auth, file reading, rate-limiting) and delegates here.
-"""
+"""What kind of file the user uploaded."""
 
 from __future__ import annotations
-
-import base64
-import logging
-from typing import cast
-
-logger = logging.getLogger(__name__)
-
-
-# ─── MIME detection ──────────────────────────────────────────────────────────
 
 
 def detect_mime(content: bytes) -> str | None:
@@ -41,20 +26,3 @@ def detect_mime(content: bytes) -> str | None:
     if content[:4] == b"%PDF":
         return "application/pdf"
     return None
-
-
-# ─── Receipt processing ─────────────────────────────────────────────────────
-
-
-def enqueue_receipt(content: bytes, user_id: str, plan_id: str) -> None:
-    """Base64-encode *content* and dispatch the ``process_receipt`` Celery task.
-
-    Raises on enqueue failure so the caller can return an appropriate HTTP error.
-    """
-    image_b64 = base64.b64encode(content).decode()
-    from app.worker.celery_app import CeleryTask
-    from app.worker.tasks import process_receipt
-
-    cast(CeleryTask, process_receipt).delay(image_b64, user_id, plan_id)
-
-    logger.info("enqueue_receipt: queued user=%s size=%d", user_id, len(content))

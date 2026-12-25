@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
-
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -11,17 +9,6 @@ from tests.conftest import PLAN_URL, make_user
 
 
 class TestUploadReceipt:
-    def test_upload_receipt_accepted(self, client: TestClient, db: Session):
-        make_user(db)
-        with patch("app.worker.tasks.process_receipt") as mock_task:
-            mock_task.delay = MagicMock()
-            resp = client.post(
-                f"{PLAN_URL}/uploads/receipt",
-                files={"file": ("receipt.jpg", b"\xff\xd8\xff\xe0" + b"x" * 100, "image/jpeg")},
-            )
-        assert resp.status_code == 202
-        assert resp.json()["status"] == "accepted"
-
     def test_upload_empty_file(self, client: TestClient, db: Session):
         make_user(db)
         resp = client.post(

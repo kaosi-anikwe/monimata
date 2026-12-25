@@ -42,6 +42,7 @@ Public surface
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
@@ -133,9 +134,8 @@ def register_statement_parser(bank: BankInfo, parser: StatementBankParser) -> No
 def register_receipt_parser(bank: BankInfo, parser: ReceiptBankParser) -> None:
     """Register *bank* and its receipt *parser*.
 
-    The parser's ``identify()`` method is responsible for recognising the
-    bank's receipt images and extracting the account-number suffix.  No
-    separate identity tokens are needed here.
+    The parser's ``read()`` recognises the bank's receipts.  No separate
+    identity tokens are needed here.
 
     Same merge semantics as ``register_statement_parser``.
     """
@@ -163,6 +163,19 @@ def list_supported_banks() -> list[BankInfo]:
 def get_bank(slug: str) -> BankInfo | None:
     """Return the ``BankInfo`` for *slug*, or ``None`` if not registered."""
     return _BANKS.get(slug)
+
+
+def _bare(name: str) -> str:
+    """A bank's name without what every bank's has: "ACCESS BANK PLC" → "access"."""
+    words = re.findall(r"[a-z0-9]+", name.lower())
+    skipped = {"bank", "plc", "limited", "ltd", "of", "nigeria"}
+    return "".join(w for w in words if w not in skipped).removesuffix("bank")
+
+
+def bank_named(name: str | None) -> BankInfo | None:
+    """The bank a receipt means by *name*, or ``None`` when it's none we know."""
+    bare = _bare(name or "")
+    return next((b for b in _BANKS.values() if bare and _bare(b.display_name) == bare), None)
 
 
 def is_bank_supported(slug: str) -> bool:
@@ -207,9 +220,7 @@ def iter_statement_parsers() -> Iterator[tuple[BankInfo, StatementBankParser]]:
 def iter_receipt_parsers() -> Iterator[tuple[BankInfo, ReceiptBankParser]]:
     """Yield ``(BankInfo, parser)`` for every registered receipt parser.
 
-    Used by ``channels.receipt.identify_receipt()`` to auto-detect the bank
-    and account-number suffix from a receipt image without requiring the user
-    to specify the bank explicitly.
+    Used by ``channels.receipt.read_receipt()`` to find the bank that made one.
     """
     for slug, parser in _RECEIPT_PARSERS.items():
         yield _BANKS[slug], parser

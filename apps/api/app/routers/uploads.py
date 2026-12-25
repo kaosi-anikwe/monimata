@@ -15,22 +15,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Uploads router — user-initiated file uploads for transaction import.
+Uploads router: files the user gives MoniMata to read transactions from.
 
 Endpoints
 ─────────
-  POST /uploads/receipt     Import a single transaction from a receipt image or PDF.
-  POST /uploads/statement   Import transactions from a bank statement PDF.
+  POST /uploads/receipt     Read a receipt (image or PDF) while the user waits.
+  POST /uploads/statement   Import a bank statement PDF in the background.
 
-Both endpoints accept an authenticated file upload, validate the file via
-magic bytes, and dispatch a Celery background task.  The client receives
-``{"status": "accepted"}`` immediately; transactions appear once processing
-completes.
+The type of a file comes from its first bytes, never from what the client says.
 """
 
 from __future__ import annotations
 
 import logging
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from sqlalchemy.orm import Session
@@ -39,9 +37,13 @@ from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
 from app.core.limiter import limiter
 from app.models.bank_account import BankAccount
+from app.schemas.uploads import ReceiptDraft, ReceiptReadResponse
+from app.services import receipts
 from app.services.held_alerts import account_number
+from app.services.ingestion import read_receipt
 from app.services.statements import open_statement, start_reading
-from app.services.upload import detect_mime, enqueue_receipt
+from app.services.upload import detect_mime
+from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -50,46 +52,66 @@ router = APIRouter()
 _MAX_FILE_BYTES = 5 * 1024 * 1024
 
 
-@router.post("/receipt", status_code=status.HTTP_202_ACCEPTED)
-@limiter.limit("20/minute")
-async def upload_receipt(
-    request: Request,
-    file: UploadFile = File(...),
-    plan: CurrentPlan = Depends(get_current_plan),
-) -> dict:
-    """Upload a transaction receipt image or PDF for background import.
-
-    Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-    Returns ``{"status": "accepted"}`` immediately.
-    """
-    content = await file.read()
+def _content(file: UploadFile) -> bytes:
+    content = file.file.read(_MAX_FILE_BYTES + 1)
     if not content:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded file is empty.",
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This file is empty.")
     if len(content) > _MAX_FILE_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
-            detail="File must be smaller than 5 MB.",
+            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, "Choose a file smaller than 5 MB."
         )
+    return content
 
+
+@router.post("/receipt", response_model=ReceiptReadResponse)
+@limiter.limit("20/minute")
+def upload_receipt(
+    request: Request,
+    file: UploadFile = File(...),
+    transaction_id: UUID | None = Form(None),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> ReceiptReadResponse:
+    """Read a receipt: a JPEG, PNG, WebP or PDF, max 5 MB.
+
+    Nothing is added. Returns the transaction it's of when the plan already has
+    it, or else what it says, for the user to check and save. With
+    *transaction_id* it's read for that transaction, so always the latter.
+    """
+    content = _content(file)
     if detect_mime(content) is None:
-        raise HTTPException(
-            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail="Unsupported file type. Accepted: JPEG, PNG, WebP, PDF.",
-        )
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Choose an image or a PDF.")
 
+    receipt = read_receipt(content)
+    if receipt is None:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "MoniMata couldn't read this receipt. Fill it in by hand.",
+        )
     try:
-        enqueue_receipt(content, plan.user_id, plan.id)
-    except Exception:
-        logger.exception("uploads.receipt: failed to enqueue process_receipt")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to enqueue receipt processing.",
-        )
+        read = receipts.place(db, plan.id, receipt)
+    except receipts.ReceiptError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
 
-    return {"status": "accepted"}
+    if transaction_id is None:
+        known = receipts.already_here(db, read)
+        if known is not None:
+            receipts.settle(known, read)
+            if db.is_modified(known):
+                db.commit()
+                notify_plan(db, plan.id, ["transactions", "budget", "accounts"])
+            return ReceiptReadResponse(transaction_id=known.id)
+    return ReceiptReadResponse(
+        draft=ReceiptDraft(
+            account_id=read.account.id,
+            to_account_id=read.to_account.id if read.to_account else None,
+            type=read.type,
+            amount=abs(read.amount),
+            date=receipt.when,
+            narration=read.narration,
+            reference=read.reference,
+        )
+    )
 
 
 @router.post("/statement", status_code=status.HTTP_202_ACCEPTED)

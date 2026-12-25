@@ -62,6 +62,9 @@ export type TransferMarkPayload = components['schemas']['TransferMarkRequest'];
 export type CategorySuggestion = components['schemas']['CategorySuggestion'];
 export type TransactionEdited = components['schemas']['TransactionEditedResponse'];
 export type TransactionSource = components['schemas']['TransactionSource'];
+/** What a receipt says, to fill in the add or edit form with. */
+export type ReceiptDraft = components['schemas']['ReceiptDraft'];
+export type ReceiptRead = components['schemas']['ReceiptReadResponse'];
 
 // ── Review ────────────────────────────────────────────────────────────────────
 export type Review = components['schemas']['ReviewResponse'];

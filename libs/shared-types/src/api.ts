@@ -680,10 +680,11 @@ export interface paths {
   "/plans/{plan_id}/uploads/receipt": {
     /**
      * Upload Receipt
-     * @description Upload a transaction receipt image or PDF for background import.
+     * @description Read a receipt: a JPEG, PNG, WebP or PDF, max 5 MB.
      *
-     * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-     * Returns ``{"status": "accepted"}`` immediately.
+     * Nothing is added. Returns the transaction it's of when the plan already has
+     * it, or else what it says, for the user to check and save. With
+     * *transaction_id* it's read for that transaction, so always the latter.
      */
     post: operations["upload_receipt_plans__plan_id__uploads_receipt_post"];
   };
@@ -1037,6 +1038,8 @@ export interface components {
     Body_upload_receipt_plans__plan_id__uploads_receipt_post: {
       /** File */
       file: string;
+      /** Transaction Id */
+      transaction_id?: string | null;
     };
     /** Body_upload_statement_plans__plan_id__uploads_statement_post */
     Body_upload_statement_plans__plan_id__uploads_statement_post: {
@@ -1876,6 +1879,13 @@ export interface components {
       /** Splits */
       splits?: components["schemas"]["TransactionSplitItem"][] | null;
       repeat?: components["schemas"]["RepeatRequest"] | null;
+      /**
+       * From Receipt
+       * @default false
+       */
+      from_receipt?: boolean;
+      /** Reference */
+      reference?: string | null;
     };
     /** MerchantSpend */
     MerchantSpend: {
@@ -2332,6 +2342,38 @@ export interface components {
     PushConfirm: {
       /** Confirm Pass */
       confirm_pass: string;
+    };
+    /**
+     * ReceiptDraft
+     * @description What a receipt says, to fill in the add or edit form with.
+     */
+    ReceiptDraft: {
+      /** Account Id */
+      account_id: string;
+      /** To Account Id */
+      to_account_id?: string | null;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "debit" | "credit";
+      /** Amount */
+      amount: number;
+      /** Date */
+      date?: string | null;
+      /** Narration */
+      narration: string;
+      /** Reference */
+      reference?: string | null;
+    };
+    /**
+     * ReceiptReadResponse
+     * @description One of the two: the transaction that was already there, or a draft.
+     */
+    ReceiptReadResponse: {
+      /** Transaction Id */
+      transaction_id?: string | null;
+      draft?: components["schemas"]["ReceiptDraft"] | null;
     };
     /**
      * ReconcileRequest
@@ -6039,10 +6081,11 @@ export interface operations {
   };
   /**
    * Upload Receipt
-   * @description Upload a transaction receipt image or PDF for background import.
+   * @description Read a receipt: a JPEG, PNG, WebP or PDF, max 5 MB.
    *
-   * Supported formats: JPEG, PNG, WebP, PDF (max 5 MB).
-   * Returns ``{"status": "accepted"}`` immediately.
+   * Nothing is added. Returns the transaction it's of when the plan already has
+   * it, or else what it says, for the user to check and save. With
+   * *transaction_id* it's read for that transaction, so always the latter.
    */
   upload_receipt_plans__plan_id__uploads_receipt_post: {
     parameters: {
@@ -6058,11 +6101,9 @@ export interface operations {
     };
     responses: {
       /** @description Successful Response */
-      202: {
+      200: {
         content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
+          "application/json": components["schemas"]["ReceiptReadResponse"];
         };
       };
       /** @description Validation Error */
