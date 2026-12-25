@@ -25,7 +25,9 @@ import { useExplained } from "@/features/streak/explained";
 import { useTransactionNotice } from "@/features/transactions/notice";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
+import { setAmountsHidden } from "@/lib/preferences/amounts";
 import { queryClient } from "@/lib/query/queryClient";
+import { amountsOnScreen } from "@/test/amounts";
 import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
 import { resetRouter, router } from "@/test/router";
@@ -143,6 +145,7 @@ beforeEach(async () => {
   resetRouter();
   queryClient.clear();
   useTransactionNotice.setState({ notice: null });
+  setAmountsHidden(false);
   useSwipeHint.setState({ shown: false, swiped: false });
   review = { count: 0, held: 0, groups: [], cards: [] };
   sent = [];
@@ -312,6 +315,19 @@ describe("A merchant's transactions together", () => {
     );
     expect(await screen.findByText("2 to go")).toBeTruthy();
     expect(screen.getByTestId("review-card-e")).toBeTruthy();
+  });
+
+  test("a group's transactions hide their amounts, seen and spoken", async () => {
+    setAmountsHidden(true);
+    await show();
+    await press("review-group-MTN-open");
+    expect(await screen.findByTestId("group-tx-d")).toHaveTextContent(
+      /^₦••••••/,
+    );
+    expect(screen.getByTestId("group-tx-d").props.accessibilityLabel).toMatch(
+      /^amount hidden, /,
+    );
+    expect(amountsOnScreen()).toEqual([]);
   });
 
   test("one can be left out of its group", async () => {

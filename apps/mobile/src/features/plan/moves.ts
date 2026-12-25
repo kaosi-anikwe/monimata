@@ -11,14 +11,24 @@ export const READY_TO_ASSIGN = "Ready to Assign";
 const nameOf = (ref: BudgetMove["from_category"]) =>
   ref?.name ?? READY_TO_ASSIGN;
 
-/** "Assigned ₦20,000.00 to Rent", "Moved ₦4,200.00 from Fitness to Eating out". */
-export function describeChange(change: BudgetChange, currency: string): string {
+/**
+ * "Assigned ₦20,000.00 to Rent", "Moved ₦4,200.00 from Fitness to Eating out".
+ * While amounts are hidden, "Assigned money to Rent".
+ */
+export function describeChange(
+  change: BudgetChange,
+  currency: string,
+  hidden: boolean,
+): string {
   const total = change.moves.reduce((sum, m) => sum + m.amount, 0);
-  const money = formatMoney(total, currency);
+  const money = hidden ? "money" : formatMoney(total, currency);
   const [first] = change.moves;
   if (!first) return "Nothing moved";
   if (change.kind === "cover") {
-    return `Covered ${money} of ${nameOf(first.to_category)}'s overspending`;
+    const overspending = `${nameOf(first.to_category)}'s overspending`;
+    return hidden
+      ? `Covered ${overspending}`
+      : `Covered ${money} of ${overspending}`;
   }
   if (change.moves.every((m) => !m.to_category)) {
     const from =

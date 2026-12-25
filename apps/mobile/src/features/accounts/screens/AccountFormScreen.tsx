@@ -7,10 +7,11 @@ import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
 
 import { CurrencySheet } from "@/features/onboarding";
 import { errorMessage } from "@/lib/api/errors";
-import { MILLIUNITS, parseAmount } from "@/lib/money/format";
+import { MILLIUNITS, parseAmount, typedAmount } from "@/lib/money/format";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
   Amount,
+  AmountField,
   Button,
   ChipGroup,
   Icon,
@@ -42,6 +43,11 @@ type Params = {
   /** The balance before the first waiting alert, in milliunits. */
   startBalance?: string;
 };
+
+/** A minus stays, so the form asks for another amount instead of dropping it. */
+function startingText(balance: number): string {
+  return balance < 0 ? String(balance / MILLIUNITS) : typedAmount(balance);
+}
 
 const BANK_TYPES = [
   { value: "savings", label: "Savings" },
@@ -78,7 +84,7 @@ export function AccountFormScreen() {
     params.startBalance !== undefined &&
     params.startBalance !== "";
   const [balanceText, setBalanceText] = useState(() =>
-    started ? String(Number(params.startBalance) / MILLIUNITS) : "",
+    started ? startingText(Number(params.startBalance)) : "",
   );
   const [added, setAdded] = useState<Account | null>(null);
 
@@ -192,11 +198,10 @@ export function AccountFormScreen() {
           }
           testID="account-form-currency"
         />
-        <TextField
+        <AmountField
           label={started ? "Starting balance" : "Balance today"}
           value={balanceText}
           onChangeText={setBalanceText}
-          keyboardType="decimal-pad"
           placeholder="0"
           error={balance === null ? "Type an amount, like 25000" : undefined}
           testID="account-form-balance"

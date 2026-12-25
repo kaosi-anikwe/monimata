@@ -56,7 +56,9 @@ export function useMakeChange() {
         body,
       }),
     onSuccess: (change: BudgetChange) => {
-      recordChange(planId, change.id, describeChange(change, currency));
+      recordChange(planId, change.id, (hidden) =>
+        describeChange(change, currency, hidden),
+      );
       void refreshBudget(queryClient);
     },
   });

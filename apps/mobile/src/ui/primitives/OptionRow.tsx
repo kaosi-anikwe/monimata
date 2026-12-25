@@ -26,6 +26,8 @@ export type OptionRowProps = {
   /** `checkbox` for multi-select questions, `radio` for single-select. */
   role?: "radio" | "checkbox";
   disabled?: boolean;
+  /** Defaults to the label and description. */
+  accessibilityLabel?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -44,6 +46,7 @@ export function OptionRow({
   leading,
   role = "checkbox",
   disabled = false,
+  accessibilityLabel,
   testID,
   style,
 }: OptionRowProps) {
@@ -53,7 +56,9 @@ export function OptionRow({
   return (
     <FeedbackPressable
       accessibilityRole={role}
-      accessibilityLabel={description ? `${label}, ${description}` : label}
+      accessibilityLabel={
+        accessibilityLabel ?? (description ? `${label}, ${description}` : label)
+      }
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       pressedScale={0.98}

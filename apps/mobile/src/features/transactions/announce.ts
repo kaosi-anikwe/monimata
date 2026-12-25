@@ -5,7 +5,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { budgetQuery } from "@/features/plan/api/budget";
 import { currentMonth } from "@/features/plan/month";
 import { formatMoney } from "@/lib/money/format";
-import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 type Category = { name: string; available: number };
 
@@ -30,13 +29,16 @@ export async function categoryNow(
   }
 }
 
-/** "₦10,000.00 spent. Groceries has ₦35,000.00 left." */
+/**
+ * "₦10,000.00 spent. Groceries has ₦35,000.00 left." While amounts are hidden,
+ * "Money spent. It's in Groceries."
+ */
 export function addedMessage(
   tx: TransactionDetail,
   currency: string,
+  hidden: boolean,
   { category, to }: { category?: Category | null; to?: string } = {},
 ): string {
-  const hidden = useAmountsHidden.getState().hidden;
   const money = (amount: number) => formatMoney(Math.abs(amount), currency);
   const size = hidden ? null : money(tx.amount);
   if (tx.transfer_id) {
