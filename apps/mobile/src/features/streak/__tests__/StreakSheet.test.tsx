@@ -8,6 +8,12 @@ import { StreakFinish } from "../components/StreakFinish";
 import { StreakSheet } from "../components/StreakSheet";
 import { inWords, weekInWords } from "../words";
 
+jest.mock("expo-router", () =>
+  jest
+    .requireActual<typeof import("@/test/router")>("@/test/router")
+    .routerMock(),
+);
+
 const onDismiss = jest.fn();
 const show = (s: ReturnType<typeof streak>, celebrates = false) =>
   render(

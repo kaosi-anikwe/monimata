@@ -1,5 +1,13 @@
 import { BottomSheet, RNHostView } from "@expo/ui";
-import { createContext, useContext, type ReactNode } from "react";
+import { useIsFocused } from "expo-router";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  type ReactNode,
+} from "react";
 import { Platform, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -63,7 +71,7 @@ export function SheetEnd() {
  * subtitle, body and a footer, in the brand's type and tokens.
  *
  * State-driven: render it where its trigger is, and open it by setting
- * `isPresented`.
+ * `isPresented`. It closes when its screen is no longer the one showing.
  */
 export function Sheet({
   isPresented,
@@ -81,6 +89,19 @@ export function Sheet({
   const { width } = useWindowDimensions();
   const tall = size === "tall";
   const toEdge = ios && tall && !footer;
+
+  // A push or the app icon's menu can open another screen while this is up.
+  // The platform would leave the sheet over that screen, so it closes. A sheet
+  // that's open from the start comes before its screen counts as showing, so
+  // what matters is that the screen was showing and no longer is.
+  const onScreen = useIsFocused();
+  const wasOnScreen = useRef(false);
+  const close = useEffectEvent(onDismiss);
+  useEffect(() => {
+    if (isPresented && wasOnScreen.current && !onScreen) close();
+    wasOnScreen.current = onScreen;
+  }, [isPresented, onScreen]);
+
   return (
     <BottomSheet
       isPresented={isPresented}

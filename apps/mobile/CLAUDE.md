@@ -84,7 +84,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
 - [ ] iOS: check transaction pushes, once there's a signed build: the stack by account, and Confirm on a push from Expo (`modules/ios-pushes`, 7m2, Q270). On iDroid, with one the app sent itself, Confirm worked with the app closed and in the background, and the push came back when the API couldn't be reached
 - [ ] iOS: check sharing from Photos, Files and WhatsApp, once there's a signed build: the card, and that the app's pass reaches the share extension (`modules/sharing/ios`, 7o2)
-- [ ] iOS: check the app icon's quick actions with the app closed and open, and that Photos and Files open over the receipt sheet (7o)
+- [x] iOS: check the app icon's quick actions with the app closed and open, and that Photos and Files open over the receipt sheet (7o)
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
