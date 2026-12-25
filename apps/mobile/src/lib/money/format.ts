@@ -55,6 +55,23 @@ export function formatMoney(
   return `${prefix}${symbolOf(code)}${group(whole)}${fraction}`;
 }
 
+/**
+ * An amount as a chart's gridline says it, without its currency: 200_000_000
+ * NGN is "200k", 1_250_000_000 is "1.25m".
+ */
+export function shortMoney(amount: number): string {
+  const units = Math.abs(amount) / MILLIUNITS;
+  const [size, letter] =
+    units >= 1e9
+      ? [1e9, "bn"]
+      : units >= 1e6
+        ? [1e6, "m"]
+        : units >= 1e3
+          ? [1e3, "k"]
+          : [1, ""];
+  return `${amount < 0 ? MINUS : ""}${Number((units / size).toFixed(2))}${letter}`;
+}
+
 /** Any amount while amounts are hidden: "₦••••••". */
 export function hiddenMoney(code: string): string {
   return `${symbolOf(code)}••••••`;

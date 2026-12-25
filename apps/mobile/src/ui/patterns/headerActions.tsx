@@ -11,6 +11,7 @@ export type { HeaderAction, HeaderIcon } from "./headerActions.types";
 const ICONS: Record<HeaderIcon | "more", ImageSourcePropType> = {
   check: require("../assets/header/check.png"),
   edit: require("../assets/header/edit.png"),
+  filter: require("../assets/header/filter.png"),
   more: require("../assets/header/more.png"),
   plus: require("../assets/header/plus.png"),
   settings: require("../assets/header/settings.png"),

@@ -9,6 +9,12 @@ export {
   type AvatarProps,
   type AvatarSize,
 } from "./primitives/Avatar";
+export {
+  AverageKey,
+  BarChart,
+  type BarChartProps,
+  type ChartColumn,
+} from "./primitives/BarChart";
 export { Badge, type BadgeProps, type BadgeTone } from "./primitives/Badge";
 export {
   Button,
@@ -89,6 +95,7 @@ export {
   type MenuProps,
   type MenuSection,
 } from "./patterns/Menu";
+export { OfflineNote } from "./patterns/OfflineNote";
 export { SettingRow, type SettingRowProps } from "./patterns/SettingRow";
 export { ReorderList } from "./patterns/ReorderList";
 export {

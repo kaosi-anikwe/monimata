@@ -1,7 +1,7 @@
 import type { MenuSection } from "./Menu.types";
 
 export type HeaderIcon =
-  "check" | "edit" | "plus" | "settings" | "trash" | "undo";
+  "check" | "edit" | "filter" | "plus" | "settings" | "trash" | "undo";
 
 type Shared = {
   /** Required: a header button has no visible text. */

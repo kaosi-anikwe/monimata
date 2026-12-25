@@ -611,67 +611,27 @@ export interface paths {
     /** Sort Group */
     patch: operations["sort_group_plans__plan_id__category_groups__group_id__sort_patch"];
   };
-  "/plans/{plan_id}/reports/monthly-summary": {
+  "/plans/{plan_id}/reports/overview": {
     /**
-     * Monthly Summary
-     * @description High-level financial snapshot for a single month.
-     *
-     * Returns total income, expenses, net savings, savings rate,
-     * month-over-month comparison, and top spending categories.
+     * Overview
+     * @description This month so far, for the Reflect tab.
      */
-    get: operations["monthly_summary_plans__plan_id__reports_monthly_summary_get"];
+    get: operations["overview_plans__plan_id__reports_overview_get"];
   };
-  "/plans/{plan_id}/reports/income-expense-trend": {
+  "/plans/{plan_id}/reports/spending": {
     /**
-     * Income Expense Trend
-     * @description Monthly income and expense totals for the last N months.
-     * Suitable for bar/line charts.  Omit *months* to retrieve full history.
+     * Spending
+     * @description Spending in every month, and in all of them together, by category or
+     * merchant.
      */
-    get: operations["income_expense_trend_plans__plan_id__reports_income_expense_trend_get"];
+    get: operations["spending_plans__plan_id__reports_spending_get"];
   };
-  "/plans/{plan_id}/reports/spending-by-category": {
+  "/plans/{plan_id}/reports/spending/transactions": {
     /**
-     * Spending By Category
-     * @description Full category-level spending breakdown for a month.
-     * Returns each category's total, percentage, count, and average.
+     * Spending Transactions
+     * @description The transactions behind a report's spending.
      */
-    get: operations["spending_by_category_plans__plan_id__reports_spending_by_category_get"];
-  };
-  "/plans/{plan_id}/reports/category-trend": {
-    /**
-     * Category Trend
-     * @description A single category's spending over the last N months.
-     * Useful for sparklines or detailed category views.  Omit *months* for full history.
-     */
-    get: operations["category_trend_plans__plan_id__reports_category_trend_get"];
-  };
-  "/plans/{plan_id}/reports/top-merchants": {
-    /**
-     * Top Merchants
-     * @description Top merchants by total spend in a month, grouped by cleaned narration.
-     */
-    get: operations["top_merchants_plans__plan_id__reports_top_merchants_get"];
-  };
-  "/plans/{plan_id}/reports/budget-performance": {
-    /**
-     * Budget Performance
-     * @description Budget vs. actual spending for each budgeted category in a month.
-     */
-    get: operations["budget_performance_plans__plan_id__reports_budget_performance_get"];
-  };
-  "/plans/{plan_id}/reports/cash-flow": {
-    /**
-     * Cash Flow
-     * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
-     */
-    get: operations["cash_flow_plans__plan_id__reports_cash_flow_get"];
-  };
-  "/plans/{plan_id}/reports/account-balances": {
-    /**
-     * Account Balances
-     * @description Current balances for all active accounts and total net worth.
-     */
-    get: operations["account_balances_plans__plan_id__reports_account_balances_get"];
+    get: operations["spending_transactions_plans__plan_id__reports_spending_transactions_get"];
   };
   "/plans/{plan_id}/reports/recurring-commitments": {
     /**
@@ -680,19 +640,6 @@ export interface paths {
      * month. A Transfer moves money within the Plan, so it's in neither.
      */
     get: operations["recurring_commitments_plans__plan_id__reports_recurring_commitments_get"];
-  };
-  "/plans/{plan_id}/reports/age-of-money": {
-    /**
-     * Age Of Money
-     * @description Age of Money — estimates how many days old the money you spend today is.
-     *
-     * Calculated as: total cash balance ÷ average daily spending.
-     * A higher number means you're living on older money (more financial buffer).
-     *
-     * Also returns a trend comparing the current period against the prior
-     * equal-length period (positive = improving).
-     */
-    get: operations["age_of_money_plans__plan_id__reports_age_of_money_get"];
   };
   "/plans/{plan_id}/uploads/receipt": {
     /**
@@ -729,30 +676,6 @@ export type webhooks = Record<string, never>;
 
 export interface components {
   schemas: {
-    /** AccountBalance */
-    AccountBalance: {
-      /** Account Id */
-      account_id: string;
-      /** Institution */
-      institution: string;
-      /** Account Name */
-      account_name: string;
-      /** Alias */
-      alias: string | null;
-      /** Account Type */
-      account_type: string;
-      /** Currency */
-      currency: string;
-      /** Balance */
-      balance: number;
-    };
-    /** AccountBalancesResponse */
-    AccountBalancesResponse: {
-      /** Total Balance */
-      total_balance: number;
-      /** Accounts */
-      accounts: components["schemas"]["AccountBalance"][];
-    };
     /**
      * AccountCreate
      * @description A new account.
@@ -877,19 +800,6 @@ export interface components {
       note?: string | null;
       /** Exclude From Net Worth */
       exclude_from_net_worth?: boolean | null;
-    };
-    /** AgeOfMoneyResponse */
-    AgeOfMoneyResponse: {
-      /** Age Days */
-      age_days: number;
-      /** Total Balance */
-      total_balance: number;
-      /** Avg Daily Expense */
-      avg_daily_expense: number;
-      /** Lookback Days */
-      lookback_days: number;
-      /** Trend */
-      trend: number | null;
     };
     /**
      * AiKeyResponse
@@ -1065,26 +975,6 @@ export interface components {
       /** Account Id */
       account_id?: string | null;
     };
-    /** BudgetCategoryPerformance */
-    BudgetCategoryPerformance: {
-      /**
-       * Category Id
-       * Format: uuid
-       */
-      category_id: string;
-      /** Category Name */
-      category_name: string;
-      /** Group Name */
-      group_name: string;
-      /** Assigned */
-      assigned: number;
-      /** Spent */
-      spent: number;
-      /** Available */
-      available: number;
-      /** Utilization Pct */
-      utilization_pct: number;
-    };
     /** BudgetCategoryResponse */
     BudgetCategoryResponse: {
       /**
@@ -1234,21 +1124,6 @@ export interface components {
       /** Next Cursor */
       next_cursor: string | null;
     };
-    /** BudgetPerformanceResponse */
-    BudgetPerformanceResponse: {
-      /** Month */
-      month: string;
-      /** Total Assigned */
-      total_assigned: number;
-      /** Total Spent */
-      total_spent: number;
-      /** Total Available */
-      total_available: number;
-      /** Overall Utilization Pct */
-      overall_utilization_pct: number;
-      /** Categories */
-      categories: components["schemas"]["BudgetCategoryPerformance"][];
-    };
     /** BudgetResponse */
     BudgetResponse: {
       /** Month */
@@ -1284,23 +1159,6 @@ export interface components {
        * @default 0
        */
       total_debit?: number;
-    };
-    /** CashFlowPoint */
-    CashFlowPoint: {
-      /** Period */
-      period: string;
-      /** Inflow */
-      inflow: number;
-      /** Outflow */
-      outflow: number;
-      /** Net */
-      net: number;
-    };
-    /** CashFlowResponse */
-    CashFlowResponse: {
-      granularity: components["schemas"]["Granularity"];
-      /** Points */
-      points: components["schemas"]["CashFlowPoint"][];
     };
     /** CategoryCreate */
     CategoryCreate: {
@@ -1438,31 +1296,6 @@ export interface components {
        */
       created_at: string;
     };
-    /** CategorySpend */
-    CategorySpend: {
-      /**
-       * Category Id
-       * Format: uuid
-       */
-      category_id: string;
-      /** Category Name */
-      category_name: string;
-      /**
-       * Group Id
-       * Format: uuid
-       */
-      group_id: string;
-      /** Group Name */
-      group_name: string;
-      /** Total Spent */
-      total_spent: number;
-      /** Percentage */
-      percentage: number;
-      /** Transaction Count */
-      transaction_count: number;
-      /** Avg Transaction */
-      avg_transaction: number;
-    };
     /** CategorySuggestion */
     CategorySuggestion: {
       /**
@@ -1548,27 +1381,6 @@ export interface components {
       name: string;
       /** Emoji */
       emoji: string;
-    };
-    /** CategoryTrendPoint */
-    CategoryTrendPoint: {
-      /** Month */
-      month: string;
-      /** Spent */
-      spent: number;
-      /** Transaction Count */
-      transaction_count: number;
-    };
-    /** CategoryTrendResponse */
-    CategoryTrendResponse: {
-      /**
-       * Category Id
-       * Format: uuid
-       */
-      category_id: string;
-      /** Category Name */
-      category_name: string;
-      /** Points */
-      points: components["schemas"]["CategoryTrendPoint"][];
     };
     /**
      * CategoryUpdate
@@ -1724,11 +1536,6 @@ export interface components {
      * @enum {string}
      */
     Goal: "paycheck_to_paycheck" | "pay_off_debt" | "save_for_something_big" | "less_money_stress" | "guilt_free_spending";
-    /**
-     * Granularity
-     * @enum {string}
-     */
-    Granularity: "daily" | "weekly" | "monthly";
     /** GroupLayout */
     GroupLayout: {
       /**
@@ -1811,22 +1618,6 @@ export interface components {
      * @enum {string}
      */
     Household: "just_me" | "partner" | "children" | "family_support" | "pets";
-    /** IncomeExpensePoint */
-    IncomeExpensePoint: {
-      /** Month */
-      month: string;
-      /** Income */
-      income: number;
-      /** Expenses */
-      expenses: number;
-      /** Net */
-      net: number;
-    };
-    /** IncomeExpenseTrendResponse */
-    IncomeExpenseTrendResponse: {
-      /** Points */
-      points: components["schemas"]["IncomeExpensePoint"][];
-    };
     /**
      * IncomeRequest
      * @description The plan's whole list, in order; it replaces what was there.
@@ -1904,54 +1695,19 @@ export interface components {
       /** Reference */
       reference?: string | null;
     };
-    /** MerchantSpend */
-    MerchantSpend: {
-      /** Narration */
-      narration: string;
-      /** Total Spent */
-      total_spent: number;
-      /** Transaction Count */
-      transaction_count: number;
-      /** Avg Transaction */
-      avg_transaction: number;
-      /** Category Name */
-      category_name: string | null;
+    /** MonthSoFar */
+    MonthSoFar: {
       /**
-       * Last Date
-       * Format: date-time
+       * Until
+       * Format: date
        */
-      last_date: string;
-    };
-    /** MonthComparison */
-    MonthComparison: {
-      /** Income Change Pct */
-      income_change_pct: number | null;
-      /** Expense Change Pct */
-      expense_change_pct: number | null;
-      /** Savings Change Pct */
-      savings_change_pct: number | null;
-    };
-    /** MonthlySummaryResponse */
-    MonthlySummaryResponse: {
-      /** Month */
-      month: string;
-      /** Total Income */
-      total_income: number;
-      /** Total Expenses */
-      total_expenses: number;
-      /** Net Savings */
-      net_savings: number;
-      /** Savings Rate */
-      savings_rate: number;
-      /** Credit Count */
-      credit_count: number;
-      /** Debit Count */
-      debit_count: number;
-      /** Avg Daily Expense */
-      avg_daily_expense: number;
-      /** Top Categories */
-      top_categories: components["schemas"]["TopCategorySpend"][];
-      comparison: components["schemas"]["MonthComparison"];
+      until: string;
+      /** Income */
+      income: number;
+      /** Spent */
+      spent: number;
+      /** Left */
+      left: number;
     };
     /**
      * MoveIn
@@ -2178,6 +1934,17 @@ export interface components {
       account_id: string;
       /** Recorded Half */
       recorded_half: boolean;
+    };
+    /**
+     * OverviewResponse
+     * @description What the Reflect tab opens with.
+     */
+    OverviewResponse: {
+      this_month: components["schemas"]["MonthSoFar"];
+      last_month: components["schemas"]["MonthSoFar"] | null;
+      spending: components["schemas"]["SpendingPeriod"];
+      /** First Month */
+      first_month: string | null;
     };
     /** PlanCreateRequest */
     PlanCreateRequest: {
@@ -2628,14 +2395,63 @@ export interface components {
       /** Account Id */
       account_id?: string | null;
     };
-    /** SpendingByCategoryResponse */
-    SpendingByCategoryResponse: {
+    /**
+     * SpendingBy
+     * @enum {string}
+     */
+    SpendingBy: "category" | "merchant";
+    /** SpendingPeriod */
+    SpendingPeriod: {
       /** Month */
-      month: string;
-      /** Total Spent */
-      total_spent: number;
-      /** Categories */
-      categories: components["schemas"]["CategorySpend"][];
+      month: string | null;
+      /** Spent */
+      spent: number;
+      /** Rows */
+      rows: components["schemas"]["SpendingRow"][];
+      rest?: components["schemas"]["SpendingRest"] | null;
+    };
+    /** SpendingResponse */
+    SpendingResponse: {
+      by: components["schemas"]["SpendingBy"];
+      /** Months */
+      months: components["schemas"]["SpendingPeriod"][];
+      whole: components["schemas"]["SpendingPeriod"];
+      /** First Month */
+      first_month: string | null;
+      /** Average */
+      average: number | null;
+    };
+    /**
+     * SpendingRest
+     * @description The merchants after the ones listed, together.
+     */
+    SpendingRest: {
+      /** Merchants */
+      merchants: number;
+      /** Spent */
+      spent: number;
+      /** Share */
+      share: number;
+    };
+    /**
+     * SpendingRow
+     * @description What one category or merchant took of a period.
+     */
+    SpendingRow: {
+      /** Category Id */
+      category_id: string | null;
+      /** Merchant */
+      merchant: string | null;
+      /** Name */
+      name: string | null;
+      /** Emoji */
+      emoji: string | null;
+      /** Spent */
+      spent: number;
+      /** Share */
+      share: number;
+      /** Transactions */
+      transactions: number;
     };
     /**
      * StreakResponse
@@ -2717,29 +2533,6 @@ export interface components {
       name: string;
       /** Categories */
       categories: components["schemas"]["TemplateCategoryResponse"][];
-    };
-    /** TopCategorySpend */
-    TopCategorySpend: {
-      /**
-       * Category Id
-       * Format: uuid
-       */
-      category_id: string;
-      /** Category Name */
-      category_name: string;
-      /** Group Name */
-      group_name: string;
-      /** Total Spent */
-      total_spent: number;
-      /** Percentage */
-      percentage: number;
-    };
-    /** TopMerchantsResponse */
-    TopMerchantsResponse: {
-      /** Month */
-      month: string;
-      /** Merchants */
-      merchants: components["schemas"]["MerchantSpend"][];
     };
     /** TopPriorities */
     TopPriorities: {
@@ -5845,151 +5638,92 @@ export interface operations {
     };
   };
   /**
-   * Monthly Summary
-   * @description High-level financial snapshot for a single month.
-   *
-   * Returns total income, expenses, net savings, savings rate,
-   * month-over-month comparison, and top spending categories.
+   * Overview
+   * @description This month so far, for the Reflect tab.
    */
-  monthly_summary_plans__plan_id__reports_monthly_summary_get: {
+  overview_plans__plan_id__reports_overview_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["OverviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Spending
+   * @description Spending in every month, and in all of them together, by category or
+   * merchant.
+   */
+  spending_plans__plan_id__reports_spending_get: {
+    parameters: {
+      query?: {
+        /** @description How many; all when left out */
+        months?: number | null;
+        by?: components["schemas"]["SpendingBy"];
+        /** @description Only these accounts; all when left out */
+        account_id?: string[];
+        /** @description Only these categories; all when left out */
+        category_id?: string[];
+        /** @description Money out without a category as well */
+        uncategorised?: boolean;
+        /** @description Only this merchant, as a row names it */
+        merchant?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["SpendingResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Spending Transactions
+   * @description The transactions behind a report's spending.
+   */
+  spending_transactions_plans__plan_id__reports_spending_transactions_get: {
     parameters: {
       query: {
         /** @description YYYY-MM */
-        month: string;
-        top_n?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["MonthlySummaryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Income Expense Trend
-   * @description Monthly income and expense totals for the last N months.
-   * Suitable for bar/line charts.  Omit *months* to retrieve full history.
-   */
-  income_expense_trend_plans__plan_id__reports_income_expense_trend_get: {
-    parameters: {
-      query?: {
-        /** @description Months to look back; omit for all history */
-        months?: number | null;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["IncomeExpenseTrendResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Spending By Category
-   * @description Full category-level spending breakdown for a month.
-   * Returns each category's total, percentage, count, and average.
-   */
-  spending_by_category_plans__plan_id__reports_spending_by_category_get: {
-    parameters: {
-      query: {
-        month: string;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["SpendingByCategoryResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Category Trend
-   * @description A single category's spending over the last N months.
-   * Useful for sparklines or detailed category views.  Omit *months* for full history.
-   */
-  category_trend_plans__plan_id__reports_category_trend_get: {
-    parameters: {
-      query: {
-        category_id: string;
-        /** @description Months to look back; omit for all history */
-        months?: number | null;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CategoryTrendResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Top Merchants
-   * @description Top merchants by total spend in a month, grouped by cleaned narration.
-   */
-  top_merchants_plans__plan_id__reports_top_merchants_get: {
-    parameters: {
-      query: {
-        month: string;
+        first: string;
+        /** @description YYYY-MM, included */
+        last: string;
+        page?: number;
         limit?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
+        /** @description Only these accounts; all when left out */
+        account_id?: string[];
+        /** @description Only these categories; all when left out */
+        category_id?: string[];
+        /** @description Money out without a category as well */
+        uncategorised?: boolean;
+        /** @description Only this merchant, as a row names it */
+        merchant?: string | null;
       };
       path: {
         /** @description The plan the request works in */
@@ -6000,97 +5734,7 @@ export interface operations {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["TopMerchantsResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Budget Performance
-   * @description Budget vs. actual spending for each budgeted category in a month.
-   */
-  budget_performance_plans__plan_id__reports_budget_performance_get: {
-    parameters: {
-      query: {
-        month: string;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["BudgetPerformanceResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Cash Flow
-   * @description Cash in/out/net over a date range at daily, weekly, or monthly granularity.
-   */
-  cash_flow_plans__plan_id__reports_cash_flow_get: {
-    parameters: {
-      query: {
-        /** @description Start YYYY-MM */
-        start: string;
-        /** @description End YYYY-MM */
-        end: string;
-        granularity?: components["schemas"]["Granularity"];
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["CashFlowResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Account Balances
-   * @description Current balances for all active accounts and total net worth.
-   */
-  account_balances_plans__plan_id__reports_account_balances_get: {
-    parameters: {
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AccountBalancesResponse"];
+          "application/json": components["schemas"]["TransactionListResponse"];
         };
       };
       /** @description Validation Error */
@@ -6118,44 +5762,6 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["RecurringCommitmentsResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Age Of Money
-   * @description Age of Money — estimates how many days old the money you spend today is.
-   *
-   * Calculated as: total cash balance ÷ average daily spending.
-   * A higher number means you're living on older money (more financial buffer).
-   *
-   * Also returns a trend comparing the current period against the prior
-   * equal-length period (positive = improving).
-   */
-  age_of_money_plans__plan_id__reports_age_of_money_get: {
-    parameters: {
-      query?: {
-        /** @description Days to average over */
-        lookback_days?: number;
-        /** @description Comma-separated account UUIDs to include */
-        account_ids?: string | null;
-      };
-      path: {
-        /** @description The plan the request works in */
-        plan_id: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AgeOfMoneyResponse"];
         };
       };
       /** @description Validation Error */

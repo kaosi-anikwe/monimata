@@ -4,6 +4,7 @@ import {
   groupDigits,
   hiddenMoney,
   parseAmount,
+  shortMoney,
   spokenMoney,
   toMilliunits,
   typedAmount,
@@ -31,6 +32,17 @@ test("spoken form reads the sign and the currency's name", () => {
   );
   expect(spokenMoney(1_000_000_000, "NGN")).toBe("1,000,000 Nigerian Naira");
   expect(spokenMoney(500_000, "JPY")).toBe("500 Japanese Yen");
+});
+
+test.each([
+  [0, "0"],
+  [750_000, "750"],
+  [200_000_000, "200k"],
+  [1_250_000_000, "1.25m"],
+  [2_000_000_000_000, "2bn"],
+  [-50_000_000, "\u221250k"],
+])("shortMoney(%p) is %p", (amount, expected) => {
+  expect(shortMoney(amount)).toBe(expected);
 });
 
 test("a hidden amount keeps only its currency", () => {

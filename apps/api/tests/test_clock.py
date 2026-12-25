@@ -82,30 +82,6 @@ class TestBudget:
         assert ledger.ready_to_assign(JUNE) == 50_000
 
 
-class TestReports:
-    def test_monthly_summary(self, client: TestClient, db: Session):
-        account, food = _setup(db)
-        make_transaction(
-            db, TEST_PLAN_ID, account, amount=-4_000, category_id=food, date=JUST_AFTER_MIDNIGHT
-        )
-
-        may = client.get(f"{PLAN_URL}/reports/monthly-summary?month=2026-05").json()
-        june = client.get(f"{PLAN_URL}/reports/monthly-summary?month=2026-06").json()
-        assert may["total_expenses"] == 0
-        assert june["total_expenses"] == 4_000
-
-    def test_cash_flow_groups_by_lagos_day(self, client: TestClient, db: Session):
-        account, _ = _setup(db)
-        make_transaction(db, TEST_PLAN_ID, account, amount=-4_000, date=JUST_AFTER_MIDNIGHT)
-
-        resp = client.get(
-            f"{PLAN_URL}/reports/cash-flow?start=2026-06&end=2026-06&granularity=daily"
-        )
-        assert resp.status_code == 200
-        points = resp.json()["points"]
-        assert [(p["period"], p["outflow"]) for p in points] == [("2026-06-01", 4_000)]
-
-
 class TestTransactionDateFilters:
     def test_dates_are_lagos_days(self, client: TestClient, db: Session):
         account, _ = _setup(db)

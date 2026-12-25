@@ -15,7 +15,11 @@ import {
 
 import { ReviewPrompt } from "@/features/review/components/ReviewPrompt";
 
-import { usePlanAccounts, type Show } from "../api/transactions";
+import {
+  usePlanAccounts,
+  useTransactions,
+  type Show,
+} from "../api/transactions";
 import { AddTransactionButton } from "../components/AddTransactionButton";
 import { TransactionList } from "../components/TransactionList";
 import { WaitingList } from "../components/WaitingList";
@@ -62,17 +66,18 @@ function Transactions() {
   // An account deleted since it was chosen is no longer one to filter by.
   const accountId = names.has(chosen) ? chosen : EVERY;
   const searching = search.trim() !== "";
+  const list = useTransactions({
+    show,
+    accountId: accountId === EVERY ? null : accountId,
+    search,
+  });
 
   return (
     <View
       style={[styles.screen, { backgroundColor: colors.background.screen }]}
     >
       <TransactionList
-        filters={{
-          show,
-          accountId: accountId === EVERY ? null : accountId,
-          search,
-        }}
+        list={list}
         accountNames={accountId === EVERY ? names : undefined}
         empty={
           show !== "all" || accountId !== EVERY || searching

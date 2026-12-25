@@ -1,5 +1,4 @@
 import type { Nudge, NudgeKind } from "@monimata/shared-types";
-import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Stack,
@@ -25,13 +24,13 @@ import { errorMessage } from "@/lib/api/errors";
 import { useOnline } from "@/lib/query/online";
 import {
   EmptyState,
-  Icon,
   headerActions,
   stackHeader,
   LIST_GAP,
   ListSubheader,
   SegmentedPill,
   SwipeToDismiss,
+  OfflineNote,
   Text,
   layout,
   listItemShape,
@@ -174,12 +173,7 @@ export function NudgesScreen() {
         />
         <View style={styles.actions}>
           {!online ? (
-            <View style={styles.offline} accessible>
-              <Icon icon={WifiOff} size="xs" tone="secondary" />
-              <Text variant="bodyMedium" tone="secondary">
-                Offline. These are the last you saw.
-              </Text>
-            </View>
+            <OfflineNote>Offline. These are the last you saw.</OfflineNote>
           ) : (
             <View />
           )}
@@ -285,7 +279,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: space[3],
   },
-  offline: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   pressed: { opacity: 0.6 },
   list: {
     paddingHorizontal: layout.screenPadding,

@@ -19,6 +19,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
+import { refreshReports } from "@/lib/api/reports";
 import { useSession } from "@/lib/auth/session";
 
 function usePlanId(): string {
@@ -73,6 +74,7 @@ function refresh(queryClient: QueryClient) {
     queryClient.invalidateQueries({
       queryKey: apiKey("/plans/{plan_id}/transactions"),
     }),
+    refreshReports(queryClient),
     // Adding or reopening an account brings in alerts held for it.
     queryClient.invalidateQueries({ queryKey: apiKey("/alerts/held") }),
   ]);

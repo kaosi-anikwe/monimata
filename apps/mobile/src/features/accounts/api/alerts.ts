@@ -8,6 +8,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
+import { refreshReports } from "@/lib/api/reports";
 
 /** Where the user's bank alerts are forwarded to, and whether Gmail asked. */
 export function useForwarding() {
@@ -23,8 +24,9 @@ export function useHeldAlerts() {
 }
 
 function refreshAfterHeld(queryClient: ReturnType<typeof useQueryClient>) {
-  return Promise.all(
-    (
+  return Promise.all([
+    refreshReports(queryClient),
+    ...(
       [
         "/alerts/held",
         "/plans/{plan_id}/accounts",
@@ -32,7 +34,7 @@ function refreshAfterHeld(queryClient: ReturnType<typeof useQueryClient>) {
         "/plans/{plan_id}/transactions",
       ] as const
     ).map((path) => queryClient.invalidateQueries({ queryKey: apiKey(path) })),
-  );
+  ]);
 }
 
 /** Puts a group that could be two accounts on the one the user picks. */

@@ -32,6 +32,14 @@ export type SegmentedPillProps<T extends string> = {
 
 const INSET = (sizes.segmented - sizes.chip) / 2;
 
+/** At the largest text sizes a label shrinks a little before it's cut off.
+ * Both copies are given the same width, so they shrink alike. */
+const oneLine = {
+  numberOfLines: 1,
+  adjustsFontSizeToFit: true,
+  minimumFontScale: 0.7,
+} as const;
+
 /**
  * Branded segmented control (Categories / Spotlight, Outflow / Incoming).
  * Equal-width segments; the lime indicator slides to the selected one. On iOS
@@ -111,7 +119,7 @@ export function SegmentedPill<T extends string>({
               }}
               style={styles.segment}
             >
-              <Text variant="labelLarge" tone="secondary" numberOfLines={1}>
+              <Text variant="labelLarge" tone="secondary" {...oneLine}>
                 {option.label}
               </Text>
             </Pressable>
@@ -127,7 +135,7 @@ export function SegmentedPill<T extends string>({
           <Animated.View style={[styles.selectedLabels, selectedLabels]}>
             {options.map((option) => (
               <View key={option.value} style={styles.segment}>
-                <Text variant="labelLarge" tone="onAccent" numberOfLines={1}>
+                <Text variant="labelLarge" tone="onAccent" {...oneLine}>
                   {option.label}
                 </Text>
               </View>

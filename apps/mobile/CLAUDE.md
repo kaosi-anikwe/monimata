@@ -49,7 +49,9 @@ Update this list as each step lands.
    - [x] 7n. AI categorisation with the user's own key: one key, Predictions made by themselves, and the page that says what the provider sees (Q273–Q279)
    - [x] 7o. Receipts that fill in the form, a statement's result on its account, quick actions on the app icon (Q280–Q288)
    - [x] 7o2. Sharing images and PDFs from other apps, without leaving them (Q285, Q289–Q291)
-   - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
+   - [x] 7p. Reflect: one way to count spending and income, the tab, the bar chart, and Spending by category and merchant (Q292–Q298)
+   - [ ] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
+   - [ ] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
@@ -89,8 +91,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
 - [x] The Accounts tab (7j)
-- [ ] The Reflect tab shows only its title (7p)
-- [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p, Q232)
+- [x] The Reflect tab shows only its title (7p)
+- [ ] Reflect lists what repeats, from `/reports/recurring-commitments` (7p2, Q232)
 - [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
 - [ ] Avatar in the Plan header opens Profile (7q)
 - [ ] Profile shows the Streak and opens `StreakSheet`, which is on `/dev/streak` until then (7q, Q267); the widget with transactions to review does too (7s)
@@ -102,7 +104,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The delete confirmation says "If it's on your next statement, it will come back." (7l, Q217)
 - [x] A transaction on a statement (`locked`) can't have its amount, date, direction or account edited (7l, Q213)
 - [x] Tapping a transaction on account detail opens it (7l)
-- [ ] Net worth over time, from the Accounts tab (7p)
+- [ ] Net worth over time, from the Accounts tab's net worth card (7p2)
 - [x] Opening a transaction update (a row or its push) opens the transaction; a Nudge's row opens its sheet, with a button there (7l, Q96, Q138)
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)

@@ -1,6 +1,5 @@
 import type { HeldAlertGroup } from "@monimata/shared-types";
 import { Plus } from "@untitledui/icons/Plus";
-import { WifiOff } from "@untitledui/icons/WifiOff";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -23,10 +22,10 @@ import {
   Card,
   EmptyState,
   FAB_CLEARANCE,
-  Icon,
   ListGroup,
   ListRow,
   StatusBarFade,
+  OfflineNote,
   Text,
   layout,
   motion,
@@ -125,12 +124,9 @@ export function AccountsScreen() {
           ) : null}
         </View>
         {!online && accounts.data ? (
-          <View style={styles.offline} accessible>
-            <Icon icon={WifiOff} size="xs" tone="secondary" />
-            <Text variant="bodyMedium" tone="secondary">
-              Offline. These are your last saved balances.
-            </Text>
-          </View>
+          <OfflineNote>
+            Offline. These are your last saved balances.
+          </OfflineNote>
         ) : null}
 
         {accounts.data ? (
@@ -331,6 +327,5 @@ const styles = StyleSheet.create({
   title: { flexShrink: 0 },
   setup: { gap: space[2] },
   setupButton: { alignSelf: "flex-start", marginTop: space[1] },
-  offline: { flexDirection: "row", alignItems: "center", gap: space[2] },
   loading: { marginTop: space[10] },
 });

@@ -1,35 +1,81 @@
-/**
- * The Reflect tab. Its screens come in the Reflect step of the rebuild; until
- * then it shows its title (apps/mobile/CLAUDE.md, "Waiting on later steps").
- */
-import { ScrollView, StyleSheet, View } from "react-native";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { DevLinks } from "@/features/dev-gallery/DevLinks";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
+import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import { useOnline } from "@/lib/query/online";
 import {
   EmptyState,
   FAB_CLEARANCE,
+  OfflineNote,
   StatusBarFade,
   Text,
   layout,
   space,
+  useTheme,
 } from "@/ui";
 
+import { useOverview } from "../api/reports";
+import { ReportState } from "../components/ReportState";
+import { SpendingCard } from "../components/SpendingCard";
+import { ThisMonth } from "../components/ThisMonth";
+
+/** The Reflect tab: this month so far, and a card for each report. */
 export function ReflectScreen() {
+  const { colors } = useTheme();
+  const router = useRouter();
+  const online = useOnline();
+  const currency = usePlanCurrency();
+  const overview = useOverview();
+  const [refreshing, setRefreshing] = useState(false);
+
   return (
     <View style={styles.screen}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            tintColor={colors.text.secondary}
+            colors={[colors.accent.brand]}
+            onRefresh={async () => {
+              setRefreshing(true);
+              await overview.refetch();
+              setRefreshing(false);
+            }}
+          />
+        }
+        testID="reflect"
       >
         <Text variant="headlineMediumEmphasized" accessibilityRole="header">
           Reflect
         </Text>
-        <EmptyState
-          title="Nothing here yet"
-          body="Your spending and net worth over time show up here."
-          framed={false}
-        />
+        {!online && overview.data ? (
+          <OfflineNote>Offline. These are your last saved figures.</OfflineNote>
+        ) : null}
+        {overview.data ? (
+          overview.data.first_month === null ? (
+            <EmptyState
+              title="Nothing here yet"
+              body="Once you have transactions, this shows what came in and where it went."
+              framed={false}
+              style={styles.state}
+            />
+          ) : (
+            <View style={styles.reports}>
+              <ThisMonth overview={overview.data} currency={currency} />
+              <SpendingCard
+                spending={overview.data.spending}
+                onPress={() => router.push("/spending")}
+              />
+            </View>
+          )
+        ) : (
+          <ReportState query={overview} />
+        )}
         <DevLinks />
       </ScrollView>
       <StatusBarFade />
@@ -46,4 +92,6 @@ const styles = StyleSheet.create({
     paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
   },
+  reports: { gap: space[4] },
+  state: { marginTop: space[10] },
 });

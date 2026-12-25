@@ -36,7 +36,7 @@ class TestUnauthenticatedAccess:
 
     def test_reports_requires_auth(self, unauth_client: TestClient, db: Session):
         make_user(db)
-        resp = unauth_client.get(f"{PLAN_URL}/reports/monthly-summary?month=2026-05")
+        resp = unauth_client.get(f"{PLAN_URL}/reports/overview")
         assert resp.status_code == 401
 
     def test_health_is_public(self, unauth_client: TestClient, db: Session):

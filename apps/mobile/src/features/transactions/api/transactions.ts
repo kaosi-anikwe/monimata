@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 
 import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
+import { REPORTS } from "@/lib/api/reports";
 import { useSession } from "@/lib/auth/session";
 
 import { sendEntry, type Sending } from "../entry";
@@ -46,6 +47,9 @@ const TYPES = {
   in: "credit",
   out: "debit",
 } as const satisfies Record<Show, "all" | "credit" | "debit">;
+
+/** A list of transactions, a page at a time, for `TransactionList`. */
+export type TransactionPages = ReturnType<typeof useTransactions>;
 
 /** Transactions, newest first, a page at a time. */
 export function useTransactions(filters: Filters) {
@@ -116,6 +120,7 @@ export function refreshTransactions(queryClient: QueryClient) {
       apiKey("/plans/{plan_id}/review"),
       apiKey("/plans/{plan_id}/review/count"),
       apiKey("/streak"),
+      ...REPORTS,
     ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   );
 }

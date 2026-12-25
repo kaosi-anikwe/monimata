@@ -21,7 +21,9 @@ import {
   Amount,
   Avatar,
   AvatarStack,
+  AverageKey,
   Badge,
+  BarChart,
   Button,
   Card,
   Chip,
@@ -48,6 +50,7 @@ import {
   ProgressRing,
   ReorderList,
   moved,
+  OfflineNote,
   SearchField,
   SegmentGauge,
   SegmentedPill,
@@ -141,6 +144,10 @@ export function ComponentGallery({
 
       <Section title="Progress">
         <Progress />
+      </Section>
+
+      <Section title="Bar chart">
+        <Bars />
       </Section>
 
       <Section title="Amounts and badges">
@@ -269,6 +276,10 @@ export function ComponentGallery({
             onPress: () => {},
           }}
         />
+      </Section>
+
+      <Section title="Offline note">
+        <OfflineNote>Offline. These are your last saved figures.</OfflineNote>
       </Section>
 
       <Section title="Sheet">
@@ -482,6 +493,46 @@ function LoadingDemoButton() {
         setTimeout(() => setLoading(false), 1500);
       }}
     />
+  );
+}
+
+const months = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb"];
+const monthly = [
+  [182, 240, 95, 310, -60, 205, 150, 88],
+  [90, 120, 260, 40, 175, 0, 230, 300],
+];
+
+/** Tap a bar to choose it. The button gives new values, to check their easing. */
+function Bars() {
+  const [set, setSet] = useState(0);
+  const [selected, setSelected] = useState<string | null>("Feb");
+  const values = monthly[set];
+  return (
+    <>
+      <BarChart
+        columns={months.map((label, i) => ({
+          key: label,
+          label,
+          sublabel: label === "Jan" ? "2027" : undefined,
+          value: values[i],
+          accessibilityLabel: `${label}, ${values[i]}`,
+        }))}
+        selected={selected}
+        onSelect={setSelected}
+        average={values.reduce((sum, value) => sum + value, 0) / values.length}
+        formatTick={String}
+      />
+      <View style={styles.wrap}>
+        <AverageKey />
+        <Text>Average</Text>
+      </View>
+      <Button
+        size="sm"
+        variant="secondary"
+        label="Change values"
+        onPress={() => setSet((s) => (s + 1) % monthly.length)}
+      />
+    </>
   );
 }
 

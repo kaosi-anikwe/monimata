@@ -139,33 +139,3 @@ class TestAiSchemas:
 
         with pytest.raises(ValidationError):
             AiKeyWrite.model_validate({"provider": "another", "key": "the-secret-key"})
-
-
-class TestReportSchemas:
-    def test_granularity_enum(self):
-        from app.schemas.reports import Granularity
-
-        assert Granularity.daily == "daily"
-        assert Granularity.weekly == "weekly"
-        assert Granularity.monthly == "monthly"
-
-    def test_monthly_summary_response(self):
-        from app.schemas.reports import MonthComparison, MonthlySummaryResponse
-
-        resp = MonthlySummaryResponse(
-            month="2026-05",
-            total_income=100000,
-            total_expenses=50000,
-            net_savings=50000,
-            savings_rate=50.0,
-            credit_count=1,
-            debit_count=2,
-            avg_daily_expense=1667,
-            top_categories=[],
-            comparison=MonthComparison(
-                income_change_pct=None,
-                expense_change_pct=None,
-                savings_change_pct=None,
-            ),
-        )
-        assert resp.savings_rate == 50.0
