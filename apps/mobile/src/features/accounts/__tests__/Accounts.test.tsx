@@ -344,7 +344,7 @@ test("a statement is sent, read in the background, then what it added shows", as
   server.use(
     api.post("/plans/{plan_id}/uploads/statement", ({ response }) => {
       accounts[0] = { ...accounts[0]!, statement_reading: true };
-      return response(202).json({ status: "accepted" });
+      return response(202).json({ account_id: "gt" });
     }),
   );
   queryClient.getQueryCache().subscribe((event) => {
@@ -403,7 +403,7 @@ test("a short statement is read before the account says so", async () => {
           trigger_type: "statement_failed",
         },
       ];
-      return response(202).json({ status: "accepted" });
+      return response(202).json({ account_id: "gt" });
     }),
   );
   await show(<AccountDetailScreen />);
@@ -599,4 +599,72 @@ test("a starting balance below zero keeps its minus, and has to be changed", asy
     "8100000000",
   );
   expect(screen.getByTestId("account-form-save")).toBeDisabled();
+});
+
+describe("a new account whose statements can be read", () => {
+  const added = async (more: Partial<Account>) => {
+    server.use(
+      api.post("/plans/{plan_id}/accounts", ({ response }) => {
+        const made = account("new", "OPay", 0, {
+          reads_statements: true,
+          ...more,
+        });
+        accounts = [...accounts, made];
+        return response(201).json(made);
+      }),
+    );
+    router.params = { kind: "cash" };
+    await show(<AccountFormScreen />);
+    await fireEvent.changeText(
+      screen.getByTestId("account-form-balance"),
+      "15,000",
+    );
+    await fireEvent.press(screen.getByTestId("account-form-save"));
+    await screen.findByTestId("account-added");
+  };
+  const alerts = { state: "not_set_up" } as Account["alerts"];
+
+  test("offers to upload one beside the alerts, then shows its account", async () => {
+    await added({ alerts });
+    expect(screen.getByTestId("account-added-alerts")).toBeTruthy();
+    jest
+      .mocked(File.pickFileAsync)
+      .mockResolvedValue({ canceled: false, result: PDF } as never);
+    server.use(
+      api.post("/plans/{plan_id}/uploads/statement", ({ response }) =>
+        response(202).json({ account_id: "new" }),
+      ),
+    );
+    await fireEvent.press(screen.getByTestId("account-added-statement"));
+    await waitFor(() =>
+      expect(router.calls.at(-1)?.[1]).toEqual({
+        pathname: "/account/[id]",
+        params: { id: "new" },
+      }),
+    );
+  });
+
+  test("stays when nothing was picked, and says what's wrong with a file", async () => {
+    await added({});
+    expect(screen.queryByTestId("account-added-alerts")).toBeNull();
+    jest.mocked(File.pickFileAsync).mockResolvedValue({
+      canceled: true,
+      result: null,
+    } as never);
+    const calls = router.calls.length;
+    await fireEvent.press(screen.getByTestId("account-added-statement"));
+    expect(router.calls).toHaveLength(calls);
+
+    jest
+      .mocked(File.pickFileAsync)
+      .mockResolvedValue({ canceled: false, result: PDF } as never);
+    const detail = "This isn't a bank statement.";
+    server.use(
+      api.post("/plans/{plan_id}/uploads/statement", ({ response }) =>
+        response.untyped(Response.json({ detail }, { status: 400 })),
+      ),
+    );
+    await fireEvent.press(screen.getByTestId("account-added-statement"));
+    expect(await screen.findByText(detail)).toBeTruthy();
+  });
 });

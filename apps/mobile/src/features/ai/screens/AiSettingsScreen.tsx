@@ -83,7 +83,8 @@ export function AiSettingsScreen() {
           <LayoutAnimationConfig skipEntering>
             <Text tone="secondary">
               When MoniMata can’t tell what a payment was for, your own AI
-              account can predict its category. You still confirm it in Review.
+              account can predict its category. You still confirm new ones in
+              Review.
             </Text>
             {key ? (
               <Animated.View key="key" {...fades} style={styles.section}>

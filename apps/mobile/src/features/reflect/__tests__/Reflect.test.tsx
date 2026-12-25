@@ -4,6 +4,7 @@ import type {
   FlowPeriod,
   FlowReport,
   NetWorthMonth,
+  Nudge,
   ReflectOverview,
   ReportRepeat,
   ReportRow,
@@ -12,7 +13,13 @@ import type {
   Transaction,
 } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react-native";
+import { File } from "expo-file-system";
 import type { ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -54,6 +61,11 @@ jest.mock("expo-router", () =>
     .requireActual<typeof import("@/test/router")>("@/test/router")
     .routerMock(),
 );
+
+jest.mock("expo-file-system", () => ({
+  File: { pickFileAsync: jest.fn() },
+  Paths: { cache: "cache" },
+}));
 
 startMswServer();
 
@@ -148,6 +160,8 @@ let overview: ReflectOverview;
 let flows: FlowReport;
 let worths: NetWorthMonth[];
 let ages: (number | null)[];
+let accounts: Account[];
+let unsorted: number;
 let asked: URLSearchParams[];
 let listed: URLSearchParams[];
 let paid: URLSearchParams[];
@@ -200,6 +214,17 @@ beforeEach(async () => {
     }),
   ];
   ages = [null, 0, 28];
+  unsorted = 0;
+  accounts = [
+    { id: "gt", name: "Savings", institution: "GTBank" },
+    {
+      id: "opay",
+      name: "OPay",
+      institution: "OPay",
+      reads_statements: true,
+      statement_reading: false,
+    },
+  ] as Account[];
   useSession.setState({
     status: "signedIn",
     userId: ada.id,
@@ -222,10 +247,10 @@ beforeEach(async () => {
       }),
     ),
     api.get("/plans/{plan_id}/accounts", ({ response }) =>
-      response(200).json([
-        { id: "gt", name: "Savings", institution: "GTBank" },
-        { id: "opay", name: "OPay", institution: "OPay" },
-      ] as Account[]),
+      response(200).json(accounts),
+    ),
+    api.get("/plans/{plan_id}/review/history/count", ({ response }) =>
+      response(200).json({ count: unsorted }),
     ),
     api.get("/plans/{plan_id}/budget", ({ response }) =>
       response(200).json(budget(THIS)),
@@ -430,10 +455,111 @@ describe("the tab", () => {
     await show(<ReflectScreen />);
     expect(await screen.findByText("Nothing here yet")).toBeTruthy();
     expect(screen.queryByTestId("spending-card")).toBeNull();
+    // A statement could fill it.
+    expect(await screen.findByTestId("further-back")).toBeTruthy();
   });
 });
 
+describe("Seeing further back", () => {
+  const update = {
+    id: "u1",
+    trigger_type: "statement_processed",
+    kind: "update",
+    title: "Statement imported",
+    message: "Your OPay statement: 212 added.",
+    context: {
+      nudge_type: "statement_processed",
+      screen: "accounts",
+      account_id: "opay",
+    },
+    is_opened: false,
+    is_dismissed: false,
+    created_at: new Date().toISOString(),
+  } as Nudge;
+
+  test("offers to read a statement, and says how it went", async () => {
+    jest
+      .mocked(File.pickFileAsync)
+      .mockResolvedValue({ canceled: false, result: {} } as never);
+    server.use(
+      api.post("/plans/{plan_id}/uploads/statement", ({ response }) => {
+        accounts[1] = { ...accounts[1]!, statement_reading: true };
+        return response(202).json({ account_id: "opay" });
+      }),
+      api.get("/nudges", ({ response }) =>
+        response(200).json({ nudges: [update], next_cursor: null }),
+      ),
+      api.post("/nudges/{nudge_id}/open", ({ response }) =>
+        response(200).json(update),
+      ),
+    );
+    await show(<ReflectScreen />);
+    await fireEvent.press(await screen.findByTestId("further-back"));
+    expect(await screen.findByText("Reading your statement…")).toBeTruthy();
+
+    // It brought enough to show, and still says so.
+    accounts[1] = { ...accounts[1]!, statement_reading: false };
+    overview = { ...overview, first_month: addMonths(THIS, -11) };
+    await waitFor(
+      () =>
+        expect(screen.getByTestId("further-back")).toHaveTextContent(
+          "See further backYour OPay statement: 212 added.",
+        ),
+      { timeout: 4500 },
+    );
+  }, 10_000);
+
+  test("says when the statement can't be taken", async () => {
+    jest
+      .mocked(File.pickFileAsync)
+      .mockResolvedValue({ canceled: false, result: {} } as never);
+    const detail = "This statement is for ••1234. Add that account first.";
+    server.use(
+      api.post("/plans/{plan_id}/uploads/statement", ({ response }) =>
+        response.untyped(Response.json({ detail }, { status: 404 })),
+      ),
+    );
+    await show(<ReflectScreen />);
+    await fireEvent.press(await screen.findByTestId("further-back"));
+    expect(await screen.findByText(detail)).toBeTruthy();
+  });
+
+  test.each([
+    ["three months are there", () => (overview = threeMonths())],
+    [
+      "no account's bank sends one MoniMata reads",
+      () => (accounts = accounts.slice(0, 1)),
+    ],
+  ])("isn't offered when %s", async (_, given) => {
+    given();
+    await show(<ReflectScreen />);
+    await screen.findByTestId("this-month");
+    await settleQueries(queryClient);
+    expect(screen.queryByTestId("further-back")).toBeNull();
+  });
+
+  const threeMonths = () => ({ ...overview, first_month: addMonths(THIS, -2) });
+});
+
 describe("Spending", () => {
+  test("leads to sorting history, while there's any to sort", async () => {
+    unsorted = 124;
+    await show(<SpendingScreen />);
+    const row = await screen.findByTestId("sort-history");
+    expect(row).toHaveTextContent(
+      "Sort your history124 past transactions have no category",
+    );
+    await fireEvent.press(row);
+    expect(router.calls).toEqual([["push", "/sort-history"]]);
+  });
+
+  test("says nothing of history that's sorted", async () => {
+    await show(<SpendingScreen />);
+    await screen.findByTestId("report-period");
+    await settleQueries(queryClient);
+    expect(screen.queryByTestId("sort-history")).toBeNull();
+  });
+
   test("opens on this month, and a tap on a bar changes the figures", async () => {
     await show(<SpendingScreen />);
     expect(await screen.findByTestId("report-period")).toHaveTextContent(

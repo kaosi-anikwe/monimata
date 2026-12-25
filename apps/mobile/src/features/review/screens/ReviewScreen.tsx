@@ -51,7 +51,13 @@ import {
 } from "@/ui";
 
 import { useAnswers } from "../answers";
-import { cardKey, groupKey, useReview, type Answer } from "../api/review";
+import {
+  cardKey,
+  groupKey,
+  useReview,
+  type Answer,
+  type Pile,
+} from "../api/review";
 import { CardContent } from "../components/CardContent";
 import { Deck, type Side } from "../components/Deck";
 import { GroupRow } from "../components/GroupRow";
@@ -69,13 +75,48 @@ type Choosing = {
   onPick: (answer: Answer) => void;
 };
 
+const WORDS = {
+  review: {
+    title: "Review",
+    failed: "Review didn't load",
+    loading: "Loading what there is to review",
+    groups: "More than one from the same place",
+    how: "Settle each together, or tap one to see what's in it.",
+    done: "All caught up",
+    after: "Your plan shows where everything went.",
+  },
+  history: {
+    title: "Sort your history",
+    failed: "Your history didn't load",
+    loading: "Loading your history",
+    groups: "What was it for?",
+    how: "Money you spent before you started here. Sorting it fills in your reports and leaves your plan as it is.",
+    done: "All sorted",
+    after: "Your reports show where everything went.",
+  },
+} as const satisfies Record<Pile, Record<string, string>>;
+
 /**
  * Review: transactions MoniMata predicted or has a question about. Merchants
  * with several come first, to settle together; the rest are a deck of cards.
  */
 export function ReviewScreen() {
+  return <Questions pile="review" />;
+}
+
+/**
+ * The same for history that has no Category, so reports can say where the
+ * money went: every Merchant in one list, the one most was spent with first.
+ * It's no part of keeping up with Review, so it does nothing for the Streak.
+ */
+export function SortHistoryScreen() {
+  return <Questions pile="history" />;
+}
+
+function Questions({ pile }: { pile: Pile }) {
   const { colors } = useTheme();
-  const review = useReview();
+  const words = WORDS[pile];
+  const review = useReview(pile);
   // Opened from a transaction or its push, its card comes before everything
   // else. Another push while it's open starts it afresh, on that one.
   const { first } = useLocalSearchParams<{ first?: string }>();
@@ -85,19 +126,19 @@ export function ReviewScreen() {
     >
       <Stack.Screen
         options={{
-          ...stackHeader(colors, "Review"),
+          ...stackHeader(colors, words.title),
           // iOS 26 goes back on a swipe right from anywhere, which here is a
           // yes. Swiping from the edge still goes back.
           fullScreenGestureEnabled: false,
         }}
       />
       {review.data ? (
-        <Waiting key={first} review={review.data} first={first} />
+        <Waiting key={first} pile={pile} review={review.data} first={first} />
       ) : (
         <>
           {review.isError || review.fetchStatus === "paused" ? (
             <EmptyState
-              title="Review didn't load"
+              title={words.failed}
               body={
                 review.isError
                   ? errorMessage(review.error)
@@ -113,7 +154,7 @@ export function ReviewScreen() {
             />
           ) : (
             <ActivityIndicator
-              accessibilityLabel="Loading what there is to review"
+              accessibilityLabel={words.loading}
               color={colors.text.secondary}
               style={styles.alone}
             />
@@ -124,7 +165,16 @@ export function ReviewScreen() {
   );
 }
 
-function Waiting({ review, first }: { review: Review; first?: string }) {
+function Waiting({
+  pile,
+  review,
+  first,
+}: {
+  pile: Pile;
+  review: Review;
+  first?: string;
+}) {
+  const words = WORDS[pile];
   const router = useRouter();
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
@@ -143,7 +193,7 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
     sending,
     answered,
     earned,
-  } = useAnswers(review);
+  } = useAnswers(review, pile);
   const saying = useTransactionNotice((state) => state.notice !== null);
   const known = useStreak().data;
   const hint = useSwipeHint();
@@ -230,10 +280,10 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
           ) : null}
           <View style={styles.heading}>
             <Text variant="titleMedium" accessibilityRole="header">
-              More than one from the same place
+              {words.groups}
             </Text>
             <Text variant="bodyMedium" tone="secondary">
-              Settle each together, or tap one to see what&apos;s in it.
+              {words.how}
             </Text>
           </View>
           <View style={styles.rows}>
@@ -289,7 +339,11 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
           ) : null}
           {deck.length > 0 ? (
             <Button
-              label={`Go to the other ${deck.length}`}
+              label={
+                deck.length === 1
+                  ? "Go to the other one"
+                  : `Go to the other ${deck.length}`
+              }
               variant="secondary"
               onPress={() => setPassedGroups(true)}
               testID="review-to-cards"
@@ -430,8 +484,9 @@ function Waiting({ review, first }: { review: Review; first?: string }) {
   } else {
     body = (
       <Finished
+        words={words}
         celebrate={answered && finished}
-        streak={earned ?? known ?? null}
+        streak={pile === "review" ? (earned ?? known ?? null) : null}
         earned={earned !== null}
         waiting={
           cards.length +
@@ -534,6 +589,7 @@ function Held({ count, onPress }: { count: number; onPress: () => void }) {
 
 /** Nothing left, or only what the user put off. */
 function Finished({
+  words,
   celebrate,
   streak,
   earned,
@@ -544,6 +600,7 @@ function Finished({
   onDone,
   onFooter,
 }: {
+  words: (typeof WORDS)[Pile];
   celebrate: boolean;
   streak: Streak | null;
   /** An answer in this visit made today count. */
@@ -598,12 +655,12 @@ function Finished({
                 accessibilityRole="header"
                 style={styles.center}
               >
-                {waiting ? `${waiting} for later` : "All caught up"}
+                {waiting ? `${waiting} for later` : words.done}
               </Text>
               <Text tone="secondary" style={styles.center}>
                 {waiting
                   ? "They stay here until you've looked at them."
-                  : "Your plan shows where everything went."}
+                  : words.after}
               </Text>
             </Animated.View>
           </>

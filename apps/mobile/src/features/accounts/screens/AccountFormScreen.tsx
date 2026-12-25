@@ -29,6 +29,7 @@ import {
 } from "@/ui";
 
 import { useCreateAccount } from "../api/accounts";
+import { useUploadStatement } from "../api/statements";
 import { BankLogo } from "../components/BankLogo";
 
 type Params = {
@@ -254,6 +255,17 @@ function AccountAdded({
   // is the next thing to do, so it takes the main button.
   const askAlerts = account.alerts?.state === "not_set_up";
   const { colors } = useTheme();
+  // Its account's page then says how the reading goes.
+  const statement = useUploadStatement(account.id);
+  const [problem, setProblem] = useState<string | null>(null);
+  const upload = async () => {
+    setProblem(null);
+    try {
+      if (await statement.pickAndSend()) onOpen();
+    } catch (error) {
+      setProblem(errorMessage(error));
+    }
+  };
   useEffect(() => {
     const timer = setTimeout(successFeedback, motion.duration.base);
     return () => clearTimeout(timer);
@@ -306,31 +318,48 @@ function AccountAdded({
         entering={FadeIn.delay(motion.duration.base)}
         style={styles.addedActions}
       >
+        {problem ? (
+          <Text
+            tone="danger"
+            accessibilityLiveRegion="polite"
+            style={styles.center}
+          >
+            {problem}
+          </Text>
+        ) : null}
         {askAlerts ? (
-          <>
-            <Button
-              label="Set up alerts"
-              onPress={onSetUpAlerts}
-              testID="account-added-alerts"
-            />
-            <Button
-              label="Not now"
-              variant="secondary"
-              onPress={onDone}
-              testID="account-added-done"
-            />
-          </>
+          <Button
+            label="Set up alerts"
+            onPress={onSetUpAlerts}
+            testID="account-added-alerts"
+          />
         ) : (
-          <>
-            <Button label="Done" onPress={onDone} testID="account-added-done" />
-            <Button
-              label="Open account"
-              variant="secondary"
-              onPress={onOpen}
-              testID="account-added-open"
-            />
-          </>
+          <Button label="Done" onPress={onDone} testID="account-added-done" />
         )}
+        {account.reads_statements ? (
+          <Button
+            label="Upload statement"
+            variant="secondary"
+            onPress={() => void upload()}
+            loading={statement.isSending}
+            testID="account-added-statement"
+          />
+        ) : askAlerts ? null : (
+          <Button
+            label="Open account"
+            variant="secondary"
+            onPress={onOpen}
+            testID="account-added-open"
+          />
+        )}
+        {askAlerts ? (
+          <Button
+            label="Not now"
+            variant="secondary"
+            onPress={onDone}
+            testID="account-added-done"
+          />
+        ) : null}
       </Animated.View>
     </View>
   );

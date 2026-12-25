@@ -2,10 +2,12 @@ import type { SpendingBy } from "@monimata/shared-types";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { Tag01 } from "@untitledui/icons/Tag01";
 
 import { currentMonth, type Month } from "@/features/plan/month";
+import { useHistoryCount } from "@/features/review";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
-import { ChipGroup, Text, space, useTheme } from "@/ui";
+import { ChipGroup, ListItem, Text, space, useTheme } from "@/ui";
 
 import { useSpending } from "../api/reports";
 import { AmountChart } from "../components/AmountChart";
@@ -41,6 +43,7 @@ export function SpendingScreen() {
   const [chosen, setChosen] = useState<Month | null>(() => currentMonth());
   const query = useSpending(range, scope, by);
   const report = query.data;
+  const unsorted = useHistoryCount();
   const shown = report ? shownOf(report, chosen) : null;
 
   const open = (row: Picked) =>
@@ -83,6 +86,12 @@ export function SpendingScreen() {
             chosen={chosen}
             onChoose={setChosen}
           />
+          {unsorted > 0 && !filter.narrowed ? (
+            <SortHistory
+              count={unsorted}
+              onPress={() => router.push("/sort-history")}
+            />
+          ) : null}
           <View style={styles.list}>
             <ChipGroup
               options={BY}
@@ -123,6 +132,32 @@ export function SpendingScreen() {
         </>
       ) : null}
     </ReportLayout>
+  );
+}
+
+/** Shown while there's history these figures can't place. */
+function SortHistory({
+  count,
+  onPress,
+}: {
+  count: number;
+  onPress: () => void;
+}) {
+  const title = "Sort your history";
+  const line =
+    count === 1
+      ? "1 past transaction has no category"
+      : `${count} past transactions have no category`;
+  return (
+    <ListItem
+      icon={Tag01}
+      position="only"
+      title={title}
+      supporting={line}
+      accessibilityLabel={`${title}. ${line}`}
+      onPress={onPress}
+      testID="sort-history"
+    />
   );
 }
 

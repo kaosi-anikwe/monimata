@@ -41,7 +41,7 @@ import {
 import { streak } from "@/test/streak";
 import { ThemeProvider } from "@/ui";
 
-import { ReviewScreen } from "../screens/ReviewScreen";
+import { ReviewScreen, SortHistoryScreen } from "../screens/ReviewScreen";
 import { useSwipeHint } from "../swipeHint";
 
 jest.mock("expo-router", () =>
@@ -110,6 +110,8 @@ function card(
 }
 
 let review: Review;
+/** History to sort, which nothing in Review may change. */
+let past: Review;
 /** Every answer sent, as [route, body]. */
 let sent: [string, unknown][];
 let undone: string[];
@@ -148,6 +150,7 @@ beforeEach(async () => {
   setAmountsHidden(false);
   useSwipeHint.setState({ shown: false, swiped: false });
   review = { count: 0, held: 0, groups: [], cards: [] };
+  past = review;
   sent = [];
   undone = [];
   earlier = {};
@@ -201,6 +204,7 @@ beforeEach(async () => {
       response(200).json(budget(query.get("month") ?? "2026-12")),
     ),
     api.get(path, ({ response }) => response(200).json(review)),
+    api.get(`${path}/history`, ({ response }) => response(200).json(past)),
     api.get("/streak", ({ response }) => response(200).json(before)),
     api.get(`${path}/count`, ({ response }) =>
       response(200).json({ count: review.count }),
@@ -237,12 +241,10 @@ beforeEach(async () => {
 
 afterEach(() => settleQueries(queryClient));
 
-const ui = () => (
+const ui = (screen = <ReviewScreen />) => (
   <GestureHandlerRootView>
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <ReviewScreen />
-      </ThemeProvider>
+      <ThemeProvider>{screen}</ThemeProvider>
     </QueryClientProvider>
   </GestureHandlerRootView>
 );
@@ -717,4 +719,63 @@ test("the last answer has to go through before it's all caught up", async () => 
   await waitFor(() => expect(sent).toHaveLength(1));
   expect(await screen.findByTestId("review-card-e")).toBeTruthy();
   expect(screen.queryByText("All caught up")).toBeNull();
+});
+
+describe("Sorting history", () => {
+  beforeEach(() => {
+    past = {
+      count: 3,
+      held: 0,
+      groups: [group("Landlord", ["h1"]), group("Ada Obi", ["h2", "h3"])],
+      cards: [],
+    };
+    // Today already counts: sorting has no business celebrating it.
+    before = streak(12);
+    server.use(
+      api.post(`${path}/categorise`, async ({ request, response }) => {
+        const { transaction_ids: ids } = await request.json();
+        sent.push(["categorise", ids]);
+        const groups = past.groups
+          .map((g) => ({
+            ...g,
+            transactions: g.transactions.filter((t) => !ids.includes(t.id)),
+          }))
+          .filter((g) => g.transactions.length > 0);
+        past = { ...past, groups };
+        return response(200).json({
+          undo_id: "undo-1",
+          changed: ids.length,
+          category: food,
+          streak: null,
+        });
+      }),
+    );
+  });
+
+  test("each merchant is filed at once, until all of it is", async () => {
+    await render(ui(<SortHistoryScreen />));
+    expect(await screen.findByText("What was it for?")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /^Landlord, 1 transaction, / }),
+    ).toBeTruthy();
+    for (const name of ["Landlord", "Ada Obi"]) {
+      await press(`review-group-${name}-yes`);
+      await fireEvent.press(await screen.findByText("Eating out"));
+    }
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["categorise", ["h1"]],
+        ["categorise", ["h2", "h3"]],
+      ]),
+    );
+    expect(await screen.findByText("All sorted")).toBeTruthy();
+    expect(screen.queryByTestId("streak-finish")).toBeNull();
+  });
+
+  test("Review's own list stays out of it", async () => {
+    review = { ...review, count: 1, cards: [card("e", "Uber")] };
+    await render(ui(<SortHistoryScreen />));
+    expect(await screen.findByTestId("review-group-Landlord")).toBeTruthy();
+    expect(screen.queryByTestId("review-to-cards")).toBeNull();
+  });
 });

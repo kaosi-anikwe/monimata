@@ -51,7 +51,7 @@ Update this list as each step lands.
    - [x] 7o2. Sharing images and PDFs from other apps, without leaving them (Q285, Q289–Q291)
    - [x] 7p. Reflect: one way to count spending and income, the tab, the bar chart, and Spending by category and merchant (Q292–Q298)
    - [x] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
-   - [ ] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
+   - [x] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets

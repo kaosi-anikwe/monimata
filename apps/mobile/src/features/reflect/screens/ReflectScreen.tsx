@@ -23,6 +23,7 @@ import {
   NetWorthBrief,
   RepeatsBrief,
 } from "../components/BriefCards";
+import { FurtherBack } from "../components/FurtherBack";
 import { ReportState } from "../components/ReportState";
 import { SpendingCard } from "../components/SpendingCard";
 import { ThisMonth } from "../components/ThisMonth";
@@ -63,12 +64,15 @@ export function ReflectScreen() {
         ) : null}
         {overview.data ? (
           overview.data.first_month === null ? (
-            <EmptyState
-              title="Nothing here yet"
-              body="Once you have transactions, this shows what came in and where it went."
-              framed={false}
-              style={styles.state}
-            />
+            <>
+              <EmptyState
+                title="Nothing here yet"
+                body="Once you have transactions, this shows what came in and where it went."
+                framed={false}
+                style={styles.state}
+              />
+              <FurtherBack first={null} />
+            </>
           ) : (
             <View style={styles.reports}>
               <ThisMonth
@@ -76,6 +80,7 @@ export function ReflectScreen() {
                 currency={currency}
                 onPress={() => router.push("/income-and-spending")}
               />
+              <FurtherBack first={overview.data.first_month} />
               <SpendingCard
                 spending={overview.data.spending}
                 onPress={() => router.push("/spending")}
