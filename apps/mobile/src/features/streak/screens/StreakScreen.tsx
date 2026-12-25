@@ -149,7 +149,7 @@ export function StreakScreen() {
         <StreakMoment
           key={play}
           streak={showing.streak}
-          above={0}
+          above={ABOVE}
           onPress={() =>
             show({ what: "sheet", streak: showing.streak, celebrates: false })
           }
@@ -168,6 +168,9 @@ export function StreakScreen() {
     </View>
   );
 }
+
+/** About where it sits in Review, over its buttons. */
+const ABOVE = 84;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },

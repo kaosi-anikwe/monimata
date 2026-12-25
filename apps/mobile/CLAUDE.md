@@ -45,6 +45,7 @@ Update this list as each step lands.
    - [x] 7m. Review: grouped review, the card deck, undo, what waits shown on the tabs, the Plan and Spotlight, categories by kind (Q250–Q256)
    - [x] 7m2. Transaction pushes with actions, the native module that draws them on Android, and the evening nudge to review (Q257–Q262)
    - [x] 7m3. The Streak: days with a review count, quiet days and one free day a week keep it, its celebrations in Review, and its sheet (Q263–Q268)
+   - [x] 7m4. Undo in Review's header in place of the snackbar, and Confirm on an iPhone's push with the app closed (Q269–Q271)
    - [ ] 7n. AI categorisation with the user's own key
    - [ ] 7o. Receipts, sharing images and PDFs to the app, quick actions
    - [ ] 7p. Reflect: the legacy reports in the new design, interactive charts
@@ -80,7 +81,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The Plan's "Start working with real numbers" card opens Add account (7j)
 - [ ] Its Watch how it works (7q)
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
-- [ ] iOS: check transaction pushes, once there's a signed build: the buttons, the stack by account, and Confirm opening the app at the transaction with Undo (7m2, Q259)
+- [ ] iOS: check transaction pushes, once there's a signed build: the buttons, the stack by account, and Confirm with the app closed, open, and offline, where the push should come back (`modules/ios-pushes`, 7m2, Q270)
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)

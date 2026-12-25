@@ -25,8 +25,8 @@ import { CountUp } from "./CountUp";
 import { LitFlame } from "./LitFlame";
 
 /**
- * The day's first review: the Streak shows for a moment over the snackbar that
- * says what the answer did, clear of what the next card asks. A tap opens it.
+ * The day's first review: the Streak shows for a moment at the bottom, clear
+ * of what the next card asks. A tap opens it.
  */
 export function StreakMoment({
   streak,
@@ -35,7 +35,7 @@ export function StreakMoment({
   onOver,
 }: {
   streak: Streak;
-  /** How far up the snackbar sits: over the screen's buttons. */
+  /** How far up it sits: over the screen's buttons. */
   above: number;
   onPress: () => void;
   onOver: () => void;
@@ -79,7 +79,7 @@ export function StreakMoment({
   return (
     <Animated.View
       exiting={FadeOut.duration(motion.duration.fast)}
-      style={[styles.place, { bottom: above + SNACKBAR }, rise]}
+      style={[styles.place, { bottom: above }, rise]}
     >
       <Pressable
         accessibilityRole="button"
@@ -115,8 +115,6 @@ export function StreakMoment({
 /** Long enough to see the number change, short enough not to be in the way. */
 const STAYS = 2600;
 const RISE = space[6];
-/** Room for a snackbar of two lines, and the gaps around it. */
-const SNACKBAR = 84;
 
 const styles = StyleSheet.create({
   place: {

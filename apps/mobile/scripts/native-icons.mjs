@@ -35,6 +35,7 @@ const SETS = [
       plus: "Plus",
       settings: "Settings01",
       trash: "Trash01",
+      undo: "FlipBackward",
     },
   },
 ];

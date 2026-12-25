@@ -1,5 +1,6 @@
 import { Check } from "@untitledui/icons/Check";
 import { Edit02 } from "@untitledui/icons/Edit02";
+import { FlipBackward } from "@untitledui/icons/FlipBackward";
 import { Plus } from "@untitledui/icons/Plus";
 import { Settings01 } from "@untitledui/icons/Settings01";
 import { Trash01 } from "@untitledui/icons/Trash01";
@@ -20,6 +21,7 @@ const ICONS: Record<HeaderIcon, UntitledIcon> = {
   plus: Plus,
   settings: Settings01,
   trash: Trash01,
+  undo: FlipBackward,
 };
 
 /**

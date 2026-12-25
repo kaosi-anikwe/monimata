@@ -15,6 +15,7 @@ const ICONS: Record<HeaderIcon | "more", ImageSourcePropType> = {
   plus: require("../assets/header/plus.png"),
   settings: require("../assets/header/settings.png"),
   trash: require("../assets/header/trash.png"),
+  undo: require("../assets/header/undo.png"),
 };
 
 /**
