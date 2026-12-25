@@ -27,7 +27,7 @@ Debit template:
     Your available balance is *₦5,000.00*
     Transaction No.: *ABC123456*
     Transaction Date: *May 12th, 2026 11:34:04*
-    Name: *RITA AYOGU*
+    Name: *SADE OKOYE*
     Bank: *Access Bank*
 
 Credit template:

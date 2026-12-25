@@ -30,7 +30,7 @@ from tests.conftest import (
 SECRET = "test-webhook-secret"
 
 
-def _opay(amount: str, balance: str, ref: str, name: str = "RITA AYOGU") -> str:
+def _opay(amount: str, balance: str, ref: str, name: str = "SADE OKOYE") -> str:
     return (
         f"Your transfer of *₦{amount}* is successful\n"
         f"Your available balance is *₦{balance}*\n"
@@ -281,11 +281,11 @@ def test_rows_show_the_banks_description_tidied(client: TestClient, db: Session)
     make_user(db)
     account = make_account(db, bank_slug="opay")
     make_transaction(
-        db, TEST_PLAN_ID, account, narration="POS Transfer-VITUS UGWU", source="bank_alert"
+        db, TEST_PLAN_ID, account, narration="POS Transfer-SEGUN COLE", source="bank_alert"
     )
     make_transaction(db, TEST_PLAN_ID, account, narration="LUNCH WITH ADA")
     items = client.get(f"{PLAN_URL}/transactions", params={"type": "all"}).json()["items"]
-    assert sorted(t["display_name"] for t in items) == ["LUNCH WITH ADA", "Vitus Ugwu"]
+    assert sorted(t["display_name"] for t in items) == ["LUNCH WITH ADA", "Segun Cole"]
 
 
 def test_opay_dates_read_short_and_full_months():

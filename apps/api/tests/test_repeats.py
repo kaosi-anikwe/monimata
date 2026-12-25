@@ -309,7 +309,7 @@ class TestTheBank:
         account = self._opay_account(db)
         other = make_category(db, make_group(db))
         rule = _repeating(db, account, date(2026, 11, 22), amount=-5_000_000, narration="Netflix")
-        _send(client, _opay("5,000.00", "1,000.00", "R1"))  # to Rita Ayogu
+        _send(client, _opay("5,000.00", "1,000.00", "R1"))  # to Sade Okoye
         generate_due_transactions(db, date(2026, 12, 22))
         assert [t.source for t in _all(db, rule.id)] == ["manual", "manual"]
         # Nor is one from another merchant, when the repeat came first.

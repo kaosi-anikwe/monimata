@@ -65,7 +65,7 @@ def clean(narration: str) -> str:
         number = next((s for s in segments[1:] if _NUMBER.fullmatch(s)), None)
         return f"{bill} · {number}" if number else bill
 
-    # "Access Bank | 147****532 | TRFFRM ADA Transfer from ADA OBI TO KEMI": the
+    # "Access Bank | 123****234 | TRFFRM ADA Transfer from ADA OBI TO KEMI": the
     # sender is in the text after the account.
     if len(segments) > 2 and _NUMBER.search(segments[1]) and _is_bank(first):
         text = " | ".join(segments[2:])
@@ -76,7 +76,7 @@ def clean(narration: str) -> str:
             return f"{name} · {note.group(1).strip()}" if note and note.group(1).strip() else name
 
     party = _POS.sub("", _DIRECTION.sub("", first))
-    # "PAYSTACK" alone, or "8037272698 | Personal Transfer".
+    # "PAYSTACK" alone, or "8030001234 | Personal Transfer".
     if _NUMBER.fullmatch(party) and len(segments) > 1 and segments[-1]:
         return f"{party} · {segments[-1]}"
     # "BLESSING'S KITCHEN - BLESSING'S KITCHEN" says it once.

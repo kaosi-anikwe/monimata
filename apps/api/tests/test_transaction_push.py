@@ -245,8 +245,8 @@ class TestWhatItSays:
         self, db: Session, sent: list, bank: str, user: User
     ):
         opay = _account(db, "OPay")
-        out = _tx(db, bank, -50_000_000, "TRF TO KAOSI")
-        into = _tx(db, opay, 50_000_000, "TRF FROM KAOSI")
+        out = _tx(db, bank, -50_000_000, "TRF TO TUNDE")
+        into = _tx(db, opay, 50_000_000, "TRF FROM TUNDE")
         tell(db, TEST_USER_ID, [out, into])
         assert [m["body"] for m in sent] == ["Did this move between your accounts?"] * 2
         assert [m["data"]["screen"] for m in sent] == ["review"] * 2
@@ -258,8 +258,8 @@ class TestWhatItSays:
         self, db: Session, sent: list, bank: str, user: User
     ):
         opay = _account(db, "OPay")
-        out = _tx(db, bank, -50_000_000, "TRF TO KAOSI")
-        into = _tx(db, opay, 50_000_000, "TRF FROM KAOSI")
+        out = _tx(db, bank, -50_000_000, "TRF TO TUNDE")
+        into = _tx(db, opay, 50_000_000, "TRF FROM TUNDE")
         target = db.get(BankAccount, opay)
         assert target is not None
         transfers.mark(db, out, target, into, TEST_USER_ID)

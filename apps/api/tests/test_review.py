@@ -386,8 +386,8 @@ class TestMoneyIn:
 
 class TestTransfers:
     def test_the_same_amount_in_another_account_is_asked_about(self, plan: Plan):
-        out = plan.alert("TRF KAOSI", -20_000)
-        back = plan.alert("KAOSI", 20_000, account=plan.opay, at=NOON + timedelta(minutes=2))
+        out = plan.alert("TRF TUNDE", -20_000)
+        back = plan.alert("TUNDE", 20_000, account=plan.opay, at=NOON + timedelta(minutes=2))
         read = plan.read()
         assert read["count"] == 1  # one question about both
         (card,) = read["cards"]
@@ -398,10 +398,10 @@ class TestTransfers:
         assert plan.waits() == 0
 
     def test_a_prediction_gives_way_to_the_question(self, plan: Plan):
-        plan.differ("KAOSI A")
-        out = plan.alert("KAOSI A", -20_000)
+        plan.differ("TUNDE A")
+        out = plan.alert("TUNDE A", -20_000)
         assert plan.tx(out).predicted
-        plan.alert("KAOSI A", 20_000, account=plan.opay)
+        plan.alert("TUNDE A", 20_000, account=plan.opay)
         assert plan.card(out)["ask"] == "transfer"
 
     def test_a_known_merchant_is_never_a_transfer(self, plan: Plan):
@@ -440,8 +440,8 @@ class TestTransfers:
         assert plan.card(out)["ask"] == "transfer"
 
     def test_unmarking_one_doesnt_ask_again(self, plan: Plan):
-        out = plan.alert("KAOSI", -20_000)
-        back = plan.alert("KAOSI", 20_000, account=plan.opay)
+        out = plan.alert("TUNDE", -20_000)
+        back = plan.alert("TUNDE", 20_000, account=plan.opay)
         plan.post("transfer", transaction_id=out, match_id=back)
         assert plan.client.delete(f"{PLAN_URL}/transactions/{out}/transfer").status_code == 200
         assert plan.card(out)["ask"] == "category"

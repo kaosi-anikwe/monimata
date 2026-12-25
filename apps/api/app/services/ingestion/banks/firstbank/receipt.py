@@ -78,13 +78,13 @@ _AMOUNT_BARE_RE = re.compile(r"^([\d,]+\.\d{2})\s*$", re.MULTILINE)
 # Date — "May 28, 2026 18:36:07" (no ordinal suffix, 24-hour clock)
 _DATE_RE = re.compile(r"([A-Za-z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}:\d{2})")
 
-# "From: *****35395" — masked sender account.
+# "From: *****01234" — masked sender account.
 # Captures the full value because Tesseract may render asterisks as noise
-# characters (e.g. "*****35395" → "AEE S 5395").  The digit suffix is
+# characters (e.g. "*****01234" → "AEE S 1234").  The digit suffix is
 # extracted separately by _from_account_suffix().
 _FROM_RE = re.compile(r"^[ \t]*From[:\s]+(.+?)[ \t]*$", re.IGNORECASE | re.MULTILINE)
 
-# "Account No: 1477199532" — beneficiary's full account number
+# "Account No: 1230001234" — beneficiary's full account number
 _ACCOUNT_NO_RE = re.compile(r"^[ \t]*Account\s*No[:\s]+(\d{10,})", re.IGNORECASE | re.MULTILINE)
 
 # "Reference No: 00001626052818360700208533056"
@@ -134,8 +134,8 @@ def _parse_date(s: str) -> datetime | None:
 def _from_account_suffix(from_raw: str) -> str | None:
     """Extract the trailing digit suffix from a 'From:' field value.
 
-    Handles clean OCR (``'*****35395'`` → ``'35395'``) and degraded OCR
-    where asterisks are replaced by noise (``'AEE S 5395'`` → ``'5395'``).
+    Handles clean OCR (``'*****01234'`` → ``'01234'``) and degraded OCR
+    where asterisks are replaced by noise (``'AEE S 1234'`` → ``'1234'``).
     Returns the last unbroken digit run of ≥ 4 digits, or None.
     """
     runs = [r for r in re.findall(r"\d+", from_raw) if len(r) >= 4]
@@ -147,7 +147,7 @@ def _extract_text_enhanced(content: bytes) -> str:
 
     The default 2× greyscale OCR (used by ``extract_text``) sometimes
     renders the masked ``*****NNNNN`` "From:" digits as noise letters
-    (e.g. ``tRABE SH SI5`` instead of ``***** 35395``).  A second pass
+    (e.g. ``tRABE SH SI4`` instead of ``***** 01234``).  A second pass
     at 3× with a sharpen filter reliably recovers the digit suffix.
 
     Only used as a fallback inside ``identify()`` when the default OCR

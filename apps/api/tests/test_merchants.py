@@ -40,6 +40,6 @@ def test_rows_show_the_merchant_but_not_one_from_a_note(db: Session) -> None:
         return db.get(Transaction, tx).display_name  # type: ignore[union-attr]
 
     assert shown("POS TRAN-T KFC LEKKI 003/LA/NG/09102025") == "KFC"
-    assert shown("FBNMOBILE:DUKE GRACE E/Netflix") == "Duke Grace E · Netflix"
+    assert shown("FBNMOBILE:ETIM MERCY O/Netflix") == "Etim Mercy O · Netflix"
     # What the user typed stays as typed.
     assert shown("kfc with Ada", "manual") == "kfc with Ada"

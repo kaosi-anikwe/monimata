@@ -47,7 +47,7 @@ _POS = re.compile(r"^POS TRAN-(?:T )?(?P<who>[^/]+?)(?:\s+\d{3})?/")
 _ATM = re.compile(r"^ATM WITHDRAWAL-(?P<where>[^/]+?)(?:\s+ATM\s*\d*)?/", re.IGNORECASE)
 _FIP = re.compile(r"^FIP:(?:MB:)?[A-Z]+/(?P<who>[^/]+)/?(?P<rest>.*)$")
 _MOBILE = re.compile(r"^FBNMOBILE:(?P<who>[^/]+)/?(?P<rest>.*)$")
-# A card payment's alert: "T IGWE EZE IGWE     001421 2MP1B560 LANG".
+# A card payment's alert: "T COLE OJO COLE     001421 2MP1B560 LANG".
 _CARD = re.compile(r"^T (?P<who>.+?)\s{2,}")
 _INWARD = re.compile(r"^(?:PA:UP\d+|CPWInward:\d+|ISW:\w+)/(?P<who>[^/]+)")
 
@@ -58,7 +58,7 @@ _NOT_A_NOTE = re.compile(r"^(?:FBNMOBILE:.*|Transfer (?:from|to) .*|None|NONE|)$
 def _with_note(who: str, rest: str) -> str:
     name = tidy_spaces(who)
     rest = tidy_spaces(rest.split("/")[0]) if rest else ""
-    # "KAOSISOCHUKWU HENR/KAOSISOCHUKWU HENRY": the second is the full name.
+    # "OLUWADAMILOLA DAVI/OLUWADAMILOLA DAVID": the second is the full name.
     if rest and rest.upper().startswith(name.upper()):
         return name_case(rest)
     if _NOT_A_NOTE.match(rest):

@@ -62,7 +62,7 @@ _WAT = timezone(timedelta(hours=1))
 # All three tokens below are always present in the actual OCR output.
 _IDENTITY_TOKENS = ("opay", "transaction receipt", "successful")
 
-# Masked phone suffix: "901****964" → group 1 = "964"
+# Masked phone suffix: "901****234" → group 1 = "234"
 _MASKED_SUFFIX_RE = re.compile(r"\*+(\d+)")
 
 # ── Regex patterns ───────────────────────────────────────────────────────────
@@ -77,7 +77,7 @@ _AMOUNT_PDF_RE = re.compile(r"[₦N#]\s*([\d,]+\.\d{2})")
 # Date: "May 13th, 2026 20:03:36"  — ordinal suffix is always present in OPay receipts
 _DATE_RE = re.compile(r"([A-Za-z]+\s+\d{1,2}(?:st|nd|rd|th),\s*\d{4}\s+\d{1,2}:\d{2}:\d{2})")
 
-# OPay phone lines: exact OCR output is "OPay | 901 645 6964" or "OPay | 901****868"
+# OPay phone lines: exact OCR output is "OPay | 901 000 1234" or "OPay | 901****234"
 # The pipe is always a real | in practice; [|lI1] guards against rare misreads.
 # Single group: \d[\d *]+\d covers full numbers (spaces) and masked (asterisks).
 _OPAY_PHONE_RE = re.compile(r"OPay\s*[|lI1]\s*(\d[\d *]+\d)", re.IGNORECASE)
@@ -90,12 +90,12 @@ _REF_RE = re.compile(r"Transaction\s+No\.\s+([\d]{10,}(?:\s[\d]{5,})?)", re.IGNO
 
 # Section header anchors — always "Recipient Details" and "Sender Details"
 # These appear on the same line as the counterparty name in OCR output, e.g.:
-#   "Recipient Details KAOSISOCHUKWU HENRY ANIKWE"
+#   "Recipient Details ADA NGOZI OBI"
 _RECIPIENT_SECTION_RE = re.compile(r"Recipient\s+Details", re.IGNORECASE)
 _SENDER_SECTION_RE = re.compile(r"Sender\s+Details", re.IGNORECASE)
 
 # Phone after any "BANK | PHONE" pattern — captures both OPay and other banks
-# (e.g. "MONIE POINT | 5044478717").  The pipe is always literal | in the OCR
+# (e.g. "MONIE POINT | 5040001234").  The pipe is always literal | in the OCR
 # samples but [|lI1] is kept for robustness.
 # Single group: \d[\d *]+\d covers full numbers (spaces) and masked (asterisks).
 _PIPE_PHONE_RE = re.compile(r"[|lI1]\s*(\d[\d *]+\d)")
@@ -197,7 +197,7 @@ def _extract_name_from_section(section_text: str) -> str | None:
     """Find the counterparty name inside a Recipient or Sender section.
 
     Strips lines containing a pipe ("OPay | ...", "MONIE POINT | ...",
-    "| 101****813") so only the name line(s) remain, then returns the
+    "| 123****234") so only the name line(s) remain, then returns the
     first non-blank line.
 
     Handles ALL-CAPS names ("ACCOUNT NAME"), mixed-case

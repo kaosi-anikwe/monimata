@@ -21,7 +21,7 @@ Two alert layouts are supported:
 Auto-forwarded (plain-text template, label: value on the same line)::
 
     Date/Time: 28-May-26 06:41 PM
-    Account: 316XXXX395
+    Account: 301XXXX234
     Amount: 200.00 CR
     Narration: PA:UP044011260528184125000013/ACCOUNT NAME
     Cleared Balance: NGN16,079.43 CR
@@ -36,7 +36,7 @@ then an optional blank line then the value)::
 
     Account Number
 
-    316XXXX395
+    301XXXX234
 
     Amount
 
@@ -44,7 +44,7 @@ then an optional blank line then the value)::
 
     Narration
 
-    CPWInward:100004260528164225161107719235/KAOSISOCH
+    CPWInward:100004260528164225161107719235/OLUWADAMI
 
     Cleared Balance
 
@@ -79,7 +79,7 @@ _BALANCE_RE = re.compile(
 )
 
 # Trailing digit run used to recover the last-4 from a masked account number
-# like "316XXXX395".
+# like "301XXXX234".
 _TRAIL_DIGITS_RE = re.compile(r"(\d+)$")
 
 # Extracts the bank-issued reference embedded in FirstBank narration strings.
@@ -93,14 +93,14 @@ def _get_field(label: str, body: str) -> str | None:
 
     Layout 1 — value on the same line after a colon (auto-forwarded)::
 
-        Account: 316XXXX395
+        Account: 301XXXX234
 
     Layout 2 — label on its own line, value on the next non-blank line
     (manually forwarded HTML table)::
 
         Account Number
 
-        316XXXX395
+        301XXXX234
     """
     escaped = re.escape(label)
     # Layout 1: "Label: Value"
@@ -153,7 +153,7 @@ class _FirstBankEmailParser(EmailBankParser):
 
         txn_type = "credit" if m.group("kind").upper() == "CR" else "debit"
 
-        # Account number is masked, e.g. "316XXXX395".  Attempt "Account Number"
+        # Account number is masked, e.g. "301XXXX234".  Attempt "Account Number"
         # first (manual layout) then the shorter "Account" (auto layout).
         acct_raw = _get_field("Account Number", body) or _get_field("Account", body)
         account_last4: str | None = None

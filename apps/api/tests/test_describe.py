@@ -1,4 +1,4 @@
-"""How each bank's Descriptions are shown, from real narrations."""
+"""How each bank's Descriptions are shown. Real formats, made-up names and numbers."""
 
 from __future__ import annotations
 
@@ -8,49 +8,49 @@ import app.services.ingestion.banks  # noqa: F401 — registers the cleaners
 from app.services.ingestion.describe import display_description, name_case
 
 OPAY = [
-    ("POS Transfer-VITUS CHIJIOKE UGWU", "Vitus Chijioke Ugwu"),
-    ("POS Transfer - RITA AYOGU", "Rita Ayogu"),
+    ("POS Transfer-SEGUN OLADIPO COLE", "Segun Oladipo Cole"),
+    ("POS Transfer - SADE OKOYE", "Sade Okoye"),
     ("KILIMANJARO POLOPARK", "Kilimanjaro Polopark"),
-    ("Transfer to SAMSON AMAECHI OMEJE | OPay | 8106234590", "Samson Amaechi Omeje"),
+    ("Transfer to DANIEL ABUBAKAR MUSA | OPay | 8100001234", "Daniel Abubakar Musa"),
     (
-        "Transfer to POS Transfer- ONAH NMESOMACHUKWU HEPHZIBAH | MONIE POINT | 5685",
-        "Onah Nmesomachukwu Hephzibah",
+        "Transfer to POS Transfer- AINA OLUWASEMILORE CHRISTINE | MONIE POINT | 1234",
+        "Aina Oluwasemilore Christine",
     ),
-    ("Transfer from SOMTOCHUKWU GODFREY OFODU OPay | 813****877", "Somtochukwu Godfrey Ofodu"),
+    ("Transfer from CHUKWUEMEKA GABRIEL OKORO OPay | 813****234", "Chukwuemeka Gabriel Okoro"),
     (
-        "Transfer to POS Transfer-IFEOMA LOVELYN MBONU MONIE POINT | 5824521682",
-        "Ifeoma Lovelyn Mbonu",
+        "Transfer to POS Transfer-BISOLA DEBORAH ADAMU MONIE POINT | 5040001234",
+        "Bisola Deborah Adamu",
     ),
-    ("Transfer to Lucky Ajukwu | PalmPay | 8111318268", "Lucky Ajukwu"),
-    ("Airtime | 8068981240 | AIR", "Airtime · 8068981240"),
-    ("Mobile Data | 9016456964 | DataMtn", "Mobile data · 9016456964"),
-    ("Electricity | 45112236869 | buypower_enugu_prepaid 48.9 kWh", "Electricity · 45112236869"),
+    ("Transfer to Grace Bassey | PalmPay | 8110001234", "Grace Bassey"),
+    ("Airtime | 8060001234 | AIR", "Airtime · 8060001234"),
+    ("Mobile Data | 9010001234 | DataMtn", "Mobile data · 9010001234"),
+    ("Electricity | 45000001234 | buypower_enugu_prepaid 48.9 kWh", "Electricity · 45000001234"),
     ("OWealth Interest Earned", "OWealth Interest Earned"),
-    ("8037272698 | Personal Transfer", "8037272698 · Personal Transfer"),
+    ("8030001234 | Personal Transfer", "8030001234 · Personal Transfer"),
     (
-        "accessBank | 147****532 | TRFPay backFRM Transfer from KAOSISOCHUKWU HENRY ANIKWE "
-        "KAOSISOCHUKWU HENRY ANIKWE TO KAOSISOCHUKWU HENRY ANIKWE",
-        "Kaosisochukwu Henry Anikwe · Pay back",
+        "accessBank | 123****234 | TRFPay backFRM Transfer from OLUWADAMILOLA DAVID ADEOYE "
+        "OLUWADAMILOLA DAVID ADEOYE TO OLUWADAMILOLA DAVID ADEOYE",
+        "Oluwadamilola David Adeoye · Pay back",
     ),
     (
-        "Access Bank | 147****532 | TRFFRM KAOSISOCHUKWU HENRY ANIKWE "
-        "TO KAOSISOCHUKWU HENRY ANIKWE",
-        "Kaosisochukwu Henry Anikwe",
+        "Access Bank | 123****234 | TRFFRM OLUWADAMILOLA DAVID ADEOYE "
+        "TO OLUWADAMILOLA DAVID ADEOYE",
+        "Oluwadamilola David Adeoye",
     ),
 ]
 
 FIRSTBANK = [
-    ("PA:UP044011261019150530000062/GODWIN ONYEMAECHI AN", "Godwin Onyemaechi An"),
-    ("CPWInward:100004261022161610175064589855/KAOSISOCH", "Kaosisoch"),
+    ("PA:UP044011261019150530000062/JOSEPH OLUWATOYIN AD", "Joseph Oluwatoyin Ad"),
+    ("CPWInward:100004261022161610175064589855/OLUWADAMI", "Oluwadami"),
     ("ISW:MMB/Kora Payments N/Transfer Payment/AT104MFDS", "Kora Payments N"),
-    ("3167435395:Int.Pd:28-06-2026 to 27-07-2026", "Interest"),
+    ("3010001234:Int.Pd:28-06-2026 to 27-07-2026", "Interest"),
     ("23-Jul-2026 to 22-AUG-2026 SMS Alert Charge", "SMS alert charge"),
     ("23-Sep-2026 to 22-OCT-2026 SMS Alert Charge VAT", "SMS alert charge VAT"),
     ("VAT On Mntce Fee: NMC :Q4-2026", "Card maintenance VAT"),
     ("NMC Card Mntce: Q4-2026", "Card maintenance"),
     ("FIP CHARGES", "Transfer charge"),
     ("ATM WITHDRAWAL-UBA FACTORY ROAD ATM 10/ABA/539923", "ATM withdrawal · UBA Factory Road"),
-    ("T IGWE EZE IGWE     001421 2MP1B560 LANG", "Igwe Eze Igwe"),
+    ("T COLE OJO COLE     001421 2MP1B560 LANG", "Cole Ojo Cole"),
     ("S83526658 FIP CHARGES Ref000750516862", "Transfer charge"),
     (
         "S13267862 Stamp Duty Charge on 1 TXNS FRM 04-06-2026 to 04-0 TRANSACTION(S)",
@@ -61,30 +61,30 @@ FIRSTBANK = [
         "Emart International Lim",
     ),
     (
-        "S69227497 POS TRAN-T JOVIT CONCEPTS NI 003/LA/NG/09102025 Ref000000003469",
-        "Jovit Concepts Ni",
+        "S69227497 POS TRAN-T DELUX CONCEPTS NI 003/LA/NG/09102025 Ref000000003469",
+        "Delux Concepts Ni",
     ),
     (
-        "S10006365 FIP:GTB/OBIOHA NNEKA GLORY/As discussed to ANIKWE Ref011066123088",
-        "Obioha Nneka Glory · As discussed to ANIKWE",
+        "S10006365 FIP:GTB/OKAFOR AMAKA PEACE/As discussed to ADEOYE Ref011066123088",
+        "Okafor Amaka Peace · As discussed to ADEOYE",
     ),
     (
-        "S92225356 FIP:MB:ACC/EZE SAMSON/FBNMOBILE:EZE SAMSON/NONE Ref000359336896",
-        "Eze Samson",
+        "S92225356 FIP:MB:ACC/OJO SAMUEL/FBNMOBILE:OJO SAMUEL/NONE Ref000359336896",
+        "Ojo Samuel",
     ),
     (
-        "S23659829 FIP:MB:ACC/KAOSISOCHUKWU HENR/KAOSISOCHUKWU HENRY Ref000968863181",
-        "Kaosisochukwu Henry",
+        "S23659829 FIP:MB:ACC/OLUWADAMILOLA DAVI/OLUWADAMILOLA DAVID Ref000968863181",
+        "Oluwadamilola David",
     ),
     (
-        "S60129504 FIP:PCM/KAOSISOCHUKWU HENR/Transfer from KAOSISOCH Ref001985634579",
-        "Kaosisochukwu Henr",
+        "S60129504 FIP:PCM/OLUWADAMILOLA DAVI/Transfer from OLUWADAMI Ref001985634579",
+        "Oluwadamilola Davi",
     ),
     (
-        "S14393721 FBNMOBILE:ANIKWE OGOCHUKWU BERNA/Pocket money Ref001750057149",
-        "Anikwe Ogochukwu Berna · Pocket money",
+        "S14393721 FBNMOBILE:ADEOYE FOLASHADE ELIZA/Pocket money Ref001750057149",
+        "Adeoye Folashade Eliza · Pocket money",
     ),
-    ("S14619143 FBNMOBILE:DUKE GRACE E/None Ref001757838669", "Duke Grace E"),
+    ("S14619143 FBNMOBILE:ETIM MERCY O/None Ref001757838669", "Etim Mercy O"),
 ]
 
 

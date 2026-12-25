@@ -18,14 +18,14 @@
 
 FirstBank account statements are PDF files encrypted with a user password.
 The password is the **last 5 digits** of the account number (e.g. account
-``0067435395`` → password ``35395``).
+``0060001234`` → password ``01234``).
 
 Column layout (all transaction pages):
   TransDate | Reference | Transaction Details | ValueDate |
   Deposit   | Withdrawal | Balance
 
 ``Reference`` typically holds the bank-generated transaction reference (e.g.
-``3167435395:Int.Pd:28-12-2025 to 27-01-2026`` for interest entries).  For
+``3010001234:Int.Pd:28-12-2025 to 27-01-2026`` for interest entries).  For
 POS / transfer transactions the Reference column often contains the full
 narrative text; ``Transaction Details`` may be empty or carry a continuation.
 

@@ -54,7 +54,7 @@ def display_description(bank_slug: str | None, narration: str) -> str:
 
 
 def name_case(text: str) -> str:
-    """Title-case text the bank wrote in capitals ("VITUS UGWU" → "Vitus Ugwu").
+    """Title-case text the bank wrote in capitals ("SEGUN COLE" → "Segun Cole").
 
     Text already in mixed case is left alone, and known acronyms keep their
     capitals.
