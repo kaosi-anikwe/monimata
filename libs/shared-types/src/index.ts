@@ -115,6 +115,10 @@ export type Income = components['schemas']['IncomeResponse'];
 export type IncomeSource = components['schemas']['IncomeSourceResponse'];
 export type IncomePayload = components['schemas']['IncomeRequest'];
 
+// ── AI ────────────────────────────────────────────────────────────────────────
+export type AiKey = components['schemas']['AiKeyResponse'];
+export type AiProvider = AiKey['provider'];
+
 // ── Nudges ────────────────────────────────────────────────────────────────────
 export type Nudge = components['schemas']['NudgeResponse'];
 export type NudgeListResponse = components['schemas']['NudgeListResponse'];

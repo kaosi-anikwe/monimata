@@ -66,7 +66,8 @@ apps/api/
 │   │   ├── nudge_engine.py         # Nudge trigger evaluation, quiet hours, fatigue limits
 │   │   ├── push_service.py         # Expo push notification delivery
 │   │   ├── email.py                # Transactional email (registration, alerts)
-│   │   ├── llm.py                  # BYOK LLM client for the last categorisation tier + nudge copy
+│   │   ├── ai_filing.py            # The last categorisation tier: the user's own AI key
+│   │   ├── llm.py                  # Calling the AI providers
 │   │   ├── categorization/
 │   │   │   ├── kinds.py            # Category Kinds: what a category is for, whatever it's called
 │   │   │   ├── merchants.py        # Reading a description: its merchant, bank charges, reversals
@@ -178,7 +179,7 @@ docker compose --profile worker up --build    # plus the Celery worker and beat
 | `JWT_PUBLIC_KEY`            | RS256 public key PEM (verifies tokens minted by admin gateway)     |
 | `AES_ENCRYPTION_KEY`        | 64-char hex string — encrypts bank account numbers at rest         |
 | `BANK_ALERT_WEBHOOK_SECRET` | Shared secret matched against `X-MoniMata-Secret` on every webhook |
-| `OPENAI_API_KEY`            | Optional — powers nudge copy generation when no BYOK key is set    |
+| `FERNET_KEY`                | Encrypts the users' own AI keys at rest                            |
 | `SENTRY_DSN`                | Leave empty to disable Sentry in dev                               |
 
 ---
@@ -203,7 +204,7 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 | `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (it keeps them), otherwise with the default categories. Renaming and deleting are for the owner|
 | `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/uploads` | One plan's data                                                                                                                  |
-| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/content`, `/ai`, `/ai/credentials`, `/webhooks`         | The user, across plans                                                                                       |
+| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/content`, `/ai`, `/webhooks`         | The user, across plans                                                                                       |
 
 Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to.
 

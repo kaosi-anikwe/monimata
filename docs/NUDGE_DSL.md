@@ -367,7 +367,7 @@ Rules are written in the auth hub's admin console (`monimata-admin`), which owns
 
 ## Nudges and updates
 
-The `nudges` table holds two kinds of row. **Nudges** (`trigger_type = "nudge"`) come from these rules. **Updates** (every other `trigger_type`: statements, receipts, bank alerts that need the user, AI categorisation) are MoniMata's operational messages, written in `app/services/update_copy.py` in both voices. Updates are never rate-limited. In `nudge_settings`, `enabled` turns Nudges off, and `updates_push` stops only the push for updates (they are still listed). The app lists the two kinds on separate tabs of the Nudges page.
+The `nudges` table holds two kinds of row. **Nudges** (`trigger_type = "nudge"`) come from these rules. **Updates** (every other `trigger_type`: statements, receipts, bank alerts that need the user, an AI key that stopped working) are MoniMata's operational messages, written in `app/services/update_copy.py` in both voices. Updates are never rate-limited. In `nudge_settings`, `enabled` turns Nudges off, and `updates_push` stops only the push for updates (they are still listed). The app lists the two kinds on separate tabs of the Nudges page.
 
 Every row has the `plan_id` of the plan it is about, or none for updates about the account itself.
 

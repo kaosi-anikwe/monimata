@@ -290,7 +290,7 @@ npm start
 | `JWT_PUBLIC_KEY`            | RS256 public key (PEM)                                        |
 | `AES_ENCRYPTION_KEY`        | 64-char hex string for AES-256 PII encryption                 |
 | `BANK_ALERT_WEBHOOK_SECRET` | Shared secret matched against `X-MoniMata-Secret` header      |
-| `OPENAI_API_KEY`            | OpenAI key for nudge generation (optional)                    |
+| `FERNET_KEY`                | Encrypts the users' own AI keys at rest                       |
 | `SENTRY_DSN`                | Sentry DSN for error reporting (leave blank to disable)       |
 | `LOG_LEVEL`                 | `DEBUG` / `INFO` / `WARNING` (default: `INFO`)                |
 

@@ -42,7 +42,7 @@ What might be half of a **Transfer** is asked about before tiers 4 to 6, and "la
 | `keyword` | Keywords | 75 | Yes |
 | `vector` | Similar meaning | 70–95 | Yes |
 | `heuristic` | Similar spelling, scored | 75–100 | Yes |
-| `llm` | The user's AI key | as reported | Yes |
+| `llm` | The user's AI key | 70 | Yes |
 | `manual` | The user | | No |
 
 ### Key modules
@@ -57,7 +57,8 @@ What might be half of a **Transfer** is asked about before tiers 4 to 6, and "la
 | `categorization/embeddings.py` | Tier 5: `all-MiniLM-L6-v2`, `encode()` |
 | `categorization/global_merchants.json` | The merchant list |
 | `review.py`, `review_undo.py` | What waits in **Review**, the answers to it, and undoing one |
-| `llm.py` | Tier 7: Gemini, OpenAI and Anthropic |
+| `ai_filing.py` | Tier 7: what's asked, the answers, and the state of the key |
+| `llm.py` | Tier 7: calling Gemini, OpenAI and Claude |
 
 ---
 
@@ -157,37 +158,46 @@ A total of at least **75** is a **Prediction**. Below that, the **Transaction** 
 
 ## Tier 7: The user's own AI key
 
-Money out that no other tier could file is batched per user and sent to the LLM, if the user has added an API key.
-
-### Supported providers
+Money out from a bank that no other tier could place goes to the user's own AI account, when they've added a key (one each, in `ai_keys`). It runs by itself: for each new **Transaction**, and for everything already waiting when a key is added.
 
 | Provider | Model | Endpoint |
 |----------|-------|----------|
-| Gemini | Gemini 1.5 Flash | Google Generative Language REST API |
-| OpenAI | GPT-4o-mini | Chat Completions API |
-| Anthropic | Claude 3.5 Haiku | Messages API |
+| Gemini | `gemini-3.5-flash-lite` | Interactions API |
+| OpenAI | `gpt-6-luna` | Responses API |
+| Claude | `claude-haiku-5-5` | Messages API |
+
+The models are named in `llm.py`. Each answers as JSON that follows a schema, with thinking off or at its least, and Gemini and OpenAI are told not to store the exchange.
+
+### What the provider sees
+
+- **Sent:** each **Description** as `clean_narration()` tidies it, without what's left of any number, and the names of the Plan's **Categories**.
+- **Never sent:** amounts, balances, dates, accounts, **Memos**, ids, what the user typed themselves, or what another **Member** brought in.
+
+**Descriptions** often name people, and those names are sent. The app says so before a key is added.
 
 ### How it works
 
-1. The `categorize_transactions` task collects the transactions the other tiers left without a category
-2. It enqueues `run_llm_categorization` per user
-3. The task decrypts the user's API key (Fernet AES-128-CBC + HMAC-SHA256), calls the provider with the user's category list and transaction narrations, then maps the results back
-4. The plaintext key is held in a local variable and discarded when the function returns — never logged or attached to any exception
+1. `categorize_transactions` leaves what it couldn't place to the `file_with_ai` task, and the push about it waits for the answer. News doesn't wait for a second try.
+2. The same **Description** is asked about once, 50 to a request. What may be half of a **Transfer** is left for **Review** to ask about.
+3. The model names a **Category** or says "none", as when there's only a person's name. A name that isn't in the Plan counts as none.
+4. What still waits by then becomes a **Prediction**. What the user reviewed meanwhile stays as they left it.
 
-### Prompt structure
+The model isn't asked how sure it is, so the confidence is always 70.
 
-The LLM receives a system prompt defining the JSON response schema, plus a user message listing the user's categories and the transactions to classify. Temperature is set to 0 for deterministic output.
+### When a provider says no
 
-### Error handling
+| What happened | What MoniMata does |
+|---|---|
+| The key is wrong or withdrawn | Stops using it, and tells the user once |
+| The account has no credit | Tells the user once, tries again with each new **Transaction**, and works through what waited once there is credit |
+| Too many requests, or the provider is down | Tries again after 1, 5 and 25 minutes, then leaves it for **Review** |
+| Our request or its answer was wrong | Logs an error for us, and leaves it for **Review** |
 
-- **HTTP 429 / 5xx** (rate limit / provider outage): exponential backoff, 3 retries, then fall through to manual review
-- **HTTP 401 / 402** (key expired / credits exhausted): `is_active` set to `False`, push notification sent to the user, further LLM calls halted
+The status alone doesn't tell these apart: OpenAI reports an empty account as "too many requests", and Google a wrong key as a bad request. `llm.py` reads the error codes too.
 
-### Privacy boundary
+### The key
 
-The platform never sees or stores the user's API key in plaintext. The whole of this tier happens inside the user's billing sandbox. MoniMata incurs $0 marginal cost.
-
-**Source tag**: `llm`
+It's encrypted with Fernet, decrypted only for a request, and never returned, logged or put in an exception. `PUT /ai/key` first asks its provider one made-up question, so a key that doesn't work is never kept. The key's row counts what it filed this month; nothing is kept about single requests.
 
 ---
 
@@ -224,21 +234,6 @@ Every answer (`/confirm`, `/categorise`, `/others`, `/transfer`, `/not-transfer`
 | `confirmed_at` | When the user said so themselves; empty for a **Prediction** |
 | `merchant` | The key it shares with others of the same **Merchant** |
 | `cleaned_narration` | The **Description** without protocol words, for search and tier 7 |
-
----
-
-## AI Usage Tracking
-
-Every LLM call writes a row to `user_ai_usage_logs` with:
-
-| Field | Description |
-|-------|-------------|
-| `provider` | `"gemini"`, `"openai"`, or `"anthropic"` |
-| `prompt_tokens` | Input tokens consumed |
-| `completion_tokens` | Output tokens consumed |
-| `timestamp` | When the call was made |
-
-The dashboard aggregates these to show monthly token volume, estimated cost, and offline success rate.
 
 ---
 

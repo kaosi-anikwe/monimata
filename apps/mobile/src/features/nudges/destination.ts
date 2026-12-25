@@ -11,8 +11,9 @@ export type About = {
 /**
  * Where a nudge leads: a target nudge about a category to the category's
  * detail, budget nudges to the Plan, one about an account or a transaction
- * to it, one with something to review to Review, and the others to the list they belong to. Settings has no screen
- * yet, so opening one of those only marks it read.
+ * to it, one with something to review to Review, one about the user's AI key to
+ * its settings, and the others to the list they belong to. Settings has no
+ * screen yet, so opening one of those only marks it read.
  */
 export function destinationOf(
   screen: string | null | undefined,
@@ -39,6 +40,8 @@ export function destinationOf(
       return transactionId
         ? { pathname: "/review", params: { first: transactionId } }
         : "/review";
+    case "ai_settings":
+      return "/ai-settings";
     default:
       return null;
   }
