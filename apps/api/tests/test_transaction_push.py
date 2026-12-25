@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.security import encrypt_pii
+from app.models.ai_key import AiKey
 from app.models.bank_account import BankAccount
 from app.models.nudge import Nudge
 from app.models.plan import PlanMember
@@ -430,13 +431,13 @@ class TestTask:
     def _run(self, db: Session, task: Any, *args: Any, **kw: Any) -> MagicMock:
         with (
             patch.object(worker, "SessionLocal", return_value=db),
-            patch.object(worker, "run_llm_categorization") as llm,
+            patch.object(worker.file_with_ai, "delay") as ai,
             patch.object(db, "close"),
             # The test's own data isn't committed, so a rollback would take it too.
             patch.object(db, "rollback"),
         ):
             task(*args, **kw)
-        return llm
+        return ai
 
     def test_it_says_where_it_was_filed(self, db: Session, sent: list, bank: str, groceries: str):
         tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI", filed=False)
@@ -459,13 +460,7 @@ class TestTask:
         assert sent[0]["body"] == "Which category is this?"
 
     def _ai_key(self, db: Session) -> None:
-        from app.models.user_ai_credential import UserAiCredential
-
-        db.add(
-            UserAiCredential(
-                user_id=TEST_USER_ID, provider="gemini", encrypted_api_key="x", is_active=True
-            )
-        )
+        db.add(AiKey(user_id=TEST_USER_ID, provider="gemini", encrypted_key="x", filed=0))
         db.commit()
 
     def test_with_an_ai_key_the_push_waits_for_its_answer(
@@ -473,18 +468,20 @@ class TestTask:
     ):
         self._ai_key(db)
         tx = _tx(db, bank, -5_000_000, "TRF TO ADA OBI", filed=False)
-        llm = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+        ai = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
         assert sent == []
-        llm.delay.assert_called_once_with(TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID)
+        ai.assert_called_once_with(TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID)
 
-        answer = [{"tx_id": tx.id, "category": "Groceries", "confidence": 90}]
         with (
-            patch("app.core.security.decrypt_api_key", return_value="key"),
-            patch("app.services.llm.call_llm", return_value=(answer, 1, 1)),
+            patch("app.services.ai_filing.decrypt_api_key", return_value="key"),
+            patch(
+                "app.services.llm.ask",
+                return_value={"answers": [{"number": 1, "category": "Groceries"}]},
+            ),
         ):
             self._run(
                 db,
-                worker.run_llm_categorization,
+                worker.file_with_ai,
                 TEST_USER_ID,
                 TEST_PLAN_ID,
                 [tx.id],
@@ -496,8 +493,8 @@ class TestTask:
         self, db: Session, sent: list, bank: str, groceries: str
     ):
         tx = _tx(db, bank, -5_000_000, "TRF TO ADA OBI", filed=False)
-        llm = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
-        llm.delay.assert_not_called()
+        ai = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+        ai.assert_not_called()
         assert [m["body"] for m in sent] == ["Which category is this?"]
 
 

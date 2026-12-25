@@ -184,37 +184,19 @@ export interface paths {
      */
     get: operations["getPost"];
   };
-  "/ai/credentials": {
-    /** List Credentials */
-    get: operations["list_credentials_ai_credentials_get"];
-    /** Create Credential */
-    post: operations["create_credential_ai_credentials_post"];
+  "/ai": {
+    /** Get Ai */
+    get: operations["get_ai_ai_get"];
   };
-  "/ai/credentials/{credential_id}": {
-    /** Delete Credential */
-    delete: operations["delete_credential_ai_credentials__credential_id__delete"];
-  };
-  "/ai/categorize": {
+  "/ai/key": {
     /**
-     * Trigger Llm Categorization
-     * @description Manually trigger LLM categorisation for all uncategorised transactions
-     * in every plan the user belongs to, one batch per plan, with the user's key.
-     *
-     * Requires an active BYOK credential.  Returns 202 immediately; a push
-     * notification is sent on completion (success or final failure).
-     * Returns ``queued: 0`` if there are no uncategorised transactions.
+     * Put Key
+     * @description Check the key with its provider, keep it, and start on what waits. One
+     * that doesn't work changes nothing.
      */
-    post: operations["trigger_llm_categorization_ai_categorize_post"];
-  };
-  "/ai/usage": {
-    /**
-     * Get Ai Usage
-     * @description AI efficiency monitor panel — spec §8.3.
-     *
-     * Returns offline engine success rate, LLM-handled percentage, and
-     * current-month / lifetime token volumes from ``UserAiUsageLog``.
-     */
-    get: operations["get_ai_usage_ai_usage_get"];
+    put: operations["put_key_ai_key_put"];
+    /** Delete Key */
+    delete: operations["delete_key_ai_key_delete"];
   };
   "/plans/{plan_id}/accounts": {
     /**
@@ -891,64 +873,42 @@ export interface components {
       /** Trend */
       trend: number | null;
     };
-    /** AiCredentialCreate */
-    AiCredentialCreate: {
+    /**
+     * AiKeyResponse
+     * @description The user's key, without the key itself: that never leaves the server.
+     */
+    AiKeyResponse: {
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "gemini" | "openai" | "anthropic";
+      /** Problem */
+      problem: ("refused" | "no_credit") | null;
+      /**
+       * Added At
+       * Format: date-time
+       */
+      added_at: string;
+      /** Filed This Month */
+      filed_this_month: number;
+    };
+    /** AiKeyWrite */
+    AiKeyWrite: {
       /**
        * Provider
        * @enum {string}
        */
       provider: "gemini" | "openai" | "anthropic";
       /**
-       * Api Key
-       * @description Plaintext API key — encrypted at rest
+       * Key
+       * Format: password
        */
-      api_key: string;
+      key: string;
     };
-    /** AiCredentialResponse */
-    AiCredentialResponse: {
-      /** Id */
-      id: string;
-      /** Provider */
-      provider: string;
-      /** Is Active */
-      is_active: boolean;
-      /**
-       * Created At
-       * Format: date-time
-       */
-      created_at: string;
-    };
-    /**
-     * AiUsageResponse
-     * @description AI efficiency monitor panel data (spec §8.3).
-     */
-    AiUsageResponse: {
-      /** Total Categorised */
-      total_categorised: number;
-      /** Offline Categorised */
-      offline_categorised: number;
-      /** Llm Categorised */
-      llm_categorised: number;
-      /** Offline Success Rate */
-      offline_success_rate: number;
-      /** Llm Handled Pct */
-      llm_handled_pct: number;
-      /** Current Month Calls */
-      current_month_calls: number;
-      /** Current Month Prompt Tokens */
-      current_month_prompt_tokens: number;
-      /** Current Month Completion Tokens */
-      current_month_completion_tokens: number;
-      /** Current Month Total Tokens */
-      current_month_total_tokens: number;
-      /** Lifetime Calls */
-      lifetime_calls: number;
-      /** Lifetime Prompt Tokens */
-      lifetime_prompt_tokens: number;
-      /** Lifetime Completion Tokens */
-      lifetime_completion_tokens: number;
-      /** Lifetime Total Tokens */
-      lifetime_total_tokens: number;
+    /** AiResponse */
+    AiResponse: {
+      key: components["schemas"]["AiKeyResponse"] | null;
     };
     /**
      * AlertStatusResponse
@@ -1881,11 +1841,6 @@ export interface components {
       /** Amount */
       amount: number;
     };
-    /** LlmCategorizeResponse */
-    LlmCategorizeResponse: {
-      /** Queued */
-      queued: number;
-    };
     /** ManualTransactionRequest */
     ManualTransactionRequest: {
       /** Id */
@@ -2036,7 +1991,7 @@ export interface components {
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen: "transactions" | "transaction" | "review" | "budget" | "target" | "nudges" | "accounts" | "settings";
+    NudgeScreen: "transactions" | "transaction" | "review" | "budget" | "target" | "nudges" | "accounts" | "settings" | "ai_settings";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
@@ -2093,7 +2048,7 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "llm_categorization_complete" | "llm_categorization_failed" | "alert_held" | "alert_held_closed" | "alerts_quiet";
+    NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "alert_held" | "alert_held_closed" | "alerts_quiet";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -3896,92 +3851,55 @@ export interface operations {
       };
     };
   };
-  /** List Credentials */
-  list_credentials_ai_credentials_get: {
+  /** Get Ai */
+  get_ai_ai_get: {
     responses: {
       /** @description Successful Response */
       200: {
         content: {
-          "application/json": components["schemas"]["AiCredentialResponse"][];
+          "application/json": components["schemas"]["AiResponse"];
         };
       };
     };
   };
-  /** Create Credential */
-  create_credential_ai_credentials_post: {
+  /**
+   * Put Key
+   * @description Check the key with its provider, keep it, and start on what waits. One
+   * that doesn't work changes nothing.
+   */
+  put_key_ai_key_put: {
     requestBody: {
       content: {
-        "application/json": components["schemas"]["AiCredentialCreate"];
+        "application/json": components["schemas"]["AiKeyWrite"];
       };
     };
     responses: {
       /** @description Successful Response */
-      201: {
+      200: {
         content: {
-          "application/json": components["schemas"]["AiCredentialResponse"];
+          "application/json": components["schemas"]["AiKeyResponse"];
         };
       };
-      /** @description Validation Error */
+      /** @description Unprocessable Entity */
       422: {
         content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
+          "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        content: {
+          "application/json": components["schemas"]["ErrorDetail"];
         };
       };
     };
   };
-  /** Delete Credential */
-  delete_credential_ai_credentials__credential_id__delete: {
-    parameters: {
-      path: {
-        credential_id: string;
-      };
-    };
+  /** Delete Key */
+  delete_key_ai_key_delete: {
     responses: {
       /** @description Successful Response */
       204: {
         content: never;
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Trigger Llm Categorization
-   * @description Manually trigger LLM categorisation for all uncategorised transactions
-   * in every plan the user belongs to, one batch per plan, with the user's key.
-   *
-   * Requires an active BYOK credential.  Returns 202 immediately; a push
-   * notification is sent on completion (success or final failure).
-   * Returns ``queued: 0`` if there are no uncategorised transactions.
-   */
-  trigger_llm_categorization_ai_categorize_post: {
-    responses: {
-      /** @description Successful Response */
-      202: {
-        content: {
-          "application/json": components["schemas"]["LlmCategorizeResponse"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Ai Usage
-   * @description AI efficiency monitor panel — spec §8.3.
-   *
-   * Returns offline engine success rate, LLM-handled percentage, and
-   * current-month / lifetime token volumes from ``UserAiUsageLog``.
-   */
-  get_ai_usage_ai_usage_get: {
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["AiUsageResponse"];
-        };
       };
     };
   };

@@ -128,18 +128,17 @@ class TestNudgeSchemas:
 
 
 class TestAiSchemas:
-    def test_invalid_provider(self):
-        from app.schemas.ai import AiCredentialCreate
+    def test_a_key_is_hidden_when_it_is_printed(self):
+        from app.schemas.ai import AiKeyWrite
+
+        body = AiKeyWrite.model_validate({"provider": "gemini", "key": "the-secret-key"})
+        assert "the-secret-key" not in f"{body} {body!r} {body.model_dump_json()}"
+
+    def test_an_unknown_provider_is_refused(self):
+        from app.schemas.ai import AiKeyWrite
 
         with pytest.raises(ValidationError):
-            AiCredentialCreate(provider="invalid", api_key="sk-test-key-1234567890")
-
-    def test_valid_providers(self):
-        from app.schemas.ai import AiCredentialCreate
-
-        for provider in ("gemini", "openai", "anthropic"):
-            c = AiCredentialCreate(provider=provider, api_key="sk-test-key-1234567890")
-            assert c.provider == provider
+            AiKeyWrite.model_validate({"provider": "another", "key": "the-secret-key"})
 
 
 class TestReportSchemas:

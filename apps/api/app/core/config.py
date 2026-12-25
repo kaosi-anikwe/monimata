@@ -38,14 +38,10 @@ class Settings(BaseSettings):
     # HS256 fallback for development (used only when RS256 public key is absent)
     SECRET_KEY: str = "change-me-in-production"
 
-    # ── AI / LLM ──────────────────────────────────────────────────────────────
-    OPENAI_API_KEY: str = ""
-    ANTHROPIC_API_KEY: str = ""
-
     # ── Encryption ────────────────────────────────────────────────────────────
     # 32-byte (64-char hex) key for AES-256-GCM used on PII columns
     AES_ENCRYPTION_KEY: str = ""
-    # Fernet key for BYOK AI API keys stored in UserAiCredential.
+    # Fernet key for the users' own AI keys (AiKey).
     # Generate:
     # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
     FERNET_KEY: str = ""

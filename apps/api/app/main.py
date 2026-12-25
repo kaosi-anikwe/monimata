@@ -170,8 +170,7 @@ app.include_router(plans.router, prefix="/plans", tags=["plans"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"], dependencies=ACCESS)
 app.include_router(streak.router, prefix="/streak", tags=["streak"], dependencies=ACCESS)
 app.include_router(content.router, prefix="/content", tags=["content"], dependencies=ACCESS)
-app.include_router(ai.router, prefix="/ai/credentials", tags=["ai"], dependencies=ACCESS)
-app.include_router(ai.usage_router, prefix="/ai", tags=["ai"], dependencies=ACCESS)
+app.include_router(ai.router, prefix="/ai", tags=["ai"], dependencies=ACCESS)
 
 # Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan,
 # which also checks the plan's owner has access.

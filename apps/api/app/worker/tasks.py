@@ -25,36 +25,20 @@ from the request path or needs a scheduled trigger.
   deliver_queued_nudges            — beat: every 10 minutes
   nudge_to_review                  — beat: every 15 minutes
   settle_streaks                   — beat: every 15 minutes
+  file_with_ai                     — what's left for the user's own AI key
 """
 
 from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, cast
+from typing import cast
 
 import app.worker.beat_schedule as _beat_schedule  # noqa: F401 — registers beat schedule
 from app.core.database import SessionLocal
 from app.worker.celery_app import CeleryTask, celery_app
 
-if TYPE_CHECKING:
-    from sqlalchemy.orm import Session
-
-    from app.models.user_ai_credential import UserAiCredential
-
 logger = logging.getLogger(__name__)
-
-
-def _ai_key(db: Session, user_id: str) -> UserAiCredential | None:
-    """The user's own AI key, when they have one that works: the latest."""
-    from app.models.user_ai_credential import UserAiCredential
-
-    return (
-        db.query(UserAiCredential)
-        .filter(UserAiCredential.user_id == user_id, UserAiCredential.is_active.is_(True))
-        .order_by(UserAiCredential.created_at.desc())
-        .first()
-    )
 
 
 # ── categorize_transactions ───────────────────────────────────────────────────
@@ -69,6 +53,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
     their AI key is told after that.
     """
     from app.models.transaction import Transaction
+    from app.services.ai_filing import usable_key
     from app.services.categorization import Filed, file_transactions
     from app.services.nudge_engine import evaluate_transaction_nudges
     from app.services.transaction_push import tell
@@ -93,7 +78,7 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
                 key = (str(tx.created_by), str(tx.plan_id))
                 unresolved.setdefault(key, []).append(str(tx.id))
         for_ai = {
-            tx_id for (uid, _), ids in unresolved.items() if _ai_key(db, uid) for tx_id in ids
+            tx_id for (uid, _), ids in unresolved.items() if usable_key(db, uid) for tx_id in ids
         }
         if push_to is not None:
             tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai])
@@ -102,10 +87,9 @@ def categorize_transactions(self, transaction_ids: list[str], push_to: str | Non
                 evaluate_transaction_nudges(db, tx)
         db.commit()
 
-        # One LLM batch per (user, plan): categories are the plan's own.
         for (uid, pid), ids in unresolved.items():
             if for_ai.issuperset(ids):
-                cast(CeleryTask, run_llm_categorization).delay(uid, pid, ids, push_to=push_to)
+                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to)
 
         for pid in plan_ids:
             notify_plan(db, pid, ["transactions", "budget", "nudges"])
@@ -200,264 +184,56 @@ def settle_streaks() -> None:
         db.close()
 
 
-# ── run_llm_categorization ───────────────────────────────────────────────────
+# ── file_with_ai ─────────────────────────────────────────────────────────────
 
 
-@celery_app.task(
-    name="app.worker.tasks.run_llm_categorization",
-    bind=True,
-    max_retries=3,
-)
-def run_llm_categorization(
+@celery_app.task(name="app.worker.tasks.file_with_ai", bind=True, max_retries=3)
+def file_with_ai(
     self,
     user_id: str,
     plan_id: str,
-    tx_ids: list[str],
-    notify_on_completion: bool = False,
+    tx_ids: list[str] | None = None,
     push_to: str | None = None,
-) -> None:  # type: ignore[misc]
-    """Batch-categorise one plan's transactions using a member's BYOK LLM credential.
-
-    The transactions must belong to ``plan_id`` and the user must be a member
-    of it; categories come from that plan.
-
-    Called by categorize_transactions after Tiers 1-3 leave transactions
-    uncategorised.  Errors are handled per-status:
-      - 429 / 503 → exponential backoff retry
-      - 401 / 402 → deactivate credential + send push nudge, no retry
-      - Persistent failure → leave category_id=None, set category_confidence=0
-
-    When ``notify_on_completion=True`` (manual trigger), a push nudge is sent
-    on success with categorisation stats, and on final retry failure.
+) -> None:
+    """Ask the user's own AI about these transactions, or all of theirs that
+    wait in the plan (``app.services.ai_filing``).
 
     ``push_to`` is the user to tell about each transaction. They're told after
     the first try, whatever came of it: news doesn't wait for a provider to
     recover.
     """
-    from app.core.security import decrypt_api_key
-    from app.models.category import Category
-    from app.models.transaction import Transaction, needs_category
-    from app.models.user_ai_usage_log import UserAiUsageLog
-    from app.services.llm import LlmHttpError, call_llm
-    from app.services.nudge_engine import create_nudge
-    from app.services.plans import member_plan_ids
-    from app.services.update_copy import TITLES, say, voice_of
+    from app.models.transaction import Transaction
+    from app.services import ai_filing
+    from app.services.nudge_engine import evaluate_filed
+    from app.services.transaction_push import tell
+    from app.ws_manager import notify_plan, notify_user
 
     db = SessionLocal()
+    done = ai_filing.Outcome()
     try:
-        credential = _ai_key(db, user_id)
-        if credential is None:
-            logger.info("run_llm_categorization: no active credential for user=%s", user_id)
-            return
-
-        # Decrypt the API key in-memory — never log it.
-        api_key = decrypt_api_key(credential.encrypted_api_key)
-
-        # Load transactions that are still uncategorised.
-        txs = (
-            db.query(Transaction)
-            .filter(
-                Transaction.id.in_(tx_ids),
-                Transaction.plan_id == plan_id,
-                Transaction.plan_id.in_(member_plan_ids(user_id)),
-                Transaction.type == "debit",
-                needs_category(),
-            )
-            .all()
-        )
-        if not txs:
-            return
-
-        # Load the plan's visible categories.
-        categories = (
-            db.query(Category).filter(Category.plan_id == plan_id, ~Category.is_hidden).all()
-        )
-        category_names = [c.name for c in categories]
-        category_by_name = {c.name.lower(): c for c in categories}
-
-        tx_batch = [{"id": tx.id, "narration": tx.cleaned_narration or tx.narration} for tx in txs]
-
         try:
-            results, prompt_tokens, completion_tokens = call_llm(
-                provider=credential.provider,
-                api_key=api_key,
-                transactions=tx_batch,
-                categories=category_names,
-            )
-        except LlmHttpError as exc:
-            # Any 4xx except 429 is a permanent client error — do not retry.
-            is_permanent = 400 <= exc.status_code < 500 and exc.status_code != 429
-            if is_permanent:
-                from app.models.user import User
-
-                if exc.status_code in (401, 402, 403):
-                    # Invalid / exhausted / forbidden key — deactivate.
-                    credential.is_active = False
-                    db.commit()
-                    user_obj = db.get(User, user_id)
-                    if user_obj:
-                        create_nudge(
-                            db=db,
-                            user=user_obj,
-                            trigger_type="ai_credential_invalid",
-                            title=TITLES["ai_credential_invalid"],
-                            message=say("ai_credential_invalid", voice_of(user_obj.nudge_settings)),
-                            context={
-                                "nudge_type": "ai_credential_invalid",
-                                "screen": "settings",
-                            },
-                        )
-                        db.commit()
-                elif notify_on_completion:
-                    # 400 / other 4xx — bad request (e.g. malformed key).
-                    user_obj = db.get(User, user_id)
-                    if user_obj:
-                        create_nudge(
-                            db=db,
-                            user=user_obj,
-                            trigger_type="llm_categorization_failed",
-                            title=TITLES["llm_categorization_failed"],
-                            message=say(
-                                "llm_categorization_failed",
-                                voice_of(user_obj.nudge_settings),
-                                status=exc.status_code,
-                            ),
-                            context={
-                                "nudge_type": "llm_categorization_failed",
-                                "screen": "settings",
-                            },
-                            plan_id=plan_id,
-                        )
-                        db.commit()
-                logger.warning(
-                    "run_llm_categorization: permanent error HTTP %s user=%s",
-                    exc.status_code,
-                    user_id,
-                )
-                return
-            # 429 / 5xx — transient; retry with exponential backoff.
-            countdown = 30 * (2**self.request.retries)
-            raise self.retry(exc=exc, countdown=countdown)
-
-        finally:
-            # Best-effort: overwrite the local variable before GC.
-            api_key = ""  # noqa: F841
-
-        # Apply results to transactions and log usage.
-        tx_by_id = {tx.id: tx for tx in txs}
-        success_count = 0
-        for item in results:
-            tx_id = item.get("tx_id")
-            cat_name = item.get("category")
-            confidence = int(item.get("confidence", 0))
-            tx = tx_by_id.get(str(tx_id))
-            if tx is None:
-                continue
-
-            matched_cat = category_by_name.get(cat_name.lower()) if cat_name else None
-            if matched_cat and confidence > 0:
-                tx.category_id = matched_cat.id
-                tx.categorization_source = "llm"
-                tx.category_confidence = min(confidence, 100)
-                success_count += 1
-
-            db.add(
-                UserAiUsageLog(
-                    user_id=user_id,
-                    transaction_id=tx.id,
-                    provider=credential.provider,
-                    prompt_tokens=prompt_tokens,
-                    completion_tokens=completion_tokens,
-                )
-            )
-
-        db.commit()
-        logger.info(
-            "run_llm_categorization: processed %d transactions for user=%s",
-            len(txs),
-            user_id,
-        )
-
-        # Success nudge for manual triggers.
-        if notify_on_completion:
-            from app.models.user import User
-            from app.ws_manager import notify_plan, notify_user
-
-            user_obj = db.get(User, user_id)
-            if user_obj:
-                failed_count = len(txs) - success_count
-                voice = voice_of(user_obj.nudge_settings)
-                body = say(
-                    "llm_categorization_complete",
-                    voice,
-                    success=success_count,
-                    total=len(txs),
-                    provider=credential.provider.title(),
-                )
-                if failed_count:
-                    body += say("llm_categorization_unmatched", voice, failed=failed_count)
-                create_nudge(
-                    db=db,
-                    user=user_obj,
-                    trigger_type="llm_categorization_complete",
-                    title=TITLES["llm_categorization_complete"],
-                    message=body,
-                    plan_id=plan_id,
-                    context={
-                        "nudge_type": "llm_categorization_complete",
-                        "screen": "transactions",
-                        "success_count": success_count,
-                        "failed_count": failed_count,
-                        "total": len(txs),
-                        "provider": credential.provider,
-                    },
-                )
-                db.commit()
-                notify_user(user_id, ["nudges"])
-                notify_plan(db, plan_id, ["transactions"])
-    except Exception as exc:
-        from celery.exceptions import Retry
-
-        if isinstance(exc, Retry):
-            # Already scheduled by the inner LlmHttpError handler — propagate
-            # without double-processing or double-nudging.
-            raise
-        db.rollback()
-        logger.exception("run_llm_categorization failed for user=%s", user_id)
-        # On the final retry, send a failure nudge if manually triggered.
-        if notify_on_completion and self.request.retries >= self.max_retries:
-            try:
-                from app.models.user import User
-                from app.services.nudge_engine import create_nudge as _cn
-
-                with SessionLocal() as nudge_db:
-                    user_obj = nudge_db.get(User, user_id)
-                    if user_obj:
-                        _cn(
-                            db=nudge_db,
-                            user=user_obj,
-                            trigger_type="llm_categorization_failed",
-                            title=TITLES["llm_categorization_failed"],
-                            message=say(
-                                "llm_categorization_gave_up", voice_of(user_obj.nudge_settings)
-                            ),
-                            context={
-                                "nudge_type": "llm_categorization_failed",
-                                "screen": "transactions",
-                            },
-                            plan_id=plan_id,
-                        )
-                        nudge_db.commit()
-            except Exception:
-                logger.exception("run_llm_categorization: failed to send failure nudge")
-        raise self.retry(exc=exc, countdown=60 * (2**self.request.retries))
-    finally:
-        if push_to is not None and self.request.retries == 0:
-            from app.services.transaction_push import tell
-
+            done = ai_filing.file_with_ai(db, user_id, plan_id, tx_ids)
+        except Exception:
             db.rollback()
+            logger.exception("file_with_ai failed for user=%s", user_id)
+        if push_to is not None and tx_ids:
             tell(db, push_to, db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all())
+        if done.filed:
+            evaluate_filed(db, done.filed)
+            db.commit()
+            notify_plan(db, plan_id, ["transactions", "budget", "nudges"])
+        if done.filed or done.recovered:
+            notify_user(user_id, ["ai"])
+        if done.recovered:
+            ai_filing.file_waiting(db, user_id)
+    finally:
         db.close()
+    if done.again and self.request.retries < self.max_retries:
+        raise self.retry(
+            args=(user_id, plan_id, done.again),
+            kwargs={},
+            countdown=60 * 5**self.request.retries,
+        )
 
 
 # ── embed_category_rule ───────────────────────────────────────────────────────

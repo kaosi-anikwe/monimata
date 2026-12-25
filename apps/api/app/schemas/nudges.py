@@ -37,8 +37,6 @@ class NudgeTriggerType(StrEnum):
     receipt_duplicate = "receipt_duplicate"
     statement_failed = "statement_failed"
     ai_credential_invalid = "ai_credential_invalid"
-    llm_categorization_complete = "llm_categorization_complete"
-    llm_categorization_failed = "llm_categorization_failed"
     alert_held = "alert_held"
     alert_held_closed = "alert_held_closed"
     alerts_quiet = "alerts_quiet"
@@ -55,6 +53,7 @@ class NudgeScreen(StrEnum):
     nudges = "nudges"
     accounts = "accounts"
     settings = "settings"
+    ai_settings = "ai_settings"
 
 
 class NudgeKind(StrEnum):

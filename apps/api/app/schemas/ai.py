@@ -6,47 +6,27 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, SecretStr
 
-
-class AiCredentialCreate(BaseModel):
-    provider: Literal["gemini", "openai", "anthropic"]
-    api_key: str = Field(..., min_length=10, description="Plaintext API key — encrypted at rest")
+from app.models.ai_key import AiKeyProblem, AiProvider
 
 
-class AiCredentialResponse(BaseModel):
-    id: str
-    provider: str
-    is_active: bool
-    created_at: datetime
+class AiKeyWrite(BaseModel):
+    provider: AiProvider
+    key: SecretStr
+
+
+class AiKeyResponse(BaseModel):
+    """The user's key, without the key itself: that never leaves the server."""
+
+    provider: AiProvider
+    problem: AiKeyProblem | None
+    added_at: datetime
+    filed_this_month: int
 
     model_config = {"from_attributes": True}
 
 
-class LlmCategorizeResponse(BaseModel):
-    queued: int  # number of uncategorised transactions dispatched to the LLM task
-
-
-class AiUsageResponse(BaseModel):
-    """AI efficiency monitor panel data (spec §8.3)."""
-
-    # Categorisation breakdown
-    total_categorised: int
-    offline_categorised: int
-    llm_categorised: int
-    offline_success_rate: float  # 0.0-1.0
-    llm_handled_pct: float  # 0.0-1.0
-
-    # Current-month token usage
-    current_month_calls: int
-    current_month_prompt_tokens: int
-    current_month_completion_tokens: int
-    current_month_total_tokens: int
-
-    # Lifetime token usage
-    lifetime_calls: int
-    lifetime_prompt_tokens: int
-    lifetime_completion_tokens: int
-    lifetime_total_tokens: int
+class AiResponse(BaseModel):
+    key: AiKeyResponse | None

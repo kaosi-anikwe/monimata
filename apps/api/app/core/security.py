@@ -152,10 +152,10 @@ def _fernet():
 
 
 def encrypt_api_key(plaintext: str) -> str:
-    """Encrypt a BYOK API key for storage in UserAiCredential.encrypted_api_key."""
+    """Encrypt a user's own AI key, for ``AiKey.encrypted_key``."""
     return _fernet().encrypt(plaintext.encode()).decode()
 
 
 def decrypt_api_key(ciphertext: str) -> str:
-    """Decrypt a stored BYOK API key. Use in Celery workers only; never log the result."""
+    """Decrypt a user's own AI key, to call its provider. Never log the result."""
     return _fernet().decrypt(ciphertext.encode()).decode()
