@@ -17,7 +17,7 @@ The **Member** who can invite and remove other **Members**, hand the **Plan** ov
 _Avoid_: Admin, creator
 
 **MoniMata Together**:
-Sharing a **Plan** with up to five invited **Members**, paid for by its **Owner**.
+Sharing a **Plan** with up to three invited **Members**, paid for by its **Owner**.
 _Avoid_: Family plan, household, joint budget
 
 **Ready to Assign**:

@@ -313,7 +313,7 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 ## 7r2. MoniMata Together
 
 - **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile.
-- **How many (Q324):** three people, counted across all the **Owner**'s **Plans**. To settle: three with the **Owner**, or three besides.
+- **How many (Q324, Q333):** the **Owner** and up to three people they invite, counted across all the **Owner**'s **Plans**. Figma shows five in all.
 - **Its subscription (Q323):** built on RevenueCat's Test Store, which needs the Together product and entitlement first; the stores' own products come in 7t.
 - **Who pays (Q172, Q325):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
 - **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, and they tap it again once it's installed.
