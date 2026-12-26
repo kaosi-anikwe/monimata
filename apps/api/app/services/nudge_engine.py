@@ -81,6 +81,14 @@ PUSH_SCREEN: dict[str, str] = {
     "alert_held": "accounts",
     "alert_held_closed": "accounts",
     "alerts_quiet": "accounts",
+    "plan_invited": "invite",
+    "plan_joined": "together",
+    "plan_left": "together",
+    "plan_removed": "plans",
+    "plan_yours": "together",
+    "plan_inherited": "together",
+    "plan_owner": "together",
+    "plan_lapsed": "plans",
 }
 
 # Bank alerts and receipts come from Nigerian banks, so their amounts are naira
@@ -308,7 +316,7 @@ def _update(
         db,
         user,
         trigger_type,
-        TITLES.get(key) or TITLES[trigger_type],
+        (TITLES.get(key) or TITLES[trigger_type]).format(**values),
         say(key, voice_of(user.nudge_settings), **values),
         context={"nudge_type": trigger_type, "screen": PUSH_SCREEN[trigger_type], **context},
         plan_id=plan_id,
@@ -712,4 +720,13 @@ def send_alerts_quiet(db: Session, user: User, *, account: BankAccount, days: in
         plan_id=str(account.plan_id),
         account=account.alias or account.institution,
         days=days,
+    )
+
+
+def send_plan_update(
+    db: Session, user: User, key: str, words: dict[str, str], *, plan_id: str | None, context: dict
+) -> Nudge:
+    """Tell the user something changed about who shares a plan."""
+    return _update(
+        db, user, key, key, context, plan_id=plan_id, plan=words["plan"], name=words["name"]
     )

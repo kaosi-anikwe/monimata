@@ -41,6 +41,11 @@ class BankAccount(Base):
         nullable=False,
         index=True,
     )
+    # The member whose account it is: it closes when they leave the plan, and
+    # their bank alerts look for it first.
+    added_by: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     institution: Mapped[str] = mapped_column(Text, nullable=False)
     # Machine-readable registry slug, e.g. "opay", "gtbank".  Set from the
     # supported-banks list when the account is created; used for exact-match

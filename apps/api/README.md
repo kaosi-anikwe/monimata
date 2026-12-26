@@ -205,12 +205,16 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (it keeps them), with the categories another of the user's plans shows (`categories_from`), or with the default ones. Renaming, changing the currency (only before the first transaction) and deleting are for the owner|
 | `GET /plans/{plan_id}/export`, `POST /plans/{plan_id}/fresh-start` | The plan's transactions as a CSV, for any member; and starting it again from what its accounts hold, for the owner |
+| `GET /plans/{plan_id}/together`, `POST .../invites`, `DELETE .../invites/{id}`, `DELETE .../members/{user_id}`, `POST .../owner` | Who shares a plan (`app/services/together.py`). Inviting, cancelling, removing and handing over are for the owner; any other member can remove themselves. They work while the plan is locked, apart from inviting |
+| `GET /invites/{code}`, `POST /invites/{code}/accept` | What an invite is for, readable without an account, and joining, which needs no subscription |
 | `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/uploads` | One plan's data                                                                                                                  |
 | `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/ai`, `/webhooks`         | The user, across plans                                                                                       |
 | `GET /help`, `/help/articles/{slug}` | Videos, guides, posts and answers from Sanity, as blocks the app can draw (`app/services/help.py`). Public: the website has the same articles, and its links open the app |
 
-Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to.
+Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to, and to one they added themselves before another member's.
+
+A plan is covered by its owner's subscription. `get_current_plan` answers 402 when that has ended, for every member. `get_plan_of_member` doesn't ask, for what a locked plan still allows: exporting, leaving and handing over. `require_own_access` guards creating a plan. An owner can share with three people (`MAX_PEOPLE`), counted once each over all their plans, invites that are still open included. An account is open in one plan at a time (`app/services/accounts.py`).
 
 ### Webhook authentication
 
@@ -414,6 +418,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | `nudge_to_review`                  | Beat — every 15 minutes               | Sends the evening nudge to review to those for whom it's 19:00 (`app/services/review_nudge.py`)                            |
 | `settle_streaks`                   | Beat — every 15 minutes               | Settles the day that ended for each running Streak: quiet, free or missed (`app/services/streak.py`)                       |
 | `generate_recurring_transactions`  | Beat — 00:05 WAT daily                | Adds what repeats have due, each a copy of the latest (`app/services/recurring.py`)                                        |
+| `tell_lapsed_plans`                | Beat — hourly, at 20 past             | Tells everyone else in a plan that its owner's subscription has ended, once each time it does (`app/services/together.py`) |
 
 ### Beat schedule
 
@@ -423,6 +428,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | Every Friday 5:00 PM WAT | `weekly_review_nudges`  |
 | Daily 00:05 WAT          | `generate_recurring_transactions` |
 | Every 15 minutes         | `nudge_to_review`, `settle_streaks` |
+| Hourly, at 20 past       | `tell_lapsed_plans` |
 
 ---
 

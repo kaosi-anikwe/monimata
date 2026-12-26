@@ -92,6 +92,9 @@ function Leaving({
   const planId = useSession((state) => state.planId);
   const plans = useQuery(apiQuery("/plans")).data ?? [];
   const shared = plans.some((plan) => plan.member_count > 1);
+  const sharing = plans.filter(
+    (plan) => plan.role === "owner" && plan.member_count > 1,
+  );
   // Fresh start is on Plan settings, which needs a subscription.
   const canStartAgain =
     hasAccess &&
@@ -122,7 +125,8 @@ function Leaving({
           </Text>
           {shared ? (
             <Text>
-              Plans you share stay with their other members. You leave them.
+              Plans you share stay with the others in them. You leave, and the
+              accounts you added are closed.
             </Text>
           ) : null}
         </View>
@@ -131,6 +135,21 @@ function Leaving({
           <ListGroup title="Before you go">
             {plans.map((plan) => (
               <ExportRow key={plan.id} plan={plan} only={plans.length === 1} />
+            ))}
+            {sharing.map((plan) => (
+              <ListRow
+                key={plan.id}
+                title={`Hand over “${plan.name}”`}
+                subtitle="Or someone in it becomes its owner"
+                accessory="chevron"
+                onPress={() =>
+                  router.push({
+                    pathname: "/together",
+                    params: { plan: plan.id },
+                  })
+                }
+                testID={`delete-account-hand-over-${plan.id}`}
+              />
             ))}
             {canStartAgain ? (
               <ListRow

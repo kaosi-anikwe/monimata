@@ -230,6 +230,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
   await saveAccessToken(
     fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
@@ -242,6 +243,8 @@ beforeEach(async () => {
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        owner_name: "Ada Obi",
+        is_locked: false,
         has_transactions: true,
         created_at: "2026-01-01T09:00:00Z",
         members: [],

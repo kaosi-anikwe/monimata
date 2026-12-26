@@ -139,6 +139,18 @@ def check_bank_alerts() -> None:
         db.close()
 
 
+@celery_app.task(name="app.worker.tasks.tell_lapsed_plans")
+def tell_lapsed_plans() -> None:
+    """Beat: tell the people in a plan that its owner's subscription has ended."""
+    from app.services.together import tell_lapsed
+
+    db = SessionLocal()
+    try:
+        logger.info("tell_lapsed_plans: told=%d", tell_lapsed(db))
+    finally:
+        db.close()
+
+
 # ── deliver_queued_nudges ─────────────────────────────────────────────────────
 
 

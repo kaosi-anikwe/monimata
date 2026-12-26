@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import hashlib
 import logging
-import uuid
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 from functools import cache
@@ -43,7 +42,7 @@ from typing import Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse, Response
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -72,8 +71,8 @@ from app.schemas.accounts import (
     ReconcileResponse,
     SupportedBankResponse,
 )
+from app.services.accounts import close, record
 from app.services.balances import balances, bank_word
-from app.services.categorization import clean_narration
 from app.services.held_alerts import (
     account_number,
     alert_status,
@@ -267,12 +266,14 @@ def _alerts(db: Session, account: BankAccount) -> AlertStatusResponse | None:
     bank = get_bank(account.bank_slug) if account.bank_slug else None
     if bank is None or "email" not in bank.channels:
         return None
-    started = (
-        db.query(func.max(User.forwarding_requested_at))
-        .join(PlanMember, PlanMember.user_id == User.id)
-        .filter(PlanMember.plan_id == account.plan_id)
-        .scalar()
+    # The member whose account it is forwards its alerts.
+    theirs = db.query(func.max(User.forwarding_requested_at)).join(
+        PlanMember, PlanMember.user_id == User.id
     )
+    theirs = theirs.filter(PlanMember.plan_id == account.plan_id)
+    if account.added_by is not None:
+        theirs = theirs.filter(User.id == account.added_by)
+    started = theirs.scalar()
     found = alert_status(db, account, started)
     return AlertStatusResponse(
         state=found.state, last_alert_at=found.last_alert_at, quiet_days=found.quiet_days
@@ -300,50 +301,20 @@ def _balance(db: Session, account: BankAccount) -> int:
     return balances(db, [account.id]).get(account.id, 0)
 
 
-def _record(
-    db: Session,
-    plan: CurrentPlan,
-    account: BankAccount,
-    amount: int,
-    narration: str,
-    source: TransactionSource,
-    transfer_id: str | None = None,
-    date: datetime | None = None,
-    recorded_half: bool = False,
-) -> Transaction:
-    """A transaction MoniMata writes itself: no category, so it counts in
-    Ready to Assign unless it's half of a Transfer."""
-    tx = Transaction(
-        plan_id=plan.id,
-        created_by=plan.user_id,
-        account_id=account.id,
-        date=date or clock.now(),
-        amount=amount,
-        narration=narration,
-        cleaned_narration=clean_narration(narration),
-        type="credit" if amount > 0 else "debit",
-        category_id=None,
-        source=source,
-        transfer_id=transfer_id,
-        recorded_half=recorded_half,
+def _held_already(
+    db: Session, plan_id: str, user_id: str, number: str, besides: str | None = None
+) -> BankAccount | None:
+    """An account with this number in this plan, or open in any other the user
+    belongs to. One they closed elsewhere is free to start here. ``besides``
+    is an account to leave out."""
+    candidates = db.query(BankAccount).filter(
+        BankAccount.plan_id.in_(member_plan_ids(user_id)),
+        BankAccount.account_number.isnot(None),
+        or_(BankAccount.plan_id == plan_id, BankAccount.closed_at.is_(None)),
     )
-    db.add(tx)
-    return tx
-
-
-def _held_elsewhere(db: Session, user_id: str, number: str) -> BankAccount | None:
-    """An account with this number in any plan the user belongs to."""
-    for candidate in (
-        db.query(BankAccount)
-        .filter(
-            BankAccount.plan_id.in_(member_plan_ids(user_id)),
-            BankAccount.account_number.isnot(None),
-        )
-        .all()
-    ):
-        if account_number(candidate) == number:
-            return candidate
-    return None
+    if besides is not None:
+        candidates = candidates.filter(BankAccount.id != besides)
+    return next((a for a in candidates if account_number(a) == number), None)
 
 
 def _count_request(db: Session, name: str) -> None:
@@ -413,7 +384,7 @@ def create_account(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail="Add the 10-digit account number, so its alerts find it.",
             )
-        held = _held_elsewhere(db, plan.user_id, payload.account_number)
+        held = _held_already(db, plan.id, plan.user_id, payload.account_number)
         if held is not None:
             where = "this plan" if held.plan_id == plan.id else "another of your plans"
             raise HTTPException(
@@ -439,6 +410,7 @@ def create_account(
     now = clock.now()
     account = BankAccount(
         plan_id=plan.id,
+        added_by=plan.user_id,
         institution=institution,
         bank_slug=bank.slug if bank else None,
         account_name=name,
@@ -459,9 +431,9 @@ def create_account(
         first, before = start
         account.starts_at = first.date - timedelta(seconds=1)
         if before != 0:
-            _record(
+            record(
                 db,
-                plan,
+                plan.user_id,
                 account,
                 before,
                 STARTING_BALANCE,
@@ -469,8 +441,14 @@ def create_account(
                 date=account.starts_at,
             )
     elif payload.balance != 0:
-        _record(
-            db, plan, account, payload.balance, STARTING_BALANCE, TransactionSource.manual, date=now
+        record(
+            db,
+            plan.user_id,
+            account,
+            payload.balance,
+            STARTING_BALANCE,
+            TransactionSource.manual,
+            date=now,
         )
     db.commit()
     db.refresh(account)
@@ -534,7 +512,7 @@ def reconcile_account(
     delta = payload.balance - _balance(db, account)
     tx = None
     if delta != 0:
-        tx = _record(db, plan, account, delta, RECONCILIATION, TransactionSource.system)
+        tx = record(db, plan.user_id, account, delta, RECONCILIATION, TransactionSource.system)
     account.reconciled_at = clock.now()
     db.commit()
     notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
@@ -556,8 +534,8 @@ def close_account(
     account = _get_or_404(db, account_id, plan.id)
     if account.closed_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Already closed.")
-    left = _balance(db, account)
-    if left != 0:
+    target = None
+    if _balance(db, account) != 0:
         if payload.to_account_id:
             target = _get_or_404(db, payload.to_account_id, plan.id)
             if target.id == account.id or target.closed_at is not None:
@@ -565,37 +543,12 @@ def close_account(
                     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                     detail="Choose another open account.",
                 )
-            transfer_id = str(uuid.uuid4())
-            name, other = account.alias or account.account_name, target.alias or target.account_name
-            _record(
-                db,
-                plan,
-                account,
-                -left,
-                f"Transfer to {other}",
-                TransactionSource.manual,
-                transfer_id,
-                recorded_half=True,
-            )
-            _record(
-                db,
-                plan,
-                target,
-                left,
-                f"Transfer from {name}",
-                TransactionSource.manual,
-                transfer_id,
-                recorded_half=True,
-            )
-        elif payload.adjust:
-            _record(db, plan, account, -left, "Closing adjustment", TransactionSource.system)
-        else:
+        elif not payload.adjust:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Move what's left to another account, or record it as an adjustment.",
             )
-    stop_in_account(db, account)
-    account.closed_at = clock.now()
+    close(db, plan.user_id, account, target)
     db.commit()
     db.refresh(account)
     notify_plan(db, plan.id, ["accounts", "transactions", "budget"])
@@ -609,13 +562,21 @@ def reopen_account(
     db: Session = Depends(get_db),
 ) -> AccountResponse:
     account = _get_or_404(db, account_id, plan.id)
+    number = account_number(account)
+    if number and account.closed_at is not None:
+        # Its alerts can only go to one of them.
+        if _held_already(db, plan.id, plan.user_id, number, besides=account.id) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="That account is open in another of your plans. Close it there first.",
+            )
     account.closed_at = None
     db.commit()
     db.refresh(account)
     # Alerts that came while it was closed.
-    held = held_for_account(db, plan.user_id, account.id)
-    if held:
-        release(db, held, account, plan.user_id)
+    waiting = held_for_account(db, plan.user_id, account.id)
+    if waiting:
+        release(db, waiting, account, plan.user_id)
     notify_plan(db, plan.id, ["accounts"])
     return _one(db, account)
 

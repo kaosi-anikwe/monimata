@@ -44,6 +44,14 @@ TITLES: dict[str, str] = {
     "alert_held": "Alert waiting for an account",
     "alert_held_closed": "Alert for a closed account",
     "alerts_quiet": "Bank alerts have gone quiet",
+    "plan_invited": "{name} wants to share {plan} with you",
+    "plan_joined": "{name} joined {plan}",
+    "plan_left": "{name} left {plan}",
+    "plan_removed": "You're no longer in {plan}",
+    "plan_yours": "{plan} is yours now",
+    "plan_inherited": "{plan} is yours now",
+    "plan_owner": "{name} owns {plan} now",
+    "plan_lapsed": "{name}'s subscription has ended",
 }
 
 MESSAGES: dict[str, dict[Voice, str]] = {
@@ -122,6 +130,57 @@ MESSAGES: dict[str, dict[Voice, str]] = {
         ),
         "pidgin": (
             "{account} never send alert for {days} days. Check say Gmail still dey forward am."
+        ),
+    },
+    # Who shares a plan.
+    "plan_invited": {
+        "formal": "See what it is, then join.",
+        "pidgin": "Check am first, then join.",
+    },
+    "plan_joined": {
+        "formal": "They can see and change everything in it.",
+        "pidgin": "Dem fit see and change everything wey dey inside.",
+    },
+    "plan_left": {
+        "formal": "The accounts they added are closed there. Their transactions stay.",
+        "pidgin": "The accounts wey dem add don close there. Their transactions still dey.",
+    },
+    "plan_removed": {
+        "formal": (
+            "{name} removed you. The accounts you added are closed there, so you can add "
+            "them to a plan of your own."
+        ),
+        "pidgin": (
+            "{name} don remove you. The accounts wey you add don close there, so you fit "
+            "add dem to your own plan."
+        ),
+    },
+    "plan_yours": {
+        "formal": "{name} handed it over. Your subscription covers everyone in it.",
+        "pidgin": "{name} don hand am over. Your subscription cover everybody inside.",
+    },
+    "plan_inherited": {
+        "formal": (
+            "{name} deleted their MoniMata account. Your subscription keeps the plan open "
+            "for everyone in it."
+        ),
+        "pidgin": (
+            "{name} don delete their MoniMata account. Na your subscription go keep the "
+            "plan open for everybody inside."
+        ),
+    },
+    "plan_owner": {
+        "formal": "Their subscription keeps it open for everyone in it.",
+        "pidgin": "Na their subscription dey keep am open for everybody inside.",
+    },
+    "plan_lapsed": {
+        "formal": (
+            "So {plan} is locked for everyone in it. {name} can renew, or hand it over to "
+            "someone who has a subscription. You can still export it."
+        ),
+        "pidgin": (
+            "So {plan} don lock for everybody inside. {name} fit renew, or hand am over to "
+            "person wey get subscription. You still fit export am."
         ),
     },
     "ai_key_refused": {

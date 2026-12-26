@@ -33,7 +33,10 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import bearer_scheme
 from app.core.security import decode_erase_token
+from app.models.plan import Plan
+from app.models.user import User
 from app.services.erasure import erase_plans
+from app.services.together import member_ids, tell
 from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
@@ -49,8 +52,18 @@ def erase(
         user_id = decode_erase_token(credentials.credentials)
     except (JWTError, JWKError, KeyError):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token")
+    leaver = db.get(User, user_id)
+    name = leaver.name if leaver else "Someone"
     shared = erase_plans(db, user_id)
     db.commit()
-    for plan_id in shared:
-        notify_plan(db, plan_id, ["plan"])
+    for plan_id, heir in shared.items():
+        plan = db.get(Plan, plan_id)
+        if plan is None:
+            continue
+        others = [uid for uid in member_ids(db, plan_id) if uid != heir]
+        names = {"plan": plan.name, "name": name}
+        if heir is not None:
+            tell(db, [heir], "plan_inherited", names, plan_id=plan_id)
+        tell(db, others, "plan_left", names, plan_id=plan_id)
+        notify_plan(db, plan_id, ["plan", "accounts", "transactions", "budget", "nudges"])
     logger.info("Erased a user's plans")

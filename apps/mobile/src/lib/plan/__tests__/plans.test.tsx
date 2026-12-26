@@ -28,6 +28,8 @@ const plan = (id: string, name: string) => ({
   currency: "NGN",
   role: "owner" as const,
   member_count: 1,
+  owner_name: "Ada Obi",
+  is_locked: false,
   created_at: "2026-01-01T09:00:00Z",
 });
 
@@ -41,6 +43,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: "one",
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
 });
 

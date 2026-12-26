@@ -2,7 +2,7 @@
 import { Stack } from "expo-router";
 
 import { useNudgeNotifications } from "@/features/nudges";
-import { usePlanGone } from "@/features/plan";
+import { useLockedPlan, usePlanGone } from "@/features/plan";
 import { useSendWaiting } from "@/features/transactions";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
 import { useUploadPass } from "@/lib/sharing/uploadPass";
@@ -16,11 +16,19 @@ export default function AppLayout() {
   useNudgeNotifications();
   // Bank alerts and changes made elsewhere show up without a refresh.
   useLiveUpdates();
-  // The plan can be deleted on another phone.
+  // The plan can be deleted on another phone, or its owner stop paying.
   usePlanGone();
+  const locked = useLockedPlan();
   // What was added without a connection goes once there is one.
   useSendWaiting();
   // Lets the phone send what's shared from other apps with this one closed.
   useUploadPass();
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      {/* A locked plan has nothing to show but why, on the page of plans. */}
+      <Stack.Protected guard={!locked} redirectTo={{ name: "plans" }}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+    </Stack>
+  );
 }

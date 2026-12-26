@@ -6,18 +6,21 @@ export type About = {
   categoryId?: string | null;
   accountId?: string | null;
   transactionId?: string | null;
+  planId?: string | null;
+  inviteCode?: string | null;
 };
 
 /**
  * Where a nudge leads: a target nudge about a category to the category's
  * detail, budget nudges to the Plan, one about an account or a transaction
  * to it, one with something to review to Review, one about the user's AI key to
- * its settings, and the others to the list they belong to. Settings has no
+ * its settings, one about who shares a plan to that, and the others to the list
+ * they belong to. Settings has no
  * screen yet, so opening one of those only marks it read.
  */
 export function destinationOf(
   screen: string | null | undefined,
-  { categoryId, accountId, transactionId }: About = {},
+  { categoryId, accountId, transactionId, planId, inviteCode }: About = {},
 ): Href | null {
   switch (screen) {
     case "target":
@@ -42,10 +45,27 @@ export function destinationOf(
         : "/review";
     case "ai_settings":
       return "/ai-settings";
+    case "plans":
+      return "/plans";
+    case "together":
+      return planId
+        ? { pathname: "/together", params: { plan: planId } }
+        : "/plans";
+    case "invite":
+      return inviteCode
+        ? { pathname: "/join", params: { code: inviteCode } }
+        : null;
     default:
       return null;
   }
 }
+
+/**
+ * Whether what a nudge leads to is inside its plan, which then opens. One about
+ * who shares a plan leaves the user in theirs: that plan may be locked.
+ */
+export const isInItsPlan = (screen: string | null | undefined): boolean =>
+  screen !== "plans" && screen !== "together" && screen !== "invite";
 
 const TABS: readonly string[] = ["/", "/transactions", "/accounts"];
 
@@ -64,5 +84,8 @@ export function aboutOf(nudge: Nudge): About {
     transactionId: context?.transaction_id,
     accountId:
       context && "account_id" in context ? context.account_id : undefined,
+    planId: nudge.plan_id,
+    inviteCode:
+      context && "invite_code" in context ? context.invite_code : undefined,
   };
 }

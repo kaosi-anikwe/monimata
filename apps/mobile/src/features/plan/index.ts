@@ -5,7 +5,7 @@ export { ReorderScreen } from "./screens/ReorderScreen";
 export { PlansScreen } from "./screens/PlansScreen";
 export { NewPlanScreen } from "./screens/NewPlanScreen";
 export { PlanSettingsScreen } from "./screens/PlanSettingsScreen";
-export { useExportPlan, usePlanGone } from "./api/plan";
+export { useExportPlan, useLockedPlan, usePlanGone } from "./api/plan";
 export { useClearExports } from "./exports";
 export { CategoryDetailScreen } from "./screens/CategoryDetailScreen";
 export {

@@ -44,7 +44,8 @@ export function DeletePlanSheet({ isPresented, onDismiss, plan }: Props) {
     >
       <View style={styles.body}>
         <Text>
-          Its accounts, transactions, categories and targets are deleted.
+          Its accounts, transactions, categories and targets are deleted
+          {plan.member_count > 1 ? ", for everyone in it" : ""}.
         </Text>
         <Text>
           Your MoniMata account and subscription stay. If this is your only

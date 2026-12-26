@@ -16,6 +16,7 @@ import {
   type SignInResult,
 } from "@/lib/auth/session";
 import { legalUrls } from "@/lib/config";
+import { usePendingInvite } from "@/features/together/pending";
 import { Button, space, Text, TextField } from "@/ui";
 
 import { AuthPage } from "../components/AuthPage";
@@ -30,19 +31,30 @@ import { emailProblem, signUpCodeMessage, signUpMessage } from "../forms";
 import { ExistingAccountSheet } from "../sheets/ExistingAccountSheet";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
-import { goBack, goTo, setReset, setSignUp, useOnboarding } from "../store";
+import {
+  goBack,
+  goTo,
+  setAnswers,
+  setReset,
+  setSignUp,
+  useOnboarding,
+} from "../store";
 
 const CODE_LENGTH = 6;
 
 export function CreateAccountPage({ frame }: { frame: Frame }) {
   const firstName = useOnboarding((state) => state.answers.firstName);
+  // Joining someone's plan skips the questionnaire, which asks their name. The
+  // others in the plan know them by it.
+  const invited = usePendingInvite((state) => state.code !== null);
   const remembered = useOnboarding((state) => state.signUp);
   const [email, setEmail] = useState(remembered.email);
   const [password, setPassword] = useState(remembered.password);
   const [emailError, setEmailError] = useState<string | undefined>();
   const [message, setMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const valid = passwordIsValid(password);
+  const valid =
+    passwordIsValid(password) && (!invited || firstName.trim() !== "");
   // Google or Apple found an account that already exists.
   const [existing, setExisting] = useState<SignInResult | null>(null);
 
@@ -60,7 +72,7 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
     setSubmitting(true);
     const details = { email: email.trim(), password };
     try {
-      await requestSignUp({ ...details, first_name: firstName || null });
+      await requestSignUp({ ...details, first_name: firstName.trim() || null });
       setSignUp(details);
       goTo("verifyEmail");
     } catch (error) {
@@ -73,8 +85,12 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
   return (
     <AuthPage
       frame={frame}
-      title="Save your plan"
-      subtitle="Create an account to keep your plan safe."
+      title={invited ? "Create your account" : "Save your plan"}
+      subtitle={
+        invited
+          ? "Then you can join the plan you were invited to."
+          : "Create an account to keep your plan safe."
+      }
       onBack={goBack}
       footer={
         <Rise index={8}>
@@ -89,6 +105,21 @@ export function CreateAccountPage({ frame }: { frame: Frame }) {
         </Rise>
       }
     >
+      {invited ? (
+        <Rise index={2}>
+          <TextField
+            label="First name"
+            value={firstName}
+            onChangeText={(value) => setAnswers({ firstName: value })}
+            autoCapitalize="words"
+            autoComplete="given-name"
+            textContentType="givenName"
+            returnKeyType="next"
+            editable={!submitting}
+            testID="sign-up-first-name"
+          />
+        </Rise>
+      ) : null}
       <Rise index={2}>
         <TextField
           label="Email"
@@ -208,7 +239,11 @@ export function VerifyEmailPage({ frame }: { frame: Frame }) {
   async function resend(): Promise<boolean> {
     setMessage(null);
     try {
-      await requestSignUp({ email, password, first_name: firstName || null });
+      await requestSignUp({
+        email,
+        password,
+        first_name: firstName.trim() || null,
+      });
       return true;
     } catch (error) {
       setMessage(errorMessage(error));

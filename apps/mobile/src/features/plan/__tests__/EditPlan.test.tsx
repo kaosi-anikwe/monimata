@@ -93,6 +93,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
   queryClient.setQueryData(meQuery.queryKey, ada);
   await saveAccessToken(
@@ -107,6 +108,8 @@ beforeEach(async () => {
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        owner_name: "Ada Obi",
+        is_locked: false,
         has_transactions: true,
         created_at: `${MONTH}-01T09:00:00Z`,
         members: [],

@@ -45,6 +45,7 @@ function signedInWithAccess() {
     userId: "u1",
     planId: null,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
 }
 

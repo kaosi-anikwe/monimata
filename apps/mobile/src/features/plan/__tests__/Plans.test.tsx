@@ -29,8 +29,9 @@ import {
   settleQueries,
   startMswServer,
 } from "@/test/server";
-import { ThemeProvider } from "@/ui";
+import { Text, ThemeProvider } from "@/ui";
 
+import { useLockedPlan } from "../api/plan";
 import { addMonths, currentMonth } from "../month";
 import { NewPlanScreen } from "../screens/NewPlanScreen";
 import { PlansScreen } from "../screens/PlansScreen";
@@ -52,6 +53,8 @@ const summary = (id: string, name: string, currency: string): PlanSummary => ({
   currency,
   role: "owner",
   member_count: 1,
+  owner_name: "Ada Obi",
+  is_locked: false,
   created_at: "2026-01-01T09:00:00Z",
 });
 
@@ -70,9 +73,11 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
+  const until = Math.floor(Date.now() / 1000) + 3600;
   await saveAccessToken(
-    fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
+    fakeJwt({ sub: ada.id, exp: until, acc: until, own: until }),
   );
   const full = (plan: PlanSummary) => ({
     ...plan,
@@ -252,4 +257,91 @@ describe("opening another plan", () => {
     expect(openPlan(null)).toBe(false);
     expect(said()).toBeUndefined();
   });
+});
+
+describe("a locked plan", () => {
+  const shared = (over: Partial<PlanSummary> = {}): PlanSummary => ({
+    ...summary("plan-2", "Family", "NGN"),
+    role: "member",
+    member_count: 2,
+    owner_name: "Bayo",
+    ...over,
+  });
+
+  test("says why when it's tapped, and who can open it", async () => {
+    plans = [plans[0]!, shared({ is_locked: true })];
+    await show(<PlansScreen />);
+    expect(
+      await screen.findByText("Locked: Bayo's subscription has ended"),
+    ).toBeTruthy();
+    await press("plan-plan-2");
+    expect(planId()).toBe(PLAN_ID);
+    expect(screen.getByText("“Family” is locked")).toBeTruthy();
+    expect(screen.getByText(/Bayo can renew, or hand it over/)).toBeTruthy();
+    // Subscribing wouldn't open it: it isn't theirs.
+    expect(screen.queryByTestId("locked-subscribe")).toBeNull();
+    await press("locked-together");
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/together", params: { plan: "plan-2" } }],
+    ]);
+  });
+
+  test("of their own opens by subscribing", async () => {
+    plans = [{ ...plans[0]!, is_locked: true }, shared()];
+    await show(<PlansScreen />);
+    expect(
+      await screen.findByText("Locked: your subscription has ended"),
+    ).toBeTruthy();
+    expect(screen.getByText("Shared by Bayo")).toBeTruthy();
+    await press(`plan-${PLAN_ID}`);
+    // Nobody shares it, so there's nobody to hand it to.
+    expect(screen.queryByTestId("locked-together")).toBeNull();
+    await press("locked-subscribe");
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/subscribe", params: { plan: PLAN_ID } }],
+    ]);
+  });
+
+  function Watch() {
+    const locked = useLockedPlan();
+    return <Text>{locked ? "locked" : "open"}</Text>;
+  }
+
+  test("gives way to one that isn't", async () => {
+    plans = [{ ...plans[0]!, is_locked: true }, shared()];
+    await show(<Watch />);
+    await waitFor(() => expect(planId()).toBe("plan-2"));
+    expect(said()).toBe("Home is locked, so this is Family instead.");
+    expect(screen.getByText("open")).toBeTruthy();
+  });
+
+  test("stops the app when there's no other", async () => {
+    plans = [shared({ id: PLAN_ID, is_locked: true })];
+    await show(<Watch />);
+    expect(await screen.findByText("locked")).toBeTruthy();
+    expect(planId()).toBe(PLAN_ID);
+  });
+});
+
+test("a plan of their own needs their own subscription", async () => {
+  useSession.setState({ ownAccessUntil: null });
+  plans = [
+    {
+      ...plans[0]!,
+      name: "Family",
+      role: "member",
+      member_count: 2,
+      owner_name: "Bayo",
+    },
+  ];
+  await show(<NewPlanScreen />);
+  expect(await screen.findByText(/“Family” is free for you/)).toBeTruthy();
+  expect(screen.queryByTestId("new-plan-save")).toBeNull();
+  await press("new-plan-subscribe");
+  expect(router.calls).toEqual([["push", "/subscribe"]]);
+  // Once they've subscribed, it's here.
+  await act(() =>
+    useSession.setState({ ownAccessUntil: Date.now() + 86_400_000 }),
+  );
+  expect(screen.getByTestId("new-plan-save")).toBeTruthy();
 });

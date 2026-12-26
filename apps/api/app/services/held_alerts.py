@@ -110,6 +110,10 @@ def place(db: Session, user_id: str, bank_slug: str, digits: str | None) -> Plac
         if _ends_in(a, digits)
     ]
     open_ = [a for a in candidates if a.closed_at is None]
+    # Two people in a plan can each have an account the alert could be for: it
+    # reached this user, so it's theirs.
+    if len(open_) > 1 and len(own := [a for a in open_ if a.added_by == user_id]) == 1:
+        open_ = own
     if len(open_) == 1:
         return Placement(account=open_[0])
     if len(open_) > 1:
@@ -368,8 +372,8 @@ def alert_status(
 
 
 def tell_quiet_accounts(db: Session) -> int:
-    """Tell each plan's members once per quiet spell that an account's alerts
-    have stopped. Returns how many accounts were told about."""
+    """Tell the member whose account it is, once per quiet spell, that its
+    alerts have stopped. Returns how many accounts were told about."""
     from app.models.plan import PlanMember
     from app.services.ingestion.registry import get_bank
     from app.services.nudge_engine import send_alerts_quiet
@@ -390,7 +394,8 @@ def tell_quiet_accounts(db: Session) -> int:
             continue
         account.quiet_told_at = now
         db.commit()
-        for member in db.query(PlanMember).filter(PlanMember.plan_id == account.plan_id).all():
+        members = db.query(PlanMember).filter(PlanMember.plan_id == account.plan_id).all()
+        for member in [m for m in members if m.user_id == account.added_by] or members:
             user = db.get(User, member.user_id)
             if user is None:
                 continue

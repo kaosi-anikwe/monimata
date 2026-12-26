@@ -238,6 +238,56 @@ export interface paths {
     /** Delete Key */
     delete: operations["delete_key_ai_key_delete"];
   };
+  "/plans/{plan_id}/together": {
+    /** Who Shares */
+    get: operations["who_shares_plans__plan_id__together_get"];
+  };
+  "/plans/{plan_id}/invites": {
+    /**
+     * Invite
+     * @description A link one person can use within seven days, or, for someone the owner
+     * shares another plan with, an update that invites them. Owner only.
+     */
+    post: operations["invite_plans__plan_id__invites_post"];
+  };
+  "/plans/{plan_id}/invites/{invite_id}": {
+    /**
+     * Cancel Invite
+     * @description Its link stops working. Owner only.
+     */
+    delete: operations["cancel_invite_plans__plan_id__invites__invite_id__delete"];
+  };
+  "/plans/{plan_id}/members/{user_id}": {
+    /**
+     * Remove Member
+     * @description The owner removes someone, or a member leaves. The owner can't leave:
+     * they hand the plan over first, or delete it.
+     */
+    delete: operations["remove_member_plans__plan_id__members__user_id__delete"];
+  };
+  "/plans/{plan_id}/owner": {
+    /**
+     * Hand Over
+     * @description Make another member the owner. They need a subscription of their own,
+     * which then covers the plan. Owner only.
+     */
+    post: operations["hand_over_plans__plan_id__owner_post"];
+  };
+  "/invites/{code}": {
+    /**
+     * Preview Invite
+     * @description What the invite is for. Open to anyone with the link, before they have
+     * an account; signed in, it also says what joining changes for them.
+     */
+    get: operations["preview_invite_invites__code__get"];
+  };
+  "/invites/{code}/accept": {
+    /**
+     * Accept Invite
+     * @description Join the plan. Needs no subscription: the owner's covers it.
+     */
+    post: operations["accept_invite_invites__code__accept_post"];
+  };
   "/plans/{plan_id}/accounts": {
     /**
      * List Accounts
@@ -1876,6 +1926,55 @@ export interface components {
       /** Amount */
       amount: number;
     };
+    /** InvitePreviewResponse */
+    InvitePreviewResponse: {
+      /** Plan Name */
+      plan_name: string;
+      /** Owner Name */
+      owner_name: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "open" | "used" | "expired" | "paused";
+      /** Plan Id */
+      plan_id: string | null;
+      /** Accounts In Both */
+      accounts_in_both: string[];
+    };
+    /**
+     * InviteRequest
+     * @description Without ``user_id``, a link to send.
+     */
+    InviteRequest: {
+      /** User Id */
+      user_id?: string | null;
+    };
+    /** InviteResponse */
+    InviteResponse: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /** Name */
+      name: string | null;
+      /** Link */
+      link: string | null;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+    };
+    /** JoinedResponse */
+    JoinedResponse: {
+      /**
+       * Plan Id
+       * Format: uuid
+       */
+      plan_id: string;
+    };
     /** ManualTransactionRequest */
     ManualTransactionRequest: {
       /** Id */
@@ -2023,7 +2122,7 @@ export interface components {
      * @description Valid navigation targets for nudge press actions.
      * @enum {string}
      */
-    NudgeScreen: "transactions" | "transaction" | "review" | "budget" | "target" | "nudges" | "accounts" | "settings" | "ai_settings";
+    NudgeScreen: "transactions" | "transaction" | "review" | "budget" | "target" | "nudges" | "accounts" | "settings" | "ai_settings" | "plans" | "together" | "invite";
     /** NudgeSettingsResponse */
     NudgeSettingsResponse: {
       /** Enabled */
@@ -2080,7 +2179,7 @@ export interface components {
      * NudgeTriggerType
      * @enum {string}
      */
-    NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "alert_held" | "alert_held_closed" | "alerts_quiet";
+    NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "alert_held" | "alert_held_closed" | "alerts_quiet" | "plan_invited" | "plan_joined" | "plan_left" | "plan_removed" | "plan_yours" | "plan_inherited" | "plan_owner" | "plan_lapsed";
     /**
      * OnboardingAnswersRequest
      * @description Everything the questionnaire asked, kept with the plan it built.
@@ -2161,6 +2260,11 @@ export interface components {
        */
       account_id?: string | null;
       /**
+       * Invite Code
+       * @description The invite to a plan, to open it
+       */
+      invite_code?: string | null;
+      /**
        * Days
        * @description How many days an account's alerts have been quiet
        */
@@ -2200,6 +2304,24 @@ export interface components {
       /** First Month */
       first_month: string | null;
     };
+    /** OwnerRequest */
+    OwnerRequest: {
+      /**
+       * User Id
+       * Format: uuid
+       */
+      user_id: string;
+    };
+    /** PersonResponse */
+    PersonResponse: {
+      /**
+       * User Id
+       * Format: uuid
+       */
+      user_id: string;
+      /** Name */
+      name: string;
+    };
     /** PlanCreateRequest */
     PlanCreateRequest: {
       /** Name */
@@ -2224,8 +2346,8 @@ export interface components {
        * Format: uuid
        */
       user_id: string;
-      /** Username */
-      username: string | null;
+      /** Name */
+      name: string;
       role: components["schemas"]["PlanRole"];
       /**
        * Joined At
@@ -2245,6 +2367,10 @@ export interface components {
       /** Currency */
       currency: string;
       role: components["schemas"]["PlanRole"];
+      /** Owner Name */
+      owner_name: string;
+      /** Is Locked */
+      is_locked: boolean;
       /** Member Count */
       member_count: number;
       /**
@@ -2277,6 +2403,10 @@ export interface components {
       /** Currency */
       currency: string;
       role: components["schemas"]["PlanRole"];
+      /** Owner Name */
+      owner_name: string;
+      /** Is Locked */
+      is_locked: boolean;
       /** Member Count */
       member_count: number;
       /**
@@ -2803,6 +2933,38 @@ export interface components {
       level: number;
       /** Spans */
       spans: components["schemas"]["Span"][];
+    };
+    /** TogetherMemberResponse */
+    TogetherMemberResponse: {
+      /**
+       * User Id
+       * Format: uuid
+       */
+      user_id: string;
+      /** Name */
+      name: string;
+      role: components["schemas"]["PlanRole"];
+      /**
+       * Joined At
+       * Format: date-time
+       */
+      joined_at: string;
+      /** Take Over */
+      take_over: ("yes" | "needs_subscription" | "too_many_people") | null;
+    };
+    /**
+     * TogetherResponse
+     * @description Who shares the plan, the user first. Only its owner gets the rest.
+     */
+    TogetherResponse: {
+      /** Members */
+      members: components["schemas"]["TogetherMemberResponse"][];
+      /** Invites */
+      invites: components["schemas"]["InviteResponse"][];
+      /** Places Left */
+      places_left: number;
+      /** Known */
+      known: components["schemas"]["PersonResponse"][];
     };
     /** TopPriorities */
     TopPriorities: {
@@ -4160,6 +4322,193 @@ export interface operations {
       /** @description Successful Response */
       204: {
         content: never;
+      };
+    };
+  };
+  /** Who Shares */
+  who_shares_plans__plan_id__together_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["TogetherResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Invite
+   * @description A link one person can use within seven days, or, for someone the owner
+   * shares another plan with, an update that invites them. Owner only.
+   */
+  invite_plans__plan_id__invites_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["InviteRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["InviteResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Cancel Invite
+   * @description Its link stops working. Owner only.
+   */
+  cancel_invite_plans__plan_id__invites__invite_id__delete: {
+    parameters: {
+      path: {
+        invite_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Remove Member
+   * @description The owner removes someone, or a member leaves. The owner can't leave:
+   * they hand the plan over first, or delete it.
+   */
+  remove_member_plans__plan_id__members__user_id__delete: {
+    parameters: {
+      path: {
+        user_id: string;
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Hand Over
+   * @description Make another member the owner. They need a subscription of their own,
+   * which then covers the plan. Owner only.
+   */
+  hand_over_plans__plan_id__owner_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OwnerRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Preview Invite
+   * @description What the invite is for. Open to anyone with the link, before they have
+   * an account; signed in, it also says what joining changes for them.
+   */
+  preview_invite_invites__code__get: {
+    parameters: {
+      path: {
+        code: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["InvitePreviewResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Accept Invite
+   * @description Join the plan. Needs no subscription: the owner's covers it.
+   */
+  accept_invite_invites__code__accept_post: {
+    parameters: {
+      path: {
+        code: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["JoinedResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
       };
     };
   };

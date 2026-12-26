@@ -31,6 +31,13 @@ import type { components } from './api';
 
 // ── Plans ────────────────────────────────────────────────────────────────────
 export type PlanSummary = components['schemas']['PlanSummary'];
+
+// Together
+export type Together = components['schemas']['TogetherResponse'];
+export type TogetherMember = components['schemas']['TogetherMemberResponse'];
+export type Person = components['schemas']['PersonResponse'];
+export type PlanInvite = components['schemas']['InviteResponse'];
+export type InvitePreview = components['schemas']['InvitePreviewResponse'];
 export type Plan = components['schemas']['PlanResponse'];
 export type PlanTemplateAnswers = components['schemas']['PlanTemplateRequest'];
 export type OnboardingAnswers = components['schemas']['OnboardingAnswersRequest'];

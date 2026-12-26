@@ -108,6 +108,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: now + 86_400_000,
+    ownAccessUntil: now + 86_400_000,
   });
   await saveAccessToken(fakeJwt({ sub: ada.id, exp: now / 1000 + 3600 }));
   const unreadOf = (kind: NudgeKind) =>
@@ -244,6 +245,8 @@ describe("with several plans", () => {
     currency: "NGN",
     role: "owner" as const,
     member_count: 1,
+    owner_name: "Ada Obi",
+    is_locked: false,
     created_at: "2026-01-01T09:00:00Z",
   });
   beforeEach(() => {

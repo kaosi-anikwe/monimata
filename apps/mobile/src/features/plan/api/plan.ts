@@ -14,9 +14,10 @@ import { apiKey, apiRequest } from "@/lib/api/client";
 import { isApiError } from "@/lib/api/errors";
 import { leavePlan, useSession } from "@/lib/auth/session";
 import { planQuery, useCurrentPlan } from "@/lib/plan/currentPlan";
-import { plansQuery } from "@/lib/plan/plans";
+import { plansQuery, usePlans } from "@/lib/plan/plans";
 
 import { writeExport } from "../exports";
+import { openPlan } from "../switching";
 import { forgetChanges } from "../undo";
 
 const inPlan = (planId: string) => ({ params: { path: { plan_id: planId } } });
@@ -95,7 +96,8 @@ export function useFreshStart(planId: string, close: () => void) {
   });
 }
 
-async function leave(planId: string): Promise<void> {
+/** The user is out of the plan: the phone forgets it, and shows another. */
+export async function forgetPlan(planId: string): Promise<void> {
   dropWaitingOf(planId);
   forgetChanges(planId);
   await leavePlan(planId);
@@ -110,19 +112,50 @@ export function useDeletePlan(planId: string, close: () => void) {
     mutationFn: () => apiRequest("delete", "/plans/{plan_id}", inPlan(planId)),
     onSuccess: async () => {
       close();
-      await leave(planId);
+      await forgetPlan(planId);
       // Without another plan the app has already given way to onboarding.
       if (useSession.getState().planId) router.dismissTo("/");
     },
   });
 }
 
-/** Leaves the plan once the API says it's gone. Mount once, in the app. */
+/**
+ * Leaves the plan once the API says it's gone: deleted, or its owner removed
+ * the user. Mount once, in the app.
+ */
 export function usePlanGone(): void {
   const planId = useSession((state) => state.planId);
+  const queryClient = useQueryClient();
   const { error } = useCurrentPlan();
   const gone = isApiError(error) && error.kind === "notFound";
   useEffect(() => {
-    if (gone && planId) void leave(planId);
-  }, [gone, planId]);
+    if (!gone || !planId) return;
+    const name = queryClient
+      .getQueryData(plansQuery.queryKey)
+      ?.find((plan) => plan.id === planId)?.name;
+    void forgetPlan(planId).then(() => {
+      if (name) say(`You're no longer in ${name}.`);
+    });
+  }, [gone, planId, queryClient]);
+}
+
+/**
+ * Whether the plan that's open is locked, its owner's subscription having ended,
+ * and there's no other to show. With another, that one opens and says why.
+ * Mount once, in the app.
+ */
+export function useLockedPlan(): boolean {
+  const planId = useSession((state) => state.planId);
+  const { data: plans } = usePlans();
+  const locked = plans?.find((plan) => plan.id === planId && plan.is_locked);
+  const other = locked && plans?.find((plan) => !plan.is_locked);
+  useEffect(() => {
+    if (!locked || !other) return;
+    openPlan(
+      other.id,
+      `${locked.name} is locked, so this is ${other.name} instead.`,
+    );
+    router.dismissTo("/");
+  }, [locked, other]);
+  return locked !== undefined && other === undefined;
 }

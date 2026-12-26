@@ -96,7 +96,7 @@ export function AccountFormScreen() {
   const foreign = currency !== planCurrency;
   const { data: plans } = usePlans();
   const itsPlan = foreign
-    ? plans?.find((plan) => plan.currency === currency)
+    ? plans?.find((plan) => plan.currency === currency && !plan.is_locked)
     : undefined;
   const tenDigits = /^\d{10}$/.test(number);
   const matchesAlerts = !params.last4 || number.endsWith(params.last4);

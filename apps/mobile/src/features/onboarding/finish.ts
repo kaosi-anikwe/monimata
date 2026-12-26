@@ -7,6 +7,7 @@
  *   answered it on this phone), which creates the plan, then "Your plan is
  *   ready" to check its currency.
  */
+import { usePendingInvite } from "@/features/together/pending";
 import { errorMessage } from "@/lib/api/errors";
 import { meQuery } from "@/lib/auth/gateway";
 import {
@@ -26,6 +27,9 @@ import {
   startSignedIn,
   useOnboarding,
 } from "./store";
+
+/** Longer than the invite's page takes to slide in. */
+const INVITE_COVERS_MS = 600;
 
 /** Sends a signed-in user on from wherever they are in onboarding. */
 export function continueSignedIn(): void {
@@ -61,7 +65,16 @@ export function afterSignIn(result: Pick<SignInResult, "email">): void {
   // The confirmation is over: an account with a plan and access opens the
   // app now.
   useOnboarding.setState({ holding: false });
-  continueSignedIn();
+  if (usePendingInvite.getState().code === null) {
+    continueSignedIn();
+    return;
+  }
+  // The invite they came with opens over this page. What's next without it is
+  // put behind it out of sight: someone about to join for free shouldn't be
+  // shown the paywall on the way.
+  setTimeout(() => {
+    if (useSession.getState().status === "signedIn") continueSignedIn();
+  }, INVITE_COVERS_MS);
 }
 
 /**

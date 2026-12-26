@@ -9,17 +9,18 @@ import {
 } from "@testing-library/react-native";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { HttpResponse } from "msw";
+import { http, HttpResponse } from "msw";
 
 import { useTransactionNotice } from "@/features/transactions/notice";
 import { useWaiting, type Waiting } from "@/features/transactions/waiting";
 import { useSession } from "@/lib/auth/session";
-import { saveAccessToken } from "@/lib/auth/tokens";
+import { saveTokens } from "@/lib/auth/tokens";
 import { queryClient } from "@/lib/query/queryClient";
 import { ada, fakeJwt } from "@/test/authHub";
 import { resetRouter, router } from "@/test/router";
 import {
   api,
+  AUTH_URL,
   PLAN_ID,
   server,
   settleQueries,
@@ -92,6 +93,8 @@ beforeEach(async () => {
     currency: "NGN",
     role: "owner",
     member_count: 1,
+    owner_name: "Ada Obi",
+    is_locked: false,
     has_transactions: true,
     created_at: "2026-01-01T09:00:00Z",
     members: [],
@@ -104,11 +107,17 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
-  await saveAccessToken(
-    fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),
-  );
+  const until = Math.floor(Date.now() / 1000) + 3600;
+  const tokens = {
+    access_token: fakeJwt({ sub: ada.id, exp: until, acc: until, own: until }),
+    refresh_token: "refresh",
+  };
+  await saveTokens(tokens);
   server.use(
+    // Leaving a plan can change what the user has access to.
+    http.post(`${AUTH_URL}/auth/refresh`, () => HttpResponse.json(tokens)),
     api.get("/plans", ({ response }) =>
       response(200).json(
         others.map((id) => ({
@@ -117,6 +126,8 @@ beforeEach(async () => {
           currency: "NGN",
           role: "owner",
           member_count: 1,
+          owner_name: "Ada Obi",
+          is_locked: false,
           created_at: "2026-02-01T09:00:00Z",
         })),
       ),
@@ -250,6 +261,32 @@ test("says when the export fails", async () => {
   await press("plan-settings-export");
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(shared).not.toHaveBeenCalled();
+});
+
+test("says who the plan is shared with, and leads to them", async () => {
+  await show();
+  expect(
+    screen.getByText("Share this plan with a partner or family"),
+  ).toBeTruthy();
+  await press("plan-settings-together");
+  expect(router.calls).toEqual([["push", "/together"]]);
+  plan = { ...plan, role: "member", member_count: 2, owner_name: "Bayo" };
+  await act(() => queryClient.invalidateQueries());
+  expect(await screen.findByText("Shared by Bayo")).toBeTruthy();
+  // Only its owner can start it again or delete it.
+  expect(screen.queryByTestId("plan-settings-delete")).toBeNull();
+});
+
+test("a shared plan's sheets say it's for everyone in it", async () => {
+  plan.member_count = 3;
+  await show();
+  expect(screen.getByText("Shared with 2 people")).toBeTruthy();
+  await press("plan-settings-fresh-start");
+  expect(
+    screen.getByText("It starts fresh for everyone in this plan."),
+  ).toBeTruthy();
+  await press("plan-settings-delete");
+  expect(screen.getByText(/are deleted, for everyone in it\./)).toBeTruthy();
 });
 
 test("a fresh start says what changes, then opens the Plan", async () => {

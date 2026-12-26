@@ -43,6 +43,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.tasks.settle_streaks",
         "schedule": crontab(minute="*/15"),
     },
+    # Every hour — plans whose owner's subscription has ended.
+    "tell-lapsed-plans": {
+        "task": "app.worker.tasks.tell_lapsed_plans",
+        "schedule": crontab(minute=20),
+    },
     # 00:15 WAT daily — roll up previous day's nudge rule metrics.
     "roll-up-nudge-stats": {
         "task": "app.worker.tasks.roll_up_nudge_stats",

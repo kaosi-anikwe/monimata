@@ -272,7 +272,7 @@ Four PRs (Q303).
 ### 7q3: Deleting an account
 
 - **Delete account (Q165, Q318), as built:** one page, from Profile and from the paywall. It says what goes, then offers what to do first: export each **Plan**, a fresh start instead, and cancelling a store subscription that still renews. The reason for leaving is one row with a menu, on "Rather not say" until it's changed. A code emailed to the user confirms it: someone who signs in with Google or Apple has no password to ask for. Afterwards the phone is signed out and erased, and the same page says it's done and what's left to stop.
-- **How it deletes:** the auth hub checks the code, has RevenueCat forget the customer, has the API erase the **Plans** only they belong to (`POST /erasure`, with a one-minute token only the hub can sign), then removes the user, and everything keyed to them goes with the row. If a step fails, the account is still there and the same code works again. A shared **Plan** stays with its other **Members**; when its owner leaves, the **Member** who has been there longest becomes the owner.
+- **How it deletes:** the auth hub checks the code, has RevenueCat forget the customer, has the API erase the **Plans** only they belong to (`POST /erasure`, with a one-minute token only the hub can sign), then removes the user, and everything keyed to them goes with the row. If a step fails, the account is still there and the same code works again. A shared **Plan** stays with its other **Members**; when its owner leaves, the **Member** who has been there longest becomes the owner, of those who have a subscription of their own if any do, so it doesn't lock (7r2).
 - **The paywall, on the way:** it waits until it knows what to offer, where a new account used to see "Subscribe" for a moment before its free trial. Someone whose subscription has ended is told so when they sign in on another phone, too, and isn't offered a second trial.
 - **On the website (Q317):** Google Play also wants a page that works without the app. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) becomes a form in two steps: the email, then the code the auth hub sends to it, typed on the same page. The site stays static and public: a small script calls the auth hub, and nothing in it is secret. The hub gives the same answer whether or not the email has an account, limits how often it can be asked, and allows the site's address (`CORS_ORIGINS`). The form it replaces posted to a placeholder address, and its copy described bank connections and goals MoniMata doesn't have.
 - **What the page lists:** what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and how many **Transactions** it filed this month, subscription status, held alerts for up to 30 days, and reports of misread alerts, which name no one), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
@@ -312,14 +312,18 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 
 ## 7r2. MoniMata Together
 
-- **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile.
+- **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile. It's a page rather than a sheet, without Figma's bar of places taken, and the phone's share sheet does both Share and Copy link.
 - **How many (Q324, Q333):** the **Owner** and up to three people they invite, counted across all the **Owner**'s **Plans**. Figma shows five in all.
 - **One subscription (Q334):** inviting people is part of the MoniMata subscription, with nothing more to buy, as in YNAB. This replaces the separate Together subscription of Q172 and Q323. The free trial includes it too (Q335); if it ends without a payment, everyone loses access, as when a subscription ends.
-- **Who pays (Q172, Q325):** the **Owner**'s subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
-- **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, and they tap it again once it's installed.
-- **Joining:** the page says that everyone in the **Plan** sees all its **Accounts** and **Transactions**. It skips the questionnaire and the paywall. An **Account** the joiner already has in their own **Plan** (Q332) is named there; joining closes it in theirs, and its alerts go to the shared one.
+- **Who pays (Q172, Q325):** the **Owner**'s subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it: its access token has `acc`, when access from any of them ends, and `own`, when their own does.
+- **What each sees (Q336):** only the **Plans** they were given access to. Paying for someone shows nothing of the **Plans** they have themselves.
+- **Sharing another Plan (Q337):** with someone who's in one already, the **Owner** picks their name instead of sending a link. They get an Update to say yes to, and still count once.
+- **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, `/join`, and they tap it again once it's installed. That page can't know who the invite is from, so the picture a chat shows with it is the same for all of them (`public/images/invite.png`, a placeholder for now).
+- **Joining:** the page says that everyone in the **Plan** sees all its **Accounts** and **Transactions**. It skips the questionnaire and the paywall. An **Account** the joiner already has in their own **Plan** (Q332) is named there; joining closes it in theirs, and its alerts go to the shared one. Someone who isn't signed in signs up or in first, and the phone keeps the invite until they have.
 - **Roles (Q178):** the **Owner** pays, invites and removes **Members**, can delete the **Plan**, and can hand it over before leaving, only to a **Member** with a subscription of their own (Q329). Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
-- **When the Owner's subscription ends (Q330):** every **Member** is told so plainly, and what they can do about it.
+- **When the Owner's subscription ends (Q330):** every **Member** is told so plainly, and what they can do about it. The **Plan** locks for everyone: the Plans page says whose subscription ended, and any **Member** can still export it. The **Owner** can still hand it to a **Member** who pays (Q337).
+- **With one Plan locked and another not (Q337):** the app opens the one that isn't. Someone in a shared **Plan** without a subscription of their own sees their own **Plan** locked, and New plan explains why they need one and leads to it. The paywall then says what they came for, "A plan of your own" or "Open … again"; that a subscription ended is only on the page that locks someone out.
+- **One open plan per Account:** an **Account** is open in one **Plan** at a time. Closed in one, it can be added to another; reopening it is refused while it's open elsewhere.
 
 ## 7r3. Sharing day to day
 
@@ -339,6 +343,8 @@ Home-screen widgets: the app keeps working when it isn't open.
 
 Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
 
+- **To decide (Q338):** what happens to bank alerts once a subscription ends. Today the API goes on reading and recording what's forwarded, into a **Plan** nobody can open, and goes on sending its pushes and **Nudges**.
+
 ## 7u. App updates
 
 Before the first release, because a build without the first two can't be given them later. Proposed; to confirm when the step starts.
@@ -351,7 +357,7 @@ Before the first release, because a build without the first two can't be given t
 
 ## 8. Release 0.9.0
 
-Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, and Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play.
+Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play, and the App Store's address in the website's `src/lib/stores.ts`, for the page invites open without the app.
 
 ## Figma frames already built
 
