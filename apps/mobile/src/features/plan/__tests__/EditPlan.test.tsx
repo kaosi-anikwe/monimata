@@ -107,6 +107,7 @@ beforeEach(async () => {
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        has_transactions: true,
         created_at: `${MONTH}-01T09:00:00Z`,
         members: [],
       }),
@@ -228,6 +229,15 @@ describe("the Plan", () => {
     await screen.findByText("Rent");
     await fireEvent.press(screen.getByRole("menuitem", { name: "Edit plan" }));
     expect(router.calls).toContainEqual(["push", "/edit-plan"]);
+  });
+
+  test("Plan settings opens from the menu", async () => {
+    await show(<PlanScreen />);
+    await screen.findByText("Rent");
+    await fireEvent.press(
+      screen.getByRole("menuitem", { name: "Plan settings" }),
+    );
+    expect(router.calls).toContainEqual(["push", "/plan-settings"]);
   });
 });
 

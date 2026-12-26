@@ -281,6 +281,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       plans.set(user.id, [...(plans.get(user.id) ?? []), plan]);
       return response(201).json({
         ...plan,
+        has_transactions: false,
         members: [
           {
             user_id: user.id,
@@ -306,6 +307,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       Object.assign(plan, body);
       return response(200).json({
         ...plan,
+        has_transactions: false,
         members: [
           {
             user_id: user.id,

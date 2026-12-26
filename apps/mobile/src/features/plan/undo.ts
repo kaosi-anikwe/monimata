@@ -80,6 +80,17 @@ export function recordChange(
   }));
 }
 
+/** Nothing done in the plan so far can be undone any more. */
+export function forgetChanges(planId: string): void {
+  const others = (entries: UndoEntry[]) =>
+    entries.filter((e) => e.planId !== planId);
+  useUndoStack.setState(({ done, undone }) => ({
+    done: others(done),
+    undone: others(undone),
+    notice: null,
+  }));
+}
+
 export function dismissNotice(key: number): void {
   useUndoStack.setState((state) =>
     state.notice?.key === key ? { notice: null } : {},

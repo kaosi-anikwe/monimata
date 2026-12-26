@@ -212,6 +212,36 @@ describe("the current plan", () => {
     expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
     expect(await app.session.findPlan()).toBe(PLAN_ID);
   });
+
+  it("gives way to another when it's deleted, with what was saved of it", async () => {
+    await signInAs(ada);
+    await app.queryClient.fetchQuery(budgetQuery());
+    const [mine] = hub.plans.get(ada.id)!;
+    hub.plans.set(ada.id, [{ ...mine!, id: "plan-2" }]);
+
+    await app.session.leavePlan(PLAN_ID);
+    expect(sessionState().planId).toBe("plan-2");
+    expect(
+      app.queryClient.getQueryData(budgetQuery().queryKey),
+    ).toBeUndefined();
+    // The user's own profile isn't the plan's.
+    expect(app.queryClient.getQueryData(ME)).toBeTruthy();
+
+    reopen();
+    await app.session.restoreSession();
+    expect(sessionState().planId).toBe("plan-2");
+  });
+
+  it("is none when the only one is deleted, for onboarding to make", async () => {
+    await signInAs(ada);
+    hub.plans.set(ada.id, []);
+    await app.session.leavePlan(PLAN_ID);
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
+
+    reopen();
+    await app.session.restoreSession();
+    expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
+  });
 });
 
 describe("resetting a password", () => {

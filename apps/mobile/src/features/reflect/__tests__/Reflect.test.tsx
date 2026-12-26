@@ -242,6 +242,7 @@ beforeEach(async () => {
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        has_transactions: true,
         created_at: "2026-01-01T09:00:00Z",
         members: [],
       }),

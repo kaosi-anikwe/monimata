@@ -170,6 +170,37 @@ export function choosePlan(planId: string): void {
 }
 
 /**
+ * The plan is gone: deleted here, or on another phone. Shows another of the
+ * user's plans, or none, which opens the questionnaire to make one.
+ */
+export async function leavePlan(planId: string): Promise<void> {
+  const shown = () => {
+    const { status, userId, planId: current } = useSession.getState();
+    return status === "signedIn" && current === planId ? userId : null;
+  };
+  if (!shown()) return;
+  let next: string | null = null;
+  try {
+    const plans = await apiRequest("get", "/plans");
+    next = plans.find((plan) => plan.id !== planId)?.id ?? null;
+  } catch {
+    // Onboarding looks for a plan again before it makes one.
+  }
+  const userId = shown();
+  if (!userId) return;
+  if (next) {
+    choosePlan(next);
+  } else {
+    userStorage(userId).remove(CURRENT_PLAN_KEY);
+    useSession.setState({ planId: null });
+  }
+  // What was saved of it on the phone goes too.
+  queryClient.removeQueries({
+    predicate: ({ queryKey }) => JSON.stringify(queryKey).includes(planId),
+  });
+}
+
+/**
  * How a sign-in went: `newUser` when it created the account (sign-up, or a
  * first Google or Apple sign-in), and the address it signed in as.
  */

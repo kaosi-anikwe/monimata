@@ -257,24 +257,25 @@ Four PRs (Q303).
 
 ### 7q2: Plan settings
 
-`183:47216`: the **Plan**'s name and currency, export, fresh start and deleting it.
+`183:47216`, from the **Plan**'s ⋯ menu: the **Plan**'s name and currency, export, fresh start and deleting it.
 
-- **Export transactions (Q165):** a CSV of the **Plan**'s **Transactions**, for the Data Protection Act's right to take your data.
-- **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed with "Open a new plan for another currency".
-- **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to today with its current balance, so everything before becomes history (in Reports, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, **Members** and the user's rules stay. A warning screen confirms it. Only the **Owner** can, there's no undo, and the warning offers the export first (Q310).
-- **Deleting a Plan (Q310):** only the **Owner** can. Deleting the only one leads to the questionnaire, which makes another.
+- **Export transactions (Q165):** a CSV of the **Plan**'s **Transactions**, for the Data Protection Act's right to take your data. Every **Member** can take it. It says whether each one counts in the **Plan**, and each part of a **Split** has its own row. The phone keeps the file only until the next export, the app's next start or signing out.
+- **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed. "Open a new plan for another currency" comes with several **Plans** (7r).
+- **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to that moment with its current balance, so everything before becomes history (in **Reports**, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, repeats, **Members** and the user's rules stay. Net worth keeps its past, since an account remembers its first **Start Date**. Undo has nothing left to undo, and the **Plan**'s earlier **Nudges** are marked as read. A warning sheet confirms it. Only the **Owner** can, there's no undo, and the warning offers the export first (Q310).
+- **Deleting a Plan (Q310):** only the **Owner** can. Deleting the only one leads to the questionnaire, which makes another. A phone that shows a **Plan** deleted on another one moves to the user's next **Plan**, or to the questionnaire.
 
 ### 7q3: Deleting an account
 
-- **Delete account (Q165):** explains that a store subscription is cancelled in the store, then removes the user from the auth hub and erases their data in the API: **Plans** only they belong to and their membership of shared ones. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) is reworked to match: today its form posts to a placeholder Formspree address, anyone can ask to delete any email, and its copy describes bank connections and goals MoniMata doesn't have. The page takes the email, the API mails a confirmation link to it, and the link runs the same deletion as the app. Its copy lists what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and how many **Transactions** it filed this month, subscription status, held alerts for up to 30 days, and reports of misread alerts, which name no one), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
-- **When (Q311):** at once, after a page saying what goes and a confirmation. The paywall leads there too, and to the export, so nobody has to pay to leave. Backups are gone within 30 days.
+- **Delete account (Q165, Q318):** happens in the app. A page explains what goes and that a store subscription is cancelled in the store (with a link to the store's page), then a code emailed to the user confirms it: someone who signs in with Google or Apple has no password to ask for. The auth hub sends and checks the code, removes the user, and has the API erase their data: **Plans** only they belong to and their membership of shared ones.
+- **On the website (Q317):** Google Play also wants a page that works without the app. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) becomes a form in two steps: the email, then the code the auth hub sends to it, typed on the same page. The site stays static and public: a small script calls the auth hub, and nothing in it is secret. The hub gives the same answer whether or not the email has an account, limits how often it can be asked, and allows the site's address (`CORS_ORIGINS`). Today the form posts to a placeholder Formspree address, and its copy describes bank connections and goals MoniMata doesn't have.
+- **What the page lists:** what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and how many **Transactions** it filed this month, subscription status, held alerts for up to 30 days, and reports of misread alerts, which name no one), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
+- **When (Q311):** at once, after a page saying what goes and a confirmation. The paywall leads there too, and to the export, so nobody has to pay to leave: the export route has to answer without a subscription. Backups are gone within 30 days.
 - **Usernames (Q312):** a deleted one is never given out again, since alerts may still be forwarded to it. Only a one-way fingerprint is kept, and the policy says so. The page reminds the user to remove their Gmail filter. Alerts that still come are dropped quietly: the API answers 200, so neither Cloudflare nor Sentry sees an error, and the address isn't logged.
 - **Reason for leaving (Q313):** one tap from a short list, and it can be skipped. Kept only as how many people gave each reason in a month, tied to no one, with no free text.
-- **On the website (Q313):** the emailed link opens a page with a "Delete my account" button, so a mail scanner that opens links deletes nothing.
 - **The email worker:** its reports to Sentry leave out who an alert was from and to.
 - **Apple:** revoking Sign in with Apple needs a key from the Apple account, which waits on its recovery.
-- **Privacy policy (Q174):** rewritten from the same list in the same website PR. Today it says MoniMata doesn't collect bank account numbers, lists a phone number, date of birth and school nobody stores, and leaves out **Bank Alerts**, **Receipts**, **Statements**, the AI provider and the third parties.
-- **Open:** which country the servers will be in, which the policy has to say (Q316).
+- **Privacy policy (Q174):** rewritten from the same list in the same website PR. Today it says MoniMata doesn't collect bank account numbers, lists a phone number, date of birth and school nobody stores, and leaves out **Bank Alerts**, **Receipts**, **Statements**, the AI provider and the third parties. It says the servers are in the United Kingdom, and who hosts them (Q316): they move there before launch.
+- **Fake alerts (Q319), in a PR of its own:** anyone who knows a user's alert address can email it a made-up alert, since a bank is recognised from the sender or the text and neither proves who wrote it. An alert will count only with the bank's own signature (DKIM), or when the user forwarded it from their own address. Cloudflare checks signatures before our worker runs and writes the result at the top of the email. First to test: that the bank's signature survives Gmail's forwarding.
 
 ### 7q4: Help
 
@@ -290,12 +291,13 @@ Four PRs (Q303).
 ## 7r. Multiple plans and MoniMata Together
 
 - **Screens:** Open plan in the Plan's ⋯ menu, switching plans, MoniMata together `183:48278` (invite up to 5 people, share link).
+- **Another currency (Q173):** Plan settings offers "Open a new plan for another currency" where a **Plan**'s currency is fixed.
 - **Roles (Q178):** the **Owner** pays for **MoniMata Together**, invites and removes **Members**, can delete the **Plan**, and can hand it to another **Member** before leaving. Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
 - **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction** shows who confirmed it. A person's **Streak** counts a day when they review something in any **Plan** they belong to. It's quiet when nothing waited in all of them, whoever cleared it. Both **Members** get a shared account's pushes; when one acts on it, it disappears from the other's phone.
 - **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts.
 - **Who pays (Q172):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access while they're in the **Plan**; the auth hub grants it.
 - **Decision:** how members see each other's changes live (the WebSocket from 7l).
-- **Closes:** Open plan, nudge rows naming their plan.
+- **Closes:** Open plan, nudge rows naming their plan, a new plan for another currency.
 
 ## 7s. Widgets
 
