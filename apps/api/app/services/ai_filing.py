@@ -35,7 +35,7 @@ from app.models.transaction import (
 )
 from app.services import llm, transfers
 from app.services.categorization.pipeline import Categoriser
-from app.services.plans import member_plan_ids
+from app.services.plans import running_plan_ids
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +174,7 @@ def _waiting(db: Session, user_id: str, plan_id: str | None) -> Query[Transactio
     """The user's money out that came from a bank and has no Category, history
     included."""
     query = db.query(Transaction).filter(
-        Transaction.plan_id.in_(member_plan_ids(user_id)),
+        Transaction.plan_id.in_(running_plan_ids(user_id)),
         Transaction.created_by == user_id,
         Transaction.type == "debit",
         Transaction.source.not_in([TransactionSource.manual, TransactionSource.system]),

@@ -46,7 +46,7 @@ from app.schemas.alerts import (
 )
 from app.services.held_alerts import group_key, release
 from app.services.ingestion.registry import get_bank
-from app.services.plans import member_plan_ids
+from app.services.plans import running_plan_ids
 
 router = APIRouter()
 
@@ -82,7 +82,7 @@ def held_alerts(
     current_user: CurrentUser = Depends(require_access),
     db: Session = Depends(get_db),
 ) -> list[HeldGroupResponse]:
-    plans = {row[0] for row in db.execute(member_plan_ids(current_user.id)).all()}
+    plans = {row[0] for row in db.execute(running_plan_ids(current_user.id)).all()}
     out: list[HeldGroupResponse] = []
     for key, alerts in _groups(db, current_user.id).items():
         first = alerts[0]
@@ -137,7 +137,7 @@ def assign_held(
             detail="Pick one of the accounts these could be.",
         )
     account = db.get(BankAccount, payload.account_id)
-    plans = {row[0] for row in db.execute(member_plan_ids(current_user.id)).all()}
+    plans = {row[0] for row in db.execute(running_plan_ids(current_user.id)).all()}
     if account is None or account.plan_id not in plans:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Account not found")
     return AssignHeldResponse(added=release(db, alerts, account, current_user.id))

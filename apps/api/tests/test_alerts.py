@@ -3,8 +3,9 @@ Address, each account's alert status, and the Start Date rule."""
 
 from __future__ import annotations
 
+import base64
 from datetime import UTC, date, datetime, timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -13,19 +14,24 @@ from app.core.config import settings
 from app.models.bank_account import BankAccount
 from app.models.held_alert import HeldAlert
 from app.models.nudge import Nudge
+from app.models.plan import PlanMember, PlanRole
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.services.held_alerts import purge, quiet_days, release, tell_quiet_accounts
+from app.services.webhook import handle_pdf_attachments
 from tests.conftest import (
     PLAN_URL,
     TEST_PLAN_ID,
+    TEST_PLAN_ID_2,
     TEST_USER_ID,
+    TEST_USER_ID_2,
     make_account,
     make_category,
     make_group,
     make_transaction,
     make_user,
     signed_by,
+    subscribe,
 )
 
 SECRET = "test-webhook-secret"
@@ -198,6 +204,108 @@ class TestHolding:
         [group] = client.get("/alerts/held").json()
         client.delete("/alerts/held", params={"key": group["key"]})
         assert _held(db) == []
+
+
+class TestLockedPlan:
+    """A plan its owner's subscription has stopped paying for."""
+
+    ALERT = ("1,500.00", "8,500.00", "REF1")
+
+    def _in_two(self, db: Session) -> None:
+        """The user's own plan is locked, and they share one that's open."""
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        subscribe(db, TEST_USER_ID, days=-1)
+        db.add(PlanMember(plan_id=TEST_PLAN_ID_2, user_id=TEST_USER_ID, role=PlanRole.member))
+        db.commit()
+
+    def _statement(self, db: Session) -> tuple[dict | None, MagicMock]:
+        opened = MagicMock(bank_slug="opay", account_number="1234567890")
+        user = db.get(User, TEST_USER_ID)
+        assert user is not None
+        with (
+            patch("app.services.webhook.open_statement", return_value=opened),
+            patch("app.services.webhook.start_reading") as reading,
+        ):
+            pdf = [{"content": base64.b64encode(b"%PDF").decode(), "filename": "s.pdf"}]
+            return handle_pdf_attachments(db, pdf, user, "no-reply@opay-nigeria.com", ""), reading
+
+    def test_nothing_is_read_once_every_plan_is_locked(self, client: TestClient, db: Session):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        subscribe(db, TEST_USER_ID, days=-1)
+        with patch("app.routers.webhooks.handle_email_alert") as read:
+            assert _send(client, _opay(*self.ALERT)) == {"status": "skipped", "reason": "no_access"}
+        read.assert_not_called()
+        assert _held(db) == []
+        assert db.query(Nudge).count() == 0
+
+    def test_a_renewal_can_be_a_little_late(self, client: TestClient, db: Session):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        subscribe(db, TEST_USER_ID, days=-0.5 / 24)
+        assert _send(client, _opay(*self.ALERT))["status"] == "ok"
+
+    def test_it_comes_in_again_after_renewing(self, client: TestClient, db: Session):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        subscribe(db, TEST_USER_ID, days=-1)
+        _send(client, _opay(*self.ALERT))
+        subscribe(db, TEST_USER_ID)
+        assert _send(client, _opay("500.00", "8,000.00", "REF2"))["status"] == "ok"
+        assert db.query(Transaction).one().amount == -500_000
+
+    def test_only_the_open_plan_gets_its_alerts(self, client: TestClient, db: Session):
+        self._in_two(db)
+        make_account(db, bank_slug="opay")
+        assert _send(client, _opay(*self.ALERT)) == {"status": "skipped", "reason": "plan_locked"}
+        assert _held(db) == []
+
+        db.query(BankAccount).update({"plan_id": TEST_PLAN_ID_2})
+        db.commit()
+        assert _send(client, _opay(*self.ALERT))["status"] == "ok"
+
+    def test_one_that_could_be_for_either_plan_is_asked_about(
+        self, client: TestClient, db: Session
+    ):
+        self._in_two(db)
+        locked = make_account(db, bank_slug="opay")
+        shared = make_account(db, TEST_PLAN_ID_2, bank_slug="opay", account_number="8100000001")
+        assert _send(client, _opay(*self.ALERT))["reason"] == "ambiguous"
+        [group] = client.get("/alerts/held").json()
+        assert [a["id"] for a in group["accounts"]] == [shared]
+        resp = client.post("/alerts/held/assign", json={"key": group["key"], "account_id": locked})
+        assert resp.status_code == 404
+
+        subscribe(db, TEST_USER_ID)
+        [group] = client.get("/alerts/held").json()
+        assert {a["id"] for a in group["accounts"]} == {locked, shared}
+
+    def test_a_statement_by_email_is_left_alone(self, db: Session):
+        self._in_two(db)
+        make_account(db, bank_slug="opay")
+        outcome, reading = self._statement(db)
+        assert outcome == {"status": "skipped", "reason": "plan_locked"}
+        reading.assert_not_called()
+
+        subscribe(db, TEST_USER_ID)
+        outcome, reading = self._statement(db)
+        assert outcome == {"status": "accepted"}
+        reading.assert_called_once()
+
+    def test_its_accounts_havent_gone_quiet(self, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        for days in (20, 19, 18, 17):
+            tx = make_transaction(db, TEST_PLAN_ID, account, source="bank_alert")
+            db.get(Transaction, tx).created_at = datetime.now(UTC) - timedelta(days=days)  # type: ignore[union-attr]
+        subscribe(db, TEST_USER_ID, days=-1)
+        db.commit()
+        assert tell_quiet_accounts(db) == 0
+        # Nor is that the first thing they hear on renewing.
+        subscribe(db, TEST_USER_ID)
+        assert tell_quiet_accounts(db) == 0
+        assert _updates(db, "alerts_quiet") == []
 
 
 class TestForwarding:

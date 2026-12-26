@@ -54,6 +54,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import LAGOS
 from app.core.money import format_money
 from app.models.user import DAILY_NUDGES
+from app.services.plans import is_running
 from app.services.update_copy import TITLES, pick_template, say, voice_of
 
 logger = logging.getLogger(__name__)
@@ -195,6 +196,14 @@ def push_nudge(db: Session, user: User, nudge: Nudge, *, asked: bool = False) ->
     from app.services.push_service import Push, push_to_user
 
     if not asked and not wants_push(user, nudge.trigger_type):
+        return
+    # Kept over quiet hours, and the plan has locked since. Updates still go:
+    # one of them says so.
+    if (
+        nudge.plan_id is not None
+        and not is_update(nudge.trigger_type)
+        and not is_running(db, str(nudge.plan_id))
+    ):
         return
     evening = (nudge.context or {}).get("nudge_type") == REVIEW_WAITING
     limited = not evening and not is_update(nudge.trigger_type)
@@ -650,6 +659,8 @@ def evaluate_transaction_nudges(db: Session, tx: Transaction) -> None:
     # A statement brings in days or weeks at once. Its one Update covers them;
     # a nudge about each would be old news, and history isn't in the Plan.
     if tx.source.value == "statement" or not tx.counts:
+        return
+    if not is_running(db, str(tx.plan_id)):
         return
     user: User | None = db.get(User, tx.created_by)
     if not user:

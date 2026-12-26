@@ -18,11 +18,14 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
 from app.core import clock
 from app.core.currencies import DEFAULT_CURRENCY
+from app.core.deps import covered, has_access
 from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
 from app.models.budget_change import BudgetChange
@@ -44,6 +47,37 @@ def member_plan_ids(user_id: str) -> Select:
     their plans: ``BankAccount.plan_id.in_(member_plan_ids(user_id))``.
     """
     return select(PlanMember.plan_id).where(PlanMember.user_id == user_id)
+
+
+# A renewal can reach us a little after the time it's for, and a bank alert
+# that's dropped meanwhile is gone.
+LAPSE_MARGIN = timedelta(hours=1)
+
+
+def _still() -> datetime:
+    return datetime.now(UTC) - LAPSE_MARGIN
+
+
+def running(plan_id):  # noqa: ANN001, ANN201 — a SQL condition
+    """That MoniMata works in the plan by itself: reads what the user's bank
+    emails, pushes, and nudges. It stops when the plan locks, give or take
+    ``LAPSE_MARGIN``. ``plan_id`` is an id or a column."""
+    return covered(plan_id, _still())
+
+
+def is_running(db: Session, plan_id: str) -> bool:
+    return bool(db.scalar(select(running(plan_id))))
+
+
+def running_plan_ids(user_id: str) -> Select:
+    """``member_plan_ids``, without the plans that have stopped."""
+    return member_plan_ids(user_id).where(running(PlanMember.plan_id))
+
+
+def works_for(db: Session, user_id: str) -> bool:
+    """Whether MoniMata still does anything for the user by itself: in a plan
+    that's running, or one they could make."""
+    return has_access(db, user_id, _still())
 
 
 def is_member(db: Session, plan_id: str, user_id: str) -> bool:

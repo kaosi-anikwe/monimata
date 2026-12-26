@@ -51,6 +51,7 @@ from app.services.budget_engine import Ledger
 from app.services.categorization import merchant_name
 from app.services.categorization.merchants import is_bank_charge, is_withdrawal
 from app.services.passes import ConfirmPass
+from app.services.plans import is_running
 from app.services.push_service import Push, push_to_user
 from app.services.update_copy import TRANSACTION_TITLES, Voice, say, voice_of
 
@@ -235,8 +236,9 @@ def _quiet(user: User) -> bool:
 
 def tell(db: Session, user_id: str, txs: Iterable[Transaction], *, asked: bool = False) -> None:
     """Push each Transaction to the user, or keep it for after their quiet
-    hours. History isn't in the Plan, and isn't news. Commits, and never raises:
-    the Transactions stand whatever happens to their pushes.
+    hours. History isn't in the Plan, and isn't news, nor is what a repeat adds to
+    a locked one. Commits, and never raises: the Transactions stand whatever
+    happens to their pushes.
 
     ``asked`` is for one the user just shared: they're told at once, whatever it
     is and whether or not they turned these pushes off."""
@@ -244,7 +246,7 @@ def tell(db: Session, user_id: str, txs: Iterable[Transaction], *, asked: bool =
         user = db.get(User, user_id)
         if user is None or not (asked or _wanted(user)):
             return
-        news = [tx for tx in txs if asked or tx.counts]
+        news = [tx for tx in txs if asked or (tx.counts and is_running(db, str(tx.plan_id)))]
         if not asked and _quiet(user):
             for tx in news:
                 db.execute(
@@ -285,7 +287,7 @@ def deliver_waiting(db: Session) -> None:
         )
         by_plan: dict[str, list[Transaction]] = {}
         for row in rows:
-            if row.transaction.counts:
+            if row.transaction.counts and is_running(db, str(row.transaction.plan_id)):
                 by_plan.setdefault(str(row.transaction.plan_id), []).append(row.transaction)
             db.delete(row)
         # Gone before anything is sent, so a failure can't push them twice.

@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.core.limiter import limiter
 from app.models.user import User
 from app.services.email_origin import proven_domains
+from app.services.plans import works_for
 from app.services.webhook import (
     genuine_sender,
     handle_email_alert,
@@ -98,6 +99,11 @@ async def bank_alert_webhook(
     gmail_result = handle_gmail_verification(sender, proven, recipient, body, html, user, db)
     if gmail_result is not None:
         return gmail_result
+
+    # ── Nothing is read for someone whose plans are all locked ────────────────
+    if not works_for(db, str(user.id)):
+        logger.info("bank_alert_webhook: no running plan or subscription — skipped")
+        return {"status": "skipped", "reason": "no_access"}
 
     effective_sender = genuine_sender(sender, proven, user, body, html)
     if effective_sender is None:

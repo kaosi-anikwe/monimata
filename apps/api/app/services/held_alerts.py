@@ -21,7 +21,8 @@ its bank whose number ends in the alert's digits (or the bank's one open
 account when the alert shows none). Otherwise it's held: for an account the
 user hasn't added (``unknown``), for more than one account it could be
 (``ambiguous``), or for a closed account (``closed``). Held alerts come in
-when the account is added, picked or reopened, and go after 30 days.
+when the account is added, picked or reopened, and go after 30 days. One for a
+plan that's locked is neither recorded nor held.
 
 Alert status is judged by evidence: Gmail asking to forward to the
 user's address, then the alerts themselves.
@@ -43,7 +44,7 @@ from app.models.bank_account import BankAccount
 from app.models.held_alert import HOLD_DAYS, HeldAlert
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
-from app.services.plans import member_plan_ids
+from app.services.plans import member_plan_ids, running, running_plan_ids
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,8 @@ class Placement:
     account: BankAccount | None = None
     reason: Reason | None = None
     account_ids: list[str] = field(default_factory=list)
+    # It's for a plan that's locked, so there's nothing to do with it.
+    locked: bool = False
 
 
 def _ends_in(account: BankAccount, digits: str | None) -> bool:
@@ -114,6 +117,12 @@ def place(db: Session, user_id: str, bank_slug: str, digits: str | None) -> Plac
     # reached this user, so it's theirs.
     if len(open_) > 1 and len(own := [a for a in open_ if a.added_by == user_id]) == 1:
         open_ = own
+    # An account in a locked plan still says whose the alert could be: taking it
+    # for the one in the other plan could show it to the people in that.
+    plans = {row[0] for row in db.execute(running_plan_ids(user_id)).all()}
+    likely = open_ or candidates
+    if likely and not any(a.plan_id in plans for a in likely):
+        return Placement(locked=True)
     if len(open_) == 1:
         return Placement(account=open_[0])
     if len(open_) > 1:
@@ -373,18 +382,24 @@ def alert_status(
 
 def tell_quiet_accounts(db: Session) -> int:
     """Tell the member whose account it is, once per quiet spell, that its
-    alerts have stopped. Returns how many accounts were told about."""
+    alerts have stopped. Returns how many accounts were told about.
+
+    Not in a locked plan, where they're only not recorded. Those count as told,
+    so the plan doesn't open again to news of a quiet spell that was ours."""
     from app.models.plan import PlanMember
     from app.services.ingestion.registry import get_bank
     from app.services.nudge_engine import send_alerts_quiet
 
     now = datetime.now(UTC)
     told = 0
-    for account in (
-        db.query(BankAccount)
-        .filter(BankAccount.closed_at.is_(None), BankAccount.bank_slug.isnot(None))
-        .all()
-    ):
+    accounts = db.query(BankAccount).filter(
+        BankAccount.closed_at.is_(None), BankAccount.bank_slug.isnot(None)
+    )
+    accounts.filter(~running(BankAccount.plan_id)).update(
+        {"quiet_told_at": now}, synchronize_session=False
+    )
+    db.commit()
+    for account in accounts.filter(running(BankAccount.plan_id)).all():
         bank = get_bank(account.bank_slug or "")
         if bank is None or "email" not in bank.channels:
             continue

@@ -35,7 +35,7 @@ from app.models.nudge import Nudge
 from app.models.transaction import Transaction, in_review
 from app.models.user import User
 from app.services.nudge_engine import NUDGE, REVIEW_WAITING, create_nudge, user_zone, wants_push
-from app.services.plans import member_plan_ids
+from app.services.plans import running_plan_ids
 from app.services.streak import EVENING, Streak, count_today, read_streak
 from app.services.update_copy import say, voice_of
 
@@ -58,7 +58,7 @@ def _most_waiting(db: Session, user_id: str) -> tuple[str, int] | None:
     row = (
         db.query(Transaction.plan_id, count)
         .join(BankAccount, BankAccount.id == Transaction.account_id)
-        .filter(Transaction.plan_id.in_(member_plan_ids(user_id)), in_review())
+        .filter(Transaction.plan_id.in_(running_plan_ids(user_id)), in_review())
         .group_by(Transaction.plan_id)
         .order_by(count.desc())
         .first()

@@ -32,6 +32,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 
 SECRET = "sk-the-users-own-key-1234567890"
@@ -625,3 +626,10 @@ class TestWhatWaits:
             modules["app.worker.tasks"].file_with_ai.delay.assert_called_once_with(
                 TEST_USER_ID, TEST_PLAN_ID
             )
+
+    def test_a_locked_plan_isnt(self, db: Session, account: str, food: str):
+        _tx(db, account, "TRF TO MAMA CASS")
+        subscribe(db, TEST_USER_ID, days=-1)
+        with patch.dict("sys.modules", {"app.worker.tasks": MagicMock()}) as modules:
+            ai_filing.file_waiting(db, TEST_USER_ID)
+            modules["app.worker.tasks"].file_with_ai.delay.assert_not_called()

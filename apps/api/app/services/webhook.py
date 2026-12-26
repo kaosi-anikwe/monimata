@@ -29,7 +29,7 @@ from app.services.ingestion import (
     probe_email_content,
 )
 from app.services.ingestion.registry import BankInfo, bank_that_sent, get_bank_by_email_domain
-from app.services.plans import member_plan_ids
+from app.services.plans import is_running, member_plan_ids
 from app.services.statements import already_on_statement, open_statement, start_reading
 from app.ws_manager import notify_plan
 
@@ -219,6 +219,9 @@ def handle_pdf_attachments(
             # Banks go on sending statements for an account closed in MoniMata.
             outcome = outcome or {"status": "skipped", "reason": "account_closed"}
             continue
+        if not is_running(db, str(account.plan_id)):
+            outcome = outcome or {"status": "skipped", "reason": "plan_locked"}
+            continue
         try:
             start_reading(
                 db,
@@ -293,6 +296,9 @@ def handle_email_alert(
     narration = alert.narration or f"{bank_info.display_name} {alert.transaction_type.capitalize()}"
 
     placement = place(db, str(user.id), bank_info.slug, alert.account_last4)
+    if placement.locked:
+        logger.info("handle_email_alert: its plan is locked — skipped")
+        return {"status": "skipped", "reason": "plan_locked"}
     account = placement.account
     if account is not None and alert.currency != account.currency:
         # A domiciliary account at the same bank: it isn't this one.

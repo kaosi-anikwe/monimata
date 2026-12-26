@@ -386,6 +386,25 @@ class TestQuietHours:
         deliver_waiting(db)
         assert sent == []
 
+    def test_a_plan_that_locked_by_morning(
+        self, db: Session, sent: list, bank: str, groceries: str, user: User
+    ):
+        _settings(db, user, **ASLEEP)
+        tell(db, TEST_USER_ID, [_tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")])
+        subscribe(db, TEST_USER_ID, days=-1)
+        _settings(db, user, **AWAKE)
+        deliver_waiting(db)
+        assert sent == []
+        assert db.query(WaitingPush).count() == 0
+
+
+def test_a_locked_plan_sends_none(db: Session, sent: list, bank: str, groceries: str):
+    tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")
+    subscribe(db, TEST_USER_ID, days=-1)
+    tell(db, TEST_USER_ID, [tx])
+    assert sent == []
+    assert db.query(WaitingPush).count() == 0
+
 
 # ── What sends it ────────────────────────────────────────────────────────────
 
