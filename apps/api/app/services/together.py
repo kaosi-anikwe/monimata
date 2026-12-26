@@ -45,15 +45,13 @@ from app.models.waiting_push import WaitingPush
 from app.services.accounts import close
 from app.services.held_alerts import account_number
 from app.services.nudge_engine import send_plan_update
-from app.services.plans import is_member, member_plan_ids
+from app.services.plans import LAPSE_MARGIN, is_member, member_plan_ids
 
 logger = logging.getLogger(__name__)
 
 # Besides the owner.
 MAX_PEOPLE = 3
 INVITE_DAYS = 7
-# A renewal can reach us a little after the time it's for.
-LAPSE_MARGIN = timedelta(hours=1)
 
 InviteState = Literal["open", "used", "expired", "paused"]
 TakeOver = Literal["yes", "needs_subscription", "too_many_people"]

@@ -22,6 +22,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 
 MONDAY = date(2026, 12, 7)
@@ -119,6 +120,14 @@ class TestQuietDays:
         _arrives(db, on(1, 18))
         assert read_streak(db, user, on(2)).days == 1
         assert _kinds(db)[1] == "free"
+
+    def test_what_waits_in_a_locked_plan_doesnt_hold_it_back(
+        self, db: Session, user: User, backlog: str
+    ):
+        _review(db, 0)
+        subscribe(db, TEST_USER_ID, days=-1)
+        assert read_streak(db, user, on(3)).days == 1
+        assert _kinds(db) == {0: "reviewed", 1: "quiet", 2: "quiet"}
 
     def test_an_alert_waiting_for_an_account_doesnt_hold_it_back(self, db: Session, user: User):
         _review(db, 0)

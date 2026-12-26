@@ -216,9 +216,11 @@ Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It a
 
 A plan is covered by its owner's subscription. `get_current_plan` answers 402 when that has ended, for every member. `get_plan_of_member` doesn't ask, for what a locked plan still allows: exporting, leaving and handing over. `require_own_access` guards creating a plan. An owner can share with three people (`MAX_PEOPLE`), counted once each over all their plans, invites that are still open included. An account is open in one plan at a time (`app/services/accounts.py`).
 
+MoniMata also stops working by itself in a plan that isn't covered: `running` and `running_plan_ids` in `app/services/plans.py` are the rule, with an hour's margin (`LAPSE_MARGIN`) in case word of a renewal is late. Forwarded alerts and statements are skipped, neither recorded nor held, and there are no transaction pushes, nudges, "gone quiet" Updates or AI filing. Repeats are still added. Use `member_plan_ids` only to look at every plan someone belongs to, and `running_plan_ids` for anything done on their behalf.
+
 ### Webhook authentication
 
-The bank-alert webhook (`POST /webhooks/bank-alerts`) verifies `X-MoniMata-Secret` using `hmac.compare_digest` (constant-time) before any parsing occurs. Requests without a valid secret return 401 immediately.
+The bank-alert webhook (`POST /webhooks/bank-alerts`) verifies `X-MoniMata-Secret` using `hmac.compare_digest` (constant-time) before any parsing occurs. Requests without a valid secret return 401 immediately. An email for someone with no running plan and no subscription is answered `{"status": "skipped", "reason": "no_access"}` without being read, apart from Gmail's own request to confirm forwarding.
 
 ---
 

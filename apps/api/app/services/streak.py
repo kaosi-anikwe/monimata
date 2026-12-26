@@ -41,7 +41,7 @@ from app.models.streak_day import DayKind, StreakDay
 from app.models.transaction import Transaction, in_review
 from app.models.user import User
 from app.services.nudge_engine import user_zone
-from app.services.plans import member_plan_ids
+from app.services.plans import running_plan_ids
 
 # What comes in from this hour can wait until tomorrow. The evening nudge goes
 # out at the same time, so what it counts is what the day still asks for.
@@ -97,13 +97,13 @@ def _add_up(days: Iterable[StreakDay]) -> tuple[int, int]:
 
 def _waited(db: Session, user: User, day: date) -> bool:
     """Whether something that came in before that evening still waits in Review,
-    in any of the user's Plans."""
+    in any of the user's Plans that aren't locked."""
     evening = datetime.combine(day, time(EVENING), user_zone(user))
     waiting = (
         db.query(Transaction.id)
         .join(BankAccount, BankAccount.id == Transaction.account_id)
         .filter(
-            Transaction.plan_id.in_(member_plan_ids(str(user.id))),
+            Transaction.plan_id.in_(running_plan_ids(str(user.id))),
             Transaction.created_at < evening,
             in_review(),
         )

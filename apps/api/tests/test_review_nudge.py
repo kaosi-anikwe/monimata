@@ -23,6 +23,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 
 # 19:05 in Lagos.
@@ -134,6 +135,11 @@ def test_on_the_users_clock(db: Session, waiting: str):
 
 
 def test_not_when_nothing_waits(db: Session, user: User):
+    assert nudge_to_review(db, EVENING) == []
+
+
+def test_not_about_a_locked_plan(db: Session, waiting: str):
+    subscribe(db, TEST_USER_ID, days=-1)
     assert nudge_to_review(db, EVENING) == []
 
 

@@ -343,7 +343,7 @@ Home-screen widgets: the app keeps working when it isn't open.
 
 Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
 
-- **To decide (Q338):** what happens to bank alerts once a subscription ends. Today the API goes on reading and recording what's forwarded, into a **Plan** nobody can open, and goes on sending its pushes and **Nudges**.
+- **Once a subscription ends (Q338, built):** the API stops working in the **Owner**'s **Plans** at once, with an hour's margin in case word of a renewal is late. Forwarded alerts and statements aren't recorded or held, and there are no pushes, **Nudges**, evening reminder, "gone quiet" Update or AI filing. Repeats still come in, without a push, and what waits in a locked **Plan** doesn't cost a **Streak**. An alert that could be for a locked **Plan** or an open one is still asked about, never guessed. A statement fills the gap afterwards, and the locked **Plan**'s sheet and the paywall say so.
 
 ## 7u. App updates
 

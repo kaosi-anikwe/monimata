@@ -156,60 +156,52 @@ def _subscription_required() -> HTTPException:
     return HTTPException(status_code=status.HTTP_402_PAYMENT_REQUIRED, detail=SUBSCRIPTION_REQUIRED)
 
 
-def _active(now: datetime):  # noqa: ANN202 — a SQL condition
+def covered(plan_id, at: datetime | None = None):  # noqa: ANN001, ANN201 — a SQL condition
+    """That the plan's owner has access, or had it still at ``at``. ``plan_id``
+    is an id or a column."""
+    from app.models.plan import PlanMember, PlanRole
     from app.models.subscription import Subscription
 
-    return Subscription.access_until > now
+    # Aliases, so a query about either table can ask this of its rows.
+    owner, theirs = aliased(PlanMember), aliased(Subscription)
+    return exists().where(
+        owner.plan_id == plan_id,
+        owner.role == PlanRole.owner,
+        theirs.user_id == owner.user_id,
+        theirs.access_until > (at or datetime.now(UTC)),
+    )
 
 
-def has_own_access(db: Session, user_id: str) -> bool:
+def has_own_access(db: Session, user_id: str, at: datetime | None = None) -> bool:
     from app.models.subscription import Subscription
 
     return bool(
         db.scalar(
-            select(exists().where(Subscription.user_id == user_id, _active(datetime.now(UTC))))
+            select(
+                exists().where(
+                    Subscription.user_id == user_id,
+                    Subscription.access_until > (at or datetime.now(UTC)),
+                )
+            )
         )
     )
 
 
 def plan_is_covered(db: Session, plan_id: str) -> bool:
     """Whether the plan's owner has access."""
-    from app.models.plan import PlanMember, PlanRole
-    from app.models.subscription import Subscription
-
-    return bool(
-        db.scalar(
-            select(
-                exists().where(
-                    PlanMember.plan_id == plan_id,
-                    PlanMember.role == PlanRole.owner,
-                    Subscription.user_id == PlanMember.user_id,
-                    _active(datetime.now(UTC)),
-                )
-            )
-        )
-    )
+    return bool(db.scalar(select(covered(plan_id))))
 
 
-def has_access(db: Session, user_id: str) -> bool:
-    """Their own subscription, or a seat on a plan whose owner has one."""
-    if has_own_access(db, user_id):
+def has_access(db: Session, user_id: str, at: datetime | None = None) -> bool:
+    """Their own subscription, or a seat on a plan whose owner has one: now, or
+    still at ``at``."""
+    if has_own_access(db, user_id, at):
         return True
-    from app.models.plan import PlanMember, PlanRole
-    from app.models.subscription import Subscription
+    from app.models.plan import PlanMember
 
-    owner = aliased(PlanMember)
     return bool(
         db.scalar(
-            select(
-                exists().where(
-                    PlanMember.user_id == user_id,
-                    owner.plan_id == PlanMember.plan_id,
-                    owner.role == PlanRole.owner,
-                    Subscription.user_id == owner.user_id,
-                    _active(datetime.now(UTC)),
-                )
-            )
+            select(exists().where(PlanMember.user_id == user_id, covered(PlanMember.plan_id, at)))
         )
     )
 

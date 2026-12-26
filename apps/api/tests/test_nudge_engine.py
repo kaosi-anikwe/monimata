@@ -33,6 +33,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    subscribe,
 )
 
 SEND = "app.services.push_service.send_push_notifications"
@@ -169,6 +170,19 @@ class TestPush:
         send.assert_called_once()
         db.refresh(nudge)
         assert nudge.delivered_at is not None
+
+    def test_a_plan_that_locks_meanwhile_sends_only_updates(self, db: Session):
+        user = _user(db, quiet_hours_start="00:00", quiet_hours_end="23:59")
+        _phone(db, "ExponentPushToken[a]")
+        db.refresh(user)
+        create_nudge(db, user, "nudge", "Nudge", "B", {}, plan_id=TEST_PLAN_ID)
+        create_nudge(db, user, "plan_lapsed", "Update", "B", {}, plan_id=TEST_PLAN_ID)
+        subscribe(db, TEST_USER_ID, days=-1)
+        user.nudge_settings = {**user.nudge_settings, **AWAKE}
+        db.commit()
+        with patch(SEND, return_value=[]) as send:
+            deliver_queued(db)
+        assert [m["title"] for call in send.call_args_list for m in call.args[0]] == ["Update"]
 
     def test_daily_limit_lists_the_nudge_without_a_push(self, db: Session, _mock_redis):
         user = _user(db, fatigue_limit=3)
@@ -314,6 +328,14 @@ class TestEvaluate:
         [nudge] = self._nudges(db)
         assert nudge.message == "₦60,000.00 don comot."
         assert nudge.plan_id == TEST_PLAN_ID
+
+    def test_not_about_a_locked_plan(self, db: Session):
+        _user(db)
+        tx = self._debit(db)
+        subscribe(db, TEST_USER_ID, days=-1)
+        with patch(LOAD_RULES, return_value=[self.RULE]):
+            evaluate_transaction_nudges(db, tx)
+        assert self._nudges(db) == []
 
     def test_a_rule_counts_only_its_own_days(self, db: Session):
         """A rule about today isn't misled by another that looks back a month."""
