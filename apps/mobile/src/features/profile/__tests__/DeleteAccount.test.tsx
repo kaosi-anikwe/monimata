@@ -165,7 +165,25 @@ test("a subscription that renews is cancelled in its store, before or after", as
   );
   await enterCode(CHANGE_CODE);
   await screen.findByText("Your account is deleted");
-  expect(screen.getByText("Or Google Play goes on charging you")).toBeTruthy();
+  expect(screen.getByTestId("delete-account-cancel")).toBeTruthy();
+});
+
+test.each([
+  [
+    "play_store",
+    "trial",
+    /^Or Google Play charges you when the trial ends, on/,
+  ],
+  ["app_store", "normal", /^Or the App Store charges you again on/],
+])("says who charges next, and when: %s, %s", async (store, period, says) => {
+  hub.soldBy(ada.id, store, period);
+  hub.subscribe(ada.id, 10);
+  await show();
+  const row = await screen.findByText(says);
+  const ends = new Date(Date.now() + 10 * 86_400_000);
+  expect(row).toHaveTextContent(
+    new RegExp(`${ends.getDate()} .*${ends.getFullYear()}$`),
+  );
 });
 
 test("someone whose subscription ended can still export and delete", async () => {

@@ -33,9 +33,9 @@ import { useRequestDeletionCode } from "../api/profile";
 import { DeletionCodeSheet } from "../components/DeletionCodeSheet";
 import {
   LEAVING_REASONS,
-  storeStillCharging,
+  nextCharge,
   type ReasonChoice,
-  type Store,
+  type NextCharge,
 } from "../leaving";
 
 /**
@@ -52,8 +52,8 @@ export function DeleteAccountScreen() {
     ...subscriptionQuery,
     enabled: !deleted,
   });
-  const [charging, setCharging] = useState<Store | null>(null);
-  const store = storeStillCharging(subscription);
+  const [charging, setCharging] = useState<NextCharge | null>(null);
+  const charge = nextCharge(subscription);
   return (
     <>
       <Stack.Screen
@@ -64,12 +64,12 @@ export function DeleteAccountScreen() {
         }}
       />
       {deleted ? (
-        <Deleted store={charging} />
+        <Deleted charge={charging} />
       ) : (
         <Leaving
-          store={store}
+          charge={charge}
           onDeleted={() => {
-            setCharging(store);
+            setCharging(charge);
             void signOut("deleted");
           }}
         />
@@ -79,10 +79,10 @@ export function DeleteAccountScreen() {
 }
 
 function Leaving({
-  store,
+  charge,
   onDeleted,
 }: {
-  store: Store | null;
+  charge: NextCharge | null;
   onDeleted: () => void;
 }) {
   const { colors } = useTheme();
@@ -127,7 +127,7 @@ function Leaving({
           ) : null}
         </View>
 
-        {plans.length > 0 || store ? (
+        {plans.length > 0 || charge ? (
           <ListGroup title="Before you go">
             {plans.map((plan) => (
               <ExportRow key={plan.id} plan={plan} only={plans.length === 1} />
@@ -141,7 +141,7 @@ function Leaving({
                 testID="delete-account-fresh-start"
               />
             ) : null}
-            {store ? <CancelRow store={store} /> : null}
+            {charge ? <CancelRow charge={charge} /> : null}
           </ListGroup>
         ) : null}
 
@@ -232,20 +232,20 @@ function ExportRow({ plan, only }: { plan: PlanSummary; only: boolean }) {
 }
 
 /** Deleting the account can't cancel a subscription: only the store can. */
-function CancelRow({ store }: { store: Store }) {
+function CancelRow({ charge }: { charge: NextCharge }) {
   return (
     <ListRow
       title="Cancel your subscription"
-      subtitle={`Or ${store.name} goes on charging you`}
+      subtitle={`Or ${charge.says}`}
       accessory="external"
-      onPress={() => void WebBrowser.openBrowserAsync(store.url)}
+      onPress={() => void WebBrowser.openBrowserAsync(charge.url)}
       testID="delete-account-cancel"
     />
   );
 }
 
 /** It's done, and what's left that only the user can stop. */
-function Deleted({ store }: { store: Store | null }) {
+function Deleted({ charge }: { charge: NextCharge | null }) {
   const { colors } = useTheme();
   return (
     <ScrollView
@@ -267,9 +267,9 @@ function Deleted({ store }: { store: Store | null }) {
           computer, open Settings, then Filters and Blocked Addresses.
         </Text>
       </View>
-      {store ? (
+      {charge ? (
         <ListGroup>
-          <CancelRow store={store} />
+          <CancelRow charge={charge} />
         </ListGroup>
       ) : null}
       <Button
