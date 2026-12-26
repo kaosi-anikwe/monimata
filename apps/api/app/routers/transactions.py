@@ -49,6 +49,7 @@ from app.services.categorization import Categoriser, clean_narration, file_trans
 from app.services.categorization.rules import refresh_rules
 from app.services.review_nudge import reviewed
 from app.services.statements import resize_splits
+from app.services.transaction_push import withdraw_soon
 from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
@@ -69,9 +70,11 @@ def _get_tx_or_404(db: Session, tx_id: str, plan_id: str) -> Transaction:
     return tx
 
 
-def _changed(db: Session, plan: CurrentPlan) -> None:
-    """Tell the plan's members' phones that a transaction changed."""
+def _changed(db: Session, plan: CurrentPlan, *acted_on: str) -> None:
+    """Tell the plan's members' phones that a transaction changed. The pushes
+    about the ones ``acted_on`` have done their job, and go."""
     notify_plan(db, plan.id, ["transactions", "budget", "accounts"])
+    withdraw_soon(acted_on)
 
 
 def _refuse(detail: str, code: int = status.HTTP_422_UNPROCESSABLE_CONTENT) -> HTTPException:
@@ -128,7 +131,7 @@ def _set_splits(
     tx.categorization_source = None
     tx.category_confidence = 0
     tx.possible_refund = False
-    tx.confirmed_at = datetime.now(UTC)
+    tx.confirm(plan.user_id)
 
 
 def _follow_choice(db: Session, tx: Transaction, merchants: Iterable[str | None] = ()) -> None:
@@ -395,9 +398,9 @@ def patch_transaction(
         if body.category_id is not None:
             category = _category(db, plan, body.category_id)
             filed = str(tx.category_id) != str(category.id)
-            review.settle(tx, str(category.id))
+            review.settle(tx, str(category.id), plan.user_id)
         elif new_type == "credit":
-            review.settle(tx, None)
+            review.settle(tx, None, plan.user_id)
         elif tx.category_id is not None:
             raise _refuse("Money out needs a category once it has one.")
         else:
@@ -407,7 +410,7 @@ def patch_transaction(
     if tx.type == "debit":
         tx.possible_refund = False
         if tx.category_id is None and not tx.is_split:
-            tx.confirmed_at = None
+            tx.unconfirm()
 
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx, merchants)
@@ -417,7 +420,8 @@ def patch_transaction(
     db.refresh(tx)
     if filed and tx.type == "debit":
         _evaluate_nudges(db, tx)
-    _changed(db, plan)
+    # A memo on one that waits in Review doesn't answer it.
+    _changed(db, plan, *([] if tx.to_review else [tx.id]))
     response = TransactionEditedResponse.model_validate(_detail(db, tx).model_dump())
     if filed:
         response.others_to_review = review.others_like(db, tx).count()
@@ -445,7 +449,7 @@ def split_transaction(
         reviewed(db, plan.user_id)
     db.commit()
     db.refresh(tx)
-    _changed(db, plan)
+    _changed(db, plan, tx.id)
     return _detail(db, tx)
 
 
@@ -461,7 +465,7 @@ def remove_split(
         raise _refuse("Transaction is not split")
     tx.splits.clear()
     tx.is_split = False
-    tx.confirmed_at = None
+    tx.unconfirm()
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
     db.commit()
@@ -509,7 +513,9 @@ def create_transfer(
         _set_repeat(db, tx, body.repeat)
     db.commit()
     db.refresh(tx)
-    _changed(db, plan)
+    # Either half may be one the bank had reported.
+    other = transfers.other_half(db, tx)
+    _changed(db, plan, tx.id, *([other.id] if other else []))
     return _detail(db, tx)
 
 
@@ -579,7 +585,7 @@ def mark_transfer(
     _follow_choice(db, tx, [match.merchant] if match else [])
     db.commit()
     db.refresh(tx)
-    _changed(db, plan)
+    _changed(db, plan, tx.id, *([match.id] if match else []))
     return _detail(db, tx)
 
 
@@ -596,11 +602,12 @@ def unmark_transfer(
     if tx.transfer_id is None:
         raise _refuse("This isn't a transfer.")
     other = transfers.other_half(db, tx)
+    ids = [t.id for t in (tx, other) if t is not None]
     left = transfers.unmark(db, tx)
     file_transactions(db, [t for t in (tx, other) if t is not None and inspect(t).persistent])
     db.commit()
     db.refresh(left)
-    _changed(db, plan)
+    _changed(db, plan, *ids)
     return _detail(db, left)
 
 
@@ -637,11 +644,12 @@ def create_manual_transaction(
         category_id=category.id if category else None,
         categorization_source="manual" if category else None,
         category_confidence=100 if category else 0,
-        confirmed_at=datetime.now(UTC) if category else None,
         memo=(body.memo or "").strip() or None,
         source=TransactionSource.receipt if body.from_receipt else TransactionSource.manual,
         external_ref=body.reference if body.from_receipt else None,
     )
+    if category:
+        tx.confirm(plan.user_id)
     if body.id:
         tx.id = str(body.id)
     db.add(tx)
@@ -724,4 +732,4 @@ def delete_transaction(
     db.flush()
     refresh_rules(db, plan.id, [tx.merchant])
     db.commit()
-    _changed(db, plan)
+    _changed(db, plan, str(tx_id))

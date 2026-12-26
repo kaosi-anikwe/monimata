@@ -135,6 +135,42 @@ def stand_in_for(
     return None, added[0] if added else None
 
 
+def reported_before(
+    db: Session,
+    account: BankAccount,
+    *,
+    amount: int,
+    when: datetime,
+    balance: int | None,
+    narration: str,
+    ref: str | None,
+    user_id: str,
+) -> bool:
+    """Whether an alert has already come in, as when two members both forward a
+    joint account's. The bank's reference says so. Banks leave it out of some,
+    such as their charges: the same amount at the same moment, leaving the same
+    balance, is then the same one. An alert without a balance is only taken for
+    one that another member forwarded."""
+    here = db.query(Transaction.id).filter(Transaction.account_id == account.id)
+    if ref:
+        return here.filter(Transaction.external_ref == ref).first() is not None
+    same = here.filter(
+        Transaction.source == TransactionSource.bank_alert,
+        Transaction.amount == amount,
+        Transaction.date == when,
+    )
+    if balance is not None:
+        return same.filter(Transaction.balance_after == balance).first() is not None
+    return (
+        same.filter(
+            Transaction.balance_after.is_(None),
+            Transaction.narration == narration,
+            Transaction.created_by != user_id,
+        ).first()
+        is not None
+    )
+
+
 def reported_already(db: Session, tx: Transaction) -> Transaction | None:
     """What was there before the user added ``tx``, that may be the same: what
     the bank had reported, and for one from a receipt what they had added by

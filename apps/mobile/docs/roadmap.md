@@ -327,9 +327,9 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 
 ## 7r3. Sharing day to day
 
-- **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction** shows who confirmed it. A person's **Streak** counts a day when they review something in any **Plan** they belong to. It's quiet when nothing waited in all of them, whoever cleared it.
-- **Who hears of it (Q170, Q331):** every **Member** gets a shared account's transaction pushes; when one acts on it, it disappears from the others' phones. **Nudges** go only to the person who spent.
-- **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts.
+- **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction**'s details show who added it and who confirmed it, once the **Plan** has more than one person in it. Only the one who answered can undo it. A person's **Streak** counts a day when they review something in any **Plan** they belong to. It's quiet when nothing waited in all of them, whoever cleared it.
+- **Who hears of it (Q170, Q331):** every **Member** gets a shared account's transaction pushes; when one acts on it, it disappears from everyone's phones, their own included. A memo alone doesn't count while it still waits in **Review**. The morning's summary of a night's transactions stays, since it's about several. A file someone shares answers only them. **Nudges** go only to the person who spent.
+- **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts: by the bank's reference, or for alerts without one, such as charges, the same amount, moment and balance.
 - **AI categorisation:** each person's key sees only the **Transactions** that came from them.
 - **Seeing each other's changes:** the WebSocket from 7l.
 

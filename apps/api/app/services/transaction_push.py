@@ -3,10 +3,14 @@
 
 """The push for each Transaction that arrives without the user.
 
-Bank Alerts push to the member they came to, and the ones MoniMata adds from a
-repeat to every member of the Plan. What the user brought in is theirs already:
-nothing pushes for one added by hand or for alerts they just gave an account, and
-a statement has its one Update.
+Every member of the Plan hears of what comes in by itself: a Bank Alert, whoever
+forwarded it, and what MoniMata adds from a repeat. What a user brought in is
+theirs already: nothing pushes for one added by hand or for alerts they just gave
+an account, a file they shared answers only them, and a statement has its one
+Update.
+
+Once any member acts on the Transaction, its push goes from everyone's phones
+(``SentPush``, ``withdraw_sent``), and from what still waits.
 
 It says how much and who it was with, then where MoniMata filed it. The buttons
 follow: confirm or change a Prediction, choose a Category, assign Income, change
@@ -22,14 +26,17 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
+from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.core.clock import current_month
 from app.core.money import format_money
 from app.models.plan import Plan, PlanMember
+from app.models.sent_push import SentPush
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
 from app.models.waiting_push import WaitingPush
@@ -39,7 +46,7 @@ from app.services.categorization import merchant_name
 from app.services.categorization.merchants import is_bank_charge, is_withdrawal
 from app.services.passes import ConfirmPass
 from app.services.plans import is_running
-from app.services.push_service import Push, push_to_user
+from app.services.push_service import Push, push_to_user, withdraw
 from app.services.update_copy import TRANSACTION_TITLES, Voice, say, voice_of
 
 logger = logging.getLogger(__name__)
@@ -147,6 +154,10 @@ def _body(db: Session, tx: Transaction, currency: str, voice: Voice) -> _Body:
     return _Body(say("tx_income", voice, ready=format_money(ready, currency)), without, "tx_assign")
 
 
+def _tag(tx_id: str) -> str:
+    return f"transaction-{tx_id}"
+
+
 def push_for(db: Session, user: User, tx: Transaction) -> Push:
     """What ``user`` is told about a Transaction, as it's filed now."""
     plan = db.get(Plan, tx.plan_id)
@@ -163,6 +174,8 @@ def push_for(db: Session, user: User, tx: Transaction) -> Push:
         channel="transactions",
         data={
             "kind": "transaction",
+            # What takes it off the phone again.
+            "tag": _tag(str(tx.id)),
             "user_id": str(user.id),
             "plan_id": str(tx.plan_id),
             "screen": "review" if body.in_review else "transaction",
@@ -243,6 +256,18 @@ def tell(db: Session, user_id: str, txs: Iterable[Transaction], *, asked: bool =
                 )
         else:
             for tx in news:
+                # Written down first, so someone acting on it meanwhile finds it.
+                db.execute(
+                    insert(SentPush)
+                    .values(
+                        user_id=str(user.id),
+                        transaction_id=str(tx.id),
+                        created_at=datetime.now(UTC),
+                    )
+                    .on_conflict_do_nothing()
+                )
+            db.commit()
+            for tx in news:
                 push_to_user(db, user, push_for(db, user, tx))
         db.commit()
     except Exception:
@@ -250,13 +275,65 @@ def tell(db: Session, user_id: str, txs: Iterable[Transaction], *, asked: bool =
         logger.exception("transaction push failed for user=%s", user_id)
 
 
-def tell_members(db: Session, plan_id: str, txs: list[Transaction]) -> None:
-    """The same, for everyone in the Plan."""
-    if not txs:
+def tell_members(db: Session, txs: Iterable[Transaction]) -> None:
+    """The same, for everyone in each Transaction's Plan."""
+    by_plan: dict[str, list[Transaction]] = {}
+    for tx in txs:
+        by_plan.setdefault(str(tx.plan_id), []).append(tx)
+    for plan_id, news in by_plan.items():
+        members = db.query(PlanMember.user_id).filter(PlanMember.plan_id == plan_id).all()
+        for (user_id,) in members:
+            tell(db, str(user_id), news)
+
+
+# ── Taking it back ───────────────────────────────────────────────────────────
+
+# Nobody leaves a push on their phone longer.
+SENT_KEPT_FOR = timedelta(days=30)
+
+
+def withdraw_soon(tx_ids: Iterable[str]) -> None:
+    """Somebody acted on these: have the worker take their pushes off every
+    member's phones. Call once that's committed. Never raises."""
+    ids = sorted(set(map(str, tx_ids)))
+    if not ids:
         return
-    members = db.query(PlanMember.user_id).filter(PlanMember.plan_id == plan_id).all()
-    for (user_id,) in members:
-        tell(db, str(user_id), txs)
+    try:
+        from app.worker.tasks import withdraw_pushes
+
+        withdraw_pushes.delay(ids)  # type: ignore[attr-defined]
+    except Exception:
+        logger.exception("failed to enqueue withdraw_pushes")
+
+
+def withdraw_sent(db: Session, tx_ids: list[str]) -> None:
+    """Take the pushes about these off the phones they went to, and drop the
+    ones waiting for quiet hours to end. Commits."""
+    db.query(WaitingPush).filter(WaitingPush.transaction_id.in_(tx_ids)).delete(
+        synchronize_session=False
+    )
+    sent = db.execute(
+        delete(SentPush)
+        .where(SentPush.transaction_id.in_(tx_ids))
+        .returning(SentPush.user_id, SentPush.transaction_id)
+    ).all()
+    db.commit()
+    tags: dict[str, list[str]] = {}
+    for user_id, tx_id in sent:
+        tags.setdefault(str(user_id), []).append(_tag(str(tx_id)))
+    for user_id, theirs in tags.items():
+        user = db.get(User, user_id)
+        if user is not None:
+            withdraw(db, user, theirs)
+    db.commit()
+
+
+def purge(db: Session) -> None:
+    """Forget the pushes too old to still be on a phone."""
+    db.query(SentPush).filter(SentPush.created_at < datetime.now(UTC) - SENT_KEPT_FOR).delete(
+        synchronize_session=False
+    )
+    db.commit()
 
 
 def deliver_waiting(db: Session) -> None:

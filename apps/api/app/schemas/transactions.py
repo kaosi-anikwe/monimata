@@ -54,6 +54,8 @@ class TransactionResponse(BaseModel):
     # The transaction it may repeat, for Review to ask about.
     possible_duplicate_of: UUID | None = None
     created_by: UUID | None = None  # the member it came from; None when MoniMata made it
+    # The member who confirmed it, chose its category or split it.
+    confirmed_by: UUID | None = None
     recurrence_id: UUID | None
     # Shared by a Transfer's two halves; None otherwise.
     transfer_id: UUID | None = None

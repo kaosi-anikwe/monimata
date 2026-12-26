@@ -24,7 +24,7 @@ from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
 from app.services.email import send_email
 from app.services.email_origin import is_from
-from app.services.expected import give_way, stand_in_for
+from app.services.expected import give_way, reported_before, stand_in_for
 from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
     UnsupportedBankError,
@@ -333,25 +333,22 @@ def handle_email_alert(
             "reason": placement.reason if held else "duplicate",
         }
 
-    # Deduplicate via external_ref.
-    if alert.transaction_ref:
-        existing = (
-            db.query(Transaction)
-            .filter(
-                Transaction.account_id == str(account.id),
-                Transaction.external_ref == alert.transaction_ref,
-            )
-            .first()
-        )
-        if existing:
-            logger.info(
-                "handle_email_alert: duplicate ref=%s account=%s — skipped",
-                alert.transaction_ref,
-                account.id,
-            )
-            return {"status": "skipped", "reason": "duplicate"}
-
     signed_amount = -alert.amount if alert.transaction_type == "debit" else alert.amount
+    # Two members can forward a joint account's alert at the same moment.
+    db.query(BankAccount).filter(BankAccount.id == account.id).with_for_update().one()
+    if reported_before(
+        db,
+        account,
+        amount=signed_amount,
+        when=tx_date,
+        balance=alert.balance,
+        narration=narration,
+        ref=alert.transaction_ref,
+        user_id=str(user.id),
+    ):
+        db.commit()
+        logger.info("handle_email_alert: account=%s — already here", account.id)
+        return {"status": "skipped", "reason": "duplicate"}
     if already_on_statement(
         db, account, amount=signed_amount, when=tx_date, ref=alert.transaction_ref
     ):
@@ -409,7 +406,7 @@ def handle_email_alert(
         from app.worker.tasks import categorize_transactions
 
         categorize_transactions.delay(  # type: ignore[attr-defined]
-            [tx.id], push_to=None if told_already else str(user.id)
+            [tx.id], push=not told_already
         )
     except Exception:
         logger.exception("handle_email_alert: failed to enqueue categorize_transactions")

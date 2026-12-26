@@ -106,7 +106,5 @@ def _receipt(db: Session, user: User, receipt: ParsedReceipt, plans: list[str]) 
         tx = receipts.add(db, found, str(user.id))
         db.commit()
         # Filed first, so the push says where it went.
-        cast(CeleryTask, categorize_transactions).delay(
-            [str(tx.id)], push_to=str(user.id), asked=True
-        )
+        cast(CeleryTask, categorize_transactions).delay([str(tx.id)], asked_by=str(user.id))
     notify_plan(db, plan_id, ["transactions", "budget", "accounts", "nudges"])

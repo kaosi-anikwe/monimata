@@ -96,7 +96,7 @@ export function NotificationSettingsScreen() {
               />
               <SettingRow
                 title="Transactions"
-                description="Each one your bank tells us about, and where it was filed. What comes in overnight arrives as one."
+                description="Each one your bank tells us about, and where it was filed. In a plan you share, everyone hears of it until someone deals with it."
                 control={
                   <Switch
                     value={s.transactions_push}

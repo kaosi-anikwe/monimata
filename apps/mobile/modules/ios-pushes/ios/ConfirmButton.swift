@@ -30,7 +30,7 @@ final class ConfirmButton: NotificationDelegate {
     let push = response.notification.request
     guard
       response.actionIdentifier == "confirm",
-      let pass = data(of: push)["confirm_pass"] as? String
+      let pass = Self.data(of: push)["confirm_pass"] as? String
     else {
       return false
     }
@@ -100,7 +100,7 @@ final class ConfirmButton: NotificationDelegate {
     content.body = "Not confirmed. \(problem.words)"
     content.threadIdentifier = push.content.threadIdentifier
     // Where expo-notifications reads it for a push that the phone shows itself.
-    content.userInfo = data(of: push)
+    content.userInfo = Self.data(of: push)
     if case .tryAgain = problem {
       content.categoryIdentifier = push.content.categoryIdentifier
     }
@@ -110,7 +110,7 @@ final class ConfirmButton: NotificationDelegate {
   }
 
   /** What the API put in it. Expo's servers send that under "body". */
-  private func data(of push: UNNotificationRequest) -> [AnyHashable: Any] {
+  static func data(of push: UNNotificationRequest) -> [AnyHashable: Any] {
     let info = push.content.userInfo
     return push.trigger is UNPushNotificationTrigger
       ? info["body"] as? [AnyHashable: Any] ?? [:]

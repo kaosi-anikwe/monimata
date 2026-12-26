@@ -54,7 +54,7 @@ def clear_category(tx: Transaction) -> None:
     tx.category_id = None
     tx.categorization_source = None
     tx.category_confidence = 0
-    tx.confirmed_at = None
+    tx.unconfirm()
     tx.possible_refund = False
     tx.possible_duplicate_of = None
     tx.splits.clear()

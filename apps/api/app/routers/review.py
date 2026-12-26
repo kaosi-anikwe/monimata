@@ -48,6 +48,7 @@ from app.services.nudge_engine import evaluate_filed
 from app.services.passes import ConfirmPass
 from app.services.review_nudge import reviewed
 from app.services.review_undo import ChangedSince, Undoable, undo
+from app.services.transaction_push import withdraw_soon
 from app.ws_manager import notify_plan
 
 router = APIRouter()
@@ -89,18 +90,22 @@ def _done(
     change: Undoable,
     txs: Iterable[Transaction],
     category: Category | None = None,
+    also: Iterable[str] = (),
 ) -> ReviewDone:
-    """Commit, and tell the plan's members' phones. Sorting history isn't
-    keeping up with Review, so it does nothing for the Streak."""
+    """Commit, and tell the plan's members' phones, which drop their pushes about
+    these and the ones ``also`` answered. Sorting history isn't keeping up with
+    Review, so it does nothing for the Streak."""
     changed = list(txs)
     undo_id = change.save()
     past = review.only_history(changed)
     streak = reviewed(db, plan.user_id) if undo_id is not None and not past else None
     filed = evaluate_filed(db, changed) if not past else False
+    answered = {*(str(tx.id) for tx in changed), *also}
     db.commit()
     if undo_id is not None:
         names = ["transactions", "budget", "accounts"]
         notify_plan(db, plan.id, [*names, "nudges"] if filed else names)
+        withdraw_soon(answered)
     return ReviewDone(
         undo_id=UUID(undo_id) if undo_id else None,
         changed=len(changed),
@@ -288,7 +293,7 @@ def is_transfer(
         account = found
     change = Undoable(db, plan.id, plan.user_id)
     review.is_transfer(db, change, tx, match, account, plan.user_id)
-    return _done(db, plan, change, [tx])
+    return _done(db, plan, change, [tx], also=[str(match.id)] if match else [])
 
 
 @router.post("/not-transfer", response_model=ReviewDone, responses=CONFLICT)
@@ -323,11 +328,12 @@ def answer_duplicate(
             status_code=status.HTTP_409_CONFLICT, detail="This has already been reviewed."
         )
     change = Undoable(db, plan.id, plan.user_id)
+    both = [str(tx.id), str(other.id)]
     if body.same:
         tx = review.same_one(db, change, tx, other)
     else:
         review.two_different(db, change, tx)
-    return _done(db, plan, change, [tx])
+    return _done(db, plan, change, [tx], also=both)
 
 
 # ── From a push ───────────────────────────────────────────────────────────────

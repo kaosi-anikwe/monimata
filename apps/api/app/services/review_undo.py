@@ -71,7 +71,7 @@ class Undoable:
     def __init__(self, db: Session, plan_id: str, user_id: str) -> None:
         self._db = db
         self._plan_id = plan_id
-        self._user_id = user_id
+        self.user_id = user_id
         self._kept: dict[str, tuple[Transaction, dict[str, Any]]] = {}
         self._removed: list[dict[str, Any]] = []
         self._added: list[Transaction] = []
@@ -110,7 +110,7 @@ class Undoable:
         self._db.flush()
         saved = ReviewUndo(
             plan_id=self._plan_id,
-            user_id=self._user_id,
+            user_id=self.user_id,
             before={
                 "changed": [
                     {**kept, "after": tx.updated_at.isoformat()} for tx, kept in self._kept.values()

@@ -142,6 +142,8 @@ def _file_like(tx: Transaction, last: Transaction) -> None:
     tx.category_id = last.category_id
     tx.categorization_source = last.categorization_source
     tx.category_confidence = last.category_confidence
+    # Filed like the last one, which is all anyone confirmed.
+    tx.unconfirm()
     tx.confirmed_at = clock.now() if last.confirmed_at else None
     tx.possible_refund = False
     tx.is_split = last.is_split
@@ -274,5 +276,5 @@ def generate_due_transactions(db: Session, today: date | None = None) -> int:
         total += added
         if added:
             notify_plan(db, plan_id, ["transactions", "budget", "accounts"])
-        tell_members(db, str(plan_id), new)
+        tell_members(db, new)
     return total

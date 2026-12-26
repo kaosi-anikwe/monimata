@@ -6,15 +6,21 @@ package ng.monimata.pushes
 import android.content.Context
 import android.content.Intent
 import com.google.firebase.messaging.RemoteMessage
+import expo.modules.notifications.notifications.interfaces.INotificationContent
+import expo.modules.notifications.notifications.model.NotificationRequest
+import expo.modules.notifications.notifications.model.triggers.FirebaseNotificationTrigger
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import expo.modules.notifications.service.NotificationsService
 import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
 import expo.modules.notifications.service.delegates.FirebaseMessagingDelegate
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
  * Has expo-notifications draw every push. While the app isn't on screen,
  * Firebase would draw it instead, without its buttons and without stacking it
- * with the others from its account.
+ * with the others from its account. It also takes pushes off the phone when the
+ * API says that somebody has acted on what they're about.
  */
 class PushService : ExpoFirebaseMessagingService() {
   override val firebaseMessagingDelegate by lazy { Delegate(this) }
@@ -51,6 +57,36 @@ class PushService : ExpoFirebaseMessagingService() {
 /** Without starting the app's JavaScript for each push: only a button needs it. */
 class Delegate(context: Context) : FirebaseMessagingDelegate(context) {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
-    NotificationsService.receive(context, createNotification(remoteMessage))
+    val data = fromApi(remoteMessage)
+    if (data?.optString("kind") == "withdraw") {
+      val tags = data.optJSONArray("tags") ?: return
+      NotificationsService.dismiss(context, Array(tags.length()) { tags.optString(it) })
+    } else {
+      NotificationsService.receive(context, createNotification(remoteMessage))
+    }
   }
+
+  /** Names a push by its tag, when it has one, so that it can be taken off. */
+  override fun createNotificationRequest(
+    identifier: String,
+    content: INotificationContent,
+    notificationTrigger: FirebaseNotificationTrigger,
+  ): NotificationRequest {
+    val tag = fromApi(notificationTrigger.remoteMessage)?.optString("tag").orEmpty()
+    return super.createNotificationRequest(
+      tag.ifEmpty { identifier },
+      content,
+      notificationTrigger,
+    )
+  }
+
+  /** What the API put in the push. Expo's servers send that under "body". */
+  private fun fromApi(remoteMessage: RemoteMessage): JSONObject? =
+    remoteMessage.data["body"]?.let {
+      try {
+        JSONObject(it)
+      } catch (_: JSONException) {
+        null
+      }
+    }
 }

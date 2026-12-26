@@ -159,6 +159,7 @@ class TestWhatItSays:
         assert push["threadId"] == f"account-{bank}"
         assert push["data"] == {
             "kind": "transaction",
+            "tag": f"transaction-{tx.id}",
             "user_id": TEST_USER_ID,
             "plan_id": TEST_PLAN_ID,
             "screen": "transaction",
@@ -427,7 +428,7 @@ class TestAlerts:
         make_account(db, bank_slug="opay")
         task = self._alert(client)
         tx = db.query(Transaction).one()
-        task.delay.assert_called_once_with([tx.id], push_to=TEST_USER_ID)
+        task.delay.assert_called_once_with([tx.id], push=True)
         assert sent == []
 
     def test_a_repeat_the_user_was_told_about_is_not_pushed_again(
@@ -446,7 +447,7 @@ class TestAlerts:
         tx.from_repeat = True
         db.commit()
         task = self._alert(client)
-        task.delay.assert_called_once_with([tx.id], push_to=None)
+        task.delay.assert_called_once_with([tx.id], push=False)
 
 
 class TestTask:
@@ -463,7 +464,7 @@ class TestTask:
 
     def test_it_says_where_it_was_filed(self, db: Session, sent: list, bank: str, groceries: str):
         tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI", filed=False)
-        self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+        self._run(db, worker.categorize_transactions, [tx.id], push=True)
         assert sent[0]["body"].startswith("Groceries?")
 
     def test_nobody_is_told_unless_asked_to(
@@ -478,7 +479,7 @@ class TestTask:
     ):
         tx = _tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI", filed=False)
         with patch("app.services.categorization.file_transactions", side_effect=RuntimeError):
-            self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+            self._run(db, worker.categorize_transactions, [tx.id], push=True)
         assert sent[0]["body"] == "Which category is this?"
 
     def _ai_key(self, db: Session) -> None:
@@ -490,11 +491,9 @@ class TestTask:
     ):
         self._ai_key(db)
         tx = _tx(db, bank, -5_000_000, "TRF TO ADA OBI", filed=False)
-        ai = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+        ai = self._run(db, worker.categorize_transactions, [tx.id], push=True)
         assert sent == []
-        ai.assert_called_once_with(
-            TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID, asked=False
-        )
+        ai.assert_called_once_with(TEST_USER_ID, TEST_PLAN_ID, [tx.id], push=True, asked_by=None)
 
         with (
             patch("app.services.ai_filing.decrypt_api_key", return_value="key"),
@@ -509,7 +508,7 @@ class TestTask:
                 TEST_USER_ID,
                 TEST_PLAN_ID,
                 [tx.id],
-                push_to=TEST_USER_ID,
+                push=True,
             )
         assert [m["body"] for m in sent] == ["Groceries? ₦35,000.00 left this month."]
 
@@ -517,7 +516,7 @@ class TestTask:
         self, db: Session, sent: list, bank: str, groceries: str
     ):
         tx = _tx(db, bank, -5_000_000, "TRF TO ADA OBI", filed=False)
-        ai = self._run(db, worker.categorize_transactions, [tx.id], push_to=TEST_USER_ID)
+        ai = self._run(db, worker.categorize_transactions, [tx.id], push=True)
         ai.assert_not_called()
         assert [m["body"] for m in sent] == ["Which category is this?"]
 

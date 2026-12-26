@@ -119,11 +119,35 @@ def send_push_notifications(messages: list[dict[str, Any]]) -> list[str]:
 
 
 def push_to_user(db: Session, user: User, push: Push) -> None:
-    """Send a push to every phone ``user`` is signed in on, and forget the
-    phones Expo no longer knows."""
+    """Send a push to every phone ``user`` is signed in on."""
+    _send(db, user, [push.message(device) for device in user.push_devices])
+
+
+# Apple and Google take 4 KB at most.
+TAGS_AT_ONCE = 50
+
+
+def withdraw(db: Session, user: User, tags: list[str]) -> None:
+    """Take the pushes whose data has these tags off every phone of the user's. It shows
+    nothing itself: the app's own native code reads it (``modules/android-pushes``
+    and ``modules/ios-pushes``), whether or not the app is open."""
+    messages: list[dict[str, Any]] = []
+    for start in range(0, len(tags), TAGS_AT_ONCE):
+        data = {"kind": "withdraw", "tags": tags[start : start + TAGS_AT_ONCE]}
+        for device in user.push_devices:
+            # Not urgent: an iPhone refuses one like this that says it is.
+            message: dict[str, Any] = {"to": device.token, "data": data, "priority": "normal"}
+            if device.platform == "ios":
+                message["contentAvailable"] = True
+            messages.append(message)
+    _send(db, user, messages)
+
+
+def _send(db: Session, user: User, messages: list[dict[str, Any]]) -> None:
+    """Send them, and forget the phones Expo no longer knows."""
     from app.models.push_device import PushDevice
 
-    gone = send_push_notifications([push.message(device) for device in user.push_devices])
+    gone = send_push_notifications(messages)
     if gone:
         db.query(PushDevice).filter(PushDevice.token.in_(gone)).delete(synchronize_session=False)
         db.expire(user, ["push_devices"])
