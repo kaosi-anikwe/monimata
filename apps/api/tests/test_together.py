@@ -23,7 +23,8 @@ from app.models.user import User
 from app.services.balances import balances
 from app.services.erasure import erase_plans
 from app.services.held_alerts import place
-from app.services.together import tell_lapsed
+from app.services.nudge_engine import PUSH_SCREEN
+from app.services.together import tell, tell_lapsed
 from tests.conftest import (
     PLAN_URL,
     PLAN_URL_2,
@@ -210,7 +211,7 @@ class TestInviting:
         update = db.query(Nudge).filter_by(user_id=BOLA).one()
         assert update.title == "Ada wants to share Shop with you"
         assert update.plan_id is None
-        assert update.context["screen"] == "join"
+        assert update.context["screen"] == "invite"
         code = update.context["invite_code"]
 
         # Only theirs to open.
@@ -481,6 +482,35 @@ class TestLapse:
         subscribe(db, ADA, days=-1)
         db.commit()
         assert listed()[TEST_PLAN_ID] == ("Ada", True)
+
+
+class TestUpdates:
+    @pytest.mark.parametrize("key", [k for k in PUSH_SCREEN if k.startswith("plan_")])
+    def test_the_app_can_read_each(self, ada: TestClient, db: Session, key: str):
+        """In both voices, from the list the app reads."""
+        for language in ("formal", "pidgin"):
+            db.query(User).filter_by(id=ADA).update({"nudge_settings": {"language": language}})
+            db.commit()
+            db.expire_all()
+            tell(
+                db,
+                [ADA],
+                key,
+                {"plan": "Home", "name": "Bola"},
+                plan_id=TEST_PLAN_ID,
+                context={"invite_code": "abc"},
+            )
+
+        resp = ada.get("/nudges", params={"kind": "update"})
+
+        assert resp.status_code == 200, resp.text
+        found = resp.json()["nudges"]
+        assert len({n["message"] for n in found}) == 2
+        for update in found:
+            assert update["trigger_type"] == key
+            assert update["context"]["screen"] == PUSH_SCREEN[key]
+            assert update["context"]["invite_code"] == "abc"
+            assert "{" not in update["title"] + update["message"]
 
 
 class TestDeletingAnAccount:

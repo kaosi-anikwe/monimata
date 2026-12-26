@@ -81,7 +81,7 @@ PUSH_SCREEN: dict[str, str] = {
     "alert_held": "accounts",
     "alert_held_closed": "accounts",
     "alerts_quiet": "accounts",
-    "plan_invited": "join",
+    "plan_invited": "invite",
     "plan_joined": "together",
     "plan_left": "together",
     "plan_removed": "plans",

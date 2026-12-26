@@ -40,6 +40,14 @@ class NudgeTriggerType(StrEnum):
     alert_held = "alert_held"
     alert_held_closed = "alert_held_closed"
     alerts_quiet = "alerts_quiet"
+    plan_invited = "plan_invited"
+    plan_joined = "plan_joined"
+    plan_left = "plan_left"
+    plan_removed = "plan_removed"
+    plan_yours = "plan_yours"
+    plan_inherited = "plan_inherited"
+    plan_owner = "plan_owner"
+    plan_lapsed = "plan_lapsed"
 
 
 class NudgeScreen(StrEnum):
@@ -54,6 +62,9 @@ class NudgeScreen(StrEnum):
     accounts = "accounts"
     settings = "settings"
     ai_settings = "ai_settings"
+    plans = "plans"
+    together = "together"
+    invite = "invite"
 
 
 class NudgeKind(StrEnum):
@@ -106,6 +117,7 @@ class OperationalNudgeContext(BaseModel):
         None, description="Failure reason: 'unrecognised', 'no_account', 'parse_failed'"
     )
     account_id: str | None = Field(None, description="The account it's about, to open it")
+    invite_code: str | None = Field(None, description="The invite to a plan, to open it")
     days: int | None = Field(None, description="How many days an account's alerts have been quiet")
 
 

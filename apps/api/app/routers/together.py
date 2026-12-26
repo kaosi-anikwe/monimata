@@ -132,7 +132,7 @@ def who_shares(
         for seat, user in rows
     ]
     if not plan.is_owner:
-        return TogetherResponse(members=members)
+        return TogetherResponse(members=members, invites=[], places_left=0, known=[])
     return TogetherResponse(
         members=members,
         invites=[_invite_response(db, i) for i in together.pending_invites(db, [plan.id])],

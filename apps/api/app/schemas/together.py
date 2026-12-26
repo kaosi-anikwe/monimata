@@ -35,7 +35,7 @@ class TogetherMemberResponse(PersonResponse):
     role: PlanRole
     joined_at: datetime
     # Whether they could own the plan. Only the owner sees it, about the others.
-    take_over: TakeOver | None = None
+    take_over: TakeOver | None
 
 
 class InviteResponse(BaseModel):
@@ -50,11 +50,11 @@ class TogetherResponse(BaseModel):
     """Who shares the plan, the user first. Only its owner gets the rest."""
 
     members: list[TogetherMemberResponse]
-    invites: list[InviteResponse] = []
+    invites: list[InviteResponse]
     # How many more people the owner can invite, over all their plans.
-    places_left: int = 0
+    places_left: int
     # People in the owner's other plans, who can be added without a link.
-    known: list[PersonResponse] = []
+    known: list[PersonResponse]
 
 
 class InviteRequest(BaseModel):
@@ -72,10 +72,10 @@ class InvitePreviewResponse(BaseModel):
     owner_name: str
     state: InviteState
     # When the user is in it already.
-    plan_id: UUID | None = None
+    plan_id: UUID | None
     # The user's own accounts that are in this plan too. Joining closes them in
     # the user's other plans.
-    accounts_in_both: list[str] = []
+    accounts_in_both: list[str]
 
 
 class JoinedResponse(BaseModel):
