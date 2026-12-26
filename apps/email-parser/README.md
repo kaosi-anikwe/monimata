@@ -7,23 +7,25 @@ Cloudflare Email Worker that receives forwarded bank-alert emails via [Cloudflar
 ```
 Bank alert email
       ↓
-Cloudflare Email Routing  (rule: forward alerts@moni-mata.ng → this worker)
+Cloudflare Email Routing  (checks who signed the email, writes the result on top of it)
       ↓
-email-worker (postal-mime parses the raw email, Sentry captures errors)
+this worker  (postal-mime reads the email; Sentry gets errors, without the email)
       ↓
-POST https://api.moni-mata.ng/webhooks/bank-alerts
-      { to, from, subject, body, html }
+POST https://api.monimata.ng/webhooks/bank-alerts
+      { to, from, authentication, subject, body, html, attachments }
       Header: X-MoniMata-Secret: <WEBHOOK_SECRET>
       ↓
-FastAPI processes the alert
+the API decides whether the email is genuine, then reads the alert
 ```
+
+`authentication` is the topmost `Authentication-Results` header, the only one Cloudflare wrote: any further down came with the email, and could say anything. `from` is the address the email names as its sender, and is null when it names two. What the API makes of them is in its README, under "Who sent an alert".
 
 ## Setup
 
 ### 1. Install dependencies
 
 ```bash
-cd apps/email-worker
+cd apps/email-parser
 npm install
 ```
 
@@ -62,7 +64,14 @@ In the Cloudflare dashboard → **Email Routing** for your domain:
 | `npm run dev`        | Local dev server via `wrangler dev`       |
 | `npm run deploy`     | Deploy to Cloudflare                      |
 | `npm run tail`       | Stream live logs from the deployed worker |
-| `npm run type-check` | TypeScript type checking                  |
+| `npm test`           | Tests of what the API is handed           |
+| `npm run type-check` | The tests, then TypeScript type checking  |
+
+To try an email locally, run `npm run dev` and post a raw one to it. Cloudflare isn't there to check it, so write its result on top yourself:
+
+```bash
+curl -X POST "http://localhost:8787/cdn-cgi/local/email?from=ada@example.com&to=<username>@monimata.ng" --data-binary @alert.eml
+```
 
 ## Environment variables
 

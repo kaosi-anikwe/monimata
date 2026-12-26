@@ -15,7 +15,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 import { withSentry } from '@sentry/cloudflare';
-import PostalMime from 'postal-mime';
+
+import { readEmail } from './read';
 
 export interface Env {
     /** Shared secret validated by FastAPI /webhooks/bank-alerts */
@@ -26,38 +27,10 @@ export interface Env {
     API_BASE_URL?: string;
 }
 
-function arrayBufferToBase64(buffer: string | ArrayBuffer | Uint8Array): string {
-    if (typeof buffer === 'string') return btoa(buffer);
-    const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-    let binary = '';
-    for (let i = 0; i < bytes.byteLength; i++) {
-        binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-}
-
 /** Hand the email to the API. An error leaves out who it was from and to. */
 async function forward(message: ForwardableEmailMessage, env: Env): Promise<void> {
     const apiUrl = `${env.API_BASE_URL ?? 'https://api.monimata.ng'}/webhooks/bank-alerts`;
-    const parser = new PostalMime();
-
     const rawEmail = await new Response(message.raw).arrayBuffer();
-    const email = await parser.parse(rawEmail);
-
-    const payload = {
-        to: message.to,
-        from: message.from,
-        subject: email.subject ?? null,
-        body: email.text ?? null,
-        html: email.html ?? null,
-        attachments: email.attachments.map(att => ({
-            filename: att.filename ?? null,
-            mimeType: att.mimeType,
-            disposition: att.disposition ?? null,
-            contentId: att.contentId ?? null,
-            content: arrayBufferToBase64(att.content),
-        })),
-    };
 
     const response = await fetch(apiUrl, {
         method: 'POST',
@@ -65,7 +38,7 @@ async function forward(message: ForwardableEmailMessage, env: Env): Promise<void
             'Content-Type': 'application/json',
             'X-MoniMata-Secret': env.WEBHOOK_SECRET,
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(await readEmail(rawEmail, message.to)),
     });
 
     if (!response.ok) {

@@ -22,11 +22,9 @@ ingestion channel.  It looks up the bank by sender domain in the registry and
 delegates to that bank's dedicated parser.  There is no generic fallback: if
 the sender domain is not registered, ``UnsupportedBankError`` is raised.
 
-``probe_email_content(body)`` is used when the outer From address does not
-identify a known bank — the common case for auto-forwarded emails where the
-forwarding service rewrites the envelope sender.  It tries every registered
-parser and returns a result only when exactly one parser matches, ensuring
-we never silently attribute a transaction to the wrong bank.
+``probe_email_content(body)`` is for an alert the user forwarded by hand, whose
+sender is the user.  It tries every registered parser and returns a result only
+when exactly one matches, so a transaction is never put down to the wrong bank.
 """
 
 from __future__ import annotations
@@ -86,9 +84,7 @@ def probe_email_content(body: str) -> tuple[BankInfo, str] | None:
     If multiple parsers match (ambiguous body), returns ``None`` and logs a
     warning so the overlapping patterns can be tightened.
 
-    Used when the outer From address does not identify a known bank, which is
-    the common case for auto-forwarded emails where the forwarding service
-    rewrites the envelope sender.
+    Used for an alert the user forwarded by hand, whose sender is the user.
     """
     matches: list[tuple[BankInfo, str]] = []
     for bank, parser in iter_email_parsers():

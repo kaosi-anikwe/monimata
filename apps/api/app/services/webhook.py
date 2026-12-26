@@ -20,6 +20,7 @@ from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
 from app.services.email import send_email
+from app.services.email_origin import is_from
 from app.services.expected import give_way, stand_in_for
 from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
@@ -27,7 +28,7 @@ from app.services.ingestion import (
     parse_email_alert,
     probe_email_content,
 )
-from app.services.ingestion.registry import get_bank_by_email_domain
+from app.services.ingestion.registry import BankInfo, bank_that_sent, get_bank_by_email_domain
 from app.services.plans import member_plan_ids
 from app.services.statements import already_on_statement, open_statement, start_reading
 from app.ws_manager import notify_plan
@@ -50,6 +51,7 @@ GMAIL_VERIFICATION_RE = re.compile(
     r"(https://mail\.google\.com/mail/vf-[^\s]+)",
     re.IGNORECASE,
 )
+GMAIL_FORWARDING_SENDER = "forwarding-noreply@google.com"
 # The requester address lives in the body: "ada@example.com has requested …"
 GMAIL_REQUESTER_RE = re.compile(
     r"^([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})\s+has requested",
@@ -66,52 +68,58 @@ def domain_of(address: str) -> str:
     return address.rpartition("@")[2].strip("<> ").lower()
 
 
-def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
+def senders_bank(bank: BankInfo) -> str:
+    """An address of *bank*'s, for finding its parser."""
+    return f"no-reply@{next(iter(bank.email_domains), bank.slug)}"
+
+
+def bank_in_forwarded(body: str, html: str = "") -> str:
+    """The bank whose alert the user forwarded by hand, as an address of its
+    own, or "" when it's none MoniMata knows.
+
+    Only for an email proven to be the user's: this goes by what it says. Three
+    ways, in order:
+
+    1. Content probe: try all registered parsers against the body.
+    2. The ``From:`` line inside the forwarded-message block.
+    3. HTML domain scan, for an email whose text is empty (such as FirstBank's
+       statements): any registered bank domain in the HTML.
     """
-    Return the effective bank sender email.
-
-    Four strategies, tried in order:
-
-    1. Direct match — the webhook ``from`` field is already a known bank domain.
-    2. Content probe — try all registered parsers against the body.
-    3. Manual-forward scan — look for a ``From:`` header line inside a
-       forwarded-message block.
-    4. HTML domain scan — when body is empty/unhelpful (e.g. FirstBank
-       statement emails that only have HTML content), extract email addresses
-       from the HTML and check for known bank domains.
-    """
-    if get_bank_by_email_domain(direct_sender) is not None:
-        return direct_sender
-
     result = probe_email_content(body)
     if result is not None:
-        _, representative_domain = result
-        synthetic = f"no-reply@{representative_domain}"
-        logger.debug("resolve_sender: content probe matched domain=%s", representative_domain)
-        return synthetic
+        return senders_bank(result[0])
 
     for m in FORWARDED_FROM_RE.finditer(body):
         candidate = m.group(1).lower()
         if get_bank_by_email_domain(candidate) is not None:
-            logger.debug("resolve_sender: resolved forwarded sender to %s", domain_of(candidate))
             return candidate
 
-    # Fallback: scan HTML for known bank domains.  Covers emails like
-    # FirstBank statements that have body=null and all content in HTML.
-    # Bank domains may appear as email addresses (user@bank.com) or in URLs
-    # (https://www.bank.com), so we check the raw HTML text directly against
-    # every registered bank domain.
-    if html:
-        bank = get_bank_by_email_domain(html)
-        if bank is not None:
-            synthetic = f"no-reply@{next(iter(bank.email_domains), bank.slug)}"
-            logger.debug("resolve_sender: HTML domain scan matched bank=%s", bank.slug)
-            return synthetic
-
-    return direct_sender
+    bank = get_bank_by_email_domain(html) if html else None
+    return senders_bank(bank) if bank else ""
 
 
-# ─── Account lookup ──────────────────────────────────────────────────────────
+def genuine_sender(
+    sender: str, proven: frozenset[str], user: User, body: str, html: str
+) -> str | None:
+    """The bank an email is from, as an address of its own; "" when the user
+    forwarded something that isn't a bank's; ``None`` when nobody can say who
+    wrote it.
+
+    Knowing a Forwarding Address is enough to write to it, so an alert counts
+    in two cases only: the bank signed it, and a Gmail filter forwards it with
+    that signature whole; or the user forwarded it by hand, from their own
+    address, which replaces the bank's signature with theirs.
+    """
+    if bank := bank_that_sent(proven):
+        return senders_bank(bank)
+    if is_from(user.email, sender, proven):
+        return bank_in_forwarded(body, html)
+    if claimed := bank_that_sent([domain_of(sender)]):
+        # A forgery, or a bank that stopped signing its alerts, or signs them
+        # in another name: that one stops reaching users, so it's reported.
+        sentry_sdk.set_context("alert_details", {"bank": claimed.slug, "signed": bool(proven)})
+        sentry_sdk.capture_message("A bank's alert came without its signature", level="warning")
+    return None
 
 
 # ─── Gmail verification ──────────────────────────────────────────────────────
@@ -119,59 +127,47 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
 
 def handle_gmail_verification(
     sender: str,
+    proven: frozenset[str],
     recipient: str,
     body: str,
     html: str,
-    user: User | None = None,
-    db: Session | None = None,
+    user: User,
+    db: Session,
 ) -> dict | None:
     """
     Detect and handle Gmail forwarding-verification emails.
 
     Returns a response dict if handled, or None to continue normal processing.
+    Only Google's own count: the link goes on to an address the email names.
     """
-    is_google = "forwarding-noreply@google.com" in sender.lower()
+    if not is_from(GMAIL_FORWARDING_SENDER, sender, proven):
+        return None
 
-    if is_google:
-        logger.info("gmail_verification: checking a Gmail forwarding email for its link")
-        link_match = GMAIL_VERIFICATION_RE.search(body) or GMAIL_VERIFICATION_RE.search(html)
-    else:
-        link_match = GMAIL_VERIFICATION_RE.search(body)
-
-    if link_match:
-        verification_url = link_match.group(1)
-        requester_match = GMAIL_REQUESTER_RE.search(body) or GMAIL_REQUESTER_RE.search(html)
-        requester = requester_match.group(1) if requester_match else sender
-
-        logger.info("gmail_verification: Gmail forwarding verification")
-
-        if requester:
-            email_body = (
-                f"Hi,\n\n"
-                f"To complete Gmail forwarding setup to {recipient}, click the link below:\n\n"
-                f"{verification_url}\n\n"
-                f"If you did not request this, you can safely ignore this email.\n\n"
-                f"— MoniMata"
-            )
-            sent = send_email(
-                to=requester,
-                subject="Complete your Gmail forwarding setup for MoniMata",
-                body=email_body,
-            )
-            if not sent:
-                logger.error("gmail_verification: failed to forward Gmail verification")
-
-        if user is not None and db is not None:
-            # Setting up bank alerts has started.
-            user.forwarding_requested_at = datetime.now(UTC)
-            db.commit()
-        return {"status": "ok", "reason": "gmail_verification_forwarded"}
-
-    if is_google:
+    link_match = GMAIL_VERIFICATION_RE.search(body) or GMAIL_VERIFICATION_RE.search(html)
+    if link_match is None:
         logger.info("gmail_verification: unrecognised Google system email — skipped")
         return {"status": "skipped", "reason": "google_system_email"}
 
-    return None
+    logger.info("gmail_verification: Gmail forwarding verification")
+    requester_match = GMAIL_REQUESTER_RE.search(body) or GMAIL_REQUESTER_RE.search(html)
+    sent = requester_match is not None and send_email(
+        to=requester_match.group(1),
+        subject="Complete your Gmail forwarding setup for MoniMata",
+        body=(
+            f"Hi,\n\n"
+            f"To complete Gmail forwarding setup to {recipient}, click the link below:\n\n"
+            f"{link_match.group(1)}\n\n"
+            f"If you did not request this, you can safely ignore this email.\n\n"
+            f"— MoniMata"
+        ),
+    )
+    if not sent:
+        logger.error("gmail_verification: failed to forward Gmail verification")
+
+    # Setting up bank alerts has started.
+    user.forwarding_requested_at = datetime.now(UTC)
+    db.commit()
+    return {"status": "ok", "reason": "gmail_verification_forwarded"}
 
 
 # ─── PDF statement handling ──────────────────────────────────────────────────
@@ -265,7 +261,6 @@ def handle_pdf_attachments(
 def handle_email_alert(
     db: Session,
     body: str,
-    sender: str,
     effective_sender: str,
     user: User,
 ) -> dict:
