@@ -72,6 +72,9 @@ class BankAccount(Base):
     starts_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=clock.now
     )
+    # When it first started, once a fresh start has moved ``starts_at``. Null
+    # until then.
+    first_starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The closing balance on the latest statement, and the moment it was true.
     statement_balance: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     statement_balance_at: Mapped[datetime | None] = mapped_column(

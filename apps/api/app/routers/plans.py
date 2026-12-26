@@ -15,8 +15,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """
-Plans router (ADR 0005): list, create, read, rename and delete plans, and the
-starter plan the onboarding questionnaire builds (``POST /plan-templates``,
+Plans router (ADR 0005): list, create, read, rename, export, start again and
+delete plans, and the starter plan the onboarding questionnaire builds (``POST /plan-templates``,
 before the user has an account).
 
 Everything inside a plan lives under ``/plans/{plan_id}/…`` in the other
@@ -29,7 +29,7 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from slowapi.util import get_remote_address
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -57,8 +57,16 @@ from app.schemas.plans import (
     TemplateCategoryResponse,
     TemplateGroupResponse,
 )
+from app.services.plan_export import transactions_csv
 from app.services.plan_templates import TemplateGroup, build_template
-from app.services.plans import create_plan, delete_plan
+from app.services.plans import (
+    create_plan,
+    delete_plan,
+    fresh_start,
+    has_transactions,
+    set_currency,
+)
+from app.ws_manager import notify_plan, notify_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -120,6 +128,7 @@ def _plan_response(db: Session, plan_id: str, user_id: str) -> PlanResponse:
         member_count=len(members),
         created_at=plan.created_at,
         members=members,
+        has_transactions=has_transactions(db, plan.id),
     )
 
 
@@ -208,16 +217,50 @@ def update_plan(
     db: Session = Depends(get_db),
 ) -> PlanResponse:
     """Rename the plan or change its currency. Owner only. A new currency
-    relabels every amount; nothing is converted."""
+    relabels every amount and converts none, so it can only change while the
+    plan has no transactions."""
     _require_owner(plan)
     row = db.get(Plan, plan.id)
     assert row is not None  # get_current_plan checked membership
     if body.name is not None:
         row.name = body.name
-    if body.currency is not None:
-        row.currency = body.currency
+    if body.currency is not None and body.currency != row.currency:
+        if has_transactions(db, plan.id):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This plan has transactions, so its currency can't change.",
+            )
+        set_currency(db, row, body.currency)
     db.commit()
+    notify_plan(db, plan.id, ["plan"])
     return _plan_response(db, plan.id, plan.user_id)
+
+
+@router.get(
+    "/{plan_id}/export",
+    response_class=Response,
+    responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
+)
+def export(
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Every transaction in the plan, as a spreadsheet (CSV)."""
+    return Response(transactions_csv(db, plan.id, plan.currency), media_type="text/csv")
+
+
+@router.post("/{plan_id}/fresh-start", status_code=status.HTTP_204_NO_CONTENT)
+def start_again(
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> None:
+    """Begin the plan again from what its accounts hold now. Owner only, and it
+    can't be undone."""
+    _require_owner(plan)
+    fresh_start(db, plan.id, plan.user_id)
+    db.commit()
+    notify_plan(db, plan.id, ["accounts", "transactions", "budget", "nudges"])
+    logger.info("Fresh start: plan=%s user=%s", plan.id, plan.user_id)
 
 
 @router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -227,6 +270,11 @@ def delete(
 ) -> None:
     """Delete the plan and everything in it, for every member. Owner only."""
     _require_owner(plan)
+    members = [
+        str(uid) for (uid,) in db.query(PlanMember.user_id).filter(PlanMember.plan_id == plan.id)
+    ]
     delete_plan(db, plan.id)
     db.commit()
+    for member in members:
+        notify_user(member, ["plan"])
     logger.info("Plan deleted: plan=%s user=%s", plan.id, plan.user_id)

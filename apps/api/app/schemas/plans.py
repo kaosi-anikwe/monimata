@@ -135,3 +135,5 @@ class PlanMemberResponse(BaseModel):
 
 class PlanResponse(PlanSummary):
     members: list[PlanMemberResponse]
+    # Its currency can change until it has any.
+    has_transactions: bool
