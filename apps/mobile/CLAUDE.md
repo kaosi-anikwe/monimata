@@ -59,10 +59,10 @@ Update this list as each step lands.
    - [x] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
    - [x] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [x] 7r. Several plans: the Plans page, opening one, a new plan, and nudges and pushes that open their own (Q322, Q327, Q328)
-   - [ ] 7r2. MoniMata Together: its subscription, inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332)
+   - [ ] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332)
    - [ ] 7r3. Sharing day to day: both told of a transaction, and who added or confirmed what (Q322, Q331)
    - [ ] 7s. Widgets
-   - [ ] 7t. Subscriptions, including MoniMata Together
+   - [ ] 7t. Subscriptions
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps

@@ -13,11 +13,11 @@ A person who can use a **Plan**. Every **Plan** has one **Owner**; the others ar
 _Avoid_: Collaborator, partner, user (when the **Plan**'s people are meant)
 
 **Owner**:
-The **Member** who can invite and remove other **Members**, hand the **Plan** over, or delete it. In **MoniMata Together**, the **Owner** pays.
+The **Member** who can invite and remove other **Members**, hand the **Plan** over, or delete it. Their subscription covers everyone in it.
 _Avoid_: Admin, creator
 
 **MoniMata Together**:
-Sharing a **Plan** with up to three invited **Members**, paid for by its **Owner**.
+Sharing a **Plan** with up to three invited **Members**. It's part of the one MoniMata subscription, and the **Owner**'s covers everyone in the **Plan**.
 _Avoid_: Family plan, household, joint budget
 
 **Ready to Assign**:

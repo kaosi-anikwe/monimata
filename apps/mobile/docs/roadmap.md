@@ -314,11 +314,11 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 
 - **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile.
 - **How many (Q324, Q333):** the **Owner** and up to three people they invite, counted across all the **Owner**'s **Plans**. Figma shows five in all.
-- **Its subscription (Q323):** built on RevenueCat's Test Store, which needs the Together product and entitlement first; the stores' own products come in 7t.
-- **Who pays (Q172, Q325):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
+- **One subscription (Q334):** inviting people is part of the MoniMata subscription, with nothing more to buy, as in YNAB. This replaces the separate Together subscription of Q172 and Q323.
+- **Who pays (Q172, Q325):** the **Owner**'s subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
 - **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, and they tap it again once it's installed.
 - **Joining:** the page says that everyone in the **Plan** sees all its **Accounts** and **Transactions**. It skips the questionnaire and the paywall. An **Account** the joiner already has in their own **Plan** (Q332) is named there; joining closes it in theirs, and its alerts go to the shared one.
-- **Roles (Q178):** the **Owner** pays, invites and removes **Members**, can delete the **Plan**, and can hand it over before leaving, only to a **Member** with a **MoniMata Together** subscription of their own (Q329). Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
+- **Roles (Q178):** the **Owner** pays, invites and removes **Members**, can delete the **Plan**, and can hand it over before leaving, only to a **Member** with a subscription of their own (Q329). Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
 - **When the Owner's subscription ends (Q330):** every **Member** is told so plainly, and what they can do about it.
 
 ## 7r3. Sharing day to day
@@ -337,7 +337,7 @@ Home-screen widgets: the app keeps working when it isn't open.
 
 ## 7t. Subscriptions
 
-Real store products, managing the subscription from Profile, 7d's open checks on the Samsung and iOS, and the **MoniMata Together** subscription (Q172).
+Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
 
 ## 8. Release 0.9.0
 
