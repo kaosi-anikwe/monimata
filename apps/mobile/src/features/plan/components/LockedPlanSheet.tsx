@@ -83,6 +83,10 @@ export function LockedPlanSheet({ isPresented, onDismiss, plan }: Props) {
             to someone in it with their own subscription.
           </Text>
         )}
+        <Text>
+          While it&apos;s locked, bank alerts aren&apos;t added to it. Once it
+          opens again, a statement can fill in what&apos;s missing.
+        </Text>
         {save.isError ? (
           <Text tone="danger" accessibilityRole="alert">
             {errorMessage(save.error)}

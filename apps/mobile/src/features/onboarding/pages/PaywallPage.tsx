@@ -239,7 +239,7 @@ export function PaywallPage({ onClose, opens }: Props) {
                   onClose && !opening && own
                     ? `“${own.name}” opens again too`
                     : "Your plan is waiting",
-                body: "Everything you set up is just as you left it.",
+                body: "Everything you set up is just as you left it. A bank statement can add what's come in since.",
               }
             : {
                 icon: StarIcon,
