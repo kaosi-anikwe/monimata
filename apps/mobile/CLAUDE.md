@@ -52,7 +52,10 @@ Update this list as each step lands.
    - [x] 7p. Reflect: one way to count spending and income, the tab, the bar chart, and Spending by category and merchant (Q292–Q298)
    - [x] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
    - [x] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
-   - [ ] 7q. Profile, Settings and Help, deleting an account, the website's delete-account page and privacy policy
+   - [x] 7q. Profile: personal details, appearance, the app lock, About, and signing out (Q303–Q309)
+   - [ ] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
+   - [ ] 7q3. Deleting an account, the website's delete-account page and privacy policy (Q311–Q313, Q316)
+   - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
    - [ ] 7t. Subscriptions, including MoniMata Together
@@ -82,21 +85,23 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Tapping a category row opens category detail (7i)
 - [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
 - [x] The Plan's "Start working with real numbers" card opens Add account (7j)
-- [ ] Its Watch how it works (7q)
+- [ ] Its Watch how it works (7q4)
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
 - [ ] iOS: check transaction pushes, once there's a signed build: the stack by account, and Confirm on a push from Expo (`modules/ios-pushes`, 7m2, Q270). On iDroid, with one the app sent itself, Confirm worked with the app closed and in the background, and the push came back when the API couldn't be reached
 - [ ] iOS: check sharing from Photos, Files and WhatsApp, once there's a signed build: the card, and that the app's pass reaches the share extension (`modules/sharing/ios`, 7o2)
 - [x] iOS: check the app icon's quick actions with the app closed and open, and that Photos and Files open over the receipt sheet (7o)
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
+- [ ] iOS: check the app lock: its cover over an open sheet, in the app switcher, and Face ID over it (7q)
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
 - [x] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
 - [x] The Accounts tab (7j)
 - [x] The Reflect tab shows only its title (7p)
 - [x] Reflect lists what repeats, from `/reports/repeats` (7p2, Q232)
-- [ ] Sign out in Settings goes through `useSignOut` and `SignOutSheet`, which warn about transactions waiting to be sent (7q, Q233)
-- [ ] Avatar in the Plan header opens Profile (7q)
-- [ ] Profile shows the Streak and opens `StreakSheet`, which is on `/dev/streak` until then (7q, Q267); the widget with transactions to review does too (7s)
+- [x] Sign out on Profile opens `SignOutSheet`, which warns about transactions waiting to be sent (7q, Q233)
+- [x] Avatar in the Plan header opens Profile (7q)
+- [x] Profile shows the Streak and opens `StreakSheet` (7q, Q267)
+- [ ] The widget with transactions to review shows the Streak too (7s, Q267)
 - [x] iOS: check the Streak's moment, finish and sheet (7m3)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
@@ -109,7 +114,9 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Opening a transaction update (a row or its push) opens the transaction; a Nudge's row opens its sheet, with a button there (7l, Q96, Q138)
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)
-- [ ] Settings has a Notifications row opening the same screen as the Nudges gear (Q96), and an AI predictions row opening `/ai-settings`, which only the dev links and that update lead to until then (7q, Q279)
+- [x] Profile has a Notifications row opening the same screen as the Nudges gear (Q96), and an AI predictions row opening `/ai-settings` (7q, Q279)
+- [ ] Profile's Account rows lead to managing the subscription (7t) and deleting the account (7q3)
+- [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account (7q3)
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
 ## Legacy code
@@ -151,8 +158,9 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
 - **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. When a saved response changes shape, add one to `SAVED_SHAPE` (`@/lib/query/persistence`), or builds of the same version open with the old one and crash. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
-- **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Any button that signs out uses `useSignOut` with `SignOutSheet`, since signing out erases what's waiting.
-- **Logout or user switch** erases everything belonging to the user. Device settings (theme, welcome screens seen) are kept, in `deviceStorage()`.
+- **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Anything that signs out opens `SignOutSheet`, since signing out erases what's waiting: a row always does, and a button that says it (the paywall's) goes through `useSignOut`, which skips it when nothing waits.
+- **Logout or user switch** erases everything belonging to the user. Device settings (light or dark, welcome screens seen) are kept, in `deviceStorage()`.
+- **App lock** (`@/lib/lock/appLock`) asks for the phone's own unlock on opening and after a minute away. `AppLockCover`, mounted once in the root layout, draws over sheets, menus and dialogs (`Cover` in `src/ui`), so a new screen has nothing to do for it.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.
 - **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, the eye on the Plan, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`). Where it can't go (a sheet's subtitle, a chip or button, a screen-reader label), use `useMoneyText(currency)` from `@/lib/money/useMoneyText`: `shown` gives dots and `spoken` says "amount hidden" while it's on; leave the amount out where the words read fine without it. A snackbar message that says an amount is a function of the setting (`AmountMessage`), so it follows the eye after it was written. One exception: what's in an editable field shows, and so does text in the same sheet that repeats it ("Assign ₦2,500.00"). Amounts are typed in `<AmountField>`, which adds the thousands commas.
 - **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone, and `/dev/streak` replays the Streak's celebrations, which otherwise come once a day.

@@ -4,8 +4,9 @@
  * new one is used; a logout that ends the session by either of its tokens;
  * Google and Apple sign-in that link to an account with the same email or
  * create one; sign-up that creates the account only once the emailed code
- * comes back; and password reset by emailed code. It keeps one session per
- * user, where the real one keeps one per sign-in.
+ * comes back; password reset by emailed code; and changing the name, email or
+ * password of the account. It keeps one session per user, where the real one
+ * keeps one per sign-in.
  *
  * It also serves the API's `/plans` for the signed-in user, since whether a
  * user has a plan decides where signing in lands.
@@ -23,9 +24,12 @@ import type { PlanSummary } from "@monimata/shared-types";
 import { delay, http, HttpResponse } from "msw";
 
 import type {
+  ChangePasswordRequest,
+  CodeRequest,
   SignUpRequest,
   Subscription,
   TokenPair,
+  UpdateProfileRequest,
   User,
 } from "@/lib/auth/types";
 
@@ -36,6 +40,8 @@ export const PASSWORD = "correct-horse";
 export const RESET_CODE = "424242";
 /** The code every sign-up email carries. */
 export const SIGN_UP_CODE = "135790";
+/** The code emailed for a new email address or a new password. */
+export const CHANGE_CODE = "246802";
 
 export const ada: User = {
   id: "user-ada",
@@ -43,7 +49,6 @@ export const ada: User = {
   username: "ada",
   first_name: "Ada",
   last_name: "Obi",
-  phone: null,
   role: "user",
   email_verified: true,
   identity_verified: false,
@@ -109,6 +114,9 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   /** Reset codes emailed, by address; reset tokens issued for them. */
   const codes = new Map<string, string>();
   const resetTokens = new Map<string, string>();
+  /** The address each user asked to move to, and who asked for a new password. */
+  const newEmails = new Map<string, string>();
+  const newPasswords = new Set<string>();
   let issued = 0;
   const calls = {
     me: 0,
@@ -116,6 +124,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     logout: [] as string[],
     resetEmails: [] as string[],
     signUpEmails: [] as string[],
+    changeCodes: [] as string[],
     subscriptionRefresh: 0,
   };
 
@@ -197,6 +206,9 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
 
   const notAuthenticated = () =>
     HttpResponse.json({ detail: "Not authenticated" }, { status: 401 });
+
+  const wrongCode = () =>
+    HttpResponse.json({ detail: "Invalid or expired code" }, { status: 400 });
 
   function newUser(email: string, firstName?: string | null): User {
     const user: User = {
@@ -427,6 +439,70 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       return user ? HttpResponse.json(user) : notAuthenticated();
     }),
 
+    http.patch(`${AUTH_URL}/auth/me`, async ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const body = (await request.json()) as UpdateProfileRequest;
+      // An empty name clears it.
+      const changed = {
+        ...user,
+        ...body,
+        ...("last_name" in body && { last_name: body.last_name || null }),
+      };
+      users[users.indexOf(user)] = changed;
+      return HttpResponse.json(changed);
+    }),
+
+    http.post(`${AUTH_URL}/auth/me/email`, async ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const { email } = (await request.json()) as { email: string };
+      if (users.some((u) => u.email === email)) {
+        return HttpResponse.json(
+          { detail: "Email already registered" },
+          { status: 409 },
+        );
+      }
+      newEmails.set(user.id, email);
+      calls.changeCodes.push(email);
+      return HttpResponse.json({ email, expires_in: 600 }, { status: 202 });
+    }),
+
+    http.post(`${AUTH_URL}/auth/me/email/verify`, async ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const { code } = (await request.json()) as CodeRequest;
+      const email = newEmails.get(user.id);
+      if (!email || code !== CHANGE_CODE) return wrongCode();
+      newEmails.delete(user.id);
+      const changed = { ...user, email };
+      users[users.indexOf(user)] = changed;
+      return HttpResponse.json(changed);
+    }),
+
+    http.post(`${AUTH_URL}/auth/me/password/code`, ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      newPasswords.add(user.id);
+      calls.changeCodes.push(user.email);
+      return HttpResponse.json(
+        { email: user.email, expires_in: 600 },
+        { status: 202 },
+      );
+    }),
+
+    http.post(`${AUTH_URL}/auth/me/password`, async ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const body = (await request.json()) as ChangePasswordRequest;
+      if (!newPasswords.has(user.id) || body.code !== CHANGE_CODE) {
+        return wrongCode();
+      }
+      newPasswords.delete(user.id);
+      passwords.set(user.id, body.new_password);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.post(`${AUTH_URL}/auth/logout`, async ({ request }) => {
       const token = bearer(request);
       const { refresh_token } = (await request.json()) as {
@@ -452,6 +528,8 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     notAuthenticated,
     /** Starts a session for the user, as a sign-in would. */
     issueTokens: issue,
+    /** What the user signs in with. */
+    passwordOf: (userId: string) => passwords.get(userId),
     /** The plans each user has (the API's, served here). */
     plans,
     /** The body of every POST /plans. */

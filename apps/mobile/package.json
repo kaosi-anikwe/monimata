@@ -35,6 +35,7 @@
     "expo-image": "~58.0.19",
     "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.18",
+    "expo-local-authentication": "~58.0.3",
     "expo-network": "~58.0.6",
     "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
@@ -57,6 +58,7 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",
+    "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.3",
     "zustand": "^5.1.0"
   },

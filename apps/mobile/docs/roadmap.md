@@ -186,7 +186,7 @@ The last tier of the categorisation pipeline, with the user's own AI key.
 - **Models (Q277):** one small one for each provider, named in `llm.py`, so they change without an app update.
 - **Usage (Q278):** a count for the month and the provider's own page. The table of tokens per **Transaction** is gone.
 - **A key that stops:** a refused one isn't used again until it's replaced. One without credit is tried with each new **Transaction**, and works through what waited once there is some. One Update either way, which opens the page.
-- **Where it's found (Q279):** Settings (7q). Until then the dev links, and that Update.
+- **Where it's found (Q279):** Profile, and that Update.
 - **Legacy:** `ai-settings`, without its "Run AI" and token figures.
 
 ## 7o. Receipts and quick actions
@@ -240,18 +240,52 @@ The **Reports**, on the Reflect tab. In three PRs: 7p has the figures, the tab, 
 - **Old transfers (Q300):** paired by themselves when exactly one matches: the same amount, opposite ways, between the user's own **Accounts**, within a day. When several could, "Sort your history" asks. It can be undone on the **Transaction**. Past money out never pairs with money in that counts, which would take that out of the **Plan**.
 - **Uploading a Statement (Q302):** Reflect offers it until there are three months to show ("See further back. Upload a bank statement."), finding the **Account** from the file as sharing does. Account added offers it beside Set up alerts.
 
-## 7q. Profile, Settings and Help
+## 7q. Profile, plan settings, deleting an account and Help
 
-- **Screens:** Profile `183:48675` (edit profile, age of money, streak), Settings `183:46194` (notifications, AI predictions, app lock, delete account, sign out), Plan settings `183:47216` (name, currency, number and date formats, fresh start, export transactions, delete), App icon `183:46958` (alternate icons), Help center `183:48126` (articles, videos, audio tips, FAQs, support), About (version, open-source licence and source link).
-- **Delete account (Q165):** explains that a store subscription is cancelled in the store, then removes the user from the auth hub and erases their data in the API: **Plans** only they belong to and their membership of shared ones. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) is reworked to match: today its form posts to a placeholder Formspree address, anyone can ask to delete any email, and its copy describes bank connections and goals MoniMata doesn't have. The page takes the email, the API mails a confirmation link to it, and the link runs the same deletion as the app. Its copy lists what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and how many **Transactions** it filed this month, subscription status, held alerts for up to 30 days, and reports of misread alerts, which name no one), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
-- **Privacy policy (Q174):** rewritten from the same list in the same website PR. Today it says MoniMata doesn't collect bank account numbers, lists a phone number, date of birth and school nobody stores, and leaves out **Bank Alerts**, **Receipts**, **Statements**, the AI provider and the third parties.
+Four PRs (Q303).
+
+### 7q: Profile
+
+- **One page (Q304):** Profile `183:48675` and Settings `183:46194` are one page, opened by the avatar on the Plan, with nothing in it twice. The **Streak** and Age of money are its first rows; the Accounts and Net worth tiles are on the tabs already. Then what's about the app (Notifications, AI predictions, Appearance, App lock, About) and what's about the account (Personal details, Sign out).
+- **Personal details (Q305):** the name; the email, which moves only after a code sent to the new address comes back, and the old address is told; and the password, set with an emailed code, so it works for someone who signs in with Google or Apple. Setting it ends the sign-ins on other phones. The username is shown as the **Forwarding Address** and never changes, since the user's Gmail filter sends to it. No phone number, which the auth hub forgets, and no photo.
+- **Appearance (Q306):** as the phone is set, light or dark. It's given to the platform, so native menus, sheets and the keyboard follow it.
+- **App lock (Q307):** off until turned on. The phone's own fingerprint, face or PIN, asked for at once when the app opens, after a minute away, and on coming back to it still locked. Dismissing it leaves an Unlock button and Sign out, which is also how someone gets to another account. The app is covered while it isn't in front, and `modules/android-app-switcher` keeps its picture out of Android's app switcher, which takes it before JavaScript hears of leaving. It belongs to the user on that phone, and signing out ends it.
+- **Sign out** always asks from Profile, where the row is easy to tap by mistake.
+- **About:** a full page, as in the legacy app: the logo and tagline, the version, the source code and its licence, the terms and privacy policy, and who makes it: Desktop Technologies Limited, a private company registered in Nigeria (Q316).
+- **Left out:** alternate app icons (Q308, `183:46958`), and number and date formats (Q309).
+- **Closes:** the avatar opens Profile, its Notifications and AI predictions rows, the **Streak**'s row, Sign out.
+
+### 7q2: Plan settings
+
+`183:47216`: the **Plan**'s name and currency, export, fresh start and deleting it.
+
 - **Export transactions (Q165):** a CSV of the **Plan**'s **Transactions**, for the Data Protection Act's right to take your data.
 - **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed with "Open a new plan for another currency".
-- **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to today with its current balance, so everything before becomes history (in Reports, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, **Members** and the user's rules stay. A warning screen confirms it.
-- **Help:** articles come from Sanity, so the Streak article (Q169) is written there.
-- **Legacy:** profile, edit profile, biometric app lock, knowledge hub, about.
-- **Decisions:** where videos and audio tips are hosted, and the support-chat provider.
-- **Closes:** the avatar opens Profile, Settings' Notifications row, the Plan's "Watch how it works".
+- **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to today with its current balance, so everything before becomes history (in Reports, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, **Members** and the user's rules stay. A warning screen confirms it. Only the **Owner** can, there's no undo, and the warning offers the export first (Q310).
+- **Deleting a Plan (Q310):** only the **Owner** can. Deleting the only one leads to the questionnaire, which makes another.
+
+### 7q3: Deleting an account
+
+- **Delete account (Q165):** explains that a store subscription is cancelled in the store, then removes the user from the auth hub and erases their data in the API: **Plans** only they belong to and their membership of shared ones. The website's delete-account page (`monimata-web`, `src/pages/delete-account.astro`) is reworked to match: today its form posts to a placeholder Formspree address, anyone can ask to delete any email, and its copy describes bank connections and goals MoniMata doesn't have. The page takes the email, the API mails a confirmation link to it, and the link runs the same deletion as the app. Its copy lists what is stored (the auth hub's name, email, username and sign-in; **Plans** and **Members**, categories, **Targets**, assigned money and moves, **Accounts** with encrypted account numbers, **Transactions**, the user's rules and the fingerprints of their **Descriptions**, Nudges, push tokens, questionnaire answers, the encrypted AI key and how many **Transactions** it filed this month, subscription status, held alerts for up to 30 days, and reports of misread alerts, which name no one), what isn't (alert emails, **Receipts**, **Statements**), the third parties (Sentry, RevenueCat and the stores, Expo, Apple and Google push), the 30 days, the store subscription and shared **Plans**.
+- **When (Q311):** at once, after a page saying what goes and a confirmation. The paywall leads there too, and to the export, so nobody has to pay to leave. Backups are gone within 30 days.
+- **Usernames (Q312):** a deleted one is never given out again, since alerts may still be forwarded to it. Only a one-way fingerprint is kept, and the policy says so. The page reminds the user to remove their Gmail filter. Alerts that still come are dropped quietly: the API answers 200, so neither Cloudflare nor Sentry sees an error, and the address isn't logged.
+- **Reason for leaving (Q313):** one tap from a short list, and it can be skipped. Kept only as how many people gave each reason in a month, tied to no one, with no free text.
+- **On the website (Q313):** the emailed link opens a page with a "Delete my account" button, so a mail scanner that opens links deletes nothing.
+- **The email worker:** its reports to Sentry leave out who an alert was from and to.
+- **Apple:** revoking Sign in with Apple needs a key from the Apple account, which waits on its recovery.
+- **Privacy policy (Q174):** rewritten from the same list in the same website PR. Today it says MoniMata doesn't collect bank account numbers, lists a phone number, date of birth and school nobody stores, and leaves out **Bank Alerts**, **Receipts**, **Statements**, the AI provider and the third parties.
+- **Open:** which country the servers will be in, which the policy has to say (Q316).
+
+### 7q4: Help
+
+- **Help center** `183:48126`: articles and FAQs from Sanity (Q314). The app draws an article itself from Sanity's raw content, with its own text and components, so it follows dark mode and large text and can be read offline once loaded. Videos are on YouTube, linked inside an article, and play in the app: the player is the only web view. No audio tips.
+- **On the website too:** each article links to the same one there, to open or to share.
+- **MoniMata links open the app:** an article's link on the website opens it in the app when it's installed (App Links and Universal Links). The website serves a file for each platform; iOS's needs the Apple team ID, which waits on the account's recovery.
+- **FAQs:** the hub's schema says which are for the app and which for the website, which shows every one today.
+- **The Streak article (Q169)** is written in Sanity.
+- **The Plan's "Watch how it works"** opens an article, and says "Watch" only once that article has a video.
+- **Support (Q315):** by email. support@ and privacy@ reach the team's own inbox. BrainText answering customers from the same articles comes after, as its own step.
+- **Closes:** the Plan's "Watch how it works".
 
 ## 7r. Multiple plans and MoniMata Together
 
@@ -287,21 +321,21 @@ Not built: the loan target `115:32858` and Car loan `156:42570`, `156:42869` (no
 
 Every legacy screen, and where it lands. The legacy app is at `../monimata-v1/apps/mobile/app`.
 
-| Legacy                                                                    | Lands in                                 |
-| ------------------------------------------------------------------------- | ---------------------------------------- |
-| `(auth)/*`: welcome, sign in, register, forgot and reset password         | Done (7a–7c)                             |
-| `(auth)/onboarding`, `budget-seed`                                        | Done (7c)                                |
-| `(tabs)/budget`, `(budget)/budget-edit`, `(budget)/target/[categoryId]`   | Done (7e–7i)                             |
-| `(tabs)/nudges`, `(profile)/notification-settings`                        | Done (7f); the nudge detail sheet (Q138) |
-| `(tabs)/index`: home dashboard (balance, month in and out, streak card)   | Plan and Reflect; streak in 7m3          |
-| `(tabs)/accounts`, `(profile)/bank-accounts`                              | 7j, statement upload in 7k2              |
-| `(profile)/gmail-filter`                                                  | 7k                                       |
-| `(tabs)/transactions`: every transaction, search and filters              | 7l (Q137); a tab (Q240)                  |
-| `(transactions)/add-transaction`, `transaction/[id]`, `split-transaction` | 7l                                       |
-| `(transactions)/category-transactions`                                    | 7l                                       |
-| `(transactions)/categorize-blitz`, `cluster-detail`, `categorize-queue`   | 7m                                       |
-| `(profile)/ai-settings`                                                   | 7n                                       |
-| `(transactions)/upload-receipt`, quick actions                            | 7o                                       |
-| the share intent                                                          | 7o2                                      |
-| `(reports)/*`                                                             | 7p                                       |
-| `(profile)/profile`, `edit-profile`, `hub/*`, `about`, biometric lock     | 7q                                       |
+| Legacy                                                                     | Lands in                                 |
+| -------------------------------------------------------------------------- | ---------------------------------------- |
+| `(auth)/*`: welcome, sign in, register, forgot and reset password          | Done (7a–7c)                             |
+| `(auth)/onboarding`, `budget-seed`                                         | Done (7c)                                |
+| `(tabs)/budget`, `(budget)/budget-edit`, `(budget)/target/[categoryId]`    | Done (7e–7i)                             |
+| `(tabs)/nudges`, `(profile)/notification-settings`                         | Done (7f); the nudge detail sheet (Q138) |
+| `(tabs)/index`: home dashboard (balance, month in and out, streak card)    | Plan and Reflect; streak in 7m3          |
+| `(tabs)/accounts`, `(profile)/bank-accounts`                               | 7j, statement upload in 7k2              |
+| `(profile)/gmail-filter`                                                   | 7k                                       |
+| `(tabs)/transactions`: every transaction, search and filters               | 7l (Q137); a tab (Q240)                  |
+| `(transactions)/add-transaction`, `transaction/[id]`, `split-transaction`  | 7l                                       |
+| `(transactions)/category-transactions`                                     | 7l                                       |
+| `(transactions)/categorize-blitz`, `cluster-detail`, `categorize-queue`    | 7m                                       |
+| `(profile)/ai-settings`                                                    | 7n                                       |
+| `(transactions)/upload-receipt`, quick actions                             | 7o                                       |
+| the share intent                                                           | 7o2                                      |
+| `(reports)/*`                                                              | 7p                                       |
+| `(profile)/profile`, `edit-profile`, `about`, biometric lock (7q); `hub/*` | 7q4                                      |

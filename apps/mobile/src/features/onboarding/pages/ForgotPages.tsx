@@ -4,7 +4,7 @@
  * trades it for a reset token (`/auth/verify-reset-code`) and sets the
  * password (`/auth/reset-password`).
  */
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { StyleSheet } from "react-native";
 
 import { errorMessage, isApiError } from "@/lib/api/errors";
@@ -20,15 +20,13 @@ import { Button, space, TextField } from "@/ui";
 import { AuthPage } from "../components/AuthPage";
 import { FormMessage } from "../components/FormMessage";
 import { PasswordRules } from "../components/PasswordRules";
-import { PromptLink } from "../components/PromptLink";
+import { ResendCode } from "../components/ResendCode";
 import { emailProblem, resetCodeMessage } from "../forms";
 import { Rise } from "../stage/enter";
 import type { Frame } from "../stage/poses";
 import { goBack, goTo, returnTo, setReset, useOnboarding } from "../store";
 
 const CODE_LENGTH = 6;
-/** Wait between "Resend code" taps (the hub allows 5 an hour). */
-const RESEND_SECONDS = 30;
 
 export function ForgotEmailPage({ frame }: { frame: Frame }) {
   const remembered = useOnboarding((state) => state.reset.email);
@@ -98,14 +96,6 @@ export function ForgotCodePage({ frame }: { frame: Frame }) {
   const [code, setCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [wait, setWait] = useState(RESEND_SECONDS);
-  const [resending, setResending] = useState(false);
-
-  useEffect(() => {
-    if (wait <= 0) return;
-    const timer = setTimeout(() => setWait((s) => s - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [wait]);
 
   async function check(value: string) {
     setMessage(null);
@@ -122,16 +112,14 @@ export function ForgotCodePage({ frame }: { frame: Frame }) {
     }
   }
 
-  async function resend() {
+  async function resend(): Promise<boolean> {
     setMessage(null);
-    setResending(true);
     try {
       await forgotPassword({ email });
-      setWait(RESEND_SECONDS);
+      return true;
     } catch (error) {
       setMessage(errorMessage(error));
-    } finally {
-      setResending(false);
+      return false;
     }
   }
 
@@ -171,20 +159,7 @@ export function ForgotCodePage({ frame }: { frame: Frame }) {
         <FormMessage message={message} />
       </Rise>
       <Rise index={4}>
-        {wait > 0 ? (
-          <PromptLink
-            prompt="Didn't get it?"
-            link={`Resend in 0:${String(wait).padStart(2, "0")}`}
-            disabled
-          />
-        ) : (
-          <PromptLink
-            prompt="Didn't get it?"
-            link={resending ? "Sending…" : "Resend code"}
-            disabled={resending}
-            onPress={() => void resend()}
-          />
-        )}
+        <ResendCode send={resend} />
       </Rise>
     </AuthPage>
   );

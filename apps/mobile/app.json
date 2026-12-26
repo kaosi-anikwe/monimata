@@ -75,6 +75,12 @@
       "expo-status-bar",
       "expo-secure-store",
       [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "MoniMata uses Face ID to unlock the app when you turn on App lock."
+        }
+      ],
+      [
         "@react-native-google-signin/google-signin",
         {
           "iosUrlScheme": "com.googleusercontent.apps.996924486177-4b1g4hbbu8vuh3qp5ffjokvvfq5dfa2o"

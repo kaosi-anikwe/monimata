@@ -127,6 +127,12 @@ test("shows Ready to Assign for this month and greets the user", async () => {
   expect(requestedMonths).toEqual([TODAY]);
 });
 
+test("the avatar and greeting open Profile", async () => {
+  await show();
+  await fireEvent.press(await screen.findByLabelText("Profile, Ada"));
+  expect(router.calls).toContainEqual(["push", "/profile"]);
+});
+
 test("lists the categories by group, leaving hidden ones out", async () => {
   await show();
   expect(

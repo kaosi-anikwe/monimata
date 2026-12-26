@@ -90,3 +90,14 @@ test("swipe to dismiss offers the swipe as a screen-reader action", async () => 
   });
   expect(onDismiss).toHaveBeenCalledTimes(1);
 });
+
+test("a setting row can start with an icon", async () => {
+  await render(
+    <SettingRow
+      title="Appearance"
+      leading={<Text>icon</Text>}
+      control={null}
+    />,
+  );
+  expect(screen.getByText("icon")).toBeTruthy();
+});

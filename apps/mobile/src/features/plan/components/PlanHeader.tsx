@@ -1,10 +1,11 @@
 import { Plus } from "@untitledui/icons/Plus";
 import { useRouter } from "expo-router";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { NudgesBell } from "@/features/nudges";
+import { fullName } from "@/lib/auth/names";
 import { useCurrentUser } from "@/lib/auth/session";
-import { Avatar, Button, Menu, Text, space, type MenuItem } from "@/ui";
+import { Avatar, Button, Menu, Text, sizes, space, type MenuItem } from "@/ui";
 
 import { useUndoRedo } from "../api/changes";
 import { greeting } from "../greeting";
@@ -20,9 +21,9 @@ type Props = {
 };
 
 /**
- * The Plan's header (Figma 42:6303): avatar, greeting and first name, "+ Assign",
- * the bell (the Nudges page), and the ⋯ menu: undo and redo of this
- * session's changes, Recent moves, Edit plan and Filter
+ * The Plan's header (Figma 42:6303): the avatar, greeting and first name,
+ * which open Profile; "+ Assign"; the bell (the Nudges page); and the ⋯ menu:
+ * undo and redo of this session's changes, Recent moves, Edit plan and Filter
  * (7h), and rings or bars.
  */
 export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
@@ -34,16 +35,19 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
     { id: "moves", title: "Recent moves" },
   ];
   const { data: me } = useCurrentUser();
-  const fullName =
-    [me?.first_name, me?.last_name].filter(Boolean).join(" ") ||
-    me?.username ||
-    "";
   const name = me?.first_name || me?.username || "";
   return (
     <View style={styles.header}>
-      <View style={styles.person}>
-        <Avatar name={fullName || "You"} />
-        <View accessible style={styles.text}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={name ? `Profile, ${name}` : "Profile"}
+        onPress={() => router.push("/profile")}
+        hitSlop={space[1]}
+        style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+        testID="plan-profile"
+      >
+        <Avatar name={fullName(me) || "You"} />
+        <View style={styles.text}>
           <Text variant="bodySmall" tone="secondary">
             {greeting()}
           </Text>
@@ -53,7 +57,7 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
             </Text>
           ) : null}
         </View>
-      </View>
+      </Pressable>
       <View style={styles.actions}>
         <Button
           label="Assign"
@@ -109,7 +113,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: space[2.5],
     flex: 1,
+    minHeight: sizes.touchTarget,
   },
+  pressed: { opacity: 0.6 },
   text: { flex: 1, gap: space[0.5] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
 });

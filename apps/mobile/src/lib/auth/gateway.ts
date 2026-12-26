@@ -10,13 +10,15 @@ import { plainFetch, requestJson } from "../api/json";
 import { authUrl, requireUrl } from "../config";
 import type {
   AppleSignInRequest,
+  ChangePasswordRequest,
+  CodeRequest,
+  CodeSent,
   ForgotPasswordRequest,
   GoogleSignInRequest,
   ResetPasswordRequest,
   ResetTokenResponse,
   SignInRequest,
   SignInResponse,
-  SignUpPending,
   SignUpRequest,
   Subscription,
   SubscriptionRefresh,
@@ -39,7 +41,7 @@ export function login(body: SignInRequest): Promise<SignInResponse> {
 }
 
 /** Checks the sign-up and emails a code; asking again sends a new one. */
-export function register(body: SignUpRequest): Promise<SignUpPending> {
+export function register(body: SignUpRequest): Promise<CodeSent> {
   return requestJson(plainFetch, {
     method: "POST",
     url: url("/auth/register"),
@@ -84,6 +86,41 @@ export function updateMe(body: UpdateProfileRequest): Promise<User> {
   return requestJson(authFetch, {
     method: "PATCH",
     url: url("/auth/me"),
+    body,
+  });
+}
+
+/** Emails a code to the address the user wants to move to. */
+export function changeEmail(email: string): Promise<CodeSent> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/auth/me/email"),
+    body: { email },
+  });
+}
+
+/** Moves the account to the address the code went to. */
+export function verifyNewEmail(body: CodeRequest): Promise<User> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/auth/me/email/verify"),
+    body,
+  });
+}
+
+/** Emails the user a code for a new password. */
+export function requestPasswordCode(): Promise<CodeSent> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/auth/me/password/code"),
+  });
+}
+
+/** Sets the password, and ends the user's sign-ins on other phones. */
+export function changePassword(body: ChangePasswordRequest): Promise<void> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/auth/me/password"),
     body,
   });
 }

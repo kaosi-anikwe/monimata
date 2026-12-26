@@ -52,10 +52,10 @@ import {
 } from "./tokens";
 import type {
   AppleSignInRequest,
+  CodeSent,
   GoogleSignInRequest,
   SignInRequest,
   SignInResponse,
-  SignUpPending,
   SignUpRequest,
   VerifySignUpRequest,
 } from "./types";
@@ -185,7 +185,7 @@ export async function signIn(
  * Sign-up, step one: the hub checks the details and emails a 6-digit code.
  * No account exists until `completeSignUp` sends the code back.
  */
-export function requestSignUp(details: SignUpRequest): Promise<SignUpPending> {
+export function requestSignUp(details: SignUpRequest): Promise<CodeSent> {
   return register(details);
 }
 
