@@ -58,7 +58,7 @@ The Accounts tab and everything about an account except where its transactions c
 Most statements arrive by themselves, as PDFs in the emails the user's bank already sends and Gmail forwards. Uploading one is the fallback.
 
 - **Upload statement (Q207, Q209):** in account detail's ⋯ menu and on the bank's-balance message, for banks whose statements MoniMata reads. PDF only, with no bank to pick. A statement for another account is refused at once: "This statement is for ••1234, not this account." Finding the account from the statement stays for sharing a PDF to the app (7o2).
-- **Reading it (Q208):** in the background. Account detail says "Reading your statement…" under the balance until it's done, then one Update opens the account with what came in: "12 added, 85 already here, 40 from before this account started".
+- **Reading it (Q208):** in the background. Account detail says "Reading your statement…" under the balance until it's done, then one Update opens the account with what came in: "12 added, 85 already here, 40 from before the starting balance".
 - **A PDF that won't open (Q210):** no password is asked for. MoniMata tries the password the bank makes from the account number; when that fails it says so, on the screen for an upload and as an Update for an emailed one.
 - **Matching, locked values, the bank's balance and adjustments** from "How money behaves" (Q211–Q214, Q216–Q220). A statement's amount, date, direction and balance replace the alert's and lock; category, memo, splits, Transfer link and the first description stay (Q213).
 - **No correction log (Q215, Q218, dropped):** seeing what parsers get wrong would mean reading users' transactions. Reports the user chooses to send take its place (7l2).

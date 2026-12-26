@@ -16,7 +16,7 @@ export function kindOf(
   category: string | undefined,
 ): { kind: Kind; label: string } {
   if (tx.counts === false) {
-    return { kind: "before", label: "Before this account started" };
+    return { kind: "before", label: "Before starting balance" };
   }
   if (tx.to_review && tx.possible_duplicate_of) {
     return { kind: "review", label: "Added twice?" };

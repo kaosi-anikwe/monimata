@@ -1,6 +1,6 @@
 import type { Plan } from "@monimata/shared-types";
 import { Stack } from "expo-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import { CurrencySheet } from "@/features/onboarding";
@@ -33,28 +33,42 @@ export function PlanSettingsScreen() {
   return (
     <>
       <Stack.Screen options={stackHeader(colors, "Plan settings")} />
-      <ScrollView
-        style={{ backgroundColor: colors.background.screen }}
-        contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic"
-        testID="plan-settings"
-      >
-        {plan.data ? (
-          <Settings plan={plan.data} />
-        ) : plan.isError ? (
-          <EmptyState
-            title="Your plan didn't load"
-            body={errorMessage(plan.error)}
-            action={{ label: "Try again", onPress: () => void plan.refetch() }}
-          />
-        ) : (
-          <ActivityIndicator
-            accessibilityLabel="Loading your plan"
-            color={colors.text.secondary}
-          />
-        )}
-      </ScrollView>
+      {plan.data ? (
+        <Settings plan={plan.data} />
+      ) : (
+        <Page>
+          {plan.isError ? (
+            <EmptyState
+              title="Your plan didn't load"
+              body={errorMessage(plan.error)}
+              action={{
+                label: "Try again",
+                onPress: () => void plan.refetch(),
+              }}
+            />
+          ) : (
+            <ActivityIndicator
+              accessibilityLabel="Loading your plan"
+              color={colors.text.secondary}
+            />
+          )}
+        </Page>
+      )}
     </>
+  );
+}
+
+function Page({ children }: { children: ReactNode }) {
+  const { colors } = useTheme();
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.background.screen }}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      testID="plan-settings"
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -77,76 +91,78 @@ function Settings({ plan }: { plan: Plan }) {
 
   return (
     <>
-      <View style={styles.section}>
-        <ListGroup>
-          <ListRow
-            title="Name"
-            subtitle={plan.name}
-            accessory={owner ? "chevron" : undefined}
-            onPress={owner ? show("name") : undefined}
-            testID="plan-settings-name"
-          />
-          <ListRow
-            title="Currency"
-            subtitle={currencyLabel(currency(plan.currency))}
-            accessory={canChangeCurrency ? "chevron" : undefined}
-            onPress={canChangeCurrency ? show("currency") : undefined}
-            testID="plan-settings-currency"
-          />
-        </ListGroup>
-        {update.isError && "currency" in update.variables ? (
-          <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
-            {errorMessage(update.error)}
-          </Text>
-        ) : owner && plan.has_transactions ? (
-          <Text variant="bodyMedium" tone="secondary">
-            The currency can&apos;t change once a plan has transactions.
-          </Text>
-        ) : null}
-      </View>
+      <Page>
+        <View style={styles.section}>
+          <ListGroup>
+            <ListRow
+              title="Name"
+              subtitle={plan.name}
+              accessory={owner ? "chevron" : undefined}
+              onPress={owner ? show("name") : undefined}
+              testID="plan-settings-name"
+            />
+            <ListRow
+              title="Currency"
+              subtitle={currencyLabel(currency(plan.currency))}
+              accessory={canChangeCurrency ? "chevron" : undefined}
+              onPress={canChangeCurrency ? show("currency") : undefined}
+              testID="plan-settings-currency"
+            />
+          </ListGroup>
+          {update.isError && "currency" in update.variables ? (
+            <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
+              {errorMessage(update.error)}
+            </Text>
+          ) : owner && plan.has_transactions ? (
+            <Text variant="bodyMedium" tone="secondary">
+              The currency can&apos;t change once a plan has transactions.
+            </Text>
+          ) : null}
+        </View>
 
-      <View style={styles.section}>
-        <ListGroup>
-          <ListRow
-            title="Export transactions"
-            subtitle="A spreadsheet (CSV) of everything in this plan"
-            trailing={
-              save.isPending ? (
-                <ActivityIndicator
-                  accessibilityLabel="Exporting"
-                  color={colors.text.secondary}
-                />
-              ) : undefined
-            }
-            onPress={save.isPending ? undefined : () => save.mutate()}
-            testID="plan-settings-export"
-          />
-        </ListGroup>
-        {save.isError ? (
-          <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
-            {errorMessage(save.error)}
-          </Text>
-        ) : null}
-      </View>
+        <View style={styles.section}>
+          <ListGroup>
+            <ListRow
+              title="Export transactions"
+              subtitle="A spreadsheet (CSV) of everything in this plan"
+              trailing={
+                save.isPending ? (
+                  <ActivityIndicator
+                    accessibilityLabel="Exporting"
+                    color={colors.text.secondary}
+                  />
+                ) : undefined
+              }
+              onPress={save.isPending ? undefined : () => save.mutate()}
+              testID="plan-settings-export"
+            />
+          </ListGroup>
+          {save.isError ? (
+            <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
+              {errorMessage(save.error)}
+            </Text>
+          ) : null}
+        </View>
 
-      {owner ? (
-        <ListGroup>
-          <ListRow
-            title="Fresh start"
-            subtitle="Keep your categories and begin again from today's balances"
-            accessory="chevron"
-            onPress={show("freshStart")}
-            testID="plan-settings-fresh-start"
-          />
-          <ListRow
-            title="Delete plan"
-            subtitle="Its accounts and transactions go with it"
-            accessory="chevron"
-            onPress={show("delete")}
-            testID="plan-settings-delete"
-          />
-        </ListGroup>
-      ) : null}
+        {owner ? (
+          <ListGroup>
+            <ListRow
+              title="Fresh start"
+              subtitle="Keep your categories and begin again from today's balances"
+              accessory="chevron"
+              onPress={show("freshStart")}
+              testID="plan-settings-fresh-start"
+            />
+            <ListRow
+              title="Delete plan"
+              subtitle="Its accounts and transactions go with it"
+              accessory="chevron"
+              onPress={show("delete")}
+              testID="plan-settings-delete"
+            />
+          </ListGroup>
+        ) : null}
+      </Page>
 
       <NameSheet
         key={`name-${openings}`}

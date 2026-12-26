@@ -54,7 +54,7 @@ export function FreshStartSheet({ isPresented, onDismiss, plan }: Props) {
               <Amount
                 amount={held}
                 currency={plan.currency}
-                variant="bodyLarge"
+                variant="bodyMedium"
               />
               , what your accounts hold now
             </>

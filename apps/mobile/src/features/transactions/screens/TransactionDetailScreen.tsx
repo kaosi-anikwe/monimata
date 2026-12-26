@@ -524,7 +524,7 @@ function Facts({
         title={sourceLine(tx, account)}
         subtitle={
           tx.counts === false
-            ? "From before this account started, so it isn't in your plan"
+            ? "From before the starting balance, so it isn't in your plan"
             : undefined
         }
         testID="transaction-source"
