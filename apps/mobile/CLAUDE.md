@@ -60,7 +60,7 @@ Update this list as each step lands.
    - [x] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [x] 7r. Several plans: the Plans page, opening one, a new plan, and nudges and pushes that open their own (Q322, Q327, Q328)
    - [x] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332–Q337)
-   - [ ] 7r3. Sharing day to day: both told of a transaction, and who added or confirmed what (Q322, Q331)
+   - [x] 7r3. Sharing day to day: everyone in the Plan told of a transaction until one of them acts on it, who added and confirmed it, and joint accounts recorded once (Q322, Q331)
    - [ ] 7s. Widgets
    - [ ] 7t. Subscriptions
    - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version

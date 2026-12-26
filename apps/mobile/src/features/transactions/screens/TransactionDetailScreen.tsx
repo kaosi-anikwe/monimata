@@ -17,7 +17,7 @@ import { useCategoryNames } from "@/features/plan";
 import { offerOthers, useConfirm } from "@/features/review/api/review";
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
-import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import { useCurrentPlan, usePlanCurrency } from "@/lib/plan/currentPlan";
 import { dayLabel, timeLabel } from "@/lib/time/day";
 import {
   LIST_GAP,
@@ -53,7 +53,7 @@ import { DeleteTransactionSheet } from "../components/DeleteTransactionSheet";
 import { RepeatSheet } from "../components/RepeatSheet";
 import { canEdit } from "../components/TransactionForm";
 import { TransferSheet } from "../components/TransferSheet";
-import { dayOf, isOurs, sourceLine } from "../describe";
+import { dayOf, isOurs, sourceLine, whoDidIt } from "../describe";
 import { say } from "../notice";
 import { repeatLabel, shortDay } from "../repeats";
 
@@ -494,7 +494,7 @@ function Memo({
   );
 }
 
-/** Its account, the bank's own words, and where it came from. */
+/** Its account, the bank's own words, where it came from, and who did what. */
 function Facts({
   tx,
   account,
@@ -503,6 +503,9 @@ function Facts({
   account: Account | undefined;
 }) {
   const router = useRouter();
+  const me = useSession((state) => state.userId);
+  const plan = useCurrentPlan().data;
+  const people = plan ? whoDidIt(tx, plan.members, me) : [];
   const shown = tx.display_name || tx.narration;
   return (
     <ListGroup title="Details">
@@ -532,6 +535,9 @@ function Facts({
         }
         testID="transaction-source"
       />
+      {people.map(({ who, did }) => (
+        <ListRow key={did} title={who} subtitle={did} />
+      ))}
     </ListGroup>
   );
 }

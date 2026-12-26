@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Transaction } from "@monimata/shared-types";
+import type { Plan, Transaction } from "@monimata/shared-types";
 
-import { dayOf, kindOf, momentOn, timeOf } from "../describe";
+import { dayOf, kindOf, momentOn, timeOf, whoDidIt } from "../describe";
 import { leftToSplit, linesReady, newLine } from "../components/SplitLines";
 import { daysOf } from "@/features/plan/month";
 
@@ -51,4 +51,31 @@ test("a row asks what Review will, until the user has answered", () => {
   expect(
     label({ ...waits, category_id: "fuel", possible_duplicate_of: "t0" }),
   ).toBe("Added twice?");
+});
+
+test("who added and confirmed it, once there's more than one person", () => {
+  const member = (user_id: string, name: string) =>
+    ({ user_id, name }) as Plan["members"][number];
+  const [ada, bola] = [member("a", "Ada"), member("b", "Bola")];
+  const both = [ada!, bola!];
+  const says = (
+    created_by: string | null,
+    confirmed_by: string | null,
+    members = both,
+  ) =>
+    whoDidIt({ created_by, confirmed_by }, members, "a").map(
+      ({ who, did }) => `${did} ${who}`,
+    );
+  expect(says("a", "b")).toEqual(["Added by You", "Confirmed by Bola"]);
+  expect(says("b", "b")).toEqual(["Added and confirmed by Bola"]);
+  expect(says("b", null)).toEqual(["Added by Bola"]);
+  // MoniMata added it.
+  expect(says(null, "a")).toEqual(["Confirmed by You"]);
+  expect(says(null, null)).toEqual([]);
+  // Alone in the plan, it can only be the user, unless someone has left.
+  expect(says("a", "a", [ada!])).toEqual([]);
+  expect(says("b", "a", [ada!])).toEqual([
+    "Added by Someone who has left the plan",
+    "Confirmed by You",
+  ]);
 });

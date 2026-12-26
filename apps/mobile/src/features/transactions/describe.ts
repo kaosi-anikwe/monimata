@@ -3,6 +3,7 @@
 
 import type {
   Account,
+  Plan,
   Transaction,
   TransactionDetail,
 } from "@monimata/shared-types";
@@ -70,12 +71,41 @@ export function sourceLine(
   }
   switch (tx.source) {
     case "bank_alert":
-      return `From your ${bank} alert`;
+      return `From a ${bank} alert`;
     case "receipt":
       return "From a receipt";
     default:
       return "Added by hand";
   }
+}
+
+/**
+ * Who added the transaction and who confirmed it, for a plan with more than
+ * one person in it. Someone no longer in the plan has no name here.
+ */
+export function whoDidIt(
+  tx: Pick<Transaction, "created_by" | "confirmed_by">,
+  members: Plan["members"],
+  me: string | null,
+): { who: string; did: string }[] {
+  const { created_by: added, confirmed_by: confirmed } = tx;
+  const others = [
+    ...members.map((member) => member.user_id),
+    ...[added, confirmed].filter((id) => id != null),
+  ].some((id) => id !== me);
+  if (!others) return [];
+  const name = (id: string) =>
+    id === me
+      ? "You"
+      : (members.find((member) => member.user_id === id)?.name ??
+        "Someone who has left the plan");
+  if (added && added === confirmed) {
+    return [{ who: name(added), did: "Added and confirmed by" }];
+  }
+  return [
+    ...(added ? [{ who: name(added), did: "Added by" }] : []),
+    ...(confirmed ? [{ who: name(confirmed), did: "Confirmed by" }] : []),
+  ];
 }
 
 /**
