@@ -55,6 +55,7 @@ from app.core.database import get_db
 from app.core.security import decode_access_token
 
 bearer_scheme = HTTPBearer()
+_optional_bearer = HTTPBearer(auto_error=False)
 
 SUBSCRIPTION_REQUIRED = "subscription_required"
 
@@ -82,6 +83,14 @@ def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+def get_optional_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_optional_bearer),
+) -> CurrentUser | None:
+    """The user, or None without a token. A token that doesn't work is still
+    refused, so the app renews it."""
+    return get_current_user(credentials) if credentials else None
 
 
 class CurrentPlan(BaseModel):
@@ -121,6 +130,13 @@ def get_plan_of_member(
     return CurrentPlan(
         id=str(plan_id), user_id=current_user.id, role=row.role, currency=row.currency
     )
+
+
+def require_owner(plan: CurrentPlan) -> None:
+    if not plan.is_owner:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Only the plan's owner can do this"
+        )
 
 
 def get_current_plan(

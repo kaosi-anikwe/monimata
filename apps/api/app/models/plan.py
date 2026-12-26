@@ -39,7 +39,7 @@ DEFAULT_PLAN_NAME = "My plan"
 
 
 class PlanRole(StrEnum):
-    owner = "owner"  # can rename and delete the plan
+    owner = "owner"  # invites people, and can rename, hand over or delete the plan
     member = "member"
 
 
@@ -68,6 +68,10 @@ class Plan(Base):
         onupdate=lambda: datetime.now(UTC),
     )
 
+    # When its members were last told that the owner's access has ended, so each
+    # time is told once.
+    lapse_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     members: Mapped[list[PlanMember]] = relationship(
         back_populates="plan", cascade="all, delete-orphan", passive_deletes=True
     )
@@ -94,3 +98,31 @@ class PlanMember(Base):
     )
 
     plan: Mapped[Plan] = relationship(back_populates="members")
+
+
+class PlanInvite(Base):
+    """The owner's invitation to one more person: a link, for whoever opens it
+    first, or a notice to someone they already share a plan with."""
+
+    __tablename__ = "plan_invites"
+
+    id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
+    )
+    plan_id: Mapped[str] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("plans.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    # What the link carries. Knowing it is being invited.
+    code: Mapped[str] = mapped_column(String(32), nullable=False, unique=True)
+    # Set when it's for one person only.
+    user_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # Kept once it's used, so the same person opening it again finds the plan.
+    accepted_by: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=lambda: datetime.now(UTC)
+    )

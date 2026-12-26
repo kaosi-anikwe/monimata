@@ -20,19 +20,20 @@ delete plans, and the starter plan the onboarding questionnaire builds (``POST /
 before the user has an account).
 
 Everything inside a plan lives under ``/plans/{plan_id}/…`` in the other
-routers, which resolve the plan with ``get_current_plan``. Sharing (invites,
-joining, leaving) arrives with MoniMata Together.
+routers, which resolve the plan with ``get_current_plan``. Sharing one is in
+``app.routers.together``.
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from slowapi.util import get_remote_address
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, func
+from sqlalchemy.orm import Session, aliased
 
 from app.core.database import get_db
 from app.core.deps import (
@@ -41,11 +42,14 @@ from app.core.deps import (
     get_current_plan,
     get_current_user,
     get_plan_of_member,
+    plan_is_covered,
     require_own_access,
+    require_owner,
 )
 from app.core.limiter import limiter
 from app.models.onboarding import OnboardingAnswers
-from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember
+from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
+from app.models.subscription import Subscription
 from app.models.user import User
 from app.schemas.plans import (
     PlanCreateRequest,
@@ -109,17 +113,17 @@ def _plan_response(db: Session, plan_id: str, user_id: str) -> PlanResponse:
     if plan is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
     rows = (
-        db.query(PlanMember, User.username)
-        .outerjoin(User, User.id == PlanMember.user_id)
+        db.query(PlanMember, User)
+        .join(User, User.id == PlanMember.user_id)
         .filter(PlanMember.plan_id == plan_id)
         .order_by(PlanMember.created_at)
         .all()
     )
     members = [
         PlanMemberResponse(
-            user_id=UUID(m.user_id), username=username, role=m.role, joined_at=m.created_at
+            user_id=UUID(m.user_id), name=user.name, role=m.role, joined_at=m.created_at
         )
-        for m, username in rows
+        for m, user in rows
     ]
     role = next(m.role for m, _ in rows if m.user_id == user_id)
     return PlanResponse(
@@ -127,18 +131,13 @@ def _plan_response(db: Session, plan_id: str, user_id: str) -> PlanResponse:
         name=plan.name,
         currency=plan.currency,
         role=role,
+        owner_name=next(user.name for m, user in rows if m.role == PlanRole.owner),
+        is_locked=not plan_is_covered(db, plan.id),
         member_count=len(members),
         created_at=plan.created_at,
         members=members,
         has_transactions=has_transactions(db, plan.id),
     )
-
-
-def _require_owner(plan: CurrentPlan) -> None:
-    if not plan.is_owner:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, detail="Only the plan's owner can do this"
-        )
 
 
 @router.get("", response_model=list[PlanSummary])
@@ -148,15 +147,19 @@ def list_plans(
 ) -> list[PlanSummary]:
     """Every plan the user belongs to, oldest first. Open without a
     subscription, as exporting one is."""
+    now, owner = datetime.now(UTC), aliased(PlanMember)
     counts = (
         db.query(PlanMember.plan_id, func.count(PlanMember.id).label("n"))
         .group_by(PlanMember.plan_id)
         .subquery()
     )
     rows = (
-        db.query(Plan, PlanMember.role, counts.c.n)
+        db.query(Plan, PlanMember.role, counts.c.n, User, Subscription.access_until)
         .join(PlanMember, PlanMember.plan_id == Plan.id)
         .join(counts, counts.c.plan_id == Plan.id)
+        .join(owner, and_(owner.plan_id == Plan.id, owner.role == PlanRole.owner))
+        .join(User, User.id == owner.user_id)
+        .outerjoin(Subscription, Subscription.user_id == owner.user_id)
         .filter(PlanMember.user_id == current_user.id)
         .order_by(Plan.created_at)
         .all()
@@ -167,10 +170,12 @@ def list_plans(
             name=plan.name,
             currency=plan.currency,
             role=role,
+            owner_name=who.name,
+            is_locked=access_until is None or access_until <= now,
             member_count=n,
             created_at=plan.created_at,
         )
-        for plan, role, n in rows
+        for plan, role, n, who, access_until in rows
     ]
 
 
@@ -229,7 +234,7 @@ def update_plan(
     """Rename the plan or change its currency. Owner only. A new currency
     relabels every amount and converts none, so it can only change while the
     plan has no transactions."""
-    _require_owner(plan)
+    require_owner(plan)
     row = db.get(Plan, plan.id)
     assert row is not None  # get_current_plan checked membership
     if body.name is not None:
@@ -267,7 +272,7 @@ def start_again(
 ) -> None:
     """Begin the plan again from what its accounts hold now. Owner only, and it
     can't be undone."""
-    _require_owner(plan)
+    require_owner(plan)
     fresh_start(db, plan.id, plan.user_id)
     db.commit()
     notify_plan(db, plan.id, ["accounts", "transactions", "budget", "nudges"])
@@ -280,7 +285,7 @@ def delete(
     db: Session = Depends(get_db),
 ) -> None:
     """Delete the plan and everything in it, for every member. Owner only."""
-    _require_owner(plan)
+    require_owner(plan)
     members = [
         str(uid) for (uid,) in db.query(PlanMember.user_id).filter(PlanMember.plan_id == plan.id)
     ]

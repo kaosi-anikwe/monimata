@@ -81,6 +81,7 @@ from app.routers import (  # noqa: E402
     reports,
     review,
     streak,
+    together,
     transactions,
     uploads,
     webhooks,
@@ -183,6 +184,9 @@ app.include_router(ai.router, prefix="/ai", tags=["ai"], dependencies=ACCESS)
 # Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan,
 # which also checks the plan's owner has access.
 PLAN = "/plans/{plan_id}"
+# These guard themselves: joining, leaving and handing over need no subscription.
+app.include_router(together.router, prefix=PLAN, tags=["together"])
+app.include_router(together.invites_router, prefix="/invites", tags=["together"])
 app.include_router(accounts.router, prefix=f"{PLAN}/accounts", tags=["accounts"])
 app.include_router(transactions.router, prefix=f"{PLAN}/transactions", tags=["transactions"])
 app.include_router(review.router, prefix=f"{PLAN}/review", tags=["review"])

@@ -153,7 +153,9 @@ class TestPlanRoutes:
             (TEST_USER_ID, "owner"),
             (TEST_USER_ID_2, "member"),
         ]
-        assert body["members"][1]["username"] == f"testuser-{TEST_USER_ID_2[:8]}"
+        # Never their username, which is where their bank alerts go.
+        assert body["members"][1]["name"] == "Someone"
+        assert "testuser" not in str(body)
 
     def test_owner_renames(self, client: TestClient, db: Session):
         make_user(db)

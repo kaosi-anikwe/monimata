@@ -33,6 +33,7 @@ from app.models.transaction import Transaction, unsorted
 from app.services import review
 from app.services.budget_engine import Ledger
 from app.services.transfers import pair_history
+from app.worker import tasks
 from tests.conftest import PLAN_URL, TEST_PLAN_ID, make_account
 from tests.test_review import NOON, Plan
 
@@ -259,8 +260,6 @@ class TestOldTransfers:
 
 
 def test_the_worker_pairs_before_it_files(plan: History, monkeypatch: pytest.MonkeyPatch):
-    from app.worker import tasks
-
     monkeypatch.setattr(tasks, "SessionLocal", lambda: plan.db)
     monkeypatch.setattr(plan.db, "close", lambda: None)
     out = plan.past("TRF TO OPAY RENT", -9000, filed=False)

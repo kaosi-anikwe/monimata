@@ -54,6 +54,9 @@ class User(Base):
     # Read only to tell an email the user forwarded by hand from anyone else's,
     # so it's fetched only when asked for.
     email: Mapped[str] = mapped_column(Text, unique=True, nullable=True, deferred=True)
+    # Read only to say who someone is to the people they share a plan with.
+    first_name: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
+    last_name: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -74,6 +77,11 @@ class User(Base):
     forwarding_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    @property
+    def name(self) -> str:
+        """Who they are to the people they share a plan with."""
+        return " ".join(n for n in (self.first_name, self.last_name) if n) or "Someone"
 
     # relationships
     nudges: Mapped[list[Nudge]] = relationship(back_populates="user", cascade="all, delete-orphan")

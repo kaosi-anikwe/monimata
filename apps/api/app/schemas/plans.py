@@ -134,13 +134,17 @@ class PlanSummary(BaseModel):
     # ISO 4217; every amount in the plan is in this currency's minor units.
     currency: str
     role: PlanRole  # the current user's role in it
+    owner_name: str
+    # Its owner's subscription has ended: it can be exported, handed over or
+    # left, and nothing else, until they renew.
+    is_locked: bool
     member_count: int
     created_at: datetime
 
 
 class PlanMemberResponse(BaseModel):
     user_id: UUID
-    username: str | None
+    name: str
     role: PlanRole
     joined_at: datetime
 
