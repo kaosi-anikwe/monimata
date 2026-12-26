@@ -13,11 +13,10 @@ export type SignUpRequest = {
   password: string;
   first_name?: string | null;
   last_name?: string | null;
-  phone?: string | null;
 };
 
 /** Sign-up waits for the 6-digit code the hub emailed to `email`. */
-export type SignUpPending = { email: string; expires_in: number };
+export type CodeSent = { email: string; expires_in: number };
 
 /** The emailed code, which creates the account. */
 export type VerifySignUpRequest = { email: string; code: string };
@@ -52,7 +51,6 @@ export type User = {
   username: string | null;
   first_name: string | null;
   last_name: string | null;
-  phone: string | null;
   role: "user" | "admin";
   /** The user has shown they receive mail at `email`. */
   email_verified: boolean;
@@ -63,8 +61,16 @@ export type User = {
 };
 
 export type UpdateProfileRequest = Partial<
-  Pick<User, "first_name" | "last_name" | "phone" | "email" | "onboarded">
+  Pick<User, "first_name" | "last_name" | "onboarded">
 >;
+
+/** The code emailed for a change the user asked for. */
+export type CodeRequest = { code: string };
+
+export type ChangePasswordRequest = CodeRequest & {
+  /** Must pass `passwordRules` (./passwords.ts). */
+  new_password: string;
+};
 
 export type ForgotPasswordRequest = { email: string };
 export type VerifyResetCodeRequest = { email: string; code: string };

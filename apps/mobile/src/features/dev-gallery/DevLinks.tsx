@@ -1,5 +1,5 @@
-/** Development builds only: links to the design-system gallery, the data-layer check,
- * the Streak, and what waits for Settings to lead to it. */
+/** Development builds only: links to the design-system gallery, the data-layer
+ * check and the Streak's celebrations. */
 import { Link } from "expo-router";
 import { StyleSheet, View } from "react-native";
 
@@ -22,11 +22,6 @@ export function DevLinks() {
       <Link href="/dev/streak">
         <Text variant="titleMedium" tone="brand">
           Open Streak
-        </Text>
-      </Link>
-      <Link href="/ai-settings">
-        <Text variant="titleMedium" tone="brand">
-          Open AI predictions
         </Text>
       </Link>
     </View>

@@ -12,8 +12,11 @@ import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
+import { AppLockCover } from "@/features/profile";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
+// Applies the chosen light or dark mode before anything is drawn.
+import "@/lib/preferences/appearance";
 import { hideSplash, holdSplash, splashIsShowing } from "@/lib/splash";
 import { ThemeProvider, useTheme } from "@/ui";
 
@@ -129,6 +132,7 @@ function RootStack() {
         {greeting !== null && (
           <LaunchCurtain greeting={greeting} onDone={() => setGreeting(null)} />
         )}
+        <AppLockCover />
       </View>
     </NavigationThemeProvider>
   );

@@ -60,6 +60,10 @@ export const legalUrls = {
   privacy: "https://monimata.ng/privacy-policy",
 } as const;
 
+/** The code, which anyone may read. */
+export const sourceUrl = "https://github.com/kaosi-anikwe/monimata";
+export const licenceUrl = "https://www.gnu.org/licenses/agpl-3.0.html";
+
 /** The website's step-by-step guide to forwarding bank alerts from Gmail. */
 export const alertsGuideUrl = "https://monimata.ng/guides/email-setup/";
 

@@ -1,12 +1,14 @@
 /** Checks and messages shared by the sign-in, sign-up and reset forms. */
 import { errorMessage, isApiError } from "@/lib/api/errors";
 
+export const INVALID_EMAIL = "Enter a valid email, like ada@example.com.";
+
 /** Enough to catch a typo; the hub has the final say. */
 export function emailProblem(email: string): string | null {
   const value = email.trim();
   if (!value) return "Enter your email.";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-    return "Enter a valid email, like ada@example.com.";
+    return INVALID_EMAIL;
   }
   return null;
 }
