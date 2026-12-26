@@ -14,9 +14,11 @@ import { useOnline } from "@/lib/query/online";
 import {
   OfflineNote,
   SegmentedPill,
+  headerActions,
   layout,
   space,
   stackHeader,
+  useHideAmountsAction,
   useTheme,
 } from "@/ui";
 
@@ -68,7 +70,15 @@ export function BehindFigure({
     () => new Map((accounts.data ?? []).map((a) => [a.id, a.name])),
     [accounts.data],
   );
-  const header = <Stack.Screen options={stackHeader(colors, name)} />;
+  const eye = useHideAmountsAction();
+  const header = (
+    <Stack.Screen
+      options={{
+        ...stackHeader(colors, name),
+        ...headerActions(colors, [eye]),
+      }}
+    />
+  );
   const screen = [styles.screen, { backgroundColor: colors.background.screen }];
 
   if (!report) {

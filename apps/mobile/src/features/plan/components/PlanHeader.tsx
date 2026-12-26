@@ -3,9 +3,19 @@ import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { NudgesBell } from "@/features/nudges";
+import { StreakBadge, useStreakToday } from "@/features/streak";
 import { fullName } from "@/lib/auth/names";
 import { useCurrentUser } from "@/lib/auth/session";
-import { Avatar, Button, Menu, Text, sizes, space, type MenuItem } from "@/ui";
+import {
+  Avatar,
+  Button,
+  Menu,
+  Text,
+  sizes,
+  space,
+  useStacked,
+  type MenuItem,
+} from "@/ui";
 
 import { useUndoRedo } from "../api/changes";
 import { greeting } from "../greeting";
@@ -21,10 +31,11 @@ type Props = {
 };
 
 /**
- * The Plan's header (Figma 42:6303): the avatar, greeting and first name,
- * which open Profile; "+ Assign"; the bell (the Nudges page); and the ⋯ menu:
- * undo and redo of this session's changes, Recent moves, Edit plan and Filter,
- * rings or bars, and Plan settings.
+ * The Plan's header (Figma 42:6303): the avatar with the Streak on its edge,
+ * greeting and first name, which open Profile; "+ Assign"; the bell (the
+ * Nudges page); and the ⋯ menu: undo and redo of this session's changes,
+ * Recent moves, Edit plan and Filter, rings or bars, and Plan settings. At
+ * large text the buttons go under the greeting.
  */
 export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
   const router = useRouter();
@@ -35,18 +46,36 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
     { id: "moves", title: "Recent moves" },
   ];
   const { data: me } = useCurrentUser();
+  const streak = useStreakToday();
+  const stacked = useStacked();
   const name = me?.first_name || me?.username || "";
   return (
-    <View style={styles.header}>
+    <View style={stacked ? styles.stacked : styles.header}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={name ? `Profile, ${name}` : "Profile"}
+        accessibilityLabel={[
+          "Profile",
+          ...(name ? [name] : []),
+          ...(streak
+            ? [
+                `${streak.days}-day streak`,
+                streak.lit ? "reviewed today" : "not reviewed yet today",
+              ]
+            : []),
+        ].join(", ")}
         onPress={() => router.push("/profile")}
         hitSlop={space[1]}
-        style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+        style={({ pressed }) => [
+          styles.person,
+          !stacked && styles.flex,
+          pressed && styles.pressed,
+        ]}
         testID="plan-profile"
       >
-        <Avatar name={fullName(me) || "You"} />
+        <View>
+          <Avatar name={fullName(me) || "You"} />
+          {streak ? <StreakBadge {...streak} /> : null}
+        </View>
         <View style={styles.text}>
           <Text variant="bodySmall" tone="secondary">
             {greeting()}
@@ -110,13 +139,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  stacked: { gap: space[4] },
   person: {
     flexDirection: "row",
     alignItems: "center",
     gap: space[2.5],
-    flex: 1,
     minHeight: sizes.touchTarget,
   },
+  flex: { flex: 1 },
   pressed: { opacity: 0.6 },
   text: { flex: 1, gap: space[0.5] },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },

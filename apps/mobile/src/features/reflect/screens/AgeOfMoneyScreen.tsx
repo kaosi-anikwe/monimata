@@ -29,6 +29,7 @@ export function AgeOfMoneyScreen() {
       query={query}
       range={range}
       onRange={setRange}
+      hasAmounts={false}
       testID="age-of-money"
     >
       {report && shown ? (

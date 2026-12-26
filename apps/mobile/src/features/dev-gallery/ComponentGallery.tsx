@@ -36,6 +36,7 @@ import {
   EmptyState,
   Fab,
   FundingBar,
+  HideAmounts,
   Icon,
   IconButton,
   IconTile,
@@ -165,6 +166,7 @@ export function ComponentGallery({
           variant="headlineLargeEmphasized"
           hidden
         />
+        <HideAmounts />
         <Amount amount={-18450000} currency="NGN" />
         <Amount amount={35000000} currency="NGN" sign="always" tone="signed" />
         <Amount amount={-4200000} currency="NGN" tone="danger" />

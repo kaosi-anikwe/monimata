@@ -10,6 +10,7 @@ import { useMoneyText } from "@/lib/money/useMoneyText";
 import {
   Amount,
   Card,
+  HideAmounts,
   Icon,
   Text,
   cssEasing,
@@ -60,18 +61,21 @@ export function NetWorthCard({
 
   return (
     <Card padded style={styles.card} testID="net-worth">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Net worth, ${spoken(netWorth)}`}
-        accessibilityHint="Shows it over time"
-        onPress={onOpen}
-        style={({ pressed }) => [styles.top, pressed && styles.pressed]}
-        testID="net-worth-open"
-      >
-        <View style={styles.figure}>
-          <Text variant="bodyMedium" tone="secondary">
-            Net worth
-          </Text>
+      <View style={styles.top}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Net worth, ${spoken(netWorth)}`}
+          accessibilityHint="Shows it over time"
+          onPress={onOpen}
+          style={({ pressed }) => [styles.figure, pressed && styles.pressed]}
+          testID="net-worth-open"
+        >
+          <View style={styles.label}>
+            <Text variant="bodyMedium" tone="secondary">
+              Net worth
+            </Text>
+            <Icon icon={ChevronRight} size="xs" tone="secondary" />
+          </View>
           <Amount
             amount={netWorth}
             currency={currency}
@@ -79,9 +83,9 @@ export function NetWorthCard({
             tone={netWorth < 0 ? "danger" : "primary"}
             testID="net-worth-amount"
           />
-        </View>
-        <Icon icon={ChevronRight} size="md" tone="secondary" />
-      </Pressable>
+        </Pressable>
+        <HideAmounts style={styles.eye} />
+      </View>
       {slices ? (
         <>
           <View style={styles.bar} testID="net-worth-bar">
@@ -163,9 +167,12 @@ const BAR = 12;
 
 const styles = StyleSheet.create({
   card: { gap: space[3] },
-  top: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  top: { flexDirection: "row", alignItems: "flex-end", gap: space[2] },
+  label: { flexDirection: "row", alignItems: "center", gap: space[1] },
+  // Level with the figure, not with the label over it.
+  eye: { marginBottom: space[1.5] },
   pressed: { opacity: 0.6 },
-  figure: { flex: 1, gap: space[1] },
+  figure: { flexShrink: 1, gap: space[1] },
   bar: {
     flexDirection: "row",
     height: BAR,

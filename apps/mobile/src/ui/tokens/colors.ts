@@ -79,12 +79,12 @@ const light = {
     progress: [p.green300, p.green500],
   },
   /** The Streak's flame: its body, top to bottom, its core, and the sparks
-   * and glow it gives off as it lights. Without a Streak it's unlit. */
+   * and glow it gives off as it lights. It's unlit until today counts. */
   streak: {
     flame: [p.green300, p.green500],
     core: p.green100,
-    unlit: p.grey200,
-    unlitCore: p.grey50,
+    unlit: p.grey500,
+    unlitCore: p.grey200,
     sparks: [p.green300, p.green500, p.amber500],
     glow: p.green300,
   },
@@ -234,8 +234,8 @@ const dark: ColorTokens = {
   streak: {
     flame: [p.green300, p.green500],
     core: p.green100,
-    unlit: p.night600,
-    unlitCore: p.night800,
+    unlit: p.grey500,
+    unlitCore: p.night600,
     sparks: [p.green300, p.green500, p.nightWarning],
     glow: p.green500,
   },

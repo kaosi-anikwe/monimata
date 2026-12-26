@@ -9,6 +9,7 @@ import { useOnline } from "@/lib/query/online";
 import {
   EmptyState,
   FAB_CLEARANCE,
+  HideAmounts,
   OfflineNote,
   StatusBarFade,
   Text,
@@ -56,9 +57,12 @@ export function ReflectScreen() {
         }
         testID="reflect"
       >
-        <Text variant="headlineMediumEmphasized" accessibilityRole="header">
-          Reflect
-        </Text>
+        <View style={styles.title}>
+          <Text variant="headlineMediumEmphasized" accessibilityRole="header">
+            Reflect
+          </Text>
+          <HideAmounts />
+        </View>
         {!online && overview.data ? (
           <OfflineNote>Offline. These are your last saved figures.</OfflineNote>
         ) : null}
@@ -122,6 +126,11 @@ const styles = StyleSheet.create({
     paddingTop: space[12],
     paddingBottom: FAB_CLEARANCE,
     gap: layout.sectionGap,
+  },
+  title: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   reports: { gap: space[4] },
   state: { marginTop: space[10] },
