@@ -88,9 +88,13 @@ async function takeBack(planId: string, tx: TransactionDetail): Promise<void> {
   }
 }
 
-// Another person may sign in on this phone: the message was the last one's.
+// Another person may sign in on this phone, or another plan open: the message
+// was the last one's.
 useSession.subscribe((state, previous) => {
-  if (previous.status === "signedIn" && state.status !== "signedIn") {
+  if (
+    (previous.status === "signedIn" && state.status !== "signedIn") ||
+    state.planId !== previous.planId
+  ) {
     useTransactionNotice.setState({ notice: null });
   }
 });

@@ -41,6 +41,23 @@ test("a row is Material's height for its lines, and reads as one", async () => {
   expect(onPress).toHaveBeenCalledTimes(1);
 });
 
+test("says over its title which place it's from", async () => {
+  await render(
+    <ThemeProvider>
+      <ListItem
+        icon="🏠"
+        position="only"
+        overline="Travel"
+        title="Rent"
+        supporting="Zenith"
+        accessibilityLabel="Travel, Rent, Zenith"
+        testID="row"
+      />
+    </ThemeProvider>,
+  );
+  expect(screen.getByText("Travel")).toBeTruthy();
+});
+
 test("a group's ends have wide corners, and rows between tight ones", () => {
   expect([0, 1, 2].map((i) => positionOf(i, 3))).toEqual([
     "first",

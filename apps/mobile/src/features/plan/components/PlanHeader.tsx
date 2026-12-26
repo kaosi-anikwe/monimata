@@ -34,8 +34,8 @@ type Props = {
  * The Plan's header (Figma 42:6303): the avatar with the Streak on its edge,
  * greeting and first name, which open Profile; "+ Assign"; the bell (the
  * Nudges page); and the ⋯ menu: undo and redo of this session's changes,
- * Recent moves, Edit plan and Filter, rings or bars, and Plan settings. At
- * large text the buttons go under the greeting.
+ * Recent moves, Edit plan and Filter, rings or bars, Switch plan and Plan
+ * settings. At large text the buttons go under the greeting.
  */
 export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
   const router = useRouter();
@@ -112,6 +112,11 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
                 view === "rings"
                   ? { id: "bars", title: "Show category progress as bars" }
                   : { id: "rings", title: "Show category progress as rings" },
+              ],
+            },
+            {
+              items: [
+                { id: "switch", title: "Switch plan" },
                 { id: "settings", title: "Plan settings" },
               ],
             },
@@ -123,6 +128,7 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
             else if (id === "moves") router.push("/moves");
             else if (id === "edit") router.push("/edit-plan");
             else if (id === "filter") onFilter?.();
+            else if (id === "switch") router.push("/plans");
             else if (id === "settings") router.push("/plan-settings");
           }}
           testID="plan-menu"

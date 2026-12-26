@@ -3,6 +3,7 @@ import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 
+import { openPlan } from "@/features/plan/switching";
 import { dayLabel, timeLabel } from "@/lib/time/day";
 import { Amount, Button, ListGroup, ListRow, Sheet, Text, space } from "@/ui";
 
@@ -63,6 +64,7 @@ export function NudgeSheet({ nudge, isPresented, onDismiss, here }: Props) {
             label={to.label}
             onPress={() => {
               onDismiss();
+              openPlan(nudge?.plan_id);
               router.push(to.href);
             }}
             testID="nudge-go"

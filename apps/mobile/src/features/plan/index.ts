@@ -2,6 +2,8 @@ export { PlanScreen } from "./screens/PlanScreen";
 export { RecentMovesScreen } from "./screens/RecentMovesScreen";
 export { EditPlanScreen } from "./screens/EditPlanScreen";
 export { ReorderScreen } from "./screens/ReorderScreen";
+export { PlansScreen } from "./screens/PlansScreen";
+export { NewPlanScreen } from "./screens/NewPlanScreen";
 export { PlanSettingsScreen } from "./screens/PlanSettingsScreen";
 export { useExportPlan, usePlanGone } from "./api/plan";
 export { useClearExports } from "./exports";

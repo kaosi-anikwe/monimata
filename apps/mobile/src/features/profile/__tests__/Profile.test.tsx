@@ -92,6 +92,18 @@ beforeEach(async () => {
   server.use(
     ...hub.handlers,
     api.get("/streak", ({ response }) => response(200).json(streak)),
+    api.get("/plans/{plan_id}", ({ response }) =>
+      response(200).json({
+        id: PLAN_ID,
+        name: "Ada's plan",
+        currency: "NGN",
+        role: "owner",
+        member_count: 1,
+        has_transactions: true,
+        created_at: "2026-01-01T09:00:00Z",
+        members: [],
+      }),
+    ),
     api.get("/plans/{plan_id}/reports/age-of-money", ({ response }) =>
       response(200).json({
         months: ages.map((days, i) => ({
@@ -147,7 +159,9 @@ describe("Profile", () => {
 
   test("its rows open what they name", async () => {
     await show(<ProfileScreen />);
+    expect(await screen.findByText("Ada's plan")).toBeTruthy();
     for (const id of [
+      "plan",
       "age",
       "notifications",
       "ai",
@@ -159,6 +173,7 @@ describe("Profile", () => {
       await press(`profile-${id}`);
     }
     expect(router.calls.map(([, href]) => href)).toEqual([
+      "/plans",
       "/age-of-money",
       "/notification-settings",
       "/ai-settings",

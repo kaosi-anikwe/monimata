@@ -216,6 +216,11 @@ test("a push's Assign button opens the Plan on assigning", async () => {
   router.params = { assign: "1" };
   await show();
   expect(await screen.findByTestId("assign-to-internet")).toBeTruthy();
+  // Opening another plan starts the screen afresh, with that press done.
+  await screen.unmount();
+  await show();
+  await screen.findByTestId("plan-assign");
+  expect(screen.queryByTestId("assign-to-internet")).toBeNull();
 });
 
 test("taking from a category makes it a move, up to its Available", async () => {

@@ -25,7 +25,7 @@ const QUERIES: Record<string, readonly (readonly string[])[]> = {
   accounts: [apiKey("/plans/{plan_id}/accounts")],
   nudges: [["nudges"], apiKey("/nudges/unread")],
   ai: [apiKey("/ai")],
-  plan: [apiKey("/plans/{plan_id}")],
+  plan: [apiKey("/plans/{plan_id}"), apiKey("/plans")],
 };
 
 function readAgain(queryClient: QueryClient, keys: readonly string[]) {

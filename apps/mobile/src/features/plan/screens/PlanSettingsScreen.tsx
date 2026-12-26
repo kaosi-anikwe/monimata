@@ -1,5 +1,5 @@
 import type { Plan } from "@monimata/shared-types";
-import { Stack } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
@@ -76,6 +76,7 @@ type Opened = "name" | "currency" | "freshStart" | "delete";
 
 function Settings({ plan }: { plan: Plan }) {
   const { colors } = useTheme();
+  const router = useRouter();
   const owner = plan.role === "owner";
   const update = useUpdatePlan(plan.id);
   const save = useExportPlan(plan);
@@ -108,14 +109,24 @@ function Settings({ plan }: { plan: Plan }) {
               onPress={canChangeCurrency ? show("currency") : undefined}
               testID="plan-settings-currency"
             />
+            {plan.has_transactions ? (
+              <ListRow
+                title="Open a new plan for another currency"
+                subtitle="The currency can't change once a plan has transactions."
+                accessory="chevron"
+                onPress={() =>
+                  router.push({
+                    pathname: "/new-plan",
+                    params: { another: "1" },
+                  })
+                }
+                testID="plan-settings-another"
+              />
+            ) : null}
           </ListGroup>
           {update.isError && "currency" in update.variables ? (
             <Text variant="bodyMedium" tone="danger" accessibilityRole="alert">
               {errorMessage(update.error)}
-            </Text>
-          ) : owner && plan.has_transactions ? (
-            <Text variant="bodyMedium" tone="secondary">
-              The currency can&apos;t change once a plan has transactions.
             </Text>
           ) : null}
         </View>

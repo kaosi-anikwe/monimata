@@ -260,7 +260,7 @@ Four PRs (Q303).
 `183:47216`, from the **Plan**'s ⋯ menu: the **Plan**'s name and currency, export, fresh start and deleting it.
 
 - **Export transactions (Q165):** a CSV of the **Plan**'s **Transactions**, for the Data Protection Act's right to take your data. Every **Member** can take it. It says whether each one counts in the **Plan**, and each part of a **Split** has its own row. The phone keeps the file only until the next export, the app's next start or signing out.
-- **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed. "Open a new plan for another currency" comes with several **Plans** (7r).
+- **Plan currency (Q173):** changeable while the **Plan** has no **Transactions**, otherwise shown as fixed. "Open a new plan for another currency" is there when it's fixed (7r).
 - **Fresh start (Q180):** happens inside the same **Plan**. Every account's **Start Date** moves to that moment with its current balance, so everything before becomes history (in **Reports**, no longer counted, out of **Review**); assigned money is cleared, and **Ready to Assign** becomes the accounts' total. Categories, **Targets**, repeats, **Members** and the user's rules stay. Net worth keeps its past, since an account remembers its first **Start Date**. Undo has nothing left to undo, and the **Plan**'s earlier **Nudges** are marked as read. A warning sheet confirms it. Only the **Owner** can, there's no undo, and the warning offers the export first (Q310).
 - **Deleting a Plan (Q310):** only the **Owner** can. Deleting the only one leads to the questionnaire, which makes another. A phone that shows a **Plan** deleted on another one moves to the user's next **Plan**, or to the questionnaire.
 
@@ -299,16 +299,35 @@ Four PRs (Q303).
 - **Support (Q315):** by email to support@monimata.ng, with the app's version already in it; where there's no email app, the address is copied. support@ and privacy@ reach the team's own inbox. BrainText answering customers from the same articles comes after, as its own step.
 - **Closes:** the Plan's "Watch how it works".
 
-## 7r. Multiple plans and MoniMata Together
+## 7r. Several plans
 
-- **Screens:** Open plan in the Plan's ⋯ menu, switching plans, MoniMata together `183:48278` (invite up to 5 people, share link).
-- **Another currency (Q173):** Plan settings offers "Open a new plan for another currency" where a **Plan**'s currency is fixed.
-- **Roles (Q178):** the **Owner** pays for **MoniMata Together**, invites and removes **Members**, can delete the **Plan**, and can hand it to another **Member** before leaving. Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
-- **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction** shows who confirmed it. A person's **Streak** counts a day when they review something in any **Plan** they belong to. It's quiet when nothing waited in all of them, whoever cleared it. Both **Members** get a shared account's pushes; when one acts on it, it disappears from the other's phone.
-- **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts.
-- **Who pays (Q172):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access while they're in the **Plan**; the auth hub grants it.
-- **Decision:** how members see each other's changes live (the WebSocket from 7l).
+One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing day to day (7r3) (Q322).
+
+- **The Plans page (Q328):** opened by Switch plan in the Plan's ⋯ menu and by the **Plan**'s name on Profile. It lists every **Plan** with its currency, the open one checked; tapping another opens it on this month. The Plan's header doesn't name the **Plan**: nobody should have to remember which one they're in to find the way out of it.
+- **A new plan (Q327):** a name, a currency, and either the open **Plan**'s categories, without its **Targets** or money, or a basic set. No questionnaire.
+- **Another currency (Q173):** where a **Plan**'s currency is fixed, Plan settings offers "Open a new plan for another currency". Add account offers the **Plan** the user has in the account's currency, or a new one, and keeps what was typed.
+- **Nudges and pushes (Q88):** with several **Plans**, each **Nudge** names its own. What it leads to opens in that **Plan**, and so does a push and its buttons, apart from Confirm, which leaves the user where they are.
+- **Switching:** each tab starts afresh, the selected one at once and the others when next shown. On the emulator's development build, with every tab in use, that holds the app up for about 1.8 seconds, against 3.3 with all four together.
 - **Closes:** Open plan, nudge rows naming their plan, a new plan for another currency.
+
+## 7r2. MoniMata Together
+
+- **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile.
+- **How many (Q324):** three people, counted across all the **Owner**'s **Plans**. To settle: three with the **Owner**, or three besides.
+- **Its subscription (Q323):** built on RevenueCat's Test Store, which needs the Together product and entitlement first; the stores' own products come in 7t.
+- **Who pays (Q172, Q325):** the **Owner**'s **MoniMata Together** subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
+- **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, and they tap it again once it's installed.
+- **Joining:** the page says that everyone in the **Plan** sees all its **Accounts** and **Transactions**. It skips the questionnaire and the paywall. An **Account** the joiner already has in their own **Plan** (Q332) is named there; joining closes it in theirs, and its alerts go to the shared one.
+- **Roles (Q178):** the **Owner** pays, invites and removes **Members**, can delete the **Plan**, and can hand it over before leaving, only to a **Member** with a **MoniMata Together** subscription of their own (Q329). Every **Member** can do everything else: assign, review, add accounts, edit categories and **Targets**. When a **Member** leaves or is removed, the accounts they added are closed in the shared **Plan** (Q171) and are free to add to their own (Q154).
+- **When the Owner's subscription ends (Q330):** every **Member** is told so plainly, and what they can do about it.
+
+## 7r3. Sharing day to day
+
+- **Review together (Q170):** **Review** belongs to the **Plan**, so either **Member** can clear it, and a **Transaction** shows who confirmed it. A person's **Streak** counts a day when they review something in any **Plan** they belong to. It's quiet when nothing waited in all of them, whoever cleared it.
+- **Who hears of it (Q170, Q331):** every **Member** gets a shared account's transaction pushes; when one acts on it, it disappears from the others' phones. **Nudges** go only to the person who spent.
+- **Joint accounts (Q154):** a joint account lives in the shared **Plan**, and its **Transactions** are recorded once when both **Members** forward its alerts.
+- **AI categorisation:** each person's key sees only the **Transactions** that came from them.
+- **Seeing each other's changes:** the WebSocket from 7l.
 
 ## 7s. Widgets
 

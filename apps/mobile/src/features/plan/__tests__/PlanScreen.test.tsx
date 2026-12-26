@@ -137,6 +137,14 @@ test("the avatar and greeting open Profile", async () => {
   expect(router.calls).toContainEqual(["push", "/profile"]);
 });
 
+test("the menu leads to the other plans", async () => {
+  await show();
+  await fireEvent.press(
+    await screen.findByRole("menuitem", { name: "Switch plan" }),
+  );
+  expect(router.calls).toContainEqual(["push", "/plans"]);
+});
+
 describe("the Streak on the avatar", () => {
   const says = (answer: Streak) =>
     server.use(

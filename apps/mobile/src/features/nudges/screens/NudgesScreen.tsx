@@ -20,7 +20,9 @@ import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
 
+import { openPlan } from "@/features/plan/switching";
 import { errorMessage } from "@/lib/api/errors";
+import { usePlanNames } from "@/lib/plan/plans";
 import { useOnline } from "@/lib/query/online";
 import {
   EmptyState,
@@ -87,6 +89,7 @@ export function NudgesScreen() {
   const list = useNudgeList(kind);
   const unread = useUnreadCounts();
   const open = useOpenNudge();
+  const planNames = usePlanNames();
   const sheet = useNudgeSheet();
   const dismiss = useDismissNudge();
   const markAllRead = useMarkAllRead();
@@ -125,6 +128,7 @@ export function NudgesScreen() {
       return;
     }
     open.mutate(nudge);
+    openPlan(nudge.plan_id);
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);
   };
@@ -140,6 +144,7 @@ export function NudgesScreen() {
       >
         <NudgeRow
           nudge={item.nudge}
+          planName={planNames.get(item.nudge.plan_id ?? "")}
           position={item.position}
           onPress={() => press(item.nudge)}
         />
