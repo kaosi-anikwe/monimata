@@ -124,7 +124,7 @@ function Settings({ plan }: { plan: Plan }) {
           <ListGroup>
             <ListRow
               title="Export transactions"
-              subtitle="A spreadsheet (CSV) of everything in this plan"
+              subtitle="A spreadsheet (CSV) of this plan"
               trailing={
                 save.isPending ? (
                   <ActivityIndicator
