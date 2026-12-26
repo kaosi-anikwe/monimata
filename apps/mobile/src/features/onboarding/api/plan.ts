@@ -6,7 +6,7 @@
 import type { PlanTemplate } from "@monimata/shared-types";
 
 import { apiRequest } from "@/lib/api/client";
-import { choosePlan } from "@/lib/auth/session";
+import { choosePlan, firstPlan } from "@/lib/auth/session";
 import { queryClient } from "@/lib/query/queryClient";
 import { planQuery } from "@/lib/plan/currentPlan";
 
@@ -22,8 +22,7 @@ export function buildTemplate(answers: Answers): Promise<PlanTemplate> {
 
 /** The first of the user's plans, if they have one. Needs access. */
 export async function existingPlanId(): Promise<string | null> {
-  const plans = await apiRequest("get", "/plans");
-  return plans[0]?.id ?? null;
+  return firstPlan(await apiRequest("get", "/plans"));
 }
 
 /**

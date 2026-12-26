@@ -53,6 +53,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
     endedBecause: null,
   });
   await saveAccessToken(hub.issueTokens(ada.id).access_token);
@@ -188,7 +189,10 @@ test.each([
 
 test("someone whose subscription ended can still export and delete", async () => {
   hub.lapse(ada.id);
-  useSession.setState({ accessUntil: Date.now() - 1000 });
+  useSession.setState({
+    accessUntil: Date.now() - 1000,
+    ownAccessUntil: Date.now() - 1000,
+  });
   await show();
   // Fresh start is behind the paywall.
   expect(screen.queryByTestId("delete-account-fresh-start")).toBeNull();
@@ -204,6 +208,14 @@ test("with a shared plan, says it stays with the others", async () => {
     { ...plan!, id: "plan-2", name: "Shop" },
   ]);
   await show();
-  expect(screen.getByText(/stay with their other members/)).toBeTruthy();
+  expect(screen.getByText(/stay with the others in them/)).toBeTruthy();
+  // Before going, its owner can choose who has it next.
+  await fireEvent.press(
+    screen.getByTestId(`delete-account-hand-over-${plan!.id}`),
+  );
+  expect(router.calls).toEqual([
+    ["push", { pathname: "/together", params: { plan: plan!.id } }],
+  ]);
+  expect(screen.queryByText("Hand over “Shop”")).toBeNull();
   expect(screen.getByText("Export “Shop”")).toBeTruthy();
 });

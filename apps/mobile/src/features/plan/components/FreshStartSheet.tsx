@@ -66,6 +66,9 @@ export function FreshStartSheet({ isPresented, onDismiss, plan }: Props) {
           and leave Review.
         </Text>
         <Text>Your accounts, categories, targets and repeats stay.</Text>
+        {plan.member_count > 1 ? (
+          <Text>It starts fresh for everyone in this plan.</Text>
+        ) : null}
         {error ? (
           <Text tone="danger" accessibilityRole="alert">
             {errorMessage(error)}

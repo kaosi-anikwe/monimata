@@ -19,7 +19,7 @@ import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 import { refreshNudges, useOpenNudge } from "../api/nudges";
 import { buttonDestination, confirmFromPush } from "../buttons";
-import { destinationOf } from "../destination";
+import { destinationOf, isInItsPlan } from "../destination";
 
 /**
  * Pushes while the user is in the app (mount once, in the signed-in
@@ -45,7 +45,9 @@ export function useNudgeNotifications(): void {
       return;
     }
     // What was open belongs to the plan the user was in.
-    if (openPlan(data.plan_id)) router.dismissTo("/");
+    if (isInItsPlan(data.screen) && openPlan(data.plan_id)) {
+      router.dismissTo("/");
+    }
     if (button && data.transaction_id) {
       void dismissPush(push.id);
       // Money to assign is this month's.
@@ -62,6 +64,8 @@ export function useNudgeNotifications(): void {
         categoryId: data.category_id,
         accountId: data.account_id,
         transactionId: data.transaction_id,
+        planId: data.plan_id,
+        inviteCode: data.invite_code,
       }) ?? {
         pathname: "/nudges",
         params: { tab: kind },

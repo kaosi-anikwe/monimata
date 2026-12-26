@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { ScrollView, Share, StyleSheet, View } from "react-native";
 
 import { ApiError } from "@/lib/api/errors";
+import { useHomeBehind } from "@/lib/navigation/useHomeBehind";
 import {
   EmptyState,
   headerActions,
@@ -17,7 +18,6 @@ import {
 import { useArticle, useHelp } from "../api/help";
 import { Blocks } from "../components/Blocks";
 import { LoadState } from "../components/LoadState";
-import { useHomeBehind } from "../hooks/useHomeBehind";
 import { onWebsite } from "../links";
 
 /**

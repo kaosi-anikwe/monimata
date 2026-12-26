@@ -7,6 +7,10 @@
  * has ended, with "Sign out" where Figma has ✕. A user who has had the
  * trial sees the plans without it.
  *
+ * Someone whose only plan was shared with them comes here when its owner's
+ * subscription ends, and is told that. From in the app (`onClose`), they come
+ * for a plan of their own.
+ *
  * Prices and the trial's length come from the store through RevenueCat
  *; the reminder before the trial ends is emailed by the auth hub
  *, two days before it ends.
@@ -36,7 +40,8 @@ import {
   SignOutSheet,
   useSignOut,
 } from "@/features/transactions/components/SignOutSheet";
-import { recheckAccess } from "@/lib/auth/session";
+import { hasOwnAccess, recheckAccess, useSession } from "@/lib/auth/session";
+import { usePlans } from "@/lib/plan/plans";
 import {
   buy,
   PurchaseCancelled,
@@ -74,7 +79,7 @@ const CONFIRM_GAP_MS = 1500;
 
 type Busy = "buy" | "restore" | null;
 
-export function PaywallPage() {
+export function PaywallPage({ onClose }: { onClose?: () => void }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -91,6 +96,19 @@ export function PaywallPage() {
   const option =
     options.data?.find((o) => o.billing === billing) ?? options.data?.[0];
   const trialDays = option?.trialDays ?? null;
+
+  // Locked out by someone else's subscription, not their own.
+  const planId = useSession((state) => state.planId);
+  const plans = usePlans().data ?? [];
+  const lost = onClose
+    ? undefined
+    : plans.find(
+        (plan) =>
+          plan.id === planId && plan.role === "member" && plan.is_locked,
+      );
+  const handing = onClose
+    ? undefined
+    : plans.find((plan) => plan.role === "owner" && plan.member_count > 1);
 
   const [busy, setBusy] = useState<Busy>(null);
   const [done, setDone] = useState<Busy>(null);
@@ -147,45 +165,66 @@ export function PaywallPage() {
     }
     setDone(kind);
     await confirmSuccess();
+    if (onClose) {
+      onClose();
+      return;
+    }
     // The app if they have a plan; otherwise it's created (then Ready), or
     // the questionnaire makes it.
     await continueWithAccess();
   }
 
-  const title = trialDays
-    ? "How your free trial works"
-    : lapsed
-      ? "Your subscription has ended"
-      : "Subscribe to MoniMata";
+  const title = lost
+    ? `${lost.owner_name}'s subscription has ended`
+    : trialDays
+      ? "How your free trial works"
+      : lapsed
+        ? "Your subscription has ended"
+        : "Subscribe to MoniMata";
 
-  const steps: TimelineStep[] = trialDays
+  const steps: TimelineStep[] = lost
     ? [
-        { icon: UnlockIcon, title: "Today", body: BENEFITS },
         {
           icon: BellIcon,
-          title: `Day ${trialDays - 2}`,
-          body: "Get a reminder 2 days before your free trial ends.",
+          title: `“${lost.name}” is locked`,
+          body: `It opens again when ${lost.owner_name} renews. They can also hand it over to you, if you subscribe.`,
         },
         {
           icon: StarIcon,
-          title: `Day ${trialDays}`,
-          body: "You’ll be charged this day. Cancel at least 24 hours before.",
+          title: "Or have a plan of your own",
+          body: trialDays
+            ? `Free for ${trialDays} days, with a reminder 2 days before that ends.`
+            : BENEFITS,
         },
       ]
-    : [
-        { icon: UnlockIcon, title: "Everything in MoniMata", body: BENEFITS },
-        lapsed
-          ? {
-              icon: StarIcon,
-              title: "Your plan is waiting",
-              body: "Everything you set up is just as you left it.",
-            }
-          : {
-              icon: StarIcon,
-              title: "Cancel any time",
-              body: `In your ${STORE_NAME} settings, at least 24 hours before it renews.`,
-            },
-      ];
+    : trialDays
+      ? [
+          { icon: UnlockIcon, title: "Today", body: BENEFITS },
+          {
+            icon: BellIcon,
+            title: `Day ${trialDays - 2}`,
+            body: "Get a reminder 2 days before your free trial ends.",
+          },
+          {
+            icon: StarIcon,
+            title: `Day ${trialDays}`,
+            body: "You’ll be charged this day. Cancel at least 24 hours before.",
+          },
+        ]
+      : [
+          { icon: UnlockIcon, title: "Everything in MoniMata", body: BENEFITS },
+          lapsed
+            ? {
+                icon: StarIcon,
+                title: "Your plan is waiting",
+                body: "Everything you set up is just as you left it.",
+              }
+            : {
+                icon: StarIcon,
+                title: "Cancel any time",
+                body: `In your ${STORE_NAME} settings, at least 24 hours before it renews.`,
+              },
+        ];
 
   const working = busy !== null || done !== null;
 
@@ -262,16 +301,30 @@ export function PaywallPage() {
                 disabled={working || !available}
                 onPress={() => void restorePurchase()}
               />
+              {handing ? (
+                <LinkButton
+                  label={`Hand “${handing.name}” over to someone in it`}
+                  disabled={working}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/together",
+                      params: { plan: handing.id },
+                    })
+                  }
+                />
+              ) : null}
               {/* Nobody has to pay to take their data out, or to leave. */}
-              <LinkButton
-                label={
-                  lapsed
-                    ? "Export your data or delete your account"
-                    : "Delete account"
-                }
-                disabled={working}
-                onPress={() => router.push("/delete-account")}
-              />
+              {onClose ? null : (
+                <LinkButton
+                  label={
+                    lapsed || lost
+                      ? "Export your data or delete your account"
+                      : "Delete account"
+                  }
+                  disabled={working}
+                  onPress={() => router.push("/delete-account")}
+                />
+              )}
             </Rise>
           </View>
         </ScrollView>
@@ -288,10 +341,10 @@ export function PaywallPage() {
 
       <SignOutSheet isPresented={leaving} onDismiss={() => setLeaving(false)} />
 
-      {!onboarding && (
+      {(onClose || !onboarding) && (
         <Pressable
           accessibilityRole="button"
-          onPress={leave}
+          onPress={onClose ?? leave}
           disabled={working}
           hitSlop={space[2]}
           style={({ pressed }) => [
@@ -303,17 +356,21 @@ export function PaywallPage() {
             },
           ]}
         >
-          <Text variant="labelLarge">Sign out</Text>
+          <Text variant="labelLarge">{onClose ? "Close" : "Sign out"}</Text>
         </Pressable>
       )}
     </View>
   );
 }
 
-/** Asks the hub until it has heard of the purchase. */
+/**
+ * Asks the hub until it has heard of the purchase. Access alone isn't it: that
+ * can be someone else's subscription.
+ */
 async function hubConfirms(): Promise<boolean> {
   for (let attempt = 1; attempt <= CONFIRM_TRIES; attempt += 1) {
-    if (await recheckAccess()) return true;
+    await recheckAccess();
+    if (hasOwnAccess()) return true;
     if (attempt < CONFIRM_TRIES) {
       await new Promise((resolve) => setTimeout(resolve, CONFIRM_GAP_MS));
     }

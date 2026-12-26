@@ -53,7 +53,7 @@ import {
 import { NudgeRow } from "../components/NudgeRow";
 import { NudgeSheet, useNudgeSheet } from "../components/NudgeSheet";
 import { byDay, type ListItem } from "../day";
-import { aboutOf, destinationOf, stacks } from "../destination";
+import { aboutOf, destinationOf, isInItsPlan, stacks } from "../destination";
 
 const EMPTY: Record<NudgeKind, { title: string; body: string }> = {
   nudge: {
@@ -128,7 +128,7 @@ export function NudgesScreen() {
       return;
     }
     open.mutate(nudge);
-    openPlan(nudge.plan_id);
+    if (isInItsPlan(nudge.context?.screen)) openPlan(nudge.plan_id);
     if (stacks(destination)) router.push(destination);
     else router.dismissTo(destination);
   };

@@ -14,6 +14,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
 import { useClearExports } from "@/features/plan";
 import { AppLockCover } from "@/features/profile";
+import { useOpenPendingInvite, usePendingInvite } from "@/features/together";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
 // Applies the chosen light or dark mode before anything is drawn.
@@ -43,6 +44,7 @@ export default function RootLayout() {
 function RootStack() {
   const { scheme, colors } = useTheme();
   const status = useSession((state) => state.status);
+  const signedIn = status === "signedIn";
   // Deleting the account is open to anyone signed in, with a subscription or
   // without one, and says it's done after signing them out.
   const canDelete = useSession(
@@ -63,6 +65,8 @@ function RootStack() {
     ) &&
     hasAccess &&
     !holding;
+  // An invite they said yes to before signing in comes next.
+  useOpenPendingInvite(!holding);
   const { data: me } = useCurrentUser();
   const pathname = usePathname();
   // A cold start into the app plays the launch curtain over it.
@@ -83,8 +87,13 @@ function RootStack() {
       curtain === false &&
       useOnboarding.getState().step !== "ready"
     ) {
+      const { joined } = usePendingInvite.getState();
       setGreeting(
-        me?.first_name ? `Welcome back, ${me.first_name}` : "Welcome back",
+        joined
+          ? `You're in ${joined}`
+          : me?.first_name
+            ? `Welcome back, ${me.first_name}`
+            : "Welcome back",
       );
     }
   }
@@ -142,6 +151,12 @@ function RootStack() {
               options={{ animation: "default" }}
             />
           </Stack.Protected>
+          {/* Who shares a plan: it can be handed over, or left, while locked. */}
+          <Stack.Protected guard={signedIn} redirectTo={{ name: "onboarding" }}>
+            <Stack.Screen name="together" options={{ animation: "default" }} />
+          </Stack.Protected>
+          {/* Invites open for anyone, signed in or not. */}
+          <Stack.Screen name="join" options={{ animation: "default" }} />
           {/* The website's links to its articles open them here, for anyone. */}
           <Stack.Screen name="help/[slug]" options={{ animation: "default" }} />
           <Stack.Screen

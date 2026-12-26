@@ -1,4 +1,4 @@
-import { destinationOf, stacks } from "../destination";
+import { destinationOf, isInItsPlan, stacks } from "../destination";
 
 test("a target nudge about a category opens the category", () => {
   const to = destinationOf("target", { categoryId: "rent" });
@@ -44,4 +44,19 @@ test("what's waiting for the user opens Review, on its card", () => {
   const card = destinationOf("review", { transactionId: "tx-1" });
   expect(card).toEqual({ pathname: "/review", params: { first: "tx-1" } });
   expect(stacks(card!)).toBe(true);
+});
+
+test("one about who shares a plan opens that, without opening the plan", () => {
+  expect(destinationOf("together", { planId: "plan-2" })).toEqual({
+    pathname: "/together",
+    params: { plan: "plan-2" },
+  });
+  expect(destinationOf("invite", { inviteCode: "abc" })).toEqual({
+    pathname: "/join",
+    params: { code: "abc" },
+  });
+  expect(destinationOf("invite")).toBeNull();
+  expect(destinationOf("plans")).toBe("/plans");
+  expect(["together", "invite", "plans"].filter(isInItsPlan)).toEqual([]);
+  expect(isInItsPlan("accounts")).toBe(true);
 });

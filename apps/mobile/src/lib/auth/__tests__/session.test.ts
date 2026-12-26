@@ -71,6 +71,7 @@ describe("signing in", () => {
       userId: ada.id,
       planId: PLAN_ID,
       accessUntil: expect.any(Number),
+      ownAccessUntil: expect.any(Number),
       endedBecause: null,
     });
     expect(app.queryClient.getQueryData(ME)).toEqual(ada);
@@ -413,6 +414,40 @@ describe("access", () => {
     expect(app.session.hasAccess()).toBe(true);
   });
 
+  it("comes with a plan someone shares, and isn't their own", async () => {
+    const { id } = hub.invite("abc", ada, "Home");
+    await signUpAs("ngozi@example.com");
+    expect(app.session.hasAccess()).toBe(false);
+    await app.client.apiRequest("post", "/invites/{code}/accept", {
+      params: { path: { code: "abc" } },
+    });
+
+    await app.session.joinedPlan();
+
+    expect(app.session.hasAccess()).toBe(true);
+    expect(app.session.hasOwnAccess()).toBe(false);
+    // The hub is only asked for a token: there's no purchase to look for.
+    expect(hub.calls.subscriptionRefresh).toBe(0);
+    app.session.choosePlan(id);
+
+    // Out of it, the access goes too.
+    hub.lapse(ada.id);
+    hub.plans.set(sessionState().userId!, []);
+    await app.session.leavePlan(id);
+    expect(sessionState().planId).toBeNull();
+    expect(app.session.hasAccess()).toBe(false);
+  });
+
+  it("opens a plan that isn't locked", async () => {
+    const [plan] = hub.plans.get(ada.id)!;
+    hub.plans.set(ada.id, [
+      { ...plan!, id: "locked", is_locked: true },
+      { ...plan!, id: "open" },
+    ]);
+    await signInAs(ada);
+    expect(sessionState().planId).toBe("open");
+  });
+
   it("ended: signing in still finds their plan", async () => {
     hub.lapse(ada.id);
     await signInAs(ada);
@@ -486,6 +521,7 @@ describe("signing out", () => {
       userId: null,
       planId: null,
       accessUntil: null,
+      ownAccessUntil: null,
       endedBecause: null,
     });
     expect(storeFile(`user.${ada.id}`)?.size ?? 0).toBe(0);

@@ -25,7 +25,7 @@ import { NameSheet } from "../components/NameSheet";
 
 /**
  * Plan settings (Figma 183:47216), from the Plan's ⋯ menu: the plan's name and
- * currency, exporting it, starting it again and deleting it.
+ * currency, who shares it, exporting it, starting it again and deleting it.
  */
 export function PlanSettingsScreen() {
   const { colors } = useTheme();
@@ -131,6 +131,16 @@ function Settings({ plan }: { plan: Plan }) {
           ) : null}
         </View>
 
+        <ListGroup>
+          <ListRow
+            title="MoniMata Together"
+            subtitle={sharing(plan)}
+            accessory="chevron"
+            onPress={() => router.push("/together")}
+            testID="plan-settings-together"
+          />
+        </ListGroup>
+
         <View style={styles.section}>
           <ListGroup>
             <ListRow
@@ -208,6 +218,16 @@ function Settings({ plan }: { plan: Plan }) {
       />
     </>
   );
+}
+
+/** Who else is in the plan, or that there could be someone. */
+function sharing(plan: Plan): string {
+  if (plan.role === "member") return `Shared by ${plan.owner_name}`;
+  const others = plan.member_count - 1;
+  if (others === 0) return "Share this plan with a partner or family";
+  return others === 1
+    ? `Shared with ${plan.members.find((m) => m.role === "member")?.name ?? "one person"}`
+    : `Shared with ${others} people`;
 }
 
 const styles = StyleSheet.create({

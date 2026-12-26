@@ -1,6 +1,8 @@
 import type { PlanSummary } from "@monimata/shared-types";
+import { Lock01 } from "@untitledui/icons/Lock01";
 import { Plus } from "@untitledui/icons/Plus";
 import { Stack, useRouter } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
@@ -10,6 +12,7 @@ import { usePlans } from "@/lib/plan/plans";
 import {
   Button,
   EmptyState,
+  Icon,
   ListGroup,
   ListRow,
   Text,
@@ -19,19 +22,31 @@ import {
   useTheme,
 } from "@/ui";
 
+import { LockedPlanSheet } from "../components/LockedPlanSheet";
 import { openPlan } from "../switching";
 
 /**
  * The user's plans, from the Plan's ⋯ menu and from Profile: the one that's
- * open is checked, tapping another opens it, and New plan starts one more.
+ * open is checked, tapping another opens it, and New plan starts one more. A
+ * locked one says why instead. When the only one is locked, the app stops here.
  */
 export function PlansScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const plans = usePlans();
   const planId = useSession((state) => state.planId);
+  const [locked, setLocked] = useState<PlanSummary | null>(null);
+  const [explaining, setExplaining] = useState(false);
+  // Each opening is a new sheet, and it stays while it closes.
+  const [openings, setOpenings] = useState(0);
 
   const open = (plan: PlanSummary) => {
+    if (plan.is_locked) {
+      setOpenings((n) => n + 1);
+      setLocked(plan);
+      setExplaining(true);
+      return;
+    }
     openPlan(plan.id);
     router.dismissTo("/");
   };
@@ -52,8 +67,15 @@ export function PlansScreen() {
                 <ListRow
                   key={plan.id}
                   title={plan.name}
-                  subtitle={currencyLabel(currency(plan.currency))}
-                  accessory={plan.id === planId ? "check" : undefined}
+                  subtitle={about(plan)}
+                  accessory={
+                    plan.id === planId && !plan.is_locked ? "check" : undefined
+                  }
+                  trailing={
+                    plan.is_locked ? (
+                      <Icon icon={Lock01} color={colors.text.secondary} />
+                    ) : undefined
+                  }
                   onPress={() => open(plan)}
                   testID={`plan-${plan.id}`}
                 />
@@ -88,8 +110,27 @@ export function PlansScreen() {
           />
         )}
       </ScrollView>
+      {locked ? (
+        <LockedPlanSheet
+          key={openings}
+          isPresented={explaining}
+          onDismiss={() => setExplaining(false)}
+          plan={locked}
+        />
+      ) : null}
     </>
   );
+}
+
+/** Its currency, or whose it is, and whether it opens. */
+function about(plan: PlanSummary): string {
+  const mine = plan.role === "owner";
+  if (plan.is_locked) {
+    return `Locked: ${mine ? "your" : `${plan.owner_name}'s`} subscription has ended`;
+  }
+  return mine
+    ? currencyLabel(currency(plan.currency))
+    : `Shared by ${plan.owner_name}`;
 }
 
 const styles = StyleSheet.create({

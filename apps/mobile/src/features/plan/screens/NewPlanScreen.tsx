@@ -4,8 +4,9 @@ import { StyleSheet, View } from "react-native";
 
 import { CurrencySheet } from "@/features/onboarding";
 import { errorMessage } from "@/lib/api/errors";
+import { useHasOwnAccess, useSession } from "@/lib/auth/session";
 import { currency, currencyLabel } from "@/lib/money/currencies";
-import { useCurrentPlan } from "@/lib/plan/currentPlan";
+import { usePlans } from "@/lib/plan/plans";
 import {
   Button,
   KeyboardScrollView,
@@ -39,10 +40,53 @@ const NAME_MAX = 50;
  */
 export function NewPlanScreen() {
   const { colors } = useTheme();
+  const subscribed = useHasOwnAccess();
+  return (
+    <View
+      style={[styles.screen, { backgroundColor: colors.background.screen }]}
+    >
+      <Stack.Screen options={stackHeader(colors, "New plan")} />
+      {subscribed ? <Form /> : <NeedsSubscription />}
+    </View>
+  );
+}
+
+/**
+ * For someone in the app on another's subscription, which covers the plan
+ * that's shared with them and no plan of their own.
+ */
+function NeedsSubscription() {
+  const router = useRouter();
+  const shared = usePlans().data?.find(
+    (plan) => plan.role === "member" && !plan.is_locked,
+  );
+  return (
+    <View style={styles.content}>
+      <Text variant="headlineSmall" accessibilityRole="header">
+        A plan of your own needs a subscription
+      </Text>
+      {shared ? (
+        <Text>
+          “{shared.name}” is free for you, because {shared.owner_name}&apos;s
+          subscription covers it. That one stays free whether or not you
+          subscribe.
+        </Text>
+      ) : null}
+      <Button
+        label="See the price"
+        onPress={() => router.push("/subscribe")}
+        testID="new-plan-subscribe"
+      />
+    </View>
+  );
+}
+
+function Form() {
   const router = useRouter();
   const params = useLocalSearchParams<Params>();
   // The plan it was opened from: the new one is current as the page leaves.
-  const { data: current } = useCurrentPlan();
+  const planId = useSession((state) => state.planId);
+  const current = usePlans().data?.find((p) => p.id === planId);
   const [plan, setPlan] = useState(current);
   if (!plan && current) setPlan(current);
   const create = useCreatePlan();
@@ -74,10 +118,7 @@ export function NewPlanScreen() {
   };
 
   return (
-    <View
-      style={[styles.screen, { backgroundColor: colors.background.screen }]}
-    >
-      <Stack.Screen options={stackHeader(colors, "New plan")} />
+    <>
       <KeyboardScrollView contentContainerStyle={styles.content}>
         <TextField
           label="Name"
@@ -136,7 +177,7 @@ export function NewPlanScreen() {
         selected={code ?? ""}
         onPick={setPicked}
       />
-    </View>
+    </>
   );
 }
 

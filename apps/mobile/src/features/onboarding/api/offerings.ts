@@ -10,7 +10,8 @@ import {
 } from "@tanstack/react-query";
 
 import { subscriptionQuery } from "@/lib/auth/gateway";
-import { hasAccess, useSession } from "@/lib/auth/session";
+import { hasOwnAccess, useSession } from "@/lib/auth/session";
+import { usePlans } from "@/lib/plan/plans";
 import {
   loadPlanOptions,
   purchasesAvailable,
@@ -27,14 +28,20 @@ export function planOptionsQuery(userId: string | null) {
   });
 }
 
+/** Whether they have a plan of their own, which took a trial or subscription. */
+function useOwnsPlan(): boolean {
+  return usePlans().data?.some((plan) => plan.role === "owner") ?? false;
+}
+
 /**
- * Whether the user has had a trial or subscription before: a plan of their
- * own, or an end date the hub remembers. Their paywall is a lock screen.
+ * Whether the user has had a trial or subscription before: an end date the hub
+ * remembers, or until it's heard from, a plan of their own. A plan someone
+ * shares with them says nothing of it.
  */
 export function useHadAccess(): boolean {
-  const hasPlan = useSession((state) => state.planId !== null);
-  const subscription = useQuery(subscriptionQuery);
-  return hasPlan || Boolean(subscription.data?.access_until);
+  const ownsPlan = useOwnsPlan();
+  const { data } = useQuery(subscriptionQuery);
+  return data ? Boolean(data.access_until) : ownsPlan;
 }
 
 /**
@@ -64,18 +71,18 @@ const loading = ({ isPending, failureCount, fetchStatus }: UseQueryResult) =>
  * offer, or a new account would see one without its trial first.
  */
 export function useOfferKnown(): boolean {
-  const hasPlan = useSession((state) => state.planId !== null);
+  const ownsPlan = useOwnsPlan();
   const subscription = useQuery(subscriptionQuery);
   const options = usePlanOptions();
   return (
-    hasPlan ||
+    ownsPlan ||
     !(loading(subscription) || (purchasesAvailable() && loading(options)))
   );
 }
 
 /** Loads what the paywall needs while the sign-in before it is confirming. */
 export function loadOffer(): void {
-  if (hasAccess()) return;
+  if (hasOwnAccess()) return;
   void queryClient.prefetchQuery(subscriptionQuery);
   if (purchasesAvailable()) {
     void queryClient.prefetchQuery(

@@ -9,8 +9,12 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { HttpResponse } from "msw";
 
+import { apiRequest } from "@/lib/api/client";
 import {
+  choosePlan,
   completeSignUp,
+  hasOwnAccess,
+  recheckAccess,
   requestSignUp,
   signIn,
   useSession,
@@ -518,5 +522,68 @@ describe("the paywall", () => {
     expect(
       await screen.findByRole("button", { name: "Delete account" }),
     ).toBeTruthy();
+  });
+
+  describe("with a plan someone shares", () => {
+    /** Signed in, with only Ada's plan, and no trial of their own yet. */
+    async function shared() {
+      await newAccount();
+      const { userId } = useSession.getState();
+      const plan = hub.invite("abc", ada, "Home");
+      await apiRequest("post", "/invites/{code}/accept", {
+        params: { path: { code: "abc" } },
+      });
+      await recheckAccess();
+      choosePlan(plan.id);
+      return { userId: userId!, plan };
+    }
+
+    it("says whose subscription ended, and offers one of their own", async () => {
+      const { userId, plan } = await shared();
+      hub.lapse(ada.id);
+      hub.plans.set(userId, [{ ...plan, is_locked: true }]);
+      await act(() => recheckAccess());
+      await show(<PaywallPage />);
+      expect(
+        await screen.findByText("Ada's subscription has ended"),
+      ).toBeTruthy();
+      expect(screen.getByText("“Home” is locked")).toBeTruthy();
+      expect(
+        await screen.findByRole("button", { name: "Start 30-day free trial" }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole("button", {
+          name: "Export your data or delete your account",
+        }),
+      ).toBeTruthy();
+    });
+
+    it("sells them their own from in the app, trial included", async () => {
+      await shared();
+      const close = jest.fn();
+      await show(<PaywallPage onClose={close} />);
+      await fireEvent.press(
+        await screen.findByRole("button", { name: "Start 30-day free trial" }),
+      );
+      await waitFor(() => expect(close).toHaveBeenCalled(), { timeout: 3000 });
+      expect(hasOwnAccess()).toBe(true);
+      // It leaves them where they were: no plan is made for them.
+      expect(hub.createdPlans).toEqual([]);
+    });
+  });
+
+  it("lets an owner who stopped paying hand a shared plan over", async () => {
+    const [plan] = hub.plans.get(ada.id)!;
+    hub.lapse(ada.id);
+    hub.plans.set(ada.id, [{ ...plan!, member_count: 2, is_locked: true }]);
+    await signIn({ email: ada.email, password: PASSWORD });
+    continueSignedIn();
+    await show(<PaywallPage />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: /^Hand “.*” over to/ }),
+    );
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/together", params: { plan: plan!.id } }],
+    ]);
   });
 });

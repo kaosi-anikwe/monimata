@@ -63,6 +63,7 @@ beforeEach(async () => {
     userId: ada.id,
     planId: PLAN_ID,
     accessUntil: Date.now() + 86_400_000,
+    ownAccessUntil: Date.now() + 86_400_000,
   });
   await saveAccessToken(
     fakeJwt({ sub: ada.id, exp: Date.now() / 1000 + 3600 }),

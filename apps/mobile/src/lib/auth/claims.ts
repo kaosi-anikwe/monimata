@@ -24,12 +24,22 @@ function payload(token: string): Record<string, unknown> | null {
   }
 }
 
+const time = (claim: unknown): number | null =>
+  typeof claim === "number" && claim > 0 ? claim * 1000 : null;
+
 /**
- * When the user's access ends (ms since the epoch), from the `acc` claim:
- * null without access.
+ * When the user's access ends (ms since the epoch), from the `acc` claim: their
+ * own subscription, or that of someone who shares a plan with them. Null
+ * without access.
  */
 export function accessUntilOf(token: string | null): number | null {
-  if (!token) return null;
-  const acc = payload(token)?.acc;
-  return typeof acc === "number" && acc > 0 ? acc * 1000 : null;
+  return token ? time(payload(token)?.acc) : null;
+}
+
+/**
+ * When the user's own trial or subscription ends, from the `own` claim: what
+ * lets them have plans of their own. Null without one.
+ */
+export function ownAccessUntilOf(token: string | null): number | null {
+  return token ? time(payload(token)?.own) : null;
 }

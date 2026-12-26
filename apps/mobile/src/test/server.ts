@@ -27,6 +27,8 @@ export const server = setupServer(
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        owner_name: "Ada Obi",
+        is_locked: false,
         created_at: "2026-01-01T09:00:00Z",
       },
     ]),

@@ -8,11 +8,13 @@
  * - sign-out, or a session the hub has ended, erases the user's store, cache
  *   and tokens. Device settings stay.
  *
- * Access: the hub's access token says until when the user's trial or
- * subscription runs (`acc`). Without access the app shows only the paywall;
- * the API refuses everything else anyway. A 402 from anywhere asks the hub
- * again, since the token's word can be up to 15 minutes old.
+ * Access: the hub's access token says until when the user can use MoniMata
+ * (`acc`), on their own trial or subscription (`own`) or on that of someone who
+ * shares a plan with them. Without access the app shows only the paywall; the
+ * API refuses everything else anyway. A 402 from anywhere asks the hub again,
+ * since the token's word can be up to 15 minutes old.
  */
+import type { PlanSummary } from "@monimata/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
@@ -40,8 +42,8 @@ import {
   register,
   verifyRegistration,
 } from "./gateway";
-import { accessUntilOf } from "./claims";
-import { setRefreshRejectedHandler } from "./refresh";
+import { accessUntilOf, ownAccessUntilOf } from "./claims";
+import { refreshAccessToken, setRefreshRejectedHandler } from "./refresh";
 import {
   clearTokens,
   getAccessToken,
@@ -76,10 +78,12 @@ export type SessionState = {
    */
   planId: string | null;
   /**
-   * When the user's trial or subscription ends (ms since the epoch), from the
-   * access token; null without one.
+   * When the user's access ends (ms since the epoch), from the access token:
+   * their own, or a shared plan's. Null without any.
    */
   accessUntil: number | null;
+  /** When their own trial or subscription ends; null without one. */
+  ownAccessUntil: number | null;
   /**
    * Set when the session ended without the user signing out, or with their
    * account. `deleted` keeps the page that says so on screen.
@@ -92,32 +96,56 @@ export const useSession = create<SessionState>()(() => ({
   userId: null,
   planId: null,
   accessUntil: null,
+  ownAccessUntil: null,
   endedBecause: null,
 }));
 
-onAccessToken((token) => {
-  useSession.setState({ accessUntil: accessUntilOf(token) });
+const accessOf = (token: string | null) => ({
+  accessUntil: accessUntilOf(token),
+  ownAccessUntil: ownAccessUntilOf(token),
 });
 
-/** Whether the user's trial or subscription is running now. */
+onAccessToken((token) => {
+  useSession.setState(accessOf(token));
+});
+
+const runs = (until: number | null) => until !== null && until > Date.now();
+
+/** Whether the user can use MoniMata now, on whoever's subscription. */
 export function hasAccess(
   state: SessionState = useSession.getState(),
 ): boolean {
-  return state.accessUntil !== null && state.accessUntil > Date.now();
+  return runs(state.accessUntil);
+}
+
+/** Whether the user's own trial or subscription is running now. */
+export function hasOwnAccess(
+  state: SessionState = useSession.getState(),
+): boolean {
+  return runs(state.ownAccessUntil);
+}
+
+/** Whether `until` is still to come, re-checked the moment it passes. */
+function useRuns(until: number | null): boolean {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (until === null || until <= now) return;
+    // setTimeout can't wait longer than about 24 days; check again then.
+    const wait = Math.min(until - now + 50, 2 ** 31 - 1);
+    const timer = setTimeout(() => setNow(Date.now()), wait);
+    return () => clearTimeout(timer);
+  }, [until, now]);
+  return until !== null && until > now;
 }
 
 /** `hasAccess`, re-checked the moment access runs out. */
 export function useHasAccess(): boolean {
-  const accessUntil = useSession((state) => state.accessUntil);
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (accessUntil === null || accessUntil <= now) return;
-    // setTimeout can't wait longer than about 24 days; check again then.
-    const wait = Math.min(accessUntil - now + 50, 2 ** 31 - 1);
-    const timer = setTimeout(() => setNow(Date.now()), wait);
-    return () => clearTimeout(timer);
-  }, [accessUntil, now]);
-  return accessUntil !== null && accessUntil > now;
+  return useRuns(useSession((state) => state.accessUntil));
+}
+
+/** `hasOwnAccess`, re-checked the moment it runs out. */
+export function useHasOwnAccess(): boolean {
+  return useRuns(useSession((state) => state.ownAccessUntil));
 }
 
 let restoring: Promise<void> | null = null;
@@ -143,7 +171,7 @@ async function restore(): Promise<void> {
     status: "signedIn",
     userId,
     planId,
-    accessUntil: accessUntilOf(await getAccessToken()),
+    ...accessOf(await getAccessToken()),
     endedBecause: null,
   });
   void identify(userId);
@@ -153,13 +181,17 @@ async function restore(): Promise<void> {
   void queryClient.prefetchQuery(meQuery);
 }
 
+/** The plan to open of several: the first that isn't locked. */
+export function firstPlan(plans: readonly PlanSummary[]): string | null {
+  return (plans.find((plan) => !plan.is_locked) ?? plans[0])?.id ?? null;
+}
+
 /**
  * The user's first plan, or null when they have none. Sets it as the
  * current plan when found.
  */
 export async function findPlan(): Promise<string | null> {
-  const plans = await apiRequest("get", "/plans");
-  const planId = plans[0]?.id ?? null;
+  const planId = firstPlan(await apiRequest("get", "/plans"));
   if (planId) choosePlan(planId);
   return planId;
 }
@@ -173,8 +205,23 @@ export function choosePlan(planId: string): void {
 }
 
 /**
- * The plan is gone: deleted here, or on another phone. Shows another of the
- * user's plans, or none, which opens the questionnaire to make one.
+ * The user has just joined a plan. Someone else's subscription covers it, which
+ * only a new access token says.
+ */
+export async function joinedPlan(): Promise<void> {
+  try {
+    await refreshAccessToken();
+  } catch (error) {
+    // With access already, the next token can say it.
+    if (!hasAccess()) throw error;
+  }
+  plansChanged();
+}
+
+/**
+ * The plan is gone, or the user is no longer in it: it was deleted, they left,
+ * or they were removed, here or on another phone. Shows another of their
+ * plans, or none, which opens the paywall or the questionnaire.
  */
 export async function leavePlan(planId: string): Promise<void> {
   const shown = () => {
@@ -185,7 +232,9 @@ export async function leavePlan(planId: string): Promise<void> {
   let next: string | null = null;
   try {
     const plans = await apiRequest("get", "/plans");
-    next = plans.find((plan) => plan.id !== planId)?.id ?? null;
+    next = firstPlan(plans.filter((plan) => plan.id !== planId));
+    // The plan may have been what gave them access.
+    await refreshAccessToken();
   } catch {
     // Onboarding looks for a plan again before it makes one.
   }
@@ -201,7 +250,7 @@ export async function leavePlan(planId: string): Promise<void> {
   queryClient.removeQueries({
     predicate: ({ queryKey }) => JSON.stringify(queryKey).includes(planId),
   });
-  void queryClient.invalidateQueries({ queryKey: apiKey("/plans") });
+  plansChanged();
 }
 
 /**
@@ -256,7 +305,7 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
     await clearTokens();
     throw error;
   }
-  const planId = plans[0]?.id ?? null;
+  const planId = firstPlan(plans);
   const previous = deviceStorage().getString(CURRENT_USER_KEY);
   stopPersisting?.();
   stopPersisting = null;
@@ -311,7 +360,14 @@ export function recheckAccess(): Promise<boolean> {
 function askAgain(): void {
   if (rechecking || Date.now() - lastRecheck < 30_000) return;
   if (useSession.getState().status !== "signedIn") return;
-  void recheckAccess().catch(() => {});
+  void recheckAccess()
+    .catch(() => {})
+    // Which plans are locked: another owner's may be, and the user's not.
+    .finally(plansChanged);
+}
+
+function plansChanged(): void {
+  void queryClient.invalidateQueries({ queryKey: apiKey("/plans") });
 }
 
 setSubscriptionRequiredHandler(askAgain);
@@ -322,6 +378,13 @@ setSubscriptionRequiredHandler(askAgain);
 // phone, or the store's word reached the hub late).
 let accessTimer: ReturnType<typeof setTimeout> | null = null;
 useSession.subscribe((state, previous) => {
+  // Subscribing, or no longer, locks and unlocks the user's own plans.
+  if (
+    state.userId === previous.userId &&
+    state.ownAccessUntil !== previous.ownAccessUntil
+  ) {
+    plansChanged();
+  }
   if (state.accessUntil === previous.accessUntil) return;
   if (accessTimer) clearTimeout(accessTimer);
   accessTimer = null;

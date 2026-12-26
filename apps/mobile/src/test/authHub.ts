@@ -12,10 +12,11 @@
  * user has a plan decides where signing in lands.
  *
  * Subscriptions: access tokens are JWT-shaped (unsigned) and carry the
- * `acc` claim, as the real hub's do. Ada and Bayo are subscribed; users made
- * here start without access, as a new account does, until `subscribe`. The
- * API's routes answer 402 without access, and `/subscription/refresh` issues
- * a token with the current claim, as after a purchase.
+ * `acc` and `own` claims, as the real hub's do. Ada and Bayo are subscribed;
+ * users made here start without access, as a new account does, until
+ * `subscribe`, or until they accept an `invite` to a plan of someone who is.
+ * The API's routes answer 402 without access, and `/subscription/refresh`
+ * issues a token with the current claims, as after a purchase.
  *
  * Provider tokens are `google:<email>` and `apple:<email>`; anything else is
  * rejected as the real hub rejects a token it can't verify.
@@ -86,6 +87,8 @@ function planFor(id: string, name = "My plan"): PlanSummary {
     currency: "NGN",
     role: "owner",
     member_count: 1,
+    owner_name: "Ada Obi",
+    is_locked: false,
     created_at: "2026-11-02T09:00:00Z",
   };
 }
@@ -104,6 +107,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   const access = new Map<string, number>(
     users.map((user) => [user.id, Date.now() + 30 * DAY_MS]),
   );
+  /** Each invite's plan and who owns it, by its code; it works for anyone. */
+  const invites = new Map<string, { plan: PlanSummary; ownerId: string }>();
+  /** Whose plan each user has joined. */
+  const joined = new Map<string, string>();
   /** Sign-ups waiting for their code, by email. */
   const pendingSignUps = new Map<string, SignUpRequest>();
   /** What each POST /plans asked for. */
@@ -135,17 +142,28 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     subscriptionRefresh: 0,
   };
 
+  /** When it ends, or 0 if it has. */
+  function ownUntil(userId: string): number {
+    const until = access.get(userId) ?? 0;
+    return until > Date.now() ? until : 0;
+  }
+
+  /** The same, counting the subscription of whoever shares a plan with them. */
+  function accessUntil(userId: string): number {
+    return Math.max(ownUntil(userId), ownUntil(joined.get(userId) ?? ""));
+  }
+
   function hasAccess(userId: string): boolean {
-    return (access.get(userId) ?? 0) > Date.now();
+    return accessUntil(userId) > 0;
   }
 
   function accessToken(userId: string): string {
     issued += 1;
-    const until = access.get(userId);
     return fakeJwt({
       sub: userId,
       n: issued,
-      acc: until && until > Date.now() ? Math.floor(until / 1000) : 0,
+      acc: Math.floor(accessUntil(userId) / 1000),
+      own: Math.floor(ownUntil(userId) / 1000),
     });
   }
 
@@ -160,7 +178,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
 
   function subscriptionOf(userId: string): Subscription {
     const until = access.get(userId);
-    const active = hasAccess(userId);
+    const active = ownUntil(userId) > 0;
     return {
       active,
       access_until: until ? new Date(until).toISOString() : null,
@@ -280,7 +298,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     api.post("/plans", async ({ request, response }) => {
       const user = userFor(request);
       if (!user) return response.untyped(notAuthenticated());
-      if (!hasAccess(user.id)) return response.untyped(subscriptionRequired());
+      if (!ownUntil(user.id)) return response.untyped(subscriptionRequired());
       const body = await request.json();
       createdPlans.push({ userId: user.id, body });
       const plan = planFor(`plan-${user.username}-${(issued += 1)}`);
@@ -291,12 +309,40 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
         members: [
           {
             user_id: user.id,
-            username: user.username,
+            name: user.first_name ?? "Someone",
             role: "owner",
             joined_at: plan.created_at,
           },
         ],
       });
+    }),
+
+    api.get("/invites/{code}", ({ request, params, response }) => {
+      const invite = invites.get(params.code);
+      if (!invite)
+        return response.untyped(
+          HttpResponse.json({ detail: "Invite not found" }, { status: 404 }),
+        );
+      const user = userFor(request);
+      const has = plans
+        .get(user?.id ?? "")
+        ?.some((plan) => plan.id === invite.plan.id);
+      return response(200).json({
+        plan_name: invite.plan.name,
+        owner_name: invite.plan.owner_name,
+        state: "open",
+        plan_id: has ? invite.plan.id : null,
+        accounts_in_both: [],
+      });
+    }),
+
+    api.post("/invites/{code}/accept", ({ request, params, response }) => {
+      const user = userFor(request);
+      if (!user) return response.untyped(notAuthenticated());
+      const { plan, ownerId } = invites.get(params.code)!;
+      plans.set(user.id, [...(plans.get(user.id) ?? []), plan]);
+      joined.set(user.id, ownerId);
+      return response(200).json({ plan_id: plan.id });
     }),
 
     api.patch("/plans/{plan_id}", async ({ request, params, response }) => {
@@ -317,7 +363,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
         members: [
           {
             user_id: user.id,
-            username: user.username,
+            name: user.first_name ?? "Someone",
             role: "owner",
             joined_at: plan.created_at,
           },
@@ -570,6 +616,18 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     soldBy(userId: string, store: string, period = "trial") {
       stores.set(userId, store);
       periods.set(userId, period);
+    },
+    /** A link to the plan of someone who pays, for `code`. */
+    invite(code: string, owner: User, name: string): PlanSummary {
+      const plan: PlanSummary = {
+        ...planFor(`plan-shared-by-${owner.username}`),
+        name,
+        role: "member",
+        member_count: 2,
+        owner_name: owner.first_name ?? "",
+      };
+      invites.set(code, { plan, ownerId: owner.id });
+      return plan;
     },
     /** The body of every POST /plans. */
     createdPlans,

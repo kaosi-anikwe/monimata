@@ -50,6 +50,11 @@
               "scheme": "https",
               "host": "monimata.ng",
               "pathPattern": "/blog/..*"
+            },
+            {
+              "scheme": "https",
+              "host": "monimata.ng",
+              "pathPrefix": "/join"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
