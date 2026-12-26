@@ -5,9 +5,10 @@
  *   jest.mock("expo-router", () => require("@/test/router").routerMock());
  *
  * `router.calls` records where the screen went; `router.params` are its
- * search params, and `router.focused` is whether it's the one showing. A
- * screen's `Stack.Screen` renders its header's buttons, so
- * they can be pressed: Android's `headerRight`, or a stand-in for each of
+ * search params, `router.focused` is whether it's the one showing, and
+ * `router.canGoBack` whether there's a screen under it, in a stack of
+ * `router.routeNames`. A screen's `Stack.Screen` renders its header's buttons,
+ * so they can be pressed: Android's `headerRight`, or a stand-in for each of
  * iOS's native bar items, a menu with its actions as rows.
  */
 import { createElement, Fragment, useEffect, type ReactNode } from "react";
@@ -20,6 +21,8 @@ const g = globalThis as unknown as {
     calls: Call[];
     params: Record<string, string>;
     focused: boolean;
+    canGoBack: boolean;
+    routeNames: string[];
   };
 };
 
@@ -27,12 +30,16 @@ export const router = (g.__router ??= {
   calls: [],
   params: {},
   focused: true,
+  canGoBack: true,
+  routeNames: [],
 });
 
 export function resetRouter(): void {
   router.calls = [];
   router.params = {};
   router.focused = true;
+  router.canGoBack = true;
+  router.routeNames = [];
 }
 
 type BarItem = {
@@ -89,8 +96,19 @@ export function routerMock() {
     back: record("back"),
     setParams: record("setParams"),
   };
+  // Records what a change to the stack makes of one with only this screen.
+  const navigation = {
+    getState: () => ({
+      index: 0,
+      routeNames: router.routeNames,
+      routes: [{ name: "this" }],
+    }),
+    dispatch: record("dispatch"),
+  };
   return {
     useRouter: () => fake,
+    useNavigation: () => navigation,
+    useCanGoBack: () => router.canGoBack,
     router: fake,
     useLocalSearchParams: () => router.params,
     // A link renders its contents; tests don't follow it.

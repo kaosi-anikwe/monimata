@@ -24,6 +24,10 @@ import { ThemeProvider, useTheme } from "@/ui";
 // The native splash stays until the first screen has drawn (lib/splash).
 holdSplash();
 
+// The website's links can open an article with the app closed. It goes over the
+// app, or over onboarding when signed out, so there's somewhere to go back to.
+export const unstable_settings = { anchor: "(app)" };
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -138,6 +142,8 @@ function RootStack() {
               options={{ animation: "default" }}
             />
           </Stack.Protected>
+          {/* The website's links to its articles open them here, for anyone. */}
+          <Stack.Screen name="help/[slug]" options={{ animation: "default" }} />
           <Stack.Screen
             name="dev/ui-gallery"
             options={{ animation: "default" }}

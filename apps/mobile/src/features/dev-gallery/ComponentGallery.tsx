@@ -33,6 +33,7 @@ import {
   DateField,
   Emoji,
   Cover,
+  DisclosureRow,
   EmptyState,
   Fab,
   FundingBar,
@@ -239,6 +240,21 @@ export function ComponentGallery({
             accessory="chevron"
             onPress={() => {}}
           />
+        </ListGroup>
+      </Section>
+
+      <Section title="Disclosure">
+        <ListGroup title="Questions">
+          <DisclosureRow title="What is Ready to Assign?">
+            <Text tone="secondary">
+              Money you have that no category has been given yet.
+            </Text>
+          </DisclosureRow>
+          <DisclosureRow title="How do I cover a category that's overspent, with money from another one?">
+            <Text tone="secondary">
+              Tap it on the Plan, then choose where the money comes from.
+            </Text>
+          </DisclosureRow>
         </ListGroup>
       </Section>
 

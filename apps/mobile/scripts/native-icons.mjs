@@ -37,6 +37,7 @@ const SETS = [
       more: "DotsHorizontal",
       plus: "Plus",
       settings: "Settings01",
+      share: "Share07",
       trash: "Trash01",
       undo: "FlipBackward",
     },

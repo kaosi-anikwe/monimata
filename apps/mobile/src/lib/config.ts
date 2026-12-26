@@ -54,18 +54,21 @@ export const revenueCatApiKey: string | undefined =
 /** The RevenueCat entitlement that unlocks MoniMata. */
 export const ENTITLEMENT = "monimata_subscription";
 
+/** The website, which has Help's articles too. Its links to them open the app. */
+export const siteUrl = "https://monimata.ng";
+
 /** The legal pages sign-up agrees to (the same as the v1 app's). */
 export const legalUrls = {
-  terms: "https://monimata.ng/terms-of-service",
-  privacy: "https://monimata.ng/privacy-policy",
+  terms: `${siteUrl}/terms-of-service`,
+  privacy: `${siteUrl}/privacy-policy`,
 } as const;
+
+/** Where users write to the team. */
+export const supportEmail = "support@monimata.ng";
 
 /** The code, which anyone may read. */
 export const sourceUrl = "https://github.com/kaosi-anikwe/monimata";
 export const licenceUrl = "https://www.gnu.org/licenses/agpl-3.0.html";
-
-/** The website's step-by-step guide to forwarding bank alerts from Gmail. */
-export const alertsGuideUrl = "https://monimata.ng/guides/email-setup/";
 
 export class ConfigError extends Error {
   name = "ConfigError";

@@ -8,6 +8,7 @@ export type HeaderIcon =
   | "filter"
   | "plus"
   | "settings"
+  | "share"
   | "trash"
   | "undo";
 
