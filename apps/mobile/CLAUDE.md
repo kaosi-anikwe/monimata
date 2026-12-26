@@ -54,6 +54,7 @@ Update this list as each step lands.
    - [x] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [x] 7q. Profile: personal details, appearance, the app lock, About, and signing out (Q303–Q309)
    - [x] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
+   - [x] 7q2b. The Streak on the Plan's header, and the eye on every screen that's mostly amounts (Q320, Q321)
    - [ ] 7q3. Deleting an account in the app and on the website, the privacy policy, and fake bank alerts (Q311–Q313, Q316–Q319)
    - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
@@ -102,6 +103,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Sign out on Profile opens `SignOutSheet`, which warns about transactions waiting to be sent (7q, Q233)
 - [x] Avatar in the Plan header opens Profile (7q)
 - [x] Profile shows the Streak and opens `StreakSheet` (7q, Q267)
+- [x] The Streak on the picture in the Plan's header, grey until today counts (7q2b, Q320)
+- [ ] iOS: check the eye in the headers of the reports and a category's transactions, and that it changes when tapped (7q2b)
 - [ ] The widget with transactions to review shows the Streak too (7s, Q267)
 - [x] iOS: check the Streak's moment, finish and sheet (7m3)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
@@ -163,7 +166,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Logout or user switch** erases everything belonging to the user. Device settings (light or dark, welcome screens seen) are kept, in `deviceStorage()`.
 - **App lock** (`@/lib/lock/appLock`) asks for the phone's own unlock on opening and after a minute away. `AppLockCover`, mounted once in the root layout, draws over sheets, menus and dialogs (`Cover` in `src/ui`), so a new screen has nothing to do for it.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.
-- **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, the eye on the Plan, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`). Where it can't go (a sheet's subtitle, a chip or button, a screen-reader label), use `useMoneyText(currency)` from `@/lib/money/useMoneyText`: `shown` gives dots and `spoken` says "amount hidden" while it's on; leave the amount out where the words read fine without it. A snackbar message that says an amount is a function of the setting (`AmountMessage`), so it follows the eye after it was written. One exception: what's in an editable field shows, and so does text in the same sheet that repeats it ("Assign ₦2,500.00"). Amounts are typed in `<AmountField>`, which adds the thousands commas.
+- **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`). Where it can't go (a sheet's subtitle, a chip or button, a screen-reader label), use `useMoneyText(currency)` from `@/lib/money/useMoneyText`: `shown` gives dots and `spoken` says "amount hidden" while it's on; leave the amount out where the words read fine without it. A snackbar message that says an amount is a function of the setting (`AmountMessage`), so it follows the eye after it was written. One exception: what's in an editable field shows, and so does text in the same sheet that repeats it ("Assign ₦2,500.00"). A screen that's mostly amounts has the eye (Q321): `<HideAmounts>` beside its main figure or its title, or `useHideAmountsAction()` in its header. It's one setting for the whole app; smaller pages and sheets only follow it. Amounts are typed in `<AmountField>`, which adds the thousands commas.
 - **Local backend:** the API and the auth hub run in Docker (`apps/api/README.md`); `.env.example` has the local URLs. `/dev/data` checks sign-in, the cache and offline behaviour on a phone, and `/dev/streak` replays the Streak's celebrations, which otherwise come once a day.
 
 ## API changes

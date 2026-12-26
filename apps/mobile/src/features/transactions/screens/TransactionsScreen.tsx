@@ -6,6 +6,7 @@ import {
   ChipGroup,
   ChoiceMenu,
   FAB_CLEARANCE,
+  HideAmounts,
   SearchField,
   StatusBarFade,
   Text,
@@ -89,12 +90,16 @@ function Transactions() {
         header={
           <>
             <View style={styles.header}>
-              <Text
-                variant="headlineMediumEmphasized"
-                accessibilityRole="header"
-              >
-                Transactions
-              </Text>
+              <View style={styles.title}>
+                <Text
+                  variant="headlineMediumEmphasized"
+                  accessibilityRole="header"
+                  style={styles.shrink}
+                >
+                  Transactions
+                </Text>
+                <HideAmounts />
+              </View>
               <ReviewPrompt />
               <SearchField
                 value={search}
@@ -142,5 +147,12 @@ function Transactions() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { gap: space[3] },
+  title: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+  },
+  shrink: { flexShrink: 1 },
   account: { flexDirection: "row" },
 });

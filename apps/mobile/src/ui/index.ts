@@ -27,6 +27,7 @@ export {
 export { Card, type CardProps } from "./primitives/Card";
 export { Chip, type ChipProps } from "./primitives/Chip";
 export { Divider } from "./primitives/Divider";
+export { HideAmounts, type HideAmountsProps } from "./primitives/HideAmounts";
 export { Icon, type IconProps, type UntitledIcon } from "./primitives/Icon";
 export { IconButton, type IconButtonProps } from "./primitives/IconButton";
 export { IconTile, type IconTileProps } from "./primitives/IconTile";
@@ -120,6 +121,7 @@ export {
   type HeaderAction,
   type HeaderIcon,
 } from "./patterns/headerActions";
+export { useHideAmountsAction } from "./patterns/useHideAmountsAction";
 export { stackHeader } from "./patterns/stackHeader";
 export {
   Snackbar,

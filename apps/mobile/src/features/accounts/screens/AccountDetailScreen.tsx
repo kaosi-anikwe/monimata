@@ -24,6 +24,7 @@ import {
   Button,
   Card,
   EmptyState,
+  HideAmounts,
   Icon,
   LIST_GAP,
   ListSubheader,
@@ -261,12 +262,16 @@ function BalanceCard({
   return (
     <Card padded style={styles.balance} testID="account-balance">
       <View style={styles.figure}>
-        <Amount
-          amount={account.balance}
-          currency={account.currency}
-          variant="headlineSmall"
-          tone={account.balance < 0 ? "danger" : "primary"}
-        />
+        <View style={styles.amount}>
+          <Amount
+            amount={account.balance}
+            currency={account.currency}
+            variant="headlineSmall"
+            tone={account.balance < 0 ? "danger" : "primary"}
+            style={styles.shrink}
+          />
+          <HideAmounts />
+        </View>
         <Text variant="bodyMedium" tone="secondary">
           {accountLine(account)}
           {account.account_number_last4
@@ -458,6 +463,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   balance: { gap: space[3] },
   figure: { gap: space[1] },
+  amount: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  shrink: { flexShrink: 1 },
   reading: { flexDirection: "row", alignItems: "center", gap: space[2] },
   result: { flexDirection: "row", gap: space[2] },
   section: { gap: space[3] },

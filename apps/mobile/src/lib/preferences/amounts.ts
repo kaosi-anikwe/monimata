@@ -1,7 +1,7 @@
 /**
- * Hide amounts: the eye on the Plan hides every amount in the app, for
- * looking at a budget in public. A device setting: it survives sign-out and
- * relaunching, and `<Amount>` reads it.
+ * Hide amounts: the eye, on every screen that's mostly amounts, hides all of
+ * them through the app, for looking at a budget in public. A device setting:
+ * it survives sign-out and relaunching, and `<Amount>` reads it.
  */
 import { create } from "zustand";
 

@@ -54,7 +54,7 @@ export function StreakSheet({
         {celebrates ? (
           <LitFlame size={72} />
         ) : (
-          <Flame size={72} lit={streak.days > 0} />
+          <Flame size={72} lit={streak.reviewed_today} />
         )}
         <Text
           variant="headlineSmall"

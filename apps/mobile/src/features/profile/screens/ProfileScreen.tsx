@@ -12,7 +12,7 @@ import { ScrollView, StyleSheet, View } from "react-native";
 
 import { days } from "@/features/reflect/age";
 import { useAgeOfMoney } from "@/features/reflect/api/reports";
-import { StreakSheet, useStreak } from "@/features/streak";
+import { StreakSheet, useStreak, useStreakToday } from "@/features/streak";
 import { Flame } from "@/features/streak/components/Flame";
 import { SignOutSheet } from "@/features/transactions/components/SignOutSheet";
 import { fullName } from "@/lib/auth/names";
@@ -141,6 +141,7 @@ export function ProfileScreen() {
 function Progress() {
   const router = useRouter();
   const { data: streak } = useStreak();
+  const today = useStreakToday();
   // The range Age of money opens with, so the page behind this has its answer.
   const { data: ages } = useAgeOfMoney("6");
   const age = ages?.months.at(-1)?.days ?? null;
@@ -156,7 +157,7 @@ function Progress() {
       <ListGroup>
         <ListRow
           title="Streak"
-          leading={<Flame size={sizes.icon.md} lit={(streak?.days ?? 0) > 0} />}
+          leading={<Flame size={sizes.icon.md} lit={today?.lit ?? false} />}
           trailing={<Text tone="secondary">{streakText}</Text>}
           accessory="chevron"
           accessibilityLabel={`Streak, ${streakText}`}

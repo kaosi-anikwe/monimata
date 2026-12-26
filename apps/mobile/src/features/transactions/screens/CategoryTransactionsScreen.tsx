@@ -10,6 +10,7 @@ import {
   headerActions,
   space,
   stackHeader,
+  useHideAmountsAction,
   useTheme,
 } from "@/ui";
 
@@ -27,6 +28,7 @@ export function CategoryTransactionsScreen() {
     id: string;
     month?: string;
   }>();
+  const eye = useHideAmountsAction();
   const add = useAddTransactionAction({ categoryId: id });
   const names = useCategoryNames();
   const accounts = usePlanAccounts();
@@ -48,7 +50,7 @@ export function CategoryTransactionsScreen() {
       <Stack.Screen
         options={{
           ...stackHeader(colors, names.get(id) ?? "Transactions"),
-          ...headerActions(colors, [add]),
+          ...headerActions(colors, [eye, add]),
         }}
       />
       <TransactionList

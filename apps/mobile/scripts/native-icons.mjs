@@ -31,6 +31,8 @@ const SETS = [
     icons: {
       check: "Check",
       edit: "Edit02",
+      eye: "Eye",
+      "eye-off": "EyeOff",
       filter: "FilterLines",
       more: "DotsHorizontal",
       plus: "Plus",

@@ -3,6 +3,7 @@
  * group, collapsing a group, rings or bars, the month picker and hiding
  * amounts.
  */
+import type { Streak } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -15,6 +16,7 @@ import {
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { http, HttpResponse } from "msw";
 
+import { keepStreak } from "@/features/streak";
 import { meQuery } from "@/lib/auth/gateway";
 import { useSession } from "@/lib/auth/session";
 import { setAmountsHidden } from "@/lib/preferences/amounts";
@@ -25,6 +27,7 @@ import { ada, fakeJwt } from "@/test/authHub";
 import { budget } from "@/test/budget";
 import { resetRouter, router } from "@/test/router";
 import { api, AUTH_URL, PLAN_ID, server, startMswServer } from "@/test/server";
+import { streak } from "@/test/streak";
 import { ThemeProvider } from "@/ui";
 
 import {
@@ -132,6 +135,50 @@ test("the avatar and greeting open Profile", async () => {
   await show();
   await fireEvent.press(await screen.findByLabelText("Profile, Ada"));
   expect(router.calls).toContainEqual(["push", "/profile"]);
+});
+
+describe("the Streak on the avatar", () => {
+  const says = (answer: Streak) =>
+    server.use(
+      api.get("/streak", ({ response }) => response(200).json(answer)),
+    );
+
+  test("is grey until today counts, and leaves the greeting", async () => {
+    says(streak(12, { reviewed_today: false }));
+    await show();
+    expect(
+      await screen.findByLabelText(
+        "Profile, Ada, 12-day streak, not reviewed yet today",
+      ),
+    ).toBeTruthy();
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId("streak-badge-unlit", hidden)).toHaveTextContent(
+      "12",
+    );
+    expect(screen.getByText(/^Good /)).toBeTruthy();
+
+    // The day's first review lights it.
+    await act(() => keepStreak(queryClient, streak(13)));
+    expect(
+      await screen.findByLabelText(
+        "Profile, Ada, 13-day streak, reviewed today",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId("streak-badge-lit", hidden)).toBeTruthy();
+  });
+
+  test("isn't lit by what the phone saved yesterday", async () => {
+    queryClient.setQueryData(["get", "/streak", {}], streak(12), {
+      updatedAt: Date.now() - 86_400_000,
+    });
+    server.use(api.get("/streak", () => new Promise(() => {})));
+    await show();
+    expect(
+      await screen.findByLabelText(
+        "Profile, Ada, 12-day streak, not reviewed yet today",
+      ),
+    ).toBeTruthy();
+  });
 });
 
 test("lists the categories by group, leaving hidden ones out", async () => {

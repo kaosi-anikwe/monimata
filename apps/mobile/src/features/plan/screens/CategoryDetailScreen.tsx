@@ -34,6 +34,7 @@ import {
   Button,
   Card,
   EmptyState,
+  HideAmounts,
   Icon,
   IconTile,
   ListGroup,
@@ -178,12 +179,16 @@ export function CategoryDetailScreen() {
         <Card padded style={styles.available}>
           <View style={[styles.availableTop, stacked && styles.column]}>
             <View style={styles.availableText}>
-              <Amount
-                amount={category.available}
-                currency={currency}
-                variant="headlineSmall"
-                tone={category.available < 0 ? "danger" : "primary"}
-              />
+              <View style={styles.amount}>
+                <Amount
+                  amount={category.available}
+                  currency={currency}
+                  variant="headlineSmall"
+                  tone={category.available < 0 ? "danger" : "primary"}
+                  style={styles.shrink}
+                />
+                <HideAmounts />
+              </View>
               <Text variant="bodyMedium" tone="secondary">
                 Available
               </Text>
@@ -570,6 +575,8 @@ const styles = StyleSheet.create({
     gap: space[3],
   },
   availableText: { flex: 1, gap: space[1] },
+  amount: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  shrink: { flexShrink: 1 },
   column: { flexDirection: "column", alignItems: "flex-start" },
   target: { borderWidth: 0, gap: space[3] },
   targetTitle: { flexDirection: "row", alignItems: "center", gap: space[2] },

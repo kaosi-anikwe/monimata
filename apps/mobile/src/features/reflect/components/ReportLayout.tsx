@@ -11,6 +11,7 @@ import {
   layout,
   space,
   stackHeader,
+  useHideAmountsAction,
   useTheme,
 } from "@/ui";
 
@@ -28,6 +29,8 @@ type Props = {
   range?: Range;
   onRange?: (range: Range) => void;
   filter?: ReturnType<typeof useReportFilter>;
+  /** False for one that has no amounts to hide. */
+  hasAmounts?: boolean;
   /** The report, once there is one. */
   children: ReactNode;
   testID: string;
@@ -40,9 +43,11 @@ export function ReportLayout({
   range,
   onRange,
   filter,
+  hasAmounts = true,
   children,
   testID,
 }: Props) {
+  const eye = useHideAmountsAction();
   const { colors } = useTheme();
   const online = useOnline();
   return (
@@ -52,7 +57,10 @@ export function ReportLayout({
       <Stack.Screen
         options={{
           ...stackHeader(colors, title),
-          ...(filter ? headerActions(colors, [filter.action]) : {}),
+          ...headerActions(colors, [
+            ...(hasAmounts ? [eye] : []),
+            ...(filter ? [filter.action] : []),
+          ]),
         }}
       />
       <ScrollView

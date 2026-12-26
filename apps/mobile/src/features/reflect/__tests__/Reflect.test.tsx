@@ -668,6 +668,21 @@ test("one category's months and the transactions behind them", async () => {
   expect(listed.at(-1)?.get("last")).toBe(THIS);
 });
 
+test("a report with amounts has the eye in its header", async () => {
+  await show(<SpendingScreen />);
+  await screen.findByText("₦80,000.00");
+  await fireEvent.press(screen.getByRole("button", { name: "Hide amounts" }));
+  expect(screen.queryByText(/₦\d/)).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: "Show amounts" }));
+  expect(screen.getByText("₦80,000.00")).toBeTruthy();
+  await screen.unmount();
+
+  // Its figures are days.
+  await show(<AgeOfMoneyScreen />);
+  await screen.findByTestId("report-figure");
+  expect(screen.queryByRole("button", { name: "Hide amounts" })).toBeNull();
+});
+
 describe("Income and spending", () => {
   test("says what was left over, and what a month comes to", async () => {
     await show(<IncomeAndSpendingScreen />);

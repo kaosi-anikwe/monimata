@@ -1,14 +1,8 @@
 import { ChevronDown } from "@untitledui/icons/ChevronDown";
-import { Eye } from "@untitledui/icons/Eye";
-import { EyeOff } from "@untitledui/icons/EyeOff";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { MILLIUNITS } from "@/lib/money/format";
-import {
-  toggleAmountsHidden,
-  useAmountsHidden,
-} from "@/lib/preferences/amounts";
-import { Amount, Icon, Text, sizes, space } from "@/ui";
+import { Amount, HideAmounts, Icon, Text, space } from "@/ui";
 
 import { longMonthLabel, shortMonthLabel, type Month } from "../month";
 
@@ -33,7 +27,6 @@ export function ReadyToAssign({
   onPickMonth,
   onOpenMoves,
 }: Props) {
-  const hidden = useAmountsHidden((state) => state.hidden);
   return (
     <View style={styles.hero}>
       <Pressable
@@ -73,17 +66,7 @@ export function ReadyToAssign({
             />
           </Pressable>
         )}
-        <Pressable
-          accessibilityRole="switch"
-          accessibilityState={{ checked: hidden }}
-          accessibilityLabel="Hide amounts"
-          onPress={toggleAmountsHidden}
-          hitSlop={(sizes.touchTarget - sizes.icon.md) / 2}
-          style={({ pressed }) => pressed && styles.pressed}
-          testID="hide-amounts"
-        >
-          <Icon icon={hidden ? EyeOff : Eye} size="md" tone="secondary" />
-        </Pressable>
+        <HideAmounts />
       </View>
     </View>
   );

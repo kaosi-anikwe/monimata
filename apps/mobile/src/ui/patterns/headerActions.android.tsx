@@ -1,5 +1,7 @@
 import { Check } from "@untitledui/icons/Check";
 import { Edit02 } from "@untitledui/icons/Edit02";
+import { Eye } from "@untitledui/icons/Eye";
+import { EyeOff } from "@untitledui/icons/EyeOff";
 import { FilterLines } from "@untitledui/icons/FilterLines";
 import { FlipBackward } from "@untitledui/icons/FlipBackward";
 import { Plus } from "@untitledui/icons/Plus";
@@ -19,6 +21,8 @@ export type { HeaderAction, HeaderIcon } from "./headerActions.types";
 const ICONS: Record<HeaderIcon, UntitledIcon> = {
   check: Check,
   edit: Edit02,
+  eye: Eye,
+  eyeOff: EyeOff,
   filter: FilterLines,
   plus: Plus,
   settings: Settings01,
