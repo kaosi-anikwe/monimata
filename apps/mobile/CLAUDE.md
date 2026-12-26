@@ -53,8 +53,8 @@ Update this list as each step lands.
    - [x] 7p2. Income and spending, Net worth, Age of money and what repeats (Q292, Q296, Q297, Q301)
    - [x] 7p3. Reflect for new users: sorting their history, pairing old transfers, and uploading statements from there (Q299–Q302)
    - [x] 7q. Profile: personal details, appearance, the app lock, About, and signing out (Q303–Q309)
-   - [ ] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
-   - [ ] 7q3. Deleting an account, the website's delete-account page and privacy policy (Q311–Q313, Q316)
+   - [x] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
+   - [ ] 7q3. Deleting an account in the app and on the website, the privacy policy, and fake bank alerts (Q311–Q313, Q316–Q319)
    - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
@@ -76,6 +76,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] A badge on the Transactions tab with how many there are to review (7m, Q240)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
 - [ ] Open plan in the Plan's ⋯ menu (7r)
+- [ ] "Open a new plan for another currency" on Plan settings, where the currency is fixed (7r, Q173)
 - [x] Category detail's transactions row (7l, Q117)
 - [x] Spotlight's "Review transactions" card (7m, Q123): the first row of Needs attention instead
 - [x] iOS: check that swiping a Review card right doesn't go back, and that swiping from the edge still does (7m)
@@ -92,7 +93,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check the app icon's quick actions with the app closed and open, and that Photos and Files open over the receipt sheet (7o)
 - [x] iOS: check the + tab, set apart by its search role, opens the add screen without switching tabs, and the date and time pickers under their fields (Q239)
 - [x] iOS: check the fade under the clock on the four tabs, and that iOS 26 doesn't draw its own over it (Q242)
-- [ ] iOS: check the app lock: its cover over an open sheet, in the app switcher, and Face ID over it (7q)
+- [ ] iOS: check the app lock with Face ID and with a passcode, once there's a signed build (7q): iDroid has neither. Its cover over an open sheet and on leaving the app is checked
 - [ ] iOS: check that pushes stop after signing out, and after a sign-in expires (needs a signed build on an iPhone: iDroid can't receive pushes, Q244)
 - [x] iOS: check the reports' filter button and sheet, and a long chart scrolling sideways inside its page (7p, 7p2)
 - [x] The Accounts tab (7j)
@@ -152,7 +153,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 ## Data and state
 
 - **Server data** lives in React Query. Features build their queries in `features/<x>/api/` on `apiQuery(path, init)` from `@/lib/api/client`, typed from `@monimata/shared-types`. The key is `["get", path, init]`, so pass every parameter the screen depends on in `init`; `apiKey(path)` invalidates every query on a route. Changes are `apiRequest(method, path, init)` as a `mutationFn`.
-- **Live updates:** while the app is open, `useLiveUpdates` (`@/lib/live`) listens on the API's WebSocket and invalidates the queries behind each name it sends (`transactions`, `budget`, `accounts`, `nudges`). A new query that such a change moves needs its key in `QUERIES` there; an API route that changes data calls `notify_plan`.
+- **Live updates:** while the app is open, `useLiveUpdates` (`@/lib/live`) listens on the API's WebSocket and invalidates the queries behind each name it sends (`transactions`, `budget`, `accounts`, `nudges`, `plan`). A new query that such a change moves needs its key in `QUERIES` there; an API route that changes data calls `notify_plan`.
 - **Errors:** every failed request throws an `ApiError` (`@/lib/api/errors`). Branch on its `kind`; show `errorMessage(error)`.
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.

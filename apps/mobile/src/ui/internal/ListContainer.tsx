@@ -115,6 +115,9 @@ export function ListContainer({
   const { colors } = useTheme();
   const plain = useContext(PlainListContext);
   const [pressed, setPressed] = useState(false);
+  // A press can take its own action away, while what it started runs. Nothing
+  // says when that press ends, and the row would stay lit.
+  if (pressed && !onPress) setPressed(false);
   const { container, brandTint } = colors.background;
   const shape = plain
     ? null

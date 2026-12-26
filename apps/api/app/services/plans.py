@@ -18,13 +18,19 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.currencies import DEFAULT_CURRENCY
+from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
+from app.models.budget_change import BudgetChange
+from app.models.nudge import Nudge
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
-from app.models.transaction import Transaction
+from app.models.review_undo import ReviewUndo
+from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
+from app.services.balances import balances
 from app.services.budget_logic import seed_categories, seed_default_categories
 from app.services.plan_templates import TemplateGroup
 
@@ -64,6 +70,60 @@ def create_plan(
             [(g.name, [(c.emoji, c.name, c.kind) for c in g.categories]) for g in template],
         )
     return plan
+
+
+def has_transactions(db: Session, plan_id: str) -> bool:
+    return bool(db.scalar(select(exists().where(Transaction.plan_id == plan_id))))
+
+
+def set_currency(db: Session, plan: Plan, currency: str) -> None:
+    """Relabel a plan that has no transactions yet: what's assigned and its
+    targets keep their numbers, and its empty accounts follow. Does not commit."""
+    plan.currency = currency
+    db.query(BankAccount).filter(BankAccount.plan_id == plan.id).update(
+        {BankAccount.currency: currency}, synchronize_session=False
+    )
+
+
+def fresh_start(db: Session, plan_id: str, user_id: str) -> None:
+    """Begin the plan again from what its accounts hold now. Does not commit.
+
+    Every account starts now, with its balance as a new starting balance, so
+    what came before is history (ADR 0008), and nothing is assigned. The
+    categories, targets, repeats and rules stay.
+    """
+    # Holds back what's being added until this is done: it's then either in the
+    # balances below, or counts from the new start.
+    accounts = db.query(BankAccount).filter(BankAccount.plan_id == plan_id).with_for_update().all()
+    held = balances(db, [a.id for a in accounts])
+    now = clock.now()
+    for account in accounts:
+        account.first_starts_at = account.first_starts_at or account.starts_at
+        account.starts_at = now
+        if amount := held.get(account.id, 0):
+            db.add(
+                Transaction(
+                    plan_id=plan_id,
+                    created_by=user_id,
+                    account_id=account.id,
+                    date=now,
+                    created_at=now,
+                    amount=amount,
+                    narration=STARTING_BALANCE,
+                    cleaned_narration=STARTING_BALANCE.lower(),
+                    type="credit" if amount > 0 else "debit",
+                    source=TransactionSource.manual,
+                )
+            )
+    # Undoing any of these would bring back what this clears.
+    for model in (BudgetMonth, BudgetChange, ReviewUndo):
+        db.query(model).filter(model.plan_id == plan_id).delete(synchronize_session=False)
+    # What its Nudges say isn't so any more: they stay on the Nudges page as
+    # read, and any kept for after quiet hours isn't sent.
+    db.query(Nudge).filter(Nudge.plan_id == plan_id, Nudge.trigger_type == "nudge").update(
+        {Nudge.is_opened: True, Nudge.delivered_at: func.coalesce(Nudge.delivered_at, now)},
+        synchronize_session=False,
+    )
 
 
 def delete_plan(db: Session, plan_id: str) -> None:

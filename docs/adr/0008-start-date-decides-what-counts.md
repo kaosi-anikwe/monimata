@@ -10,4 +10,5 @@ A **Transaction** counts in the **Plan** when it's dated on or after its **Accou
 
 - A **Statement** never moves an **Account**'s **Start Date** or starting balance. The user gave those when adding the **Account**, or its first **Bank Alerts** did.
 - An **Account** starts at a moment, not at midnight: what happened earlier on its **Start Date** is already in the starting balance, so it's history. A **Transaction** the user adds by hand on that day counts whatever its time, since they'd only add what the balance is missing.
-- Fresh start moves every **Account**'s **Start Date** to the day it runs, instead of copying the **Plan**.
+- Fresh start moves every **Account**'s **Start Date** to the moment it runs, instead of copying the **Plan**. What was already in the **Plan** then is history whatever its date, or one added by hand that day would count again on top of the new starting balance.
+- The **Account** keeps its first **Start Date** too (`first_starts_at`), so its worth before the fresh start can still be shown.

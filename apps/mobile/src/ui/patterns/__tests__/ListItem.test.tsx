@@ -131,3 +131,28 @@ test("iOS rows aren't cut to their corners, which costs a mask each frame", asyn
     StyleSheet.flatten(screen.getByTestId("row").props.style),
   ).toMatchObject({ overflow: "visible" });
 });
+
+test("a row whose press takes its action away isn't left lit", async () => {
+  const row = (onPress?: () => void) => (
+    <ThemeProvider>
+      <ListItem
+        icon="🏠"
+        position="first"
+        title="Export"
+        accessibilityLabel="Export"
+        onPress={onPress}
+        testID="row"
+      />
+    </ThemeProvider>
+  );
+  // Pressing it rounds all its corners.
+  const corner = () =>
+    StyleSheet.flatten(screen.getByTestId("row").props.style)
+      .borderBottomLeftRadius;
+  await render(row(() => {}));
+  await fireEvent(screen.getByTestId("row"), "pressIn");
+  expect(corner()).toBe(16);
+  await screen.rerender(row());
+  await screen.rerender(row(() => {}));
+  expect(corner()).toBe(4);
+});

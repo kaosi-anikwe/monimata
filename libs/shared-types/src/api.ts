@@ -135,9 +135,25 @@ export interface paths {
     /**
      * Update Plan
      * @description Rename the plan or change its currency. Owner only. A new currency
-     * relabels every amount; nothing is converted.
+     * relabels every amount and converts none, so it can only change while the
+     * plan has no transactions.
      */
     patch: operations["update_plan_plans__plan_id__patch"];
+  };
+  "/plans/{plan_id}/export": {
+    /**
+     * Export
+     * @description Every transaction in the plan, as a spreadsheet (CSV).
+     */
+    get: operations["export_plans__plan_id__export_get"];
+  };
+  "/plans/{plan_id}/fresh-start": {
+    /**
+     * Start Again
+     * @description Begin the plan again from what its accounts hold now. Owner only, and it
+     * can't be undone.
+     */
+    post: operations["start_again_plans__plan_id__fresh_start_post"];
   };
   "/nudges": {
     /**
@@ -2135,6 +2151,8 @@ export interface components {
       created_at: string;
       /** Members */
       members: components["schemas"]["PlanMemberResponse"][];
+      /** Has Transactions */
+      has_transactions: boolean;
     };
     /**
      * PlanRole
@@ -3621,7 +3639,8 @@ export interface operations {
   /**
    * Update Plan
    * @description Rename the plan or change its currency. Owner only. A new currency
-   * relabels every amount; nothing is converted.
+   * relabels every amount and converts none, so it can only change while the
+   * plan has no transactions.
    */
   update_plan_plans__plan_id__patch: {
     parameters: {
@@ -3641,6 +3660,57 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["PlanResponse"];
         };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Export
+   * @description Every transaction in the plan, as a spreadsheet (CSV).
+   */
+  export_plans__plan_id__export_get: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "text/csv": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Start Again
+   * @description Begin the plan again from what its accounts hold now. Owner only, and it
+   * can't be undone.
+   */
+  start_again_plans__plan_id__fresh_start_post: {
+    parameters: {
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
       };
       /** @description Validation Error */
       422: {

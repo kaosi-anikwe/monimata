@@ -217,6 +217,12 @@ class Transaction(Base):
         """Whether it counts in the Plan, rather than being history (see
         ``counts_in_plan``)."""
         account = self.account
+        if (
+            account.first_starts_at is not None
+            and self.created_at is not None
+            and self.created_at < account.starts_at
+        ):
+            return False
         if self.source == TransactionSource.manual:
             return clock.local_date(self.date) >= account.start_date
         return self.date >= account.starts_at
@@ -296,14 +302,21 @@ def counts_in_plan() -> ColumnElement[bool]:
 
     It counts from the moment the account's starting balance was true. What the
     user adds by hand has a day rather than a time, so the whole Start Date
-    counts for it.
+    counts for it. After a fresh start, whatever the Plan already had is in the
+    new starting balance, even with the same day's date.
     """
-    return or_(
-        Transaction.date >= BankAccount.starts_at,
-        and_(
-            Transaction.source == TransactionSource.manual,
-            func.date(clock.local(Transaction.date))
-            >= func.date(clock.local(BankAccount.starts_at)),
+    return and_(
+        or_(
+            BankAccount.first_starts_at.is_(None),
+            Transaction.created_at >= BankAccount.starts_at,
+        ),
+        or_(
+            Transaction.date >= BankAccount.starts_at,
+            and_(
+                Transaction.source == TransactionSource.manual,
+                func.date(clock.local(Transaction.date))
+                >= func.date(clock.local(BankAccount.starts_at)),
+            ),
         ),
     )
 

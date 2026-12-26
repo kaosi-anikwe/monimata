@@ -111,6 +111,14 @@ export function dropWaiting(id: string): void {
   save(useWaiting.getState().items.filter((item) => item.id !== id));
 }
 
+/** Forgets what waits for a plan that's gone. */
+export function dropWaitingOf(planId: string): void {
+  const { items } = useWaiting.getState();
+  if (items.some((item) => item.planId === planId)) {
+    save(items.filter((item) => item.planId !== planId));
+  }
+}
+
 /**
  * Saves the user's changes to one that's waiting. A copy already sent may have
  * arrived, so the changed one is a new one that takes its place.

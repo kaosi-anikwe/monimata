@@ -148,6 +148,7 @@ beforeEach(async () => {
         currency: "NGN",
         role: "owner",
         member_count: 1,
+        has_transactions: true,
         created_at: "2026-01-01T09:00:00Z",
         members: [],
       }),
@@ -448,9 +449,9 @@ test("after a statement, only reconciling can settle a difference", async () => 
   expect(screen.getByTestId("account-off-reconcile")).toBeTruthy();
 });
 
-test("a transaction from before the account started says so", () => {
+test("a transaction from before the starting balance says so", () => {
   const old = tx("old", "Transfer from ADA", 10_000_000, { counts: false });
-  expect(kindOf(old, undefined).label).toBe("Before this account started");
+  expect(kindOf(old, undefined).label).toBe("Before starting balance");
   expect(kindOf({ ...old, counts: true }, undefined).label).toBe(
     "Ready to Assign",
   );

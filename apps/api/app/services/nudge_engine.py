@@ -332,7 +332,7 @@ def send_statement_processed_push(
     parts = [
         (result.added, "{n} added"),
         (result.matched, "{n} already here"),
-        (result.history, "{n} from before this account started"),
+        (result.history, "{n} from before the starting balance"),
     ]
     summary = ", ".join(text.format(n=n) for n, text in parts if n) or "nothing new"
     return _update(
