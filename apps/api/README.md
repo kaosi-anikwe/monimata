@@ -207,7 +207,8 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 | `GET /plans/{plan_id}/export`, `POST /plans/{plan_id}/fresh-start` | The plan's transactions as a CSV, for any member; and starting it again from what its accounts hold, for the owner |
 | `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/uploads` | One plan's data                                                                                                                  |
-| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/content`, `/ai`, `/webhooks`         | The user, across plans                                                                                       |
+| `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/ai`, `/webhooks`         | The user, across plans                                                                                       |
+| `GET /help`, `/help/articles/{slug}` | Guides, posts and answers from Sanity, as blocks the app can draw (`app/services/help.py`). Public: the website has the same articles, and its links open the app |
 
 Every plan-scoped route depends on `get_current_plan` (`app/core/deps.py`). It answers 404 when the user isn't a member, so other users' plan ids can't be probed. The API creates plans; the auth hub only creates users, so a new account has no plan until the app calls `POST /plans`. Bank-alert emails go to the user's account with the matching last four digits in any plan they belong to.
 

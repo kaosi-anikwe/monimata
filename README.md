@@ -340,7 +340,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 | `/ws/events`            | WebSocket real-time events                                                    |
 | `/nudges`               | AI-generated spending nudges                                                  |
 | `/reports`              | Spending, income vs. expense, net worth                                       |
-| `/content`              | Knowledge Hub articles                                                        |
+| `/help`                 | Help's articles and answers                                                   |
 | `/webhooks/bank-alerts` | Bank alert email receiver (forwarded by email-parser)                         |
 
 ---

@@ -180,7 +180,6 @@ class TestSubscriptionRequired:
             ("get", f"{PLAN_URL}/accounts"),
             ("get", f"{PLAN_URL}/transactions"),
             ("get", "/nudges"),
-            ("get", "/content/posts"),
             ("get", "/ai"),
         ]:
             resp = client.request(method, url, json={"name": "x"})

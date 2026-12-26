@@ -158,3 +158,10 @@ export type AgeOfMoneyReport = components['schemas']['AgeOfMoneyResponse'];
 export type AgeOfMoneyMonth = components['schemas']['AgeOfMoneyMonth'];
 export type RepeatsReport = components['schemas']['RepeatsResponse'];
 export type ReportRepeat = components['schemas']['ReportRepeat'];
+
+// ── Help ──────────────────────────────────────────────────────────────────────
+export type Help = components['schemas']['Help'];
+export type HelpArticle = components['schemas']['Article'];
+export type HelpArticleSummary = components['schemas']['ArticleSummary'];
+export type HelpBlock = HelpArticle['body'][number];
+export type HelpText = components['schemas']['TextBlock'];

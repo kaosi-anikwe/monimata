@@ -63,7 +63,11 @@ export interface paths {
      * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
      *
      * Payload shape (set by the email-worker):
-     *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
+     *     { "to": str, "from": str|null, "authentication": str|null,
+     *       "subject": str|null, "body": str|null, "html": str|null, "attachments": [...] }
+     *
+     * ``from`` is the address the email names as its sender, and ``authentication``
+     * is Cloudflare's own word on which domains it really came from.
      */
     post: operations["bank_alert_webhook_webhooks_bank_alerts_post"];
   };
@@ -108,6 +112,20 @@ export interface paths {
      * sign-in. A push says what came of it.
      */
     post: operations["share_file_shared_files_post"];
+  };
+  "/help": {
+    /**
+     * Get Help
+     * @description Every article, by section, and the questions with their answers.
+     */
+    get: operations["getHelp"];
+  };
+  "/help/articles/{slug}": {
+    /**
+     * Get Article
+     * @description One article, whole.
+     */
+    get: operations["getArticle"];
   };
   "/plans": {
     /**
@@ -204,20 +222,6 @@ export interface paths {
   "/streak": {
     /** Get Streak */
     get: operations["get_streak_streak_get"];
-  };
-  "/content/posts": {
-    /**
-     * List Posts
-     * @description Return a paginated list of mobile-visible posts.
-     */
-    get: operations["listPosts"];
-  };
-  "/content/posts/{slug}": {
-    /**
-     * Get Post
-     * @description Return a single mobile-visible post by slug.
-     */
-    get: operations["getPost"];
   };
   "/ai": {
     /** Get Ai */
@@ -950,6 +954,42 @@ export interface components {
       /** Quiet Days */
       quiet_days?: number | null;
     };
+    /** Article */
+    Article: {
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
+      /** Excerpt */
+      excerpt: string | null;
+      /** Has Video */
+      has_video: boolean;
+      /** Url */
+      url: string;
+      /** Body */
+      body: (components["schemas"]["TextBlock"] | components["schemas"]["ImageBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["VideoBlock"])[];
+    };
+    /**
+     * ArticleSection
+     * @description A category of articles, by the name it has in Sanity ("Guides").
+     */
+    ArticleSection: {
+      /** Title */
+      title: string;
+      /** Articles */
+      articles: components["schemas"]["ArticleSummary"][];
+    };
+    /** ArticleSummary */
+    ArticleSummary: {
+      /** Slug */
+      slug: string;
+      /** Title */
+      title: string;
+      /** Excerpt */
+      excerpt: string | null;
+      /** Has Video */
+      has_video: boolean;
+    };
     /** AssignHeldRequest */
     AssignHeldRequest: {
       /** Key */
@@ -1024,15 +1064,6 @@ export interface components {
       moves?: number;
       /** Change Id */
       change_id?: string | null;
-    };
-    /** AuthorSummary */
-    AuthorSummary: {
-      /** Name */
-      name: string;
-      /** Slug */
-      slug: string;
-      /** Avatar */
-      avatar?: string | null;
     };
     /** AutoAssignResponse */
     AutoAssignResponse: {
@@ -1252,6 +1283,24 @@ export interface components {
        */
       total_debit?: number;
     };
+    /**
+     * CalloutBlock
+     * @description A note set apart from the text around it.
+     */
+    CalloutBlock: {
+      /**
+       * Type
+       * @constant
+       */
+      type: "callout";
+      /**
+       * Tone
+       * @enum {string}
+       */
+      tone: "info" | "warning" | "tip" | "note";
+      /** Text */
+      text: string;
+    };
     /** CategoryCreate */
     CategoryCreate: {
       /**
@@ -1402,13 +1451,6 @@ export interface components {
       /** Source */
       source: string;
     };
-    /** CategorySummary */
-    CategorySummary: {
-      /** Name */
-      name: string;
-      /** Slug */
-      slug: string;
-    };
     /** CategoryTargetResponse */
     CategoryTargetResponse: {
       /**
@@ -1505,6 +1547,16 @@ export interface components {
        * @default false
        */
       adjust?: boolean;
+    };
+    /** CodeBlock */
+    CodeBlock: {
+      /**
+       * Type
+       * @constant
+       */
+      type: "code";
+      /** Code */
+      code: string;
     };
     /**
      * DSLNudgeContext
@@ -1741,11 +1793,36 @@ export interface components {
       /** Start Date */
       start_date?: string | null;
     };
+    /** Help */
+    Help: {
+      /** Sections */
+      sections: components["schemas"]["ArticleSection"][];
+      /** Questions */
+      questions: components["schemas"]["Question"][];
+    };
     /**
      * Household
      * @enum {string}
      */
     Household: "just_me" | "partner" | "children" | "family_support" | "pets";
+    /** ImageBlock */
+    ImageBlock: {
+      /**
+       * Type
+       * @constant
+       */
+      type: "image";
+      /** Url */
+      url: string;
+      /** Width */
+      width: number;
+      /** Height */
+      height: number;
+      /** Alt */
+      alt: string | null;
+      /** Caption */
+      caption: string | null;
+    };
     /**
      * IncomeRequest
      * @description The plan's whole list, in order; it replaces what was there.
@@ -2223,69 +2300,21 @@ export interface components {
       currency?: string | null;
     };
     /**
-     * PostDetail
-     * @description Full post including Portable Text body.
-     */
-    PostDetail: {
-      /** Id */
-      id: string;
-      /** Title */
-      title: string;
-      /** Slug */
-      slug: string;
-      /** Excerpt */
-      excerpt?: string | null;
-      /** Published At */
-      published_at?: string | null;
-      /** Tags */
-      tags?: string[] | null;
-      /** Cover Image */
-      cover_image?: string | null;
-      category?: components["schemas"]["CategorySummary"] | null;
-      author?: components["schemas"]["AuthorSummary"] | null;
-      /** Body */
-      body?: unknown[] | null;
-    };
-    /** PostListResponse */
-    PostListResponse: {
-      /** Total */
-      total: number;
-      /** Page */
-      page: number;
-      /** Limit */
-      limit: number;
-      /** Items */
-      items: components["schemas"]["PostSummary"][];
-    };
-    /**
-     * PostSummary
-     * @description Lightweight post representation used in list responses.
-     */
-    PostSummary: {
-      /** Id */
-      id: string;
-      /** Title */
-      title: string;
-      /** Slug */
-      slug: string;
-      /** Excerpt */
-      excerpt?: string | null;
-      /** Published At */
-      published_at?: string | null;
-      /** Tags */
-      tags?: string[] | null;
-      /** Cover Image */
-      cover_image?: string | null;
-      category?: components["schemas"]["CategorySummary"] | null;
-      author?: components["schemas"]["AuthorSummary"] | null;
-    };
-    /**
      * PushConfirm
      * @description What an iPhone sends back when Confirm is pressed on a push.
      */
     PushConfirm: {
       /** Confirm Pass */
       confirm_pass: string;
+    };
+    /** Question */
+    Question: {
+      /** Id */
+      id: string;
+      /** Question */
+      question: string;
+      /** Answer */
+      answer: (components["schemas"]["TextBlock"] | components["schemas"]["ImageBlock"] | components["schemas"]["CalloutBlock"] | components["schemas"]["CodeBlock"] | components["schemas"]["VideoBlock"])[];
     };
     /**
      * ReceiptDraft
@@ -2595,6 +2624,26 @@ export interface components {
       account_id?: string | null;
     };
     /**
+     * Span
+     * @description A run of text that looks the same throughout.
+     */
+    Span: {
+      /** Text */
+      text: string;
+      /** Bold */
+      bold: boolean;
+      /** Italic */
+      italic: boolean;
+      /** Underline */
+      underline: boolean;
+      /** Strike */
+      strike: boolean;
+      /** Code */
+      code: boolean;
+      /** Href */
+      href: string | null;
+    };
+    /**
      * SpendingBy
      * @enum {string}
      */
@@ -2708,6 +2757,28 @@ export interface components {
       name: string;
       /** Categories */
       categories: components["schemas"]["TemplateCategoryResponse"][];
+    };
+    /**
+     * TextBlock
+     * @description A paragraph, a heading, or one item of a list.
+     */
+    TextBlock: {
+      /**
+       * Type
+       * @constant
+       */
+      type: "text";
+      /**
+       * Style
+       * @enum {string}
+       */
+      style: "normal" | "h2" | "h3" | "h4" | "quote";
+      /** Marker */
+      marker: string | null;
+      /** Level */
+      level: number;
+      /** Spans */
+      spans: components["schemas"]["Span"][];
     };
     /** TopPriorities */
     TopPriorities: {
@@ -3204,6 +3275,18 @@ export interface components {
       /** Context */
       ctx?: Record<string, never>;
     };
+    /** VideoBlock */
+    VideoBlock: {
+      /**
+       * Type
+       * @constant
+       */
+      type: "video";
+      /** Youtube Id */
+      youtube_id: string;
+      /** Caption */
+      caption: string | null;
+    };
   };
   responses: never;
   parameters: never;
@@ -3382,7 +3465,11 @@ export interface operations {
    * @description Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
    *
    * Payload shape (set by the email-worker):
-   *     { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
+   *     { "to": str, "from": str|null, "authentication": str|null,
+   *       "subject": str|null, "body": str|null, "html": str|null, "attachments": [...] }
+   *
+   * ``from`` is the address the email names as its sender, and ``authentication``
+   * is Cloudflare's own word on which domains it really came from.
    */
   bank_alert_webhook_webhooks_bank_alerts_post: {
     parameters: {
@@ -3539,6 +3626,45 @@ export interface operations {
       413: {
         content: {
           "application/json": components["schemas"]["ErrorDetail"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Help
+   * @description Every article, by section, and the questions with their answers.
+   */
+  getHelp: {
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["Help"];
+        };
+      };
+    };
+  };
+  /**
+   * Get Article
+   * @description One article, whole.
+   */
+  getArticle: {
+    parameters: {
+      path: {
+        slug: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["Article"];
         };
       };
       /** @description Validation Error */
@@ -3945,59 +4071,6 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["StreakResponse"];
-        };
-      };
-    };
-  };
-  /**
-   * List Posts
-   * @description Return a paginated list of mobile-visible posts.
-   */
-  listPosts: {
-    parameters: {
-      query?: {
-        page?: number;
-        limit?: number;
-        /** @description Filter by category slug */
-        category?: string | null;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["PostListResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  /**
-   * Get Post
-   * @description Return a single mobile-visible post by slug.
-   */
-  getPost: {
-    parameters: {
-      path: {
-        slug: string;
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      200: {
-        content: {
-          "application/json": components["schemas"]["PostDetail"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

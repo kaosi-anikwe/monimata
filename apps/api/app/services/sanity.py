@@ -59,8 +59,11 @@ def _headers() -> dict[str, str]:
 
 
 async def groq_query(query: str, params: dict[str, Any] | None = None) -> Any:
-    """Execute a GROQ query and return the ``result`` payload."""
-    qs: dict[str, str] = {"query": query}
+    """Execute a GROQ query and return the ``result`` payload.
+
+    Only what's published: with a token, Sanity would answer with drafts too.
+    """
+    qs: dict[str, str] = {"query": query, "perspective": "published"}
     if params:
         # Sanity expects GROQ params prefixed with "$" in the query string.
         for key, value in params.items():
