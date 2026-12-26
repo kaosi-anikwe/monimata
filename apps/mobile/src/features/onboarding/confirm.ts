@@ -5,6 +5,7 @@
  */
 import { successFeedback } from "@/ui";
 
+import { loadOffer } from "./api/offerings";
 import { useOnboarding } from "./store";
 
 /** How long the tick shows before the next page. */
@@ -27,6 +28,7 @@ export async function holdingOnboarding<T>(
   try {
     const result = await signIn();
     if (result == null) useOnboarding.setState({ holding: false });
+    else loadOffer();
     return result;
   } catch (error) {
     useOnboarding.setState({ holding: false });

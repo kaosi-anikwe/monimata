@@ -11,6 +11,7 @@
  *; the reminder before the trial ends is emailed by the auth hub
  *, two days before it ends.
  */
+import { useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -46,7 +47,7 @@ import {
 } from "@/lib/purchases/purchases";
 import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
 
-import { useHadAccess, usePlanOptions } from "../api/offerings";
+import { useHadAccess, useOfferKnown, usePlanOptions } from "../api/offerings";
 import { FormMessage } from "../components/FormMessage";
 import { PlansSheet } from "../sheets/PlansSheet";
 import { SignedInAs } from "../components/SignedInAs";
@@ -76,9 +77,11 @@ type Busy = "buy" | "restore" | null;
 export function PaywallPage() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   // Had a trial or subscription before: this is the lock screen, not a
   // first offer, and there's no second trial.
   const lapsed = useHadAccess();
+  const known = useOfferKnown();
   // Part way through onboarding (answers on this phone): no way out but on
   //. Anyone else can sign out instead.
   const onboarding = useOnboarding((state) => state.template !== null);
@@ -188,75 +191,95 @@ export function PaywallPage() {
 
   return (
     <View style={StyleSheet.absoluteFill}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        // Starts under the status bar, so what scrolls up (at large text
-        // sizes) goes out of sight instead of under the clock.
-        style={{ marginTop: insets.top }}
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: TITLE_TOP,
-            paddingBottom: Math.max(insets.bottom, space[4]) + space[2],
-          },
-        ]}
-      >
-        <View style={styles.top}>
-          <Rise index={0}>
-            <Text
-              variant="headlineMediumEmphasized"
-              accessibilityRole="header"
-              style={styles.title}
-            >
-              {title}
-            </Text>
-          </Rise>
-          <SignedInAs index={1} centred />
-          <Timeline steps={steps} />
-        </View>
+      {known ? (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          // Starts under the status bar, so what scrolls up (at large text
+          // sizes) goes out of sight instead of under the clock.
+          style={{ marginTop: insets.top }}
+          contentContainerStyle={[
+            styles.content,
+            {
+              paddingTop: TITLE_TOP,
+              paddingBottom: Math.max(insets.bottom, space[4]) + space[2],
+            },
+          ]}
+        >
+          <View style={styles.top}>
+            <Rise index={0}>
+              <Text
+                variant="headlineMediumEmphasized"
+                accessibilityRole="header"
+                style={styles.title}
+              >
+                {title}
+              </Text>
+            </Rise>
+            <SignedInAs index={1} centred />
+            <Timeline steps={steps} />
+          </View>
 
-        <View style={styles.bottom}>
-          <Rise index={3}>
-            <Price
-              option={option}
-              trialDays={trialDays}
-              loading={available && options.isPending}
-              failed={!available || options.isError}
-              onRetry={() => void options.refetch()}
-            />
-          </Rise>
-          <Rise index={4} style={styles.actions}>
-            <Button
-              label={
-                trialDays ? `Start ${trialDays}-day free trial` : "Subscribe"
-              }
-              disabled={!option || (working && busy !== "buy")}
-              loading={busy === "buy"}
-              done={done === "buy"}
-              onPress={() => void purchase()}
-            />
-            <FormMessage message={message} />
-            <LinkButton
-              label="View all plans"
-              disabled={!options.data?.length || working}
-              onPress={() => setPlansOpen(true)}
-            />
-          </Rise>
-          <Rise index={5} style={styles.legal}>
-            <Text variant="bodyMedium" tone="secondary" style={styles.centred}>
-              {trialDays
-                ? `Cancel your subscription up to 24 hours before the trial ends. You are only charged after ${trialDays} days.`
-                : `Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your ${STORE_NAME} settings.`}
-            </Text>
-            <LinkButton
-              label={busy === "restore" ? "Restoring…" : "Restore purchase"}
-              strong
-              disabled={working || !available}
-              onPress={() => void restorePurchase()}
-            />
-          </Rise>
+          <View style={styles.bottom}>
+            <Rise index={3}>
+              <Price
+                option={option}
+                trialDays={trialDays}
+                loading={available && options.isPending}
+                failed={!available || options.isError}
+                onRetry={() => void options.refetch()}
+              />
+            </Rise>
+            <Rise index={4} style={styles.actions}>
+              <Button
+                label={
+                  trialDays ? `Start ${trialDays}-day free trial` : "Subscribe"
+                }
+                disabled={!option || (working && busy !== "buy")}
+                loading={busy === "buy"}
+                done={done === "buy"}
+                onPress={() => void purchase()}
+              />
+              <FormMessage message={message} />
+              <LinkButton
+                label="View all plans"
+                disabled={!options.data?.length || working}
+                onPress={() => setPlansOpen(true)}
+              />
+            </Rise>
+            <Rise index={5} style={styles.legal}>
+              <Text
+                variant="bodyMedium"
+                tone="secondary"
+                style={styles.centred}
+              >
+                {trialDays
+                  ? `Cancel your subscription up to 24 hours before the trial ends. You are only charged after ${trialDays} days.`
+                  : `Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your ${STORE_NAME} settings.`}
+              </Text>
+              <LinkButton
+                label={busy === "restore" ? "Restoring…" : "Restore purchase"}
+                strong
+                disabled={working || !available}
+                onPress={() => void restorePurchase()}
+              />
+              {/* Nobody has to pay to take their data out, or to leave. */}
+              <LinkButton
+                label={
+                  lapsed
+                    ? "Export your data or delete your account"
+                    : "Delete account"
+                }
+                disabled={working}
+                onPress={() => router.push("/delete-account")}
+              />
+            </Rise>
+          </View>
+        </ScrollView>
+      ) : (
+        <View style={styles.waiting}>
+          <ActivityIndicator accessibilityLabel="Loading your offer" />
         </View>
-      </ScrollView>
+      )}
 
       <PlansSheet
         isPresented={plansOpen}
@@ -501,6 +524,7 @@ function LinkButton({
 }
 
 const styles = StyleSheet.create({
+  waiting: { flex: 1, alignItems: "center", justifyContent: "center" },
   content: {
     flexGrow: 1,
     justifyContent: "space-between",

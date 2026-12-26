@@ -14,6 +14,7 @@ import {
   requestSignUp,
   signIn,
   useSession,
+  signOut,
 } from "@/lib/auth/session";
 import { queryClient } from "@/lib/query/queryClient";
 import {
@@ -25,6 +26,7 @@ import {
 } from "@/test/authHub";
 import { wipePhone } from "@/test/phone";
 import { store } from "@/test/purchases";
+import { resetRouter, router } from "@/test/router";
 import { api, PLAN_ID, server, startMswServer } from "@/test/server";
 import { ThemeProvider } from "@/ui";
 
@@ -80,6 +82,7 @@ let hub: AuthHub;
 let templateRequests: unknown[];
 
 beforeEach(() => {
+  resetRouter();
   wipePhone();
   resetOnboarding();
   hub = createAuthHub();
@@ -473,6 +476,17 @@ describe("the paywall", () => {
     expect(hub.createdPlans).toEqual([]);
   });
 
+  it("shows no offer until it knows about the trial", async () => {
+    let arrive = () => {};
+    store().slow = new Promise((resolve) => (arrive = resolve));
+    await newAccount();
+    await show(<PaywallPage />);
+    expect(await screen.findByLabelText("Loading your offer")).toBeTruthy();
+    expect(screen.queryByText("Subscribe to MoniMata")).toBeNull();
+    arrive();
+    expect(await screen.findByText("How your free trial works")).toBeTruthy();
+  });
+
   it("lets a lapsed user sign out instead", async () => {
     hub.lapse(ada.id);
     await signIn({ email: ada.email, password: PASSWORD });
@@ -482,5 +496,27 @@ describe("the paywall", () => {
       await screen.findByRole("button", { name: "Sign out" }),
     );
     await waitFor(() => expect(useSession.getState().status).toBe("signedOut"));
+  });
+
+  it("lets anyone take their data out or leave without paying", async () => {
+    hub.lapse(ada.id);
+    await signIn({ email: ada.email, password: PASSWORD });
+    continueSignedIn();
+    const lapsed = await show(<PaywallPage />);
+    await fireEvent.press(
+      await screen.findByRole("button", {
+        name: "Export your data or delete your account",
+      }),
+    );
+    expect(router.calls).toEqual([["push", "/delete-account"]]);
+    await lapsed.unmount();
+
+    // A new account has nothing to export yet.
+    await signOut();
+    await newAccount();
+    await show(<PaywallPage />);
+    expect(
+      await screen.findByRole("button", { name: "Delete account" }),
+    ).toBeTruthy();
   });
 });

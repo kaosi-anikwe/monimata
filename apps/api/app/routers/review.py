@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.core.deps import CurrentPlan, CurrentUser, get_current_plan
+from app.core.deps import CurrentPlan, CurrentUser, get_current_plan, get_plan_of_member
 from app.models.bank_account import BankAccount
 from app.models.category import Category
 from app.models.review_undo import ReviewUndo
@@ -363,7 +363,8 @@ def confirm_from_push(body: PushConfirm, db: Session = Depends(get_db)) -> None:
             status_code=status.HTTP_401_UNAUTHORIZED, detail="This can't be confirmed from here."
         )
     # They may have left the Plan since, or their subscription ended.
-    plan = get_current_plan(UUID(allowed.plan_id), CurrentUser(id=allowed.user_id), db)
+    seat = get_plan_of_member(UUID(allowed.plan_id), CurrentUser(id=allowed.user_id), db)
+    plan = get_current_plan(seat, db)
     categorise(
         ReviewCategorise(
             transaction_ids=[UUID(allowed.transaction_id)],

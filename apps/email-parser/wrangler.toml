@@ -5,10 +5,12 @@ compatibility_flags = ["nodejs_compat"]
 
 [observability.logs]
 enabled = true
-invocation_logs = true
+# Off, as traces are: Cloudflare's record of each email says who it was from and
+# to. Errors go to Sentry, without either.
+invocation_logs = false
 
 [observability.traces]
-enabled = true
+enabled = false
 
 # Bind secrets via `wrangler secret put` or set them in the Cloudflare dashboard:
 #   WEBHOOK_SECRET — shared secret checked by the FastAPI /webhooks/bank-alerts endpoint

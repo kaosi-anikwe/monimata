@@ -7,6 +7,8 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { useEffect } from "react";
 
+import { useSession } from "@/lib/auth/session";
+
 import { lagosClock } from "./month";
 
 const folder = () => new Directory(Paths.cache, "exports");
@@ -16,12 +18,13 @@ function clearExports(): void {
   if (exports.exists) exports.delete();
 }
 
-/** Mount once, in the signed-in app: signing out unmounts it. */
+/** Mount once, in the root layout: a plan can be exported from the paywall. */
 export function useClearExports(): void {
+  const userId = useSession((state) => state.userId);
   useEffect(() => {
     clearExports();
     return clearExports;
-  }, []);
+  }, [userId]);
 }
 
 /** Without this mark first, Excel reads "₦" and names with accents wrong. */

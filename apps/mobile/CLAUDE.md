@@ -55,7 +55,8 @@ Update this list as each step lands.
    - [x] 7q. Profile: personal details, appearance, the app lock, About, and signing out (Q303–Q309)
    - [x] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
    - [x] 7q2b. The Streak on the Plan's header, and the eye on every screen that's mostly amounts (Q320, Q321)
-   - [ ] 7q3. Deleting an account in the app and on the website, the privacy policy, and fake bank alerts (Q311–Q313, Q316–Q319)
+   - [x] 7q3. Deleting an account in the app and on the website, and the privacy policy (Q311–Q313, Q316–Q318)
+   - [ ] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
    - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
@@ -119,8 +120,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Opening a target nudge opens its category's detail (7i, Q96)
 - [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)
 - [x] Profile has a Notifications row opening the same screen as the Nudges gear (Q96), and an AI predictions row opening `/ai-settings` (7q, Q279)
-- [ ] Profile's Account rows lead to managing the subscription (7t) and deleting the account (7q3)
-- [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account (7q3)
+- [x] Profile's Delete account row (7q3)
+- [ ] Profile's Account rows lead to managing the subscription (7t)
+- [ ] iOS: check Delete account: the code sheet, and that there's no going back from "Your account is deleted" (7q3)
+- [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
 ## Legacy code
@@ -164,6 +167,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. When a saved response changes shape, add one to `SAVED_SHAPE` (`@/lib/query/persistence`), or builds of the same version open with the old one and crash. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Anything that signs out opens `SignOutSheet`, since signing out erases what's waiting: a row always does, and a button that says it (the paywall's) goes through `useSignOut`, which skips it when nothing waits.
 - **Logout or user switch** erases everything belonging to the user. Device settings (light or dark, welcome screens seen) are kept, in `deviceStorage()`.
+- **Deleting the account** is a route of the root layout (`/delete-account`), outside the paywall, which leads to it: nobody pays to leave or to take their data out, so `GET /plans` and a plan's export answer without a subscription. `signOut("deleted")` erases the phone, and `endedBecause` keeps the page up to say it's done.
 - **App lock** (`@/lib/lock/appLock`) asks for the phone's own unlock on opening and after a minute away. `AppLockCover`, mounted once in the root layout, draws over sheets, menus and dialogs (`Cover` in `src/ui`), so a new screen has nothing to do for it.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.
 - **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`). Where it can't go (a sheet's subtitle, a chip or button, a screen-reader label), use `useMoneyText(currency)` from `@/lib/money/useMoneyText`: `shown` gives dots and `spoken` says "amount hidden" while it's on; leave the amount out where the words read fine without it. A snackbar message that says an amount is a function of the setting (`AmountMessage`), so it follows the eye after it was written. One exception: what's in an editable field shows, and so does text in the same sheet that repeats it ("Assign ₦2,500.00"). A screen that's mostly amounts has the eye (Q321): `<HideAmounts>` beside its main figure or its title, or `useHideAmountsAction()` in its header. It's one setting for the whole app; smaller pages and sheets only follow it. Amounts are typed in `<AmountField>`, which adds the thousands commas.

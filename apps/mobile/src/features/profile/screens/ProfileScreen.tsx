@@ -5,6 +5,7 @@ import { InfoCircle } from "@untitledui/icons/InfoCircle";
 import { LogOut01 } from "@untitledui/icons/LogOut01";
 import { Moon01 } from "@untitledui/icons/Moon01";
 import { Stars02 } from "@untitledui/icons/Stars02";
+import { Trash01 } from "@untitledui/icons/Trash01";
 import { User01 } from "@untitledui/icons/User01";
 import { Stack, useRouter } from "expo-router";
 import { useState, type ComponentProps } from "react";
@@ -129,6 +130,13 @@ export function ProfileScreen() {
             leading={icon(LogOut01)}
             onPress={() => setLeaving(true)}
             testID="profile-sign-out"
+          />
+          <ListRow
+            title="Delete account"
+            leading={icon(Trash01)}
+            accessory="chevron"
+            onPress={() => router.push("/delete-account")}
+            testID="profile-delete-account"
           />
         </ListGroup>
       </ScrollView>

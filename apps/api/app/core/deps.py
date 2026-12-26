@@ -27,10 +27,13 @@ ended subscription stops at once. A plan is covered by its owner's
 subscription, so members of a shared plan don't each pay.
 
 - ``get_current_plan`` refuses a plan whose owner has no access.
-- ``require_access`` guards the user's own routes (nudges, AI keys, content,
-  listing plans): their own subscription, or membership of a covered plan.
+- ``require_access`` guards the user's own routes (nudges, AI keys, content):
+  their own subscription, or membership of a covered plan.
 - ``require_own_access`` guards creating a plan: the new plan is covered by
   the subscription of the user who creates it.
+
+Listing plans and exporting one need no access (``get_plan_of_member``): nobody
+pays to leave with their own data.
 
 Refusals are 402 with detail ``subscription_required``.
 """
@@ -95,12 +98,12 @@ class CurrentPlan(BaseModel):
         return self.role == "owner"
 
 
-def get_current_plan(
+def get_plan_of_member(
     plan_id: UUID = Path(description="The plan the request works in"),
     current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> CurrentPlan:
-    """Resolve ``{plan_id}`` and check membership.
+    """Resolve ``{plan_id}`` and check membership, with or without access.
 
     A plan the user does not belong to answers 404, the same as one that does
     not exist, so plan ids cannot be probed.
@@ -115,11 +118,19 @@ def get_current_plan(
     )
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
-    if not plan_is_covered(db, str(plan_id)):
-        raise _subscription_required()
     return CurrentPlan(
         id=str(plan_id), user_id=current_user.id, role=row.role, currency=row.currency
     )
+
+
+def get_current_plan(
+    plan: CurrentPlan = Depends(get_plan_of_member),
+    db: Session = Depends(get_db),
+) -> CurrentPlan:
+    """The plan a request works in: the user's, and covered by its owner."""
+    if not plan_is_covered(db, plan.id):
+        raise _subscription_required()
+    return plan
 
 
 # ── Access ────────────────────────────────────────────────────────────────────

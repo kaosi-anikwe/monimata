@@ -280,8 +280,10 @@ const dark: ColorTokens = {
       shadow: "rgba(0, 0, 0, 0.4)",
     },
     paywall: {
-      track: "rgba(168, 224, 99, 0.1)",
-      trackBorder: "rgba(168, 224, 99, 0.24)",
+      // Solid (lime over the screen's colour), so the tail that starts behind
+      // the track doesn't show through it.
+      track: "#1F2519",
+      trackBorder: "#40522B",
       icon: p.green300,
       tail: ["rgba(168, 224, 99, 0.5)", "rgba(16, 16, 17, 0)"],
     },

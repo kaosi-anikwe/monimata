@@ -173,7 +173,6 @@ class TestSubscriptionRequired:
         make_user(db, subscribed=False)
 
         for method, url in [
-            ("get", "/plans"),
             ("post", "/plans"),
             ("get", PLAN_URL),
             ("patch", PLAN_URL),
@@ -195,6 +194,13 @@ class TestSubscriptionRequired:
         subscribe(db, TEST_USER_ID, days=-0.001)
 
         assert client.get(f"{PLAN_URL}/accounts").status_code == 402
+
+    def test_the_users_own_data_can_still_be_taken_away(self, client: TestClient, db: Session):
+        make_user(db, subscribed=False)
+        make_user(db, TEST_USER_ID_2)
+        assert [p["id"] for p in client.get("/plans").json()] == [TEST_PLAN_ID]
+        assert client.get(f"{PLAN_URL}/export").status_code == 200
+        assert client.get(f"{PLAN_URL_2}/export").status_code == 404
 
     def test_the_starter_plan_and_supported_banks_stay_open(self, client: TestClient, db: Session):
         make_user(db, subscribed=False)

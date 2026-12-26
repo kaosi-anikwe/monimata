@@ -39,7 +39,8 @@ from app.core.deps import (
     CurrentPlan,
     CurrentUser,
     get_current_plan,
-    require_access,
+    get_current_user,
+    get_plan_of_member,
     require_own_access,
 )
 from app.core.limiter import limiter
@@ -141,10 +142,11 @@ def _require_owner(plan: CurrentPlan) -> None:
 
 @router.get("", response_model=list[PlanSummary])
 def list_plans(
-    current_user: CurrentUser = Depends(require_access),
+    current_user: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[PlanSummary]:
-    """Every plan the user belongs to, oldest first."""
+    """Every plan the user belongs to, oldest first. Open without a
+    subscription, as exporting one is."""
     counts = (
         db.query(PlanMember.plan_id, func.count(PlanMember.id).label("n"))
         .group_by(PlanMember.plan_id)
@@ -242,10 +244,11 @@ def update_plan(
     responses={200: {"content": {"text/csv": {"schema": {"type": "string"}}}}},
 )
 def export(
-    plan: CurrentPlan = Depends(get_current_plan),
+    plan: CurrentPlan = Depends(get_plan_of_member),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Every transaction in the plan, as a spreadsheet (CSV)."""
+    """Every transaction in the plan, as a spreadsheet (CSV). Open without a
+    subscription: nobody pays to leave with their own data."""
     return Response(transactions_csv(db, plan.id, plan.currency), media_type="text/csv")
 
 

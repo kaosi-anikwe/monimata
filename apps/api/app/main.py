@@ -73,6 +73,7 @@ from app.routers import (  # noqa: E402
     budget,
     categories,
     content,
+    erasure,
     income,
     nudges,
     plans,
@@ -165,6 +166,9 @@ app.include_router(nudges.devices_router, prefix="/devices", tags=["nudges"])
 app.include_router(review.pushes_router, prefix="/pushes", tags=["review"])
 # Files shared from other apps, which also come with a pass.
 app.include_router(uploads.shared_router, prefix="/shared-files", tags=["uploads"])
+
+# For the auth hub, with a token only it can sign: a user deleted their account.
+app.include_router(erasure.router)
 
 # Per user: needs access. The plans router guards its own routes.
 ACCESS = [Depends(require_access)]

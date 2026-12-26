@@ -394,16 +394,10 @@ describe("access", () => {
     await waitFor(() => expect(store().userId).toBe(ada.id));
   });
 
-  it("is missing for a new account, which doesn't ask the API for plans", async () => {
-    const asked: string[] = [];
-    server.events.on("request:start", ({ request }) => {
-      asked.push(new URL(request.url).pathname);
-    });
+  it("is missing for a new account, which has no plan", async () => {
     await signUpAs("ngozi@example.com");
     expect(app.session.hasAccess()).toBe(false);
     expect(sessionState()).toMatchObject({ status: "signedIn", planId: null });
-    expect(asked).not.toContain("/plans");
-    server.events.removeAllListeners();
   });
 
   it("starts once the hub hears of the purchase", async () => {
@@ -419,11 +413,20 @@ describe("access", () => {
     expect(app.session.hasAccess()).toBe(true);
   });
 
+  it("ended: signing in still finds their plan", async () => {
+    hub.lapse(ada.id);
+    await signInAs(ada);
+    expect(app.session.hasAccess()).toBe(false);
+    expect(sessionState().planId).toBe(PLAN_ID);
+  });
+
   it("is checked again when the API refuses a request with 402", async () => {
     await signInAs(ada);
     hub.lapse(ada.id);
     await expect(
-      app.queryClient.fetchQuery(app.client.apiQuery("/plans")),
+      app.client.apiRequest("post", "/plans", {
+        body: { template: null } as never,
+      }),
     ).rejects.toMatchObject({ kind: "subscriptionRequired" });
 
     await waitFor(() => expect(app.session.hasAccess()).toBe(false));

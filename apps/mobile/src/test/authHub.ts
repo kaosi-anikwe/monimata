@@ -4,8 +4,8 @@
  * new one is used; a logout that ends the session by either of its tokens;
  * Google and Apple sign-in that link to an account with the same email or
  * create one; sign-up that creates the account only once the emailed code
- * comes back; password reset by emailed code; and changing the name, email or
- * password of the account. It keeps one session per user, where the real one
+ * comes back; password reset by emailed code; changing the name, email or
+ * password of the account; and deleting it. It keeps one session per user, where the real one
  * keeps one per sign-in.
  *
  * It also serves the API's `/plans` for the signed-in user, since whether a
@@ -25,6 +25,7 @@ import { delay, http, HttpResponse } from "msw";
 
 import type {
   ChangePasswordRequest,
+  DeleteMeRequest,
   CodeRequest,
   SignUpRequest,
   Subscription,
@@ -40,7 +41,7 @@ export const PASSWORD = "correct-horse";
 export const RESET_CODE = "424242";
 /** The code every sign-up email carries. */
 export const SIGN_UP_CODE = "135790";
-/** The code emailed for a new email address or a new password. */
+/** The code emailed for a new email address, a new password, or to delete the account. */
 export const CHANGE_CODE = "246802";
 
 export const ada: User = {
@@ -117,6 +118,11 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   /** The address each user asked to move to, and who asked for a new password. */
   const newEmails = new Map<string, string>();
   const newPasswords = new Set<string>();
+  /** Who asked to delete their account, and what each one who did said. */
+  const leaving = new Set<string>();
+  const left: { userId: string; reason: DeleteMeRequest["reason"] }[] = [];
+  /** Where each user subscribed, when it isn't the Test Store. */
+  const stores = new Map<string, string>();
   let issued = 0;
   const calls = {
     me: 0,
@@ -159,7 +165,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       access_until: until ? new Date(until).toISOString() : null,
       product_id: until ? "monimata_yearly" : null,
       period_type: until ? "trial" : null,
-      store: until ? "test_store" : null,
+      store: until ? (stores.get(userId) ?? "test_store") : null,
       will_renew: active,
     };
   }
@@ -267,7 +273,6 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     api.get("/plans", ({ request, response }) => {
       const user = userFor(request);
       if (!user) return response.untyped(notAuthenticated());
-      if (!hasAccess(user.id)) return response.untyped(subscriptionRequired());
       return response(200).json(plans.get(user.id) ?? []);
     }),
 
@@ -505,6 +510,30 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       return new HttpResponse(null, { status: 204 });
     }),
 
+    http.post(`${AUTH_URL}/auth/me/delete/code`, ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      leaving.add(user.id);
+      calls.changeCodes.push(user.email);
+      return HttpResponse.json(
+        { email: user.email, expires_in: 600 },
+        { status: 202 },
+      );
+    }),
+
+    http.post(`${AUTH_URL}/auth/me/delete`, async ({ request }) => {
+      const user = userFor(request);
+      if (!user) return notAuthenticated();
+      const { code, reason } = (await request.json()) as DeleteMeRequest;
+      if (!leaving.has(user.id) || code !== CHANGE_CODE) return wrongCode();
+      left.push({ userId: user.id, reason });
+      users.splice(users.indexOf(user), 1);
+      plans.delete(user.id);
+      access.delete(user.id);
+      sessions.delete(user.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+
     http.post(`${AUTH_URL}/auth/logout`, async ({ request }) => {
       const token = bearer(request);
       const { refresh_token } = (await request.json()) as {
@@ -534,6 +563,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     passwordOf: (userId: string) => passwords.get(userId),
     /** The plans each user has (the API's, served here). */
     plans,
+    /** Every account deleted, and the reason given for it. */
+    left,
+    /** The user pays through `store` ("play_store" or "app_store"). */
+    soldBy: (userId: string, store: string) => stores.set(userId, store),
     /** The body of every POST /plans. */
     createdPlans,
     /** The body of every PATCH /plans/{plan_id}. */

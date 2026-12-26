@@ -3,15 +3,20 @@
  * written in the app). Kept out of the persisted cache: they hold the
  * store's live package objects, and prices change.
  */
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query";
 
 import { subscriptionQuery } from "@/lib/auth/gateway";
-import { useSession } from "@/lib/auth/session";
+import { hasAccess, useSession } from "@/lib/auth/session";
 import {
   loadPlanOptions,
   purchasesAvailable,
   type PlanOption,
 } from "@/lib/purchases/purchases";
+import { queryClient } from "@/lib/query/queryClient";
 
 export function planOptionsQuery(userId: string | null) {
   return queryOptions({
@@ -48,6 +53,35 @@ export function usePlanOptions() {
         ? options.map((option) => ({ ...option, trialDays: null }))
         : options,
   });
+}
+
+/** Still on its first try: not one that has failed, or waits to be online. */
+const loading = ({ isPending, failureCount, fetchStatus }: UseQueryResult) =>
+  isPending && failureCount === 0 && fetchStatus !== "paused";
+
+/**
+ * Whether it's known what to offer this user. Until then the paywall shows no
+ * offer, or a new account would see one without its trial first.
+ */
+export function useOfferKnown(): boolean {
+  const hasPlan = useSession((state) => state.planId !== null);
+  const subscription = useQuery(subscriptionQuery);
+  const options = usePlanOptions();
+  return (
+    hasPlan ||
+    !(loading(subscription) || (purchasesAvailable() && loading(options)))
+  );
+}
+
+/** Loads what the paywall needs while the sign-in before it is confirming. */
+export function loadOffer(): void {
+  if (hasAccess()) return;
+  void queryClient.prefetchQuery(subscriptionQuery);
+  if (purchasesAvailable()) {
+    void queryClient.prefetchQuery(
+      planOptionsQuery(useSession.getState().userId),
+    );
+  }
 }
 
 /** "Save 17%": yearly against twelve months, when it's worth saying. */

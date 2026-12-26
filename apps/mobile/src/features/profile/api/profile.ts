@@ -4,7 +4,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   changeEmail,
   changePassword,
+  deleteMe,
   meQuery,
+  requestDeletionCode,
   requestPasswordCode,
   updateMe,
   verifyNewEmail,
@@ -35,4 +37,13 @@ export function useRequestPasswordCode() {
 
 export function useChangePassword() {
   return useMutation({ mutationFn: changePassword });
+}
+
+export function useRequestDeletionCode() {
+  return useMutation({ mutationFn: requestDeletionCode });
+}
+
+/** The account is gone once this succeeds: `signOut("deleted")` comes next. */
+export function useDeleteMe() {
+  return useMutation({ mutationFn: deleteMe });
 }

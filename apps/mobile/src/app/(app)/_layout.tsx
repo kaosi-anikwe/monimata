@@ -2,7 +2,7 @@
 import { Stack } from "expo-router";
 
 import { useNudgeNotifications } from "@/features/nudges";
-import { useClearExports, usePlanGone } from "@/features/plan";
+import { usePlanGone } from "@/features/plan";
 import { useSendWaiting } from "@/features/transactions";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
 import { useUploadPass } from "@/lib/sharing/uploadPass";
@@ -18,8 +18,6 @@ export default function AppLayout() {
   useLiveUpdates();
   // The plan can be deleted on another phone.
   usePlanGone();
-  // The files plans were exported to don't stay on the phone.
-  useClearExports();
   // What was added without a connection goes once there is one.
   useSendWaiting();
   // Lets the phone send what's shared from other apps with this one closed.
