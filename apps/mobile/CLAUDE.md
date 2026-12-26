@@ -56,7 +56,7 @@ Update this list as each step lands.
    - [x] 7q2. Plan settings: name, currency, export, fresh start, deleting a plan (Q310)
    - [x] 7q2b. The Streak on the Plan's header, and the eye on every screen that's mostly amounts (Q320, Q321)
    - [x] 7q3. Deleting an account in the app and on the website, and the privacy policy (Q311–Q313, Q316–Q318)
-   - [ ] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
+   - [x] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
    - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets

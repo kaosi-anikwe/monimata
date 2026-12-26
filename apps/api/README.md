@@ -232,6 +232,13 @@ Transactions enter MoniMata through three independent channels. Alerts and state
 
 **Shared files.** The phone's own code sends them, without opening the app, so there's no sign-in. It sends an upload pass instead (`X-Upload-Pass`), which the app gets from `POST /shared-files/pass` each time it opens. A pass allows this one route, for 90 days (`app/services/passes.py`). `app/services/shared_files.py` works out which it is, a receipt or a statement, and whose account it's for among all the user's plans. Nobody checks a shared receipt, so its transaction is added as a bank alert's is, and a push says how it went. That push goes even in quiet hours and with its kind turned off, since the user is waiting for it (`asked`).
 
+**Who sent an alert.** Knowing a user's Forwarding Address is enough to write to it, and both the sender and the text of an email are easy to make up. So `app/services/email_origin.py` goes by what can't be: the signature (DKIM) a mail service puts on what it sends. Cloudflare checks it as the email arrives, and the email worker passes the result on. An email counts only when:
+
+- **the bank signed it** (its domain is in a parser's `sender_domains`, or under one that is). A Gmail filter forwards an alert with its signature whole.
+- **the user forwarded it by hand**, from the address they sign in with, signed by that address's mail service. That replaces the bank's signature with their own, so the bank is worked out from the text.
+
+Anything else is answered with a 200 and `not_genuine`, and dropped before it's read. When the sender claims to be a bank MoniMata knows, Sentry gets the bank's name and nothing else: it may be a forgery, or a bank that signs its alerts in another name, which then belongs in its `sender_domains`. Gmail's forwarding confirmations pass the same check, against Google.
+
 ### The bank parser protocol
 
 `app/services/ingestion/base.py` defines three protocols:

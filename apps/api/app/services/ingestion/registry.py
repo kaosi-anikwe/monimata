@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -195,6 +195,20 @@ def get_bank_by_email_domain(sender: str) -> BankInfo | None:
     for domain, slug in _EMAIL_DOMAIN_MAP.items():
         if domain in sender_lower:
             return _BANKS[slug]
+    return None
+
+
+def bank_that_sent(proven: Iterable[str]) -> BankInfo | None:
+    """The bank among the domains an email is proven to come from.
+
+    Unlike ``get_bank_by_email_domain``, which looks for a bank's name anywhere,
+    a domain has to be the bank's own or one under it: ``alerts.gtbank.com`` is
+    GTBank's, ``gtbank.com.example.com`` isn't.
+    """
+    for domain in proven:
+        for known, slug in _EMAIL_DOMAIN_MAP.items():
+            if domain == known or domain.endswith(f".{known}"):
+                return _BANKS[slug]
     return None
 
 

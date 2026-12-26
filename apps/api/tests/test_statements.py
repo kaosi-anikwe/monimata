@@ -40,6 +40,7 @@ from tests.conftest import (
     make_category,
     make_group,
     make_user,
+    signed_by,
 )
 
 LAGOS = ZoneInfo("Africa/Lagos")
@@ -473,6 +474,7 @@ class TestEmailed:
                 json={
                     "to": f"testuser-{TEST_USER_ID[:8]}@monimata.ng",
                     "from": "no-reply@opay-nigeria.com",
+                    "authentication": signed_by("opay-nigeria.com"),
                     "subject": subject,
                     "body": "Dear customer, find your file attached.",
                     "attachments": [

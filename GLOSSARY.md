@@ -129,7 +129,7 @@ To agree an **Account**'s balance with the bank's, recording any difference as a
 _Avoid_: Sync, update balance
 
 **Bank Alert**:
-A bank's notification email about a **Transaction**, which MoniMata turns into a **Transaction**.
+A bank's notification email about a **Transaction**, which MoniMata turns into a **Transaction**. It counts only when the bank signed it or the user forwarded it from their own address.
 _Avoid_: Notification, SMS, alert (on its own)
 
 **Forwarding Address**:

@@ -270,7 +270,8 @@ def make_user(db: Session, user_id: str = TEST_USER_ID, *, subscribed: bool = Tr
     from app.models.user import User
 
     plan_id = _PLAN_OF.get(user_id) or str(uuid.uuid4())
-    db.add(User(id=user_id, username=f"testuser-{user_id[:8]}"))
+    name = f"testuser-{user_id[:8]}"
+    db.add(User(id=user_id, username=name, email=f"{name}@example.com"))
     db.flush()
     if subscribed:
         subscribe(db, user_id)
@@ -279,6 +280,12 @@ def make_user(db: Session, user_id: str = TEST_USER_ID, *, subscribed: bool = Tr
     db.add(PlanMember(plan_id=plan_id, user_id=user_id, role=PlanRole.owner))
     db.commit()
     return plan_id
+
+
+def signed_by(*domains: str) -> str:
+    """What Cloudflare writes on an email these domains signed."""
+    signatures = "".join(f" dkim=pass header.d={d} header.s=s1 header.b=Ab1+/c==;" for d in domains)
+    return f"mx.cloudflare.net;{signatures} dmarc=none; spf=none"
 
 
 def subscribe(db: Session, user_id: str, *, days: float = 30) -> None:

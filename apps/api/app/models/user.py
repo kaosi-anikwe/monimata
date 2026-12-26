@@ -51,6 +51,9 @@ class User(Base):
         UUID(as_uuid=False), primary_key=True, default=lambda: str(uuid.uuid4())
     )
     username: Mapped[str] = mapped_column(Text, unique=True, nullable=True)
+    # Read only to tell an email the user forwarded by hand from anyone else's,
+    # so it's fetched only when asked for.
+    email: Mapped[str] = mapped_column(Text, unique=True, nullable=True, deferred=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

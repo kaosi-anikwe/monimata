@@ -18,12 +18,12 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.limiter import limiter
 from app.models.user import User
+from app.services.email_origin import proven_domains
 from app.services.webhook import (
-    domain_of,
+    genuine_sender,
     handle_email_alert,
     handle_gmail_verification,
     handle_pdf_attachments,
-    resolve_sender,
 )
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,11 @@ async def bank_alert_webhook(
     Receives parsed bank-alert emails forwarded by the Cloudflare email-worker.
 
     Payload shape (set by the email-worker):
-        { "to": str, "from": str, "subject": str|null, "body": str|null, "html": str|null }
+        { "to": str, "from": str|null, "authentication": str|null,
+          "subject": str|null, "body": str|null, "html": str|null, "attachments": [...] }
+
+    ``from`` is the address the email names as its sender, and ``authentication``
+    is Cloudflare's own word on which domains it really came from.
     """
     # ── Auth ──────────────────────────────────────────────────────────────────
     if not settings.BANK_ALERT_WEBHOOK_SECRET:
@@ -71,11 +75,7 @@ async def bank_alert_webhook(
         if a.get("mimeType") in ["application/pdf", "application/octet-stream"]
     ]
 
-    # ── Resolve sender & recipient ────────────────────────────────────────────
-    effective_sender = resolve_sender(sender, body, html)
-    if effective_sender != sender:
-        logger.info("bank_alert_webhook: forwarded from %s", domain_of(effective_sender))
-
+    # ── Whose address it came to ──────────────────────────────────────────────
     username = recipient.split("@")[0].lower() if "@" in recipient else ""
     if not username:
         logger.warning("bank_alert_webhook: unparseable recipient")
@@ -88,10 +88,22 @@ async def bank_alert_webhook(
         logger.info("bank_alert_webhook: nobody has that address")
         return {"status": "skipped", "reason": "user_not_found"}
 
+    # ── Who really sent it ────────────────────────────────────────────────────
+    if "authentication" not in data:
+        # An email worker from before it passed this on: every alert is lost.
+        logger.error("bank_alert_webhook: the email worker sent no authentication results")
+    proven = proven_domains(data.get("authentication"))
+
     # ── Gmail forwarding-verification intercept ───────────────────────────────
-    gmail_result = handle_gmail_verification(sender, recipient, body, html, user, db)
+    gmail_result = handle_gmail_verification(sender, proven, recipient, body, html, user, db)
     if gmail_result is not None:
         return gmail_result
+
+    effective_sender = genuine_sender(sender, proven, user, body, html)
+    if effective_sender is None:
+        # A 200, so whoever wrote it learns nothing.
+        logger.info("bank_alert_webhook: nothing proves who sent it — skipped")
+        return {"status": "skipped", "reason": "not_genuine"}
 
     # ── PDF bank statement attachments ────────────────────────────────────────
     if pdf_attachments:
@@ -102,4 +114,4 @@ async def bank_alert_webhook(
             return pdf_result
 
     # ── Email alert parsing ───────────────────────────────────────────────────
-    return handle_email_alert(db, body, sender, effective_sender, user)
+    return handle_email_alert(db, body, effective_sender, user)

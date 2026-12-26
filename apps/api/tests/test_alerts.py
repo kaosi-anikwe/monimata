@@ -25,6 +25,7 @@ from tests.conftest import (
     make_group,
     make_transaction,
     make_user,
+    signed_by,
 )
 
 SECRET = "test-webhook-secret"
@@ -41,13 +42,21 @@ def _opay(amount: str, balance: str, ref: str, name: str = "SADE OKOYE") -> str:
     )
 
 
-def _send(client: TestClient, body: str, sender: str = "no-reply@opay-nigeria.com") -> dict:
+def _send(
+    client: TestClient,
+    body: str,
+    sender: str = "no-reply@opay-nigeria.com",
+    authentication: str | None = None,
+) -> dict:
+    """An email as the worker hands it over, signed by its sender's domain
+    unless *authentication* says otherwise."""
     with patch.object(settings, "BANK_ALERT_WEBHOOK_SECRET", SECRET):
         resp = client.post(
             "/webhooks/bank-alerts",
             json={
                 "to": f"testuser-{TEST_USER_ID[:8]}@monimata.ng",
                 "from": sender,
+                "authentication": authentication or signed_by(sender.partition("@")[2]),
                 "subject": "Transaction alert",
                 "body": body,
             },
