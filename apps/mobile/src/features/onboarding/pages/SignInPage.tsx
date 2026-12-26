@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
 
+import { usePendingInvite } from "@/features/together/pending";
 import { signIn } from "@/lib/auth/session";
 import { Button, space, Text, TextField } from "@/ui";
 
@@ -18,6 +19,7 @@ import { goBack, goTo, setReset, useOnboarding } from "../store";
 
 export function SignInPage({ frame }: { frame: Frame }) {
   const remembered = useOnboarding((state) => state.reset.email);
+  const invited = usePendingInvite((state) => state.code !== null);
   const [email, setEmail] = useState(remembered);
   const [password, setPassword] = useState("");
   const [emailError, setEmailError] = useState<string | undefined>();
@@ -54,7 +56,11 @@ export function SignInPage({ frame }: { frame: Frame }) {
     <AuthPage
       frame={frame}
       title="Welcome back"
-      subtitle="Sign in to see your plan."
+      subtitle={
+        invited
+          ? "Then you can join the plan you were invited to."
+          : "Sign in to see your plan."
+      }
       onBack={goBack}
       footer={
         <Rise index={7}>

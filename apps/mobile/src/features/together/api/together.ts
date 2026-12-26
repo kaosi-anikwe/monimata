@@ -156,18 +156,20 @@ export function useJoin(code: string, planName: string) {
         "/invites/{code}/accept",
         { params: { path: { code } } },
       );
+      if (!wasInApp) {
+        // The app opens on it, in place of onboarding, the moment the new
+        // token lets the user in. Chosen after that, it would open on a plan
+        // of their own that's locked first.
+        usePendingInvite.setState({ joined: planName });
+        choosePlan(planId);
+      }
       await joinedPlan();
       return { planId, wasInApp };
     },
     onSuccess: ({ planId, wasInApp }) => {
       forgetInvite();
-      if (wasInApp) {
-        openPlan(planId, `You're in ${planName}.`);
-      } else {
-        // The app opens with this, in place of onboarding.
-        usePendingInvite.setState({ joined: planName });
-        choosePlan(planId);
-      }
+      if (!wasInApp) return;
+      openPlan(planId, `You're in ${planName}.`);
       router.dismissTo("/");
     },
   });

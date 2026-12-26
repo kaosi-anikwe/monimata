@@ -9,8 +9,9 @@ import { useEffect } from "react";
 /**
  * Keeps a way on into MoniMata behind a page anyone can open: a link can open
  * the app on an article or an invite with nothing under it, and signing out or
- * subscribing takes away the screen that was. This puts the app there, or the welcome for someone who's
- * signed out, for the arrow, the swipe and the Back button to go to.
+ * subscribing takes away the screen that was. This puts the app there, or the
+ * welcome for someone who's signed out, for the arrow, the swipe and the Back
+ * button to go to.
  */
 export function useHomeBehind() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();

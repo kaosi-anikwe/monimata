@@ -46,3 +46,17 @@ export function useOpenPendingInvite(ready: boolean): void {
     if (open) router.navigate({ pathname: "/join", params: { code: open } });
   }, [open]);
 }
+
+/**
+ * Leaves the invite's page for the plan just joined, once the app is there to
+ * open: until its screens are let in, there's nowhere to go. Mount once, at
+ * the root.
+ */
+export function useOpenJoinedPlan(inApp: boolean): void {
+  const open = usePendingInvite((state) => state.joined !== null) && inApp;
+  useEffect(() => {
+    if (!open) return;
+    router.dismissTo("/");
+    usePendingInvite.setState({ joined: null });
+  }, [open]);
+}

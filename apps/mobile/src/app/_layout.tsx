@@ -14,7 +14,11 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
 import { useClearExports } from "@/features/plan";
 import { AppLockCover } from "@/features/profile";
-import { useOpenPendingInvite, usePendingInvite } from "@/features/together";
+import {
+  useOpenJoinedPlan,
+  useOpenPendingInvite,
+  usePendingInvite,
+} from "@/features/together";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
 // Applies the chosen light or dark mode before anything is drawn.
@@ -67,6 +71,7 @@ function RootStack() {
     !holding;
   // An invite they said yes to before signing in comes next.
   useOpenPendingInvite(!holding);
+  useOpenJoinedPlan(inApp);
   const { data: me } = useCurrentUser();
   const pathname = usePathname();
   // A cold start into the app plays the launch curtain over it.

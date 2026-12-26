@@ -37,7 +37,12 @@ export function LockedPlanSheet({ isPresented, onDismiss, plan }: Props) {
           {owner ? (
             <Button
               label="Subscribe"
-              onPress={go(() => router.push("/subscribe"))}
+              onPress={go(() =>
+                router.push({
+                  pathname: "/subscribe",
+                  params: { plan: plan.id },
+                }),
+              )}
               testID="locked-subscribe"
             />
           ) : null}

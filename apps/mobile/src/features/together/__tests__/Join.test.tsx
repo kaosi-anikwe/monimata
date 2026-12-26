@@ -27,6 +27,7 @@ import { ThemeProvider } from "@/ui";
 
 import {
   forgetInvite,
+  useOpenJoinedPlan,
   useOpenPendingInvite,
   usePendingInvite,
 } from "../pending";
@@ -117,11 +118,27 @@ test("signed out, it waits for them to sign up, and then opens", async () => {
 
   await show();
   await fireEvent.press(await screen.findByTestId("join-yes"));
-  await waitFor(() => expect(useSession.getState().planId).not.toBeNull());
-  expect(useSession.getState().accessUntil).toBeGreaterThan(Date.now());
+  await waitFor(() =>
+    expect(useSession.getState().accessUntil).toBeGreaterThan(Date.now()),
+  );
+  // Already chosen when the token lets them in, so the app opens on it.
+  expect(useSession.getState().planId).not.toBeNull();
   expect(useSession.getState().ownAccessUntil).toBeNull();
   // Joined, so it doesn't open again, and the app opens saying where they are.
   expect(usePendingInvite.getState()).toEqual({ code: null, joined: "Home" });
+
+  // The page gives way once the app's screens are there, and only once.
+  router.calls = [];
+  function App({ inApp }: { inApp: boolean }) {
+    useOpenJoinedPlan(inApp);
+    return null;
+  }
+  const app = await show(<App inApp={false} />);
+  expect(router.calls).toEqual([]);
+  await app.unmount();
+  await show(<App inApp />);
+  expect(router.calls).toEqual([["dismissTo", "/"]]);
+  expect(usePendingInvite.getState().joined).toBeNull();
 });
 
 test("Not now forgets it", async () => {

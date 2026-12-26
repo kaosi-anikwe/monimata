@@ -297,7 +297,9 @@ describe("a locked plan", () => {
     // Nobody shares it, so there's nobody to hand it to.
     expect(screen.queryByTestId("locked-together")).toBeNull();
     await press("locked-subscribe");
-    expect(router.calls).toEqual([["push", "/subscribe"]]);
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/subscribe", params: { plan: PLAN_ID } }],
+    ]);
   });
 
   function Watch() {

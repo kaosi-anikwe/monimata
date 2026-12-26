@@ -103,7 +103,7 @@ const defaultMessages: Record<ApiErrorKind, string> = {
   validation: "Check the details and try again.",
   rateLimited: "Too many attempts. Wait a minute and try again.",
   upgradeRequired: "Update MoniMata to keep using it.",
-  subscriptionRequired: "Your MoniMata subscription has ended.",
+  subscriptionRequired: "This plan's subscription has ended.",
   server: "Something went wrong on our side. Try again in a moment.",
   http: "Something went wrong. Try again.",
 };

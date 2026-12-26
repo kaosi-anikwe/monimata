@@ -79,7 +79,14 @@ const CONFIRM_GAP_MS = 1500;
 
 type Busy = "buy" | "restore" | null;
 
-export function PaywallPage({ onClose }: { onClose?: () => void }) {
+type Props = {
+  /** Someone in the app came to it by choice, and can go back. */
+  onClose?: () => void;
+  /** The locked plan of their own they came to open. */
+  opens?: string;
+};
+
+export function PaywallPage({ onClose, opens }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -106,6 +113,7 @@ export function PaywallPage({ onClose }: { onClose?: () => void }) {
         (plan) =>
           plan.id === planId && plan.role === "member" && plan.is_locked,
       );
+  const own = plans.find((plan) => plan.role === "owner");
   const handing = onClose
     ? undefined
     : plans.find((plan) => plan.role === "owner" && plan.member_count > 1);
@@ -174,13 +182,19 @@ export function PaywallPage({ onClose }: { onClose?: () => void }) {
     await continueWithAccess();
   }
 
+  // What they came for, or why they're held here.
+  const opening = plans.find((plan) => plan.id === opens);
   const title = lost
     ? `${lost.owner_name}'s subscription has ended`
-    : trialDays
-      ? "How your free trial works"
-      : lapsed
-        ? "Your subscription has ended"
-        : "Subscribe to MoniMata";
+    : opening
+      ? `Open “${opening.name}” again`
+      : onClose
+        ? "A plan of your own"
+        : trialDays
+          ? "How your free trial works"
+          : lapsed
+            ? "Your subscription has ended"
+            : "Subscribe to MoniMata";
 
   const steps: TimelineStep[] = lost
     ? [
@@ -191,10 +205,14 @@ export function PaywallPage({ onClose }: { onClose?: () => void }) {
         },
         {
           icon: StarIcon,
-          title: "Or have a plan of your own",
+          title: own
+            ? `Or open “${own.name}” again`
+            : "Or have a plan of your own",
           body: trialDays
             ? `Free for ${trialDays} days, with a reminder 2 days before that ends.`
-            : BENEFITS,
+            : own
+              ? "It's as you left it, and waits for a subscription of your own."
+              : BENEFITS,
         },
       ]
     : trialDays
@@ -213,10 +231,14 @@ export function PaywallPage({ onClose }: { onClose?: () => void }) {
         ]
       : [
           { icon: UnlockIcon, title: "Everything in MoniMata", body: BENEFITS },
-          lapsed
+          // In the app, only with a plan to come back to.
+          (onClose ? own : lapsed)
             ? {
                 icon: StarIcon,
-                title: "Your plan is waiting",
+                title:
+                  onClose && !opening && own
+                    ? `“${own.name}” opens again too`
+                    : "Your plan is waiting",
                 body: "Everything you set up is just as you left it.",
               }
             : {
