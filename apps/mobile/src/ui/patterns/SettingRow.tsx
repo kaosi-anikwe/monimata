@@ -14,6 +14,8 @@ export type SettingRowProps = {
   title: string;
   /** A line under the title saying what the setting does. */
   description?: string;
+  /** Before the title: an icon, where the rows around it have one. */
+  leading?: ReactNode;
   /** The control: a Switch, a TimeField, a Menu with a value trigger. */
   control: ReactNode;
   /** Greys the text when the setting has no effect (its switch is off). */
@@ -31,6 +33,7 @@ export type SettingRowProps = {
 export function SettingRow({
   title,
   description,
+  leading,
   control,
   inactive = false,
   testID,
@@ -54,6 +57,7 @@ export function SettingRow({
     return (
       <ListContainer
         position={place}
+        leading={leading}
         accessible={false}
         testID={testID}
         style={[{ minHeight: description ? TWO_LINE : ONE_LINE }, style]}
@@ -64,6 +68,7 @@ export function SettingRow({
   }
   return (
     <View testID={testID} style={[styles.row, style]}>
+      {leading}
       {content}
     </View>
   );

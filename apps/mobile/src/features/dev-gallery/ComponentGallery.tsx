@@ -14,7 +14,7 @@ import { PiggyBank01 } from "@untitledui/icons/PiggyBank01";
 import { PlayCircle } from "@untitledui/icons/PlayCircle";
 import { Plus } from "@untitledui/icons/Plus";
 import { ShoppingCart01 } from "@untitledui/icons/ShoppingCart01";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
 import {
@@ -32,6 +32,7 @@ import {
   ChoiceMenu,
   DateField,
   Emoji,
+  Cover,
   EmptyState,
   Fab,
   FundingBar,
@@ -287,6 +288,10 @@ export function ComponentGallery({
         <SheetDemo />
       </Section>
 
+      <Section title="Cover">
+        <CoverDemo />
+      </Section>
+
       <Section title="Settings">
         <SettingsDemo />
       </Section>
@@ -387,6 +392,28 @@ function BellDemo() {
   );
 }
 
+/** Hides everything for two seconds, sheets and menus included. */
+function CoverDemo() {
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    if (!covered) return;
+    const timer = setTimeout(() => setCovered(false), 2000);
+    return () => clearTimeout(timer);
+  }, [covered]);
+  return (
+    <>
+      <Button
+        label="Cover the app"
+        variant="secondary"
+        onPress={() => setCovered(true)}
+      />
+      <Cover visible={covered}>
+        <Text variant="titleLarge">Covered</Text>
+      </Cover>
+    </>
+  );
+}
+
 function SettingsDemo() {
   const [on, setOn] = useState(true);
   const [from, setFrom] = useState("22:00");
@@ -402,6 +429,14 @@ function SettingsDemo() {
             onValueChange={setOn}
             accessibilityLabel="Nudges"
           />
+        }
+      />
+      <SettingRow
+        title="Bell"
+        description="With an icon before it."
+        leading={<Icon icon={Bell01} size="md" tone="secondary" />}
+        control={
+          <Switch value={on} onValueChange={setOn} accessibilityLabel="Bell" />
         }
       />
       <SettingRow

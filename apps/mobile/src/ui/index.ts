@@ -75,6 +75,8 @@ export {
   type ChipGroupProps,
   type ChipOption,
 } from "./patterns/ChipGroup";
+export { Cover } from "./patterns/Cover";
+export type { CoverProps } from "./patterns/Cover.types";
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
 export { ChoiceMenu, type ChoiceMenuProps } from "./patterns/ChoiceMenu";
