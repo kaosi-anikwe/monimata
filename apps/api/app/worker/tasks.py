@@ -14,16 +14,22 @@ from the request path or needs a scheduled trigger.
   nudge_to_review                  — beat: every 15 minutes
   settle_streaks                   — beat: every 15 minutes
   file_with_ai                     — what's left for the user's own AI key
+  withdraw_pushes                  — enqueued when a member acts on a transaction
 """
 
 from __future__ import annotations
 
 import logging
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 import app.worker.beat_schedule as _beat_schedule  # noqa: F401 — registers beat schedule
 from app.core.database import SessionLocal
 from app.worker.celery_app import CeleryTask, celery_app
+
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    from app.models.transaction import Transaction
 
 logger = logging.getLogger(__name__)
 
@@ -31,22 +37,31 @@ logger = logging.getLogger(__name__)
 # ── categorize_transactions ───────────────────────────────────────────────────
 
 
+def _tell(db: Session, txs: list[Transaction], push: bool, asked_by: str | None) -> None:
+    """Push these to whoever gave them to MoniMata, or to every member."""
+    from app.services.transaction_push import tell, tell_members
+
+    if asked_by is not None:
+        tell(db, asked_by, txs, asked=True)
+    elif push:
+        tell_members(db, txs)
+
+
 @celery_app.task(name="app.worker.tasks.categorize_transactions", bind=True)
 def categorize_transactions(
-    self, transaction_ids: list[str], push_to: str | None = None, asked: bool = False
+    self, transaction_ids: list[str], push: bool = False, asked_by: str | None = None
 ) -> None:
     """Run the categorization pipeline for a list of transaction IDs.
 
     Triggered by the bank-alert webhook after new transactions are inserted.
-    ``push_to`` is the user to tell about each once it's filed; what's left for
-    their AI key is told after that. ``asked`` when they gave MoniMata these
-    transactions themselves, so are waiting to hear.
+    ``push`` tells every member of the plan about each once it's filed; what's
+    left for someone's AI key is told after that. ``asked_by`` is the user who
+    gave MoniMata these transactions themselves: only they're told.
     """
     from app.models.transaction import Transaction
     from app.services.ai_filing import usable_key
     from app.services.categorization import Filed, file_transactions
     from app.services.nudge_engine import evaluate_transaction_nudges
-    from app.services.transaction_push import tell
     from app.services.transfers import pair_history
     from app.ws_manager import notify_plan
 
@@ -73,8 +88,7 @@ def categorize_transactions(
         for_ai = {
             tx_id for (uid, _), ids in unresolved.items() if usable_key(db, uid) for tx_id in ids
         }
-        if push_to is not None:
-            tell(db, push_to, [tx for tx in txs if str(tx.id) not in for_ai], asked=asked)
+        _tell(db, [tx for tx in txs if str(tx.id) not in for_ai], push, asked_by)
         for tx in txs:
             if done.get(str(tx.id)) is Filed.filed and tx.type == "debit":
                 evaluate_transaction_nudges(db, tx)
@@ -82,7 +96,7 @@ def categorize_transactions(
 
         for (uid, pid), ids in unresolved.items():
             if for_ai.issuperset(ids):
-                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push_to=push_to, asked=asked)
+                cast(CeleryTask, file_with_ai).delay(uid, pid, ids, push=push, asked_by=asked_by)
 
         for pid in plan_ids:
             notify_plan(db, pid, ["transactions", "budget", "nudges"])
@@ -113,8 +127,8 @@ def generate_recurring_transactions() -> None:
 @celery_app.task(name="app.worker.tasks.check_bank_alerts")
 def check_bank_alerts() -> None:
     """Beat: tell users about accounts gone quiet, and forget alerts held for
-    30 days and what can no longer be undone in Review."""
-    from app.services import review_undo
+    30 days, old pushes, and what can no longer be undone in Review."""
+    from app.services import review_undo, transaction_push
     from app.services.held_alerts import purge, tell_quiet_accounts
 
     db = SessionLocal()
@@ -122,6 +136,7 @@ def check_bank_alerts() -> None:
         quiet = tell_quiet_accounts(db)
         gone = purge(db)
         review_undo.purge(db)
+        transaction_push.purge(db)
         logger.info("check_bank_alerts: quiet=%d purged=%d", quiet, gone)
     finally:
         db.close()
@@ -157,6 +172,19 @@ def deliver_queued_nudges() -> None:
         for uid in users:
             notify_user(uid, ["nudges"])
         deliver_waiting(db)
+    finally:
+        db.close()
+
+
+@celery_app.task(name="app.worker.tasks.withdraw_pushes")
+def withdraw_pushes(transaction_ids: list[str]) -> None:
+    """Take the pushes about these off every member's phones: one of them has
+    acted on them."""
+    from app.services.transaction_push import withdraw_sent
+
+    db = SessionLocal()
+    try:
+        withdraw_sent(db, transaction_ids)
     finally:
         db.close()
 
@@ -198,21 +226,19 @@ def file_with_ai(
     user_id: str,
     plan_id: str,
     tx_ids: list[str] | None = None,
-    push_to: str | None = None,
-    asked: bool = False,
+    push: bool = False,
+    asked_by: str | None = None,
 ) -> None:
     """Ask the user's own AI about these transactions, or all of theirs that
     wait in the plan (``app.services.ai_filing``).
 
-    ``push_to`` is the user to tell about each transaction, and ``asked`` as for
-    ``categorize_transactions``. They're told after
-    the first try, whatever came of it: news doesn't wait for a provider to
-    recover.
+    ``push`` and ``asked_by`` say who's told, as for ``categorize_transactions``.
+    They're told after the first try, whatever came of it: news doesn't wait for
+    a provider to recover.
     """
     from app.models.transaction import Transaction
     from app.services import ai_filing
     from app.services.nudge_engine import evaluate_filed
-    from app.services.transaction_push import tell
     from app.ws_manager import notify_plan, notify_user
 
     db = SessionLocal()
@@ -223,13 +249,9 @@ def file_with_ai(
         except Exception:
             db.rollback()
             logger.exception("file_with_ai failed for user=%s", user_id)
-        if push_to is not None and tx_ids:
-            tell(
-                db,
-                push_to,
-                db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all(),
-                asked=asked,
-            )
+        if tx_ids:
+            txs = db.query(Transaction).filter(Transaction.id.in_(tx_ids)).all()
+            _tell(db, txs, push, asked_by)
         if done.filed:
             evaluate_filed(db, done.filed)
             db.commit()

@@ -411,6 +411,7 @@ The client can render a rich nudge card immediately from the push data — no fo
 ```json
 {
   "kind": "transaction",
+  "tag": "transaction-tx-789",
   "user_id": "user-1",
   "plan_id": "plan-1",
   "screen": "transaction",
@@ -431,6 +432,14 @@ The client can render a rich nudge card immediately from the push data — no fo
 | none         |                 | One with a question, a transfer, the morning's summary    |
 
 Pushes about one account stack together (`threadId`). What comes in during quiet hours waits in `waiting_pushes` and goes out as one push when they end, with no `transaction_id`: `screen` is `review` or `transactions`.
+
+Every member of the plan gets a bank alert's push, whoever forwarded it. Each has a `tag` in its data, `transaction-<id>`, and is written down in `sent_pushes`. Once any member acts on the transaction, the `withdraw_pushes` task sends the phones that have it one that shows nothing, and the app's native code takes them off, open or closed:
+
+```json
+{ "kind": "withdraw", "tags": ["transaction-tx-789"] }
+```
+
+An iPhone gets it as a background push, which iOS can delay, and holds back when the user has swiped the app away.
 
 On Android, `apps/mobile/modules/android-pushes` has expo-notifications draw every push. While the app isn't on screen Firebase would draw it instead, with no buttons and no stacking.
 

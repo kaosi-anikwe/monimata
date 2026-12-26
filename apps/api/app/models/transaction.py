@@ -157,6 +157,10 @@ class Transaction(Base):
     # When the user said this is right: they chose its Category, confirmed the
     # Prediction, split it, or said it's Income. Null until then.
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The member who did. Null too when a repeat's copy was filed like the last.
+    confirmed_by: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     # Money in that may be a Refund. It stays Income while Review asks.
     possible_refund: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=text("false")
@@ -185,6 +189,15 @@ class Transaction(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+
+    def confirm(self, user_id: str) -> None:
+        """``user_id`` says it's right as it is."""
+        self.confirmed_at = datetime.now(UTC)
+        self.confirmed_by = user_id
+
+    def unconfirm(self) -> None:
+        self.confirmed_at = None
+        self.confirmed_by = None
 
     # relationships
     account: Mapped[BankAccount] = relationship(back_populates="transactions")

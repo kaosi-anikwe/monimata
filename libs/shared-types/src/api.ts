@@ -3035,6 +3035,8 @@ export interface components {
       possible_duplicate_of?: string | null;
       /** Created By */
       created_by?: string | null;
+      /** Confirmed By */
+      confirmed_by?: string | null;
       /** Recurrence Id */
       recurrence_id: string | null;
       /** Transfer Id */
@@ -3129,6 +3131,8 @@ export interface components {
       possible_duplicate_of?: string | null;
       /** Created By */
       created_by?: string | null;
+      /** Confirmed By */
+      confirmed_by?: string | null;
       /** Recurrence Id */
       recurrence_id: string | null;
       /** Transfer Id */
@@ -3262,6 +3266,8 @@ export interface components {
       possible_duplicate_of?: string | null;
       /** Created By */
       created_by?: string | null;
+      /** Confirmed By */
+      confirmed_by?: string | null;
       /** Recurrence Id */
       recurrence_id: string | null;
       /** Transfer Id */

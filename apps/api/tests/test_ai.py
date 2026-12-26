@@ -496,7 +496,7 @@ class TestTask:
             patch("app.services.transaction_push.tell") as tell,
             pytest.raises(Retry),
         ):
-            self._run(db, TEST_USER_ID, TEST_PLAN_ID, [tx.id], push_to=TEST_USER_ID)
+            self._run(db, TEST_USER_ID, TEST_PLAN_ID, [tx.id], push=True)
         # The push has gone, so the next try doesn't send another.
         tell.assert_called_once()
         assert retry.call_args.kwargs == {

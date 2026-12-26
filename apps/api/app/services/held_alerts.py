@@ -209,21 +209,25 @@ def hold(
 def release(db: Session, alerts: list[HeldAlert], account: BankAccount, user_id: str) -> int:
     """Bring held alerts in as the account's transactions. Returns how many."""
     from app.services.categorization import clean_narration
-    from app.services.expected import give_way, stand_in_for
+    from app.services.expected import give_way, reported_before, stand_in_for
     from app.services.statements import already_on_statement
 
+    # Two members can place a joint account's alerts at the same moment.
+    db.query(BankAccount).filter(BankAccount.id == account.id).with_for_update().one()
     added: list[Transaction] = []
     placed = 0
     for alert in sorted(alerts, key=lambda a: a.date):
-        duplicate = alert.external_ref and (
-            db.query(Transaction)
-            .filter(
-                Transaction.account_id == account.id,
-                Transaction.external_ref == alert.external_ref,
-            )
-            .first()
-        )
         signed = -alert.amount if alert.type == "debit" else alert.amount
+        duplicate = reported_before(
+            db,
+            account,
+            amount=signed,
+            when=alert.date,
+            balance=alert.balance_after,
+            narration=alert.narration,
+            ref=alert.external_ref,
+            user_id=user_id,
+        )
         if not duplicate and not already_on_statement(
             db, account, amount=signed, when=alert.date, ref=alert.external_ref
         ):

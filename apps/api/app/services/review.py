@@ -18,7 +18,6 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy import func, or_
@@ -217,15 +216,15 @@ def only_history(txs: list[Transaction]) -> bool:
     return bool(txs) and not any(tx.counts for tx in txs)
 
 
-def settle(tx: Transaction, category_id: str | None) -> None:
-    """The user's word on a Transaction's Category. None: it's Income."""
+def settle(tx: Transaction, category_id: str | None, user_id: str) -> None:
+    """A member's word on a Transaction's Category. None: it's Income."""
     tx.splits.clear()
     tx.is_split = False
     tx.category_id = category_id
     tx.categorization_source = "manual" if category_id else None
     tx.category_confidence = 100 if category_id else 0
     tx.possible_refund = False
-    tx.confirmed_at = datetime.now(UTC)
+    tx.confirm(user_id)
 
 
 def after_choice(
@@ -270,7 +269,7 @@ def confirm(db: Session, change: Undoable, plan_id: str, ids: Iterable[str]) -> 
         if tx.possible_duplicate_of is not None or (tx.type == "debit" and not tx.predicted):
             continue
         change.keep(tx)
-        tx.confirmed_at = datetime.now(UTC)
+        tx.confirm(change.user_id)
         tx.possible_refund = False
         done.append(tx)
     after_choice(db, plan_id, done, change)
@@ -286,7 +285,7 @@ def categorise(
         if category_id is None and tx.type == "debit":
             continue
         change.keep(tx)
-        settle(tx, category_id)
+        settle(tx, category_id, change.user_id)
         done.append(tx)
     after_choice(db, plan_id, done, change)
     return done
@@ -378,6 +377,7 @@ def same_one(db: Session, change: Undoable, tx: Transaction, other: Transaction)
         keep.categorization_source = drop.categorization_source
         keep.category_confidence = drop.category_confidence
         keep.confirmed_at = drop.confirmed_at
+        keep.confirmed_by = drop.confirmed_by
         keep.possible_refund = False
         keep.is_split = drop.is_split
         keep.splits = transfers.copy_splits(drop)

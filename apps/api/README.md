@@ -414,6 +414,7 @@ All async work runs in **Celery** workers. The Celery app (`worker/celery_app.py
 | `process_bank_statement`           | `POST /uploads/statement`             | Reads the PDF into its account (`app/services/statements.py`), then sends one Update saying what came in or that it couldn't be read |
 | `read_shared_file`                 | `POST /shared-files`                  | Brings in a file shared from another app (`app/services/shared_files.py`), or sends an Update saying why not                         |
 | `evaluate_nudges`                  | After categorisation completes        | Evaluates threshold / large-tx / pay-received triggers; creates `Nudge` rows                                               |
+| `withdraw_pushes`                  | Enqueued when a member acts on a transaction | Takes its pushes off every member's phones, and drops those still waiting for quiet hours to end |
 | `deliver_queued_nudges`            | Beat — 7:05 AM WAT daily              | Sends push notifications for nudges held during quiet hours                                                                |
 | `weekly_review_nudges`             | Beat — Friday 5:00 PM WAT             | Sends weekly spending summary nudges                                                                                       |
 | `embed_category_rule`              | After a UserCategoryRule is created   | Generates and stores a vector embedding for Tier 2c                                                                        |
