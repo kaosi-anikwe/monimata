@@ -427,5 +427,16 @@ For building a release APK without EAS or the Play Store, see [docs/LOCAL_APK_BU
 
 ## License
 
-This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.  
+This project is licensed under the **GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)**.  
 See the [LICENSE](LICENSE) file for details.
+
+Copyright (C) 2026 Desktop Technologies Limited.
+
+Every source file starts with both statements, so they stay with a file that's copied on its own:
+
+```text
+SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+SPDX-License-Identifier: AGPL-3.0-or-later
+```
+
+The commit hook adds them to new files, and CI checks them (`scripts/licence_headers.py`).
