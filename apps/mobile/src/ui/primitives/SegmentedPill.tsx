@@ -153,7 +153,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
     padding: INSET,
   },
-  inner: { flex: 1, flexDirection: "row" },
+  // A height of its own, not `flex`: measured in a row without one, Android
+  // shrinks the labels to nothing at large text sizes.
+  inner: { minHeight: sizes.chip, flexDirection: "row" },
   indicator: {
     position: "absolute",
     top: 0,
