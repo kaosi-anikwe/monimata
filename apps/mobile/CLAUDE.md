@@ -63,6 +63,7 @@ Update this list as each step lands.
    - [ ] 7r3. Sharing day to day: both told of a transaction, and who added or confirmed what (Q322, Q331)
    - [ ] 7s. Widgets
    - [ ] 7t. Subscriptions
+   - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps

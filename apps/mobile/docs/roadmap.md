@@ -339,6 +339,16 @@ Home-screen widgets: the app keeps working when it isn't open.
 
 Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
 
+## 7u. App updates
+
+Before the first release, because a build without the first two can't be given them later. Proposed; to confirm when the step starts.
+
+- **An update that's needed:** the app sends its version with every request, and the API answers 426 below `MIN_APP_VERSION`. The app notes it (`@/lib/api/upgrade`) but has no page for it, so today each screen would only show an error. It needs one page over the whole app, with a button to the store. For changes an old version can't work with, never to hurry people. Transactions waiting to be sent stay on the phone and go after the update.
+- **Fixes over the air:** `expo-updates` with EAS Update sends JavaScript and images without a store review. Anything native still needs a store build, and each update must reach only builds with the same native code (`runtimeVersion` by fingerprint). An update is taken the next time the app opens, never under the user. Check its price first.
+- **A new version, not needed:** the stores update most phones by themselves. For the rest, a row on Profile that leads to the store, and no pop-up.
+- **The API after release:** a change must keep working for the oldest version still allowed, and the API goes out before the app that needs it. This replaces "routes and defaults can change freely" in `CLAUDE.md`.
+- **To check:** the routes the version check skips (`_PROTECTED_PREFIXES` in the API's `min_version.py` has no `/alerts`, `/streak`, `/devices`, `/pushes` or `/shared-files`), the auth hub, which has no such check, and testers with the APK from GitHub, which no store updates.
+
 ## 8. Release 0.9.0
 
 Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, and Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play.
