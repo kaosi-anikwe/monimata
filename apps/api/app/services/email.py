@@ -64,7 +64,8 @@ def send_email(
     except smtplib.SMTPAuthenticationError:
         logger.error("send_email: SMTP authentication failed")
     except smtplib.SMTPException as exc:
-        logger.error("send_email: SMTP error — %s", exc)
+        # Its kind only: a refused recipient's message has their address.
+        logger.error("send_email: SMTP error — %s", type(exc).__name__)
     except OSError as exc:
         logger.error("send_email: network error — %s", exc)
 
