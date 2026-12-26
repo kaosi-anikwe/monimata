@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The currencies a plan can use: every ISO 4217 currency in use (ADR 0006).
  * The API keeps the same codes in app/core/currencies.py, and a test there

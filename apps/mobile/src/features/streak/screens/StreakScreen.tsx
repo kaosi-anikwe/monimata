@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The Streak on a dev page, until Profile has a place for it: the user's own,
  * and each celebration to look at whenever, since the real ones come once a

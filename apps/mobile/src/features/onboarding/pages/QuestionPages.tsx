@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The questionnaire's questions (Figma 55:9792 to 45:7651). Each answer is
  * saved as it's picked, so leaving and coming back keeps it.

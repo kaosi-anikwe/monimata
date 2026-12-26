@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The stage's images and where each coin sits on the Welcome screen.
  *

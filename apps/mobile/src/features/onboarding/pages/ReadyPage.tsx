@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "Your plan is ready" (Figma 74:19496, O17): the plan exists, the trial is
  * running, and the last thing to check is the plan's currency. "Start

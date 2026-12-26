@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Onboarding answers and category emoji
 
 Revision ID: 9d2f4b6a8c31

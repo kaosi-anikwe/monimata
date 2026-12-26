@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Profile: what it says about the user, the settings it keeps itself, signing
  * out, changing the name, email and password, and the app lock's cover.

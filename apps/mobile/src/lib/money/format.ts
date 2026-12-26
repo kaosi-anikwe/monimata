@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Formatting money (ADR 0006). The API sends every amount as integer
  * milliunits, thousandths of the plan's currency; the currency's decimals

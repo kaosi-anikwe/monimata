@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { MenuView, type MenuAction } from "@expo/ui/community/menu";
 import { DotsHorizontal } from "@untitledui/icons/DotsHorizontal";
 import { View } from "react-native";

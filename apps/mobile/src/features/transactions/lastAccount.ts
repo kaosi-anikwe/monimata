@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** The account the user last added a transaction to: where the next one starts. */
 import { useSession } from "@/lib/auth/session";
 import { userStorage } from "@/lib/storage/storage";

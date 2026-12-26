@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Spacing, radius, sizes, shadows and motion. Values come from the most
  * frequent design values snapped to a 4-point grid (2, 6 and 10 are kept

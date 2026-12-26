@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Push notifications: the phone's permission, its Expo push token
  * on the API (`PUT /devices`, with the phone's time zone, which quiet hours

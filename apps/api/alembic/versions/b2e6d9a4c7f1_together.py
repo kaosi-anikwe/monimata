@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """MoniMata Together: invites, whose account it is, and lapses told once
 
 Revision ID: b2e6d9a4c7f1

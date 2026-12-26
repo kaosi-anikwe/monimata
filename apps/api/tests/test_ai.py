@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """The user's own AI key: calling each provider, and filing with it."""
 
 from __future__ import annotations

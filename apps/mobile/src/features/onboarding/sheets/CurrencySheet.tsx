@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A currency picker: the plan's currency on "Your plan is ready", an
  * account's on Add account. Every currency the API accepts, naira

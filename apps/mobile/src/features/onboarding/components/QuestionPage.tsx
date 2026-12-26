@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The layout every questionnaire page shares (Figma 55:10358): a title and a
  * hint under the progress header, the answers, and Continue at the bottom.

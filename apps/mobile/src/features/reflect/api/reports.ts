@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** Reports, from the API: it adds the figures up, and the app only shows them. */
 import type { SpendingBy } from "@monimata/shared-types";
 import {

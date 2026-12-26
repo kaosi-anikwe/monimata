@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "Here's your plan" (Figma 45:7730): the starter plan's groups and
  * categories, built from the answers. Signed out, "Looks good" goes on to

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A month of a plan's budget for tests: two groups with a funded (Rent,
  * with a monthly target and two moves), an underfunded, an empty, a hidden

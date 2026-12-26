@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Reports of misread bank alerts. When the user corrects what MoniMata read,
  * they can tell the team which bank and which detail. The admin console keeps

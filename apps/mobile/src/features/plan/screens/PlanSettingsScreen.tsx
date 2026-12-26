@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Plan } from "@monimata/shared-types";
 import { Stack, useRouter } from "expo-router";
 import { useState, type ReactNode } from "react";

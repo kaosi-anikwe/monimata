@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ReceiptDraft, TransactionDetail } from "@monimata/shared-types";
 import { HeaderHeightContext } from "expo-router/react-navigation";
 import { useContext, useMemo, useState } from "react";

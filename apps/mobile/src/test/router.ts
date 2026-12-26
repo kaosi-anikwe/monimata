@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A stand-in for expo-router, for screens rendered outside a navigator.
  * Register it in a test file:

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** The live connection: signing in, telling of changes, and coming back. */
 import { openLive } from "../socket";
 

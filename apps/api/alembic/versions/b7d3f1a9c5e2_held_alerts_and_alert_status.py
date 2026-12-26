@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Held alerts and each account's alert status (7k)
 
 Revision ID: b7d3f1a9c5e2

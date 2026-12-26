@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Reanimated 4.7's bundled mock still runs its native initialiser under Jest
 // and throws, so tests use this minimal stand-in. Animations resolve to their
 // end value immediately; CSS transition styles are inert. Extend it when

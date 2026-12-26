@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ReviewGroup } from "@monimata/shared-types";
 import { Check } from "@untitledui/icons/Check";
 import { Plus } from "@untitledui/icons/Plus";

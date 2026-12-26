@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """
 A Top Priority: a category one member of a plan never wants to miss,
 shown first in their Spotlight. Each member keeps their own.

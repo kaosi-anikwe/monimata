@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { NudgeSettings } from "@monimata/shared-types";
 import { BellOff01 } from "@untitledui/icons/BellOff01";
 import { Stack } from "expo-router";

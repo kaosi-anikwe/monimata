@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Help } from "@monimata/shared-types";
 import { Mail01 } from "@untitledui/icons/Mail01";
 import { StyleSheet, View } from "react-native";

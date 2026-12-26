@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The layout of Sign in and the Forgot password pages (Figma 76:1968): a
  * green header with a back chevron, and a white sheet with the logo, a title

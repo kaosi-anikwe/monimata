@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * What the Plan tab is showing: the month (this month on every launch, like
  * YNAB), which category groups are collapsed, and whether categories show

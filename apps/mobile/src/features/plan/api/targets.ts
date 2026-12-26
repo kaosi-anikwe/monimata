@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Targets and Spotlight (7i): a category's target and the
  * member's Top Priorities. A target change refreshes the budget,

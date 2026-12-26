@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The app's tabs: Plan, Transactions, Accounts and Reflect, as the platform's
  * own tab bar (iOS 26 tab bar, Material bottom bar). The "+" for adding a

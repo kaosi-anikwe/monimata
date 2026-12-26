@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * App lock: MoniMata asks for the phone's own unlock (fingerprint, face or
  * PIN) when it opens, and when it comes back after a minute away. Off until

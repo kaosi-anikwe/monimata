@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Raw colour values. Components never read these directly: they read the
  * semantic roles in `colors.ts`, which pick from this palette per scheme.

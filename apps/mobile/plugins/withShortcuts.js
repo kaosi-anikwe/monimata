@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Config plugin for the menu that holding the app's icon opens: Add
  * transaction, Upload receipt and Review. Each is a link into the app, so

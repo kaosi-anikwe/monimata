@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { ChevronDown } from "@untitledui/icons/ChevronDown";
 import { useContext, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet } from "react-native";

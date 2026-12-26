@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Tells React Query when the phone is online (queries pause offline and show
  * the cache) and when the app is in the foreground (stale queries refetch).

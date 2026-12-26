@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Statements: matching, what they settle, history, and what reconciling did."""
 
 from __future__ import annotations

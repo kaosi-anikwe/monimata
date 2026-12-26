@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Targets and Spotlight (7i): the Plan's Spotlight with Top Priorities,
  * Needs attention and Everyday Spendings, category detail, and setting a

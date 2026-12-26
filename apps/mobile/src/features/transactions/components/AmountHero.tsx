@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { ArrowUpRight } from "@untitledui/icons/ArrowUpRight";
 import { SwitchHorizontal01 } from "@untitledui/icons/SwitchHorizontal01";
 import { useEffect, useRef, type ComponentRef } from "react";

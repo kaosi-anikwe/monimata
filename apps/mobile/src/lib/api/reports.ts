@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The reports' queries, and what there is to sort for them, for whatever moves their figures: a transaction or its
  * category, an account coming or going, a category's name.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Changing the plan's categories and groups (7h): create, rename, hide,
  * delete (merging or moving what they hold), order, snooze

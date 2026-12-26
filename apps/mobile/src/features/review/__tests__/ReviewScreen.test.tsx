@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Review: settling a Merchant's transactions together, the deck of cards by
  * button and by swipe, undoing, answers that don't go through, and the end.

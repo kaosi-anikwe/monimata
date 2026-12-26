@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Live updates: who may listen, and that the token stays out of the address."""
 
 from __future__ import annotations

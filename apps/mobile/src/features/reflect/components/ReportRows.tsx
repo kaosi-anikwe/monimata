@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ReportRest, ReportRow } from "@monimata/shared-types";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Tag01 } from "@untitledui/icons/Tag01";

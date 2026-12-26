@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Notifications settings: each change saves at once, a failed save goes
  * back, and the phone's own permission shows at the top while it's off.

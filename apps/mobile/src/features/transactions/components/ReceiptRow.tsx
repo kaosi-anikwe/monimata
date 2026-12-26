@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ReceiptDraft } from "@monimata/shared-types";
 import { File06 } from "@untitledui/icons/File06";
 import { Image01 } from "@untitledui/icons/Image01";

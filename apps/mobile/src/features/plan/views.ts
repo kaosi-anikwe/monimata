@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * What the Plan lists: a filter view picks categories by how
  * they stand, and hidden categories, with every category of a hidden group,

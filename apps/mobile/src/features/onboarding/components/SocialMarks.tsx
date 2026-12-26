@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Instagram, TikTok, X and YouTube marks for "How did you hear about
  * MoniMata?" (Figma 55:10358, components 63:626–63:640). Third-party logos in

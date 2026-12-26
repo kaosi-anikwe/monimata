@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Vector art for the onboarding, as react-native-svg components: the logo
  * (assets/images/logo.svg, the mark from the brand's logo-full.svg), the

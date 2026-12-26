@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * MSW for data-layer tests. API handlers are typed from the generated schema
  * (`api.get("/plans/{plan_id}/budget", …)`); the auth hub is the fake in authHub.ts.

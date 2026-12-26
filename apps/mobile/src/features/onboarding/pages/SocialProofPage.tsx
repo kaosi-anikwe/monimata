@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "You're not alone" (Figma 45:7431): a speech bubble among rings, avatars
  * and stickers, between the first questions and "Let's build your plan".

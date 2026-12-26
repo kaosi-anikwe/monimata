@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Statements count: when an account starts and what a statement settled
 
 Revision ID: c9e4b2d7f1a6

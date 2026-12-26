@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """No log or error report holds users' data: tracebacks without local variables,
 database errors without the row, and Sentry without either or the request."""
 

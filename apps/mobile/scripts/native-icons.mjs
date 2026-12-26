@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 // Draws Untitled UI icons as template PNGs at 1x, 2x and 3x, for the native
 // controls that take image files, not SVG components: the tab bar, and the
 // buttons in iOS's navigation bar. Each is rendered once and committed; the

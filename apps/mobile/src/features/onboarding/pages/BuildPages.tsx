@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "Let's build your plan" (Figma 55:10896) and "Building your plan" (Figma
  * 55:10126). The stage's logo sits above both; Building's logo breathes over

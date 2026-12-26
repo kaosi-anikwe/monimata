@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * This session's changes to the budget, for undo and redo, like
  * YNAB's: kept in memory only, per plan, and forgotten at sign-out. Making a

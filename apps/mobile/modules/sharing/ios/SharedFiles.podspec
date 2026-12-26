@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 Pod::Spec.new do |s|
   s.name           = 'SharedFiles'
   s.version        = '1.0.0'

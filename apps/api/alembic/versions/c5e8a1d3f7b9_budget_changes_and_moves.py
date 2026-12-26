@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Budget changes and moves: the history of money moving, with undo
 
 Revision ID: c5e8a1d3f7b9

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** The Streak sheet: the number, the week, the best one and the rules. */
 import { fireEvent, render, screen } from "@testing-library/react-native";
 

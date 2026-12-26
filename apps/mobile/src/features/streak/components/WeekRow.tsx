@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Streak, StreakWeekDay } from "@monimata/shared-types";
 import { Check } from "@untitledui/icons/Check";
 import { Minus } from "@untitledui/icons/Minus";

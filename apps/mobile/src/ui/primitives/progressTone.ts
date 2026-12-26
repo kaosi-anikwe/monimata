@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { ColorTokens } from "../tokens";
 
 /** `brand` is the lime-to-green gradient; the rest are solid status fills. */

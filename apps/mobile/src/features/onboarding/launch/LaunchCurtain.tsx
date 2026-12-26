@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A signed-in cold start: the splash's green gives way to the Welcome
  * gradient as the logo bounces, then the whole curtain fades to show the

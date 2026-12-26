@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Where each stage element sits for each page, and how it gets there.
  * apps/mobile/docs/onboarding-motion.md explains the choices; the numbers

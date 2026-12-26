@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Targets and Spotlight's API (7i): a target's reason, by-date targets,
 Everyday Spendings and each member's Top Priorities."""
 

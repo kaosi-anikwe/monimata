@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Accounts (7j): the Plan's savings, current and cash accounts, the banks
  * MoniMata reads, and each account's transactions. A change to an account

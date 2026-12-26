@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The paywall timeline's solid icons (Figma 75:1809, 75:1812, 75:1815):
  * Figma's own shapes, drawn in the timeline's icon colour.

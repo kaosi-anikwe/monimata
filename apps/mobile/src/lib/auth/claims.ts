@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Reads the auth hub's claims from an access token. The app trusts the token
  * it was given; the API checks the signature (and the subscription itself).

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Appearance: light, dark, or as the phone is set. A device setting: it
  * survives sign-out and relaunching.

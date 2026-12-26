@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A fake auth hub that behaves like the real one where the app depends on it:
  * a refresh token replaced on every refresh, where the old one works until the

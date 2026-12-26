@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Transactions: lists, one transaction, and every change to one. A change
  * moves balances and the budget, so each refreshes those too.

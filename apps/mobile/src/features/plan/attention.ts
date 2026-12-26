@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * What needs the user this month: Spotlight's Needs attention
  * lists all of it; the Plan's banner shows the most urgent problem.

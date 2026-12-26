@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The phone the data-layer tests run on. Its keychain and MMKV files live
  * outside the module registry (jest.setup.js), so `launchApp()` can start the

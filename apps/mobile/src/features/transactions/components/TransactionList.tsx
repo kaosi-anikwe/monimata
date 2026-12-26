@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Transaction } from "@monimata/shared-types";
 import { FlashList } from "@shopify/flash-list";
 import { useMemo, useState, type ReactElement } from "react";

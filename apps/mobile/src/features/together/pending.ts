@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * An invite its reader said yes to before they were signed in. It's kept on
  * the phone while they sign up or in, which can take the app being closed to

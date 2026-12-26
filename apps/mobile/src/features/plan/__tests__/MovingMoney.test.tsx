@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Moving money on the Plan (7g): assigning and moving from the Assign
  * sheet, covering overspending, and undoing and redoing from the snackbar

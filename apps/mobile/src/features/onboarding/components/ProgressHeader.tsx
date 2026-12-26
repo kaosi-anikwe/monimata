@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The questionnaire's header (Figma 55:9792): a back chevron and a thin
  * progress bar. It stays mounted over the pages, so moving to the next

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The persistent scene behind every onboarding page: backdrop, glow, logo,
  * coins and sheet. Each page names a pose; moving to a new pose springs every

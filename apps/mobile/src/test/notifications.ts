@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A fake expo-notifications for tests, registered in jest.setup.js. The
  * phone's permission starts undecided; `notifications.answer` is what the
