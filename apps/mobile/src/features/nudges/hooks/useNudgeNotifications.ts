@@ -5,6 +5,7 @@ import { Platform } from "react-native";
 
 import { currentMonth } from "@/features/plan/month";
 import { selectMonth } from "@/features/plan/store";
+import { openPlan } from "@/features/plan/switching";
 import {
   dismissPush,
   isForSignedInUser,
@@ -13,6 +14,7 @@ import {
   registerDevice,
   type AnsweredPush,
 } from "@/lib/notifications/push";
+import { usePlans } from "@/lib/plan/plans";
 import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 import { refreshNudges, useOpenNudge } from "../api/nudges";
@@ -23,13 +25,15 @@ import { destinationOf } from "../destination";
  * Pushes while the user is in the app (mount once, in the signed-in
  * layout): gives the API this phone's token and whether it hides amounts,
  * refreshes the bell and the list when a push arrives, and opens what a tapped
- * push is about, marking it read, or does what its button says. A push with
- * nowhere of its own to go opens the Nudges page on its tab.
+ * push is about, in its plan, marking it read, or does what its button says. A
+ * push with nowhere of its own to go opens the Nudges page on its tab.
  */
 export function useNudgeNotifications(): void {
   const router = useRouter();
   const queryClient = useQueryClient();
   const open = useOpenNudge();
+  // Names the plan a push opens.
+  usePlans();
   // The listeners are set once; this always sees the latest router and mutation.
   const openPush = useEffectEvent((push: AnsweredPush) => {
     const { data, button } = push;
@@ -40,6 +44,8 @@ export function useNudgeNotifications(): void {
       if (Platform.OS === "android") void confirmFromPush(push);
       return;
     }
+    // What was open belongs to the plan the user was in.
+    if (openPlan(data.plan_id)) router.dismissTo("/");
     if (button && data.transaction_id) {
       void dismissPush(push.id);
       // Money to assign is this month's.

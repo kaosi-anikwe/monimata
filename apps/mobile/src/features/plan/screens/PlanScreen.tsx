@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -84,6 +84,12 @@ type Open =
   | null;
 
 /**
+ * The latest press of a push's Assign button to have opened the sheet. The tab
+ * can still have it when another plan opens, which starts the screen afresh.
+ */
+let lastAssign: string | undefined;
+
+/**
  * The Plan tab (Figma "Home screen" 42:6292): Ready to Assign for a month,
  * and the plan's categories by group. `assign`, the moment a push's Assign
  * button was pressed, opens it on assigning.
@@ -129,11 +135,14 @@ export function PlanScreen() {
   // month's, kept on screen while it loads).
   const shown = budget.data?.month === month ? budget.data : undefined;
   const { assign } = useLocalSearchParams<{ assign?: string }>();
-  const [assigned, setAssigned] = useState<string>();
+  const [assigned, setAssigned] = useState(lastAssign);
   if (shown && assign !== assigned) {
     setAssigned(assign);
     if (assign) setOpen({ sheet: "assign" });
   }
+  useEffect(() => {
+    lastAssign = assigned;
+  }, [assigned]);
   const groups = (budget.data?.groups ?? []).filter(
     (group) => !group.is_hidden,
   );

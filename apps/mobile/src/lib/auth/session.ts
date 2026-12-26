@@ -18,7 +18,7 @@ import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
-import { apiRequest } from "../api/client";
+import { apiKey, apiRequest } from "../api/client";
 import { setSubscriptionRequiredHandler } from "../api/subscription";
 import { forget, identify } from "../purchases/purchases";
 import { appVersion } from "../config";
@@ -201,6 +201,7 @@ export async function leavePlan(planId: string): Promise<void> {
   queryClient.removeQueries({
     predicate: ({ queryKey }) => JSON.stringify(queryKey).includes(planId),
   });
+  void queryClient.invalidateQueries({ queryKey: apiKey("/plans") });
 }
 
 /**

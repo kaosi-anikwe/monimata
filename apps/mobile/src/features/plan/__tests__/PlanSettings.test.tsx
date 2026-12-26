@@ -189,11 +189,17 @@ test("the currency is fixed once the plan has transactions", async () => {
   ).toBeTruthy();
   await press("plan-settings-currency");
   expect(screen.queryByLabelText("Search")).toBeNull();
+  // Another currency is another plan.
+  await press("plan-settings-another");
+  expect(router.calls).toEqual([
+    ["push", { pathname: "/new-plan", params: { another: "1" } }],
+  ]);
 });
 
 test("a plan without transactions can change its currency", async () => {
   plan.has_transactions = false;
   await show();
+  expect(screen.queryByTestId("plan-settings-another")).toBeNull();
   await press("plan-settings-currency");
   await fireEvent.changeText(screen.getByLabelText("Search"), "GHS");
   await fireEvent.press(screen.getByLabelText(/, GHS$/));

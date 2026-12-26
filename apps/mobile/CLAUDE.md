@@ -58,9 +58,12 @@ Update this list as each step lands.
    - [x] 7q3. Deleting an account in the app and on the website, and the privacy policy (Q311–Q313, Q316–Q318)
    - [x] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
    - [x] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
-   - [ ] 7r. Multiple plans and MoniMata Together
+   - [x] 7r. Several plans: the Plans page, opening one, a new plan, and nudges and pushes that open their own (Q322, Q327, Q328)
+   - [ ] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332)
+   - [ ] 7r3. Sharing day to day: both told of a transaction, and who added or confirmed what (Q322, Q331)
    - [ ] 7s. Widgets
-   - [ ] 7t. Subscriptions, including MoniMata Together
+   - [ ] 7t. Subscriptions
+   - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps
@@ -77,8 +80,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] They add transactions to review, first of all (7m, Q141)
 - [x] A badge on the Transactions tab with how many there are to review (7m, Q240)
 - [x] Edit and Filter in the Plan's ⋯ menu (7h); the menu itself and its rings or bars switch are in (Q86)
-- [ ] Open plan in the Plan's ⋯ menu (7r)
-- [ ] "Open a new plan for another currency" on Plan settings, where the currency is fixed (7r, Q173)
+- [x] Switch plan in the Plan's ⋯ menu, and the plan's name on Profile (7r, Q328)
+- [x] "Open a new plan for another currency" on Plan settings, where the currency is fixed (7r, Q173)
 - [x] Category detail's transactions row (7l, Q117)
 - [x] Spotlight's "Review transactions" card (7m, Q123): the first row of Needs attention instead
 - [x] iOS: check that swiping a Review card right doesn't go back, and that swiping from the edge still does (7m)
@@ -127,7 +130,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] iOS: see on a real iPhone, once there's a signed build, whether closing a full-screen video leaves every header's back button out of place, as on iDroid (iOS 27.2, until the app is reopened). If it doesn't, give the player its full-screen button back (`Player.tsx`, 7q4)
 - [ ] iOS: check that the website's links to articles open the app, once there's a signed build (7q4)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
-- [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
+- [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
 ## Legacy code
 
@@ -167,6 +170,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Budget figures** come from the API, never from a calculation in the app (ADR 0002).
 - **App state** (session, preferences, selected month, filters) lives in small Zustand stores.
 - **Session:** `@/lib/auth/session` (`useSession`, `signIn`, `requestSignUp` / `completeSignUp`, `signOut`, `useCurrentUser`). The session also holds the current `planId`; the app's routes need one, so a signed-in user without a plan stays in onboarding, which creates it. The app opens signed in from the cache and signs out only when the auth hub rejects the refresh token, never for being offline. The hub is a private repo, so its request types are hand-written in `src/lib/auth/types.ts`.
+- **Several plans:** the app shows one at a time. Open another with `openPlan(id)` (`@/features/plan/switching`), which goes to this month, clears the last plan's snackbars and says "Switched to …"; take the user off pages about the last plan yourself (`router.dismissTo("/")`). Anything that leads to a plan's data from outside it, like a nudge or a push, calls it first with that `plan_id`. The tabs stay mounted, so each one's route wraps its screen in `<PerPlan>`, which starts it afresh. A list that mixes plans names them with `usePlanNames()`, which is empty while there's only one.
 - **Persistence:** the query cache and stores persist to encrypted MMKV, keyed by user, and by plan once ADR 0005 lands. `meta: { persist: false }` keeps a query out of the cache. When a saved response changes shape, add one to `SAVED_SHAPE` (`@/lib/query/persistence`), or builds of the same version open with the old one and crash. Reads work offline from the cache; a change made offline fails at once with an `offline` `ApiError` (ADR 0001).
 - **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Anything that signs out opens `SignOutSheet`, since signing out erases what's waiting: a row always does, and a button that says it (the paywall's) goes through `useSignOut`, which skips it when nothing waits.
 - **Logout or user switch** erases everything belonging to the user. Device settings (light or dark, welcome screens seen) are kept, in `deviceStorage()`.

@@ -138,8 +138,9 @@ export interface paths {
      * Create
      * @description Create a plan owned by the user, in `currency`. With the
      * questionnaire's answers it starts with their template (and keeps the
-     * answers); without, with the default categories. Needs the user's own
-     * subscription, which covers the plan.
+     * answers); with `categories_from`, with the categories that plan shows;
+     * without either, with the default ones. Needs the user's own subscription,
+     * which covers the plan.
      */
     post: operations["create_plans_post"];
   };
@@ -2205,6 +2206,11 @@ export interface components {
       name?: string | null;
       onboarding?: components["schemas"]["OnboardingAnswersRequest"] | null;
       /**
+       * Categories From
+       * @description Start with the groups and categories one of the user's plans shows, without their targets or money
+       */
+      categories_from?: string | null;
+      /**
        * Currency
        * @description ISO 4217 code, e.g. NGN
        * @default NGN
@@ -3723,8 +3729,9 @@ export interface operations {
    * Create
    * @description Create a plan owned by the user, in `currency`. With the
    * questionnaire's answers it starts with their template (and keeps the
-   * answers); without, with the default categories. Needs the user's own
-   * subscription, which covers the plan.
+   * answers); with `categories_from`, with the categories that plan shows;
+   * without either, with the default ones. Needs the user's own subscription,
+   * which covers the plan.
    */
   create_plans_post: {
     requestBody: {

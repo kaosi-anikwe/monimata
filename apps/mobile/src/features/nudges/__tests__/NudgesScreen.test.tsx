@@ -237,6 +237,73 @@ test("an update opens the transaction it's about, marked read", async () => {
   ]);
 });
 
+describe("with several plans", () => {
+  const plan = (id: string, name: string) => ({
+    id,
+    name,
+    currency: "NGN",
+    role: "owner" as const,
+    member_count: 1,
+    created_at: "2026-01-01T09:00:00Z",
+  });
+  beforeEach(() => {
+    server.use(
+      api.get("/plans", ({ response }) =>
+        response(200).json([plan(PLAN_ID, "Home"), plan("plan-2", "Travel")]),
+      ),
+    );
+  });
+
+  test("each row says which plan it's about", async () => {
+    rows.nudge[1]!.plan_id = "plan-2";
+    await show();
+    expect(await screen.findByText("Home")).toBeTruthy();
+    expect(screen.getByText("Travel")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /^Travel, Last week's nudge/ }),
+    ).toBeTruthy();
+  });
+
+  test("an update opens its plan before what it's about", async () => {
+    Object.assign(rows.update[0]!, {
+      plan_id: "plan-2",
+      context: {
+        nudge_type: "transaction_received",
+        screen: "transaction",
+        transaction_id: "tx-1",
+      },
+    });
+    router.params = { tab: "update" };
+    await show();
+    fireEvent.press(await screen.findByText("Statement don enter"));
+    await waitFor(() => expect(opened).toEqual(["alert"]));
+    expect(useSession.getState().planId).toBe("plan-2");
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/transaction/[id]", params: { id: "tx-1" } }],
+    ]);
+  });
+
+  test("a nudge's button opens its plan; reading it doesn't", async () => {
+    Object.assign(rows.nudge[0]!, {
+      plan_id: "plan-2",
+      context: { nudge_type: "review_waiting", screen: "review" },
+    });
+    await show();
+    await fireEvent.press(await screen.findByText("Food don almost finish"));
+    await screen.findByTestId("nudge-go");
+    expect(useSession.getState().planId).toBe(PLAN_ID);
+    await fireEvent.press(screen.getByTestId("nudge-go"));
+    expect(useSession.getState().planId).toBe("plan-2");
+    expect(router.calls).toEqual([["push", "/review"]]);
+  });
+});
+
+test("with one plan, rows don't name it", async () => {
+  await show();
+  await screen.findByText("Food don almost finish");
+  expect(screen.queryByText("My plan")).toBeNull();
+});
+
 test("the evening's nudge leads to Review", async () => {
   rows.nudge.unshift(
     nudge("evening", {

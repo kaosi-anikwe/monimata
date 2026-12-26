@@ -6,9 +6,12 @@ import { StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInUp, ZoomIn } from "react-native-reanimated";
 
 import { CurrencySheet } from "@/features/onboarding";
+import { openPlan } from "@/features/plan/switching";
+import { TransactionSnackbar } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { MILLIUNITS, parseAmount, typedAmount } from "@/lib/money/format";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
+import { usePlans } from "@/lib/plan/plans";
 import {
   Amount,
   AmountField,
@@ -91,6 +94,10 @@ export function AccountFormScreen() {
 
   const balance = balanceText.trim() ? parseAmount(balanceText, currency) : 0;
   const foreign = currency !== planCurrency;
+  const { data: plans } = usePlans();
+  const itsPlan = foreign
+    ? plans?.find((plan) => plan.currency === currency)
+    : undefined;
   const tenDigits = /^\d{10}$/.test(number);
   const matchesAlerts = !params.last4 || number.endsWith(params.last4);
   const numberOk = kind !== "bank" || (tenDigits && matchesAlerts);
@@ -194,11 +201,28 @@ export function AccountFormScreen() {
           onPress={() => setPicking(true)}
           error={
             foreign
-              ? `This plan is in ${planCurrency}. Open a plan in ${currency} for this account.`
+              ? `This plan is in ${planCurrency}. A ${currency} account goes in a plan of its own.`
               : undefined
           }
           testID="account-form-currency"
         />
+        {foreign ? (
+          <Button
+            label={
+              itsPlan
+                ? `Switch to ${itsPlan.name}`
+                : `Open a plan in ${currency}`
+            }
+            size="md"
+            variant="secondary"
+            onPress={() => {
+              // Either way the form stays, and the account can be added.
+              if (itsPlan) openPlan(itsPlan.id);
+              else router.push({ pathname: "/new-plan", params: { currency } });
+            }}
+            testID="account-form-other-plan"
+          />
+        ) : null}
         <AmountField
           label={started ? "Starting balance" : "Balance today"}
           value={balanceText}
@@ -235,6 +259,7 @@ export function AccountFormScreen() {
         title="Account currency"
         subtitle={`This plan is in ${planCurrency}.`}
       />
+      <TransactionSnackbar />
     </View>
   );
 }

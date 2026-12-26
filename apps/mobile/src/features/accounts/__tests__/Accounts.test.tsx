@@ -280,6 +280,64 @@ test("a bank account needs its ten-digit number", async () => {
   expect(screen.getByTestId("account-form-save")).toBeEnabled();
 });
 
+describe("an account in another currency", () => {
+  const pickDollars = async () => {
+    router.params = { kind: "cash" };
+    await show(<AccountFormScreen />);
+    await fireEvent.press(screen.getByTestId("account-form-currency"));
+    await fireEvent.changeText(screen.getByLabelText("Search"), "USD");
+    await fireEvent.press(screen.getByLabelText(/, USD$/));
+    expect(screen.getByTestId("account-form-save")).toBeDisabled();
+  };
+
+  test("leads to a new plan in it", async () => {
+    await pickDollars();
+    expect(screen.getByText("Open a plan in USD")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("account-form-other-plan"));
+    expect(router.calls).toEqual([
+      ["push", { pathname: "/new-plan", params: { currency: "USD" } }],
+    ]);
+  });
+
+  test("switches to the plan the user has in it", async () => {
+    const plan = (id: string, name: string, currency: string) => ({
+      id,
+      name,
+      currency,
+      role: "owner" as const,
+      member_count: 1,
+      created_at: "2026-01-01T09:00:00Z",
+    });
+    server.use(
+      api.get("/plans", ({ response }) =>
+        response(200).json([
+          plan(PLAN_ID, "My plan", "NGN"),
+          plan("plan-2", "Travel", "USD"),
+        ]),
+      ),
+      api.get("/plans/{plan_id}", ({ params, response }) =>
+        response(200).json({
+          ...(params.plan_id === PLAN_ID
+            ? plan(PLAN_ID, "My plan", "NGN")
+            : plan("plan-2", "Travel", "USD")),
+          has_transactions: false,
+          members: [],
+        }),
+      ),
+    );
+    await pickDollars();
+    expect(await screen.findByText("Switch to Travel")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("account-form-other-plan"));
+    expect(useSession.getState().planId).toBe("plan-2");
+    // The form stays, and the account can be added.
+    expect(router.calls).toEqual([]);
+    await waitFor(() =>
+      expect(screen.getByTestId("account-form-save")).toBeEnabled(),
+    );
+    expect(screen.queryByTestId("account-form-other-plan")).toBeNull();
+  });
+});
+
 test("account detail shows the bank's word, and filters money in", async () => {
   accounts[0] = account("gt", "Salary", 300_000_000, {
     bank_balance: 310_000_000,

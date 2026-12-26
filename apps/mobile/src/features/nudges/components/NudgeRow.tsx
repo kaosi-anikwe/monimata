@@ -21,6 +21,8 @@ import { nudgeIcon } from "../icons";
 
 type Props = {
   nudge: Nudge;
+  /** The plan it's about, for a user with several. */
+  planName?: string;
   position: ListPosition;
   onPress: () => void;
 };
@@ -29,9 +31,9 @@ type Props = {
  * One nudge or update: its icon, title, message and time. Unread ones have
  * a dot beside the time and a bolder title; the dot shrinks away when it's
  * read, here or by Mark all as read. A message longer than two lines is read
- * in full where a tap leads.
+ * in full where a tap leads. With several plans, the plan's name is over it.
  */
-export function NudgeRow({ nudge, position, onPress }: Props) {
+export function NudgeRow({ nudge, planName, position, onPress }: Props) {
   const unread = !nudge.is_opened;
   const time = timeLabel(new Date(nudge.created_at));
   const title = nudge.title ?? nudge.message;
@@ -40,12 +42,19 @@ export function NudgeRow({ nudge, position, onPress }: Props) {
     <ListItem
       icon={nudgeIcon(nudge)}
       position={position}
+      overline={planName}
       title={title}
       emphasized={unread}
       titleLines={message ? 1 : 3}
       supporting={message}
       supportingLines={2}
-      accessibilityLabel={[unread ? "Unread" : null, title, message, time]
+      accessibilityLabel={[
+        unread ? "Unread" : null,
+        planName,
+        title,
+        message,
+        time,
+      ]
         .filter(Boolean)
         .join(", ")}
       trailing={

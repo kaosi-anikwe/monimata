@@ -99,8 +99,14 @@ class PlanTemplateResponse(BaseModel):
 class PlanCreateRequest(BaseModel):
     name: str | None = Field(default=None, max_length=PLAN_NAME_MAX)
     # From the questionnaire: the plan starts with the template these answers
-    # build. Without it, the plan starts with the default categories.
+    # build. Without it or `categories_from`, the plan starts with the default
+    # categories.
     onboarding: OnboardingAnswersRequest | None = None
+    categories_from: UUID | None = Field(
+        default=None,
+        description="Start with the groups and categories one of the user's plans shows, "
+        "without their targets or money",
+    )
     currency: str = Field(default=DEFAULT_CURRENCY, description="ISO 4217 code, e.g. NGN")
 
     @field_validator("name")
@@ -112,6 +118,12 @@ class PlanCreateRequest(BaseModel):
     @classmethod
     def known_currency(cls, v: str) -> str:
         return _currency(v)
+
+    @model_validator(mode="after")
+    def one_start(self) -> PlanCreateRequest:
+        if self.onboarding is not None and self.categories_from is not None:
+            raise ValueError("start from the answers or from a plan, not both")
+        return self
 
 
 class PlanSummary(BaseModel):

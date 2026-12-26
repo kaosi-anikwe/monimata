@@ -17,7 +17,21 @@ export const api = createOpenApiHttp<paths>({ baseUrl: API_URL });
 export const PLAN_ID = "plan-1";
 export const inPlan = { path: { plan_id: PLAN_ID } };
 
-export const server = setupServer();
+/** The user has one plan, unless a test says otherwise. */
+export const server = setupServer(
+  api.get("/plans", ({ response }) =>
+    response(200).json([
+      {
+        id: PLAN_ID,
+        name: "My plan",
+        currency: "NGN",
+        role: "owner",
+        member_count: 1,
+        created_at: "2026-01-01T09:00:00Z",
+      },
+    ]),
+  ),
+);
 
 /** Serves this test file's requests. A request with no handler fails. */
 export function startMswServer(): void {

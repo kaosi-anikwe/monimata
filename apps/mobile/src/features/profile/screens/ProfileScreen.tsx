@@ -8,6 +8,7 @@ import { Moon01 } from "@untitledui/icons/Moon01";
 import { Stars02 } from "@untitledui/icons/Stars02";
 import { Trash01 } from "@untitledui/icons/Trash01";
 import { User01 } from "@untitledui/icons/User01";
+import { Wallet02 } from "@untitledui/icons/Wallet02";
 import { Stack, useRouter } from "expo-router";
 import { useState, type ComponentProps } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -20,6 +21,7 @@ import { SignOutSheet } from "@/features/transactions/components/SignOutSheet";
 import { fullName } from "@/lib/auth/names";
 import { useCurrentUser } from "@/lib/auth/session";
 import { setAppLock, useAppLock } from "@/lib/lock/appLock";
+import { useCurrentPlan } from "@/lib/plan/currentPlan";
 import {
   setAppearance,
   useAppearance,
@@ -153,9 +155,13 @@ export function ProfileScreen() {
   );
 }
 
-/** The Streak and the age of money, each leading to what's behind it. */
+/**
+ * The plan that's open, which leads to the others, then the Streak and the age
+ * of money, each leading to what's behind it.
+ */
 function Progress() {
   const router = useRouter();
+  const { data: plan } = useCurrentPlan();
   const { data: streak } = useStreak();
   const today = useStreakToday();
   // The range Age of money opens with, so the page behind this has its answer.
@@ -171,6 +177,14 @@ function Progress() {
   return (
     <>
       <ListGroup>
+        <ListRow
+          title="Plan"
+          subtitle={plan?.name ?? " "}
+          leading={icon(Wallet02)}
+          accessory="chevron"
+          onPress={() => router.push("/plans")}
+          testID="profile-plan"
+        />
         <ListRow
           title="Streak"
           leading={<Flame size={sizes.icon.md} lit={today?.lit ?? false} />}

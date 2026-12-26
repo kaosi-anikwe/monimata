@@ -208,6 +208,26 @@ test("Assign opens the Plan on assigning", async () => {
   ]);
 });
 
+test("one from another plan opens that plan first", async () => {
+  await openApp();
+  await act(async () => tap({ ...push, plan_id: "plan-2" }));
+  expect(useSession.getState().planId).toBe("plan-2");
+  expect(router.calls).toEqual([
+    ["dismissTo", "/"],
+    ["navigate", { pathname: "/transaction/[id]", params: { id: "tx-1" } }],
+  ]);
+});
+
+test("so does its button", async () => {
+  await openApp();
+  await act(async () => press("assign", { ...push, plan_id: "plan-2" }));
+  expect(useSession.getState().planId).toBe("plan-2");
+  expect(router.calls).toEqual([
+    ["dismissTo", "/"],
+    ["navigate", { pathname: "/", params: { assign: expect.any(String) } }],
+  ]);
+});
+
 test("an iPhone has sent its Confirm, so the app doesn't", async () => {
   await openApp();
   await act(async () => press("confirm", push));

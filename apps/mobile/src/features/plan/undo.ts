@@ -97,9 +97,12 @@ export function dismissNotice(key: number): void {
   );
 }
 
-// Another person may sign in on this phone: their undo starts empty.
+// Another person may sign in on this phone: their undo starts empty. In another
+// plan, the snackbar's Undo would take back that plan's latest change.
 useSession.subscribe((state, previous) => {
   if (previous.status === "signedIn" && state.status !== "signedIn") {
     useUndoStack.setState({ done: [], undone: [], notice: null });
+  } else if (state.planId !== previous.planId) {
+    useUndoStack.setState({ notice: null });
   }
 });

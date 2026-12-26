@@ -26,12 +26,13 @@ from app.core.currencies import DEFAULT_CURRENCY
 from app.models.bank_account import BankAccount
 from app.models.budget import BudgetMonth
 from app.models.budget_change import BudgetChange
+from app.models.category import Category, CategoryGroup
 from app.models.nudge import Nudge
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
 from app.models.review_undo import ReviewUndo
 from app.models.transaction import STARTING_BALANCE, Transaction, TransactionSource
 from app.services.balances import balances
-from app.services.budget_logic import seed_categories, seed_default_categories
+from app.services.budget_logic import SeedCategory, seed_categories, seed_default_categories
 from app.services.plan_templates import TemplateGroup
 
 
@@ -45,15 +46,45 @@ def member_plan_ids(user_id: str) -> Select:
     return select(PlanMember.plan_id).where(PlanMember.user_id == user_id)
 
 
+def is_member(db: Session, plan_id: str, user_id: str) -> bool:
+    return bool(
+        db.scalar(
+            select(exists().where(PlanMember.plan_id == plan_id, PlanMember.user_id == user_id))
+        )
+    )
+
+
+def _shown_categories(db: Session, plan_id: str) -> list[tuple[str, list[SeedCategory]]]:
+    """A plan's groups and categories as it shows them: hidden ones, and groups
+    with nothing else in them, are left out."""
+    rows = (
+        db.query(CategoryGroup.id, CategoryGroup.name, Category)
+        .join(Category, Category.group_id == CategoryGroup.id)
+        .filter(
+            CategoryGroup.plan_id == plan_id,
+            CategoryGroup.is_hidden.is_(False),
+            Category.is_hidden.is_(False),
+        )
+        .order_by(CategoryGroup.sort_order, CategoryGroup.id, Category.sort_order, Category.id)
+        .all()
+    )
+    groups: dict[str, tuple[str, list[SeedCategory]]] = {}
+    for group_id, group_name, category in rows:
+        _, categories = groups.setdefault(str(group_id), (group_name, []))
+        categories.append((category.emoji, category.name, category.kind))
+    return list(groups.values())
+
+
 def create_plan(
     db: Session,
     user_id: str,
     name: str = DEFAULT_PLAN_NAME,
     template: list[TemplateGroup] | None = None,
     currency: str = DEFAULT_CURRENCY,
+    categories_from: str | None = None,
 ) -> Plan:
     """Create a plan owned by ``user_id``, starting with the template's
-    categories, or the default ones without a template.
+    categories, those of the plan ``categories_from``, or the default ones.
 
     Flushes but does not commit.
     """
@@ -61,7 +92,9 @@ def create_plan(
     db.add(plan)
     db.flush()
     db.add(PlanMember(plan_id=plan.id, user_id=user_id, role=PlanRole.owner))
-    if template is None:
+    if categories_from is not None:
+        seed_categories(db, plan.id, _shown_categories(db, categories_from))
+    elif template is None:
         seed_default_categories(db, plan.id)
     else:
         seed_categories(

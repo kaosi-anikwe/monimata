@@ -17,6 +17,7 @@ from app.models.category import Category, CategoryGroup
 from app.models.nudge import Nudge
 from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.recurring_rule import RecurringRule
+from app.models.target import CategoryTarget
 from app.models.transaction import Transaction, TransactionSplit
 from app.services.budget_logic import DEFAULT_CATEGORIES
 from app.services.held_alerts import place
@@ -83,6 +84,63 @@ class TestPlanRoutes:
     def test_create_with_a_name(self, client: TestClient, db: Session):
         make_user(db)
         assert client.post("/plans", json={"name": "  Family  "}).json()["name"] == "Family"
+
+    def test_create_with_another_plans_categories(self, client: TestClient, db: Session):
+        """What that plan shows, in its order, and none of its targets or money."""
+        make_user(db)
+        bills = make_group(db, name="Bills", sort_order=1)
+        fun = make_group(db, name="Fun", sort_order=0)
+        old = make_group(db, name="Old", sort_order=2)
+        gone = make_group(db, name="Gone", sort_order=3)
+        rent = make_category(db, bills, name="Rent", sort_order=1, kind="rent")
+        make_category(db, bills, name="Power", sort_order=0)
+        make_category(db, fun, name="Owambe")
+        db.get(Category, make_category(db, bills, name="Gym", sort_order=2)).is_hidden = True
+        db.get(Category, make_category(db, old, name="Club")).is_hidden = True
+        make_category(db, gone, name="Car")
+        db.get(CategoryGroup, gone).is_hidden = True
+        db.get(Category, rent).emoji = "🏠"
+        db.add(CategoryTarget(category_id=rent, frequency="monthly", target_amount=5_000))
+        make_budget_month(db, TEST_PLAN_ID, rent, "2026-05", assigned=9_000)
+        db.commit()
+
+        resp = client.post("/plans", json={"name": "Side hustle", "categories_from": TEST_PLAN_ID})
+
+        assert resp.status_code == 201
+        new = resp.json()["id"]
+        rows = (
+            db.query(CategoryGroup.name, Category)
+            .join(Category, Category.group_id == CategoryGroup.id)
+            .filter(CategoryGroup.plan_id == new, Category.plan_id == new)
+            .order_by(CategoryGroup.sort_order, Category.sort_order)
+            .all()
+        )
+        assert [(group, c.name, c.kind) for group, c in rows] == [
+            ("Fun", "Owambe", None),
+            ("Bills", "Power", None),
+            ("Bills", "Rent", "rent"),
+        ]
+        copied = rows[-1][1]
+        assert copied.emoji == "🏠"
+        assert copied.target is None
+        assert copied.budget_months == []
+        assert db.query(CategoryGroup).filter(CategoryGroup.plan_id == new).count() == 2
+
+    def test_only_from_a_plan_the_user_is_in(self, client: TestClient, db: Session):
+        make_user(db)
+        make_user(db, TEST_USER_ID_2)
+        body = {"categories_from": TEST_PLAN_ID_2}
+
+        assert client.post("/plans", json=body).status_code == 404
+        assert db.query(Plan).count() == 2
+
+        _join(db, TEST_PLAN_ID_2, TEST_USER_ID)
+        assert client.post("/plans", json=body).status_code == 201
+
+    def test_starts_from_answers_or_a_plan_not_both(self, client: TestClient, db: Session):
+        make_user(db)
+        body = {"categories_from": TEST_PLAN_ID, "onboarding": {}}
+        assert client.post("/plans", json=body).status_code == 422
 
     def test_get_plan_lists_members(self, client: TestClient, db: Session):
         make_user(db)

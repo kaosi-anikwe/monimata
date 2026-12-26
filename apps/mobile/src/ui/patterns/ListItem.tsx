@@ -19,6 +19,8 @@ export type ListItemProps = {
   /** An Untitled UI icon, or a category's emoji. */
   icon: UntitledIcon | string;
   position: ListPosition;
+  /** A small line over the title: which of several places it's from. */
+  overline?: string;
   title: string;
   /** Bolder, for something unread. */
   emphasized?: boolean;
@@ -50,6 +52,7 @@ export type ListItemProps = {
 export function ListItem({
   icon,
   position,
+  overline,
   title,
   emphasized = false,
   titleLines = 1,
@@ -64,7 +67,7 @@ export function ListItem({
   const { colors } = useTheme();
   // At large text sizes nothing is cut short, and what trails goes under.
   const stacked = useStacked();
-  const top = stacked || supportingLines > 1;
+  const top = stacked || supportingLines > 1 || Boolean(overline);
   return (
     <ListContainer
       position={position}
@@ -87,6 +90,15 @@ export function ListItem({
         )}
       </View>
       <View style={styles.text}>
+        {overline ? (
+          <Text
+            variant="labelSmall"
+            tone="secondary"
+            numberOfLines={stacked ? undefined : 1}
+          >
+            {overline}
+          </Text>
+        ) : null}
         <Text
           variant={emphasized ? "bodyLargeEmphasized" : "bodyLarge"}
           numberOfLines={stacked ? undefined : titleLines}
