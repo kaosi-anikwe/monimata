@@ -962,6 +962,9 @@ export interface components {
       title: string;
       /** Excerpt */
       excerpt: string | null;
+      cover: components["schemas"]["Cover"] | null;
+      /** Minutes */
+      minutes: number;
       /** Has Video */
       has_video: boolean;
       /** Url */
@@ -987,6 +990,9 @@ export interface components {
       title: string;
       /** Excerpt */
       excerpt: string | null;
+      cover: components["schemas"]["Cover"] | null;
+      /** Minutes */
+      minutes: number;
       /** Has Video */
       has_video: boolean;
     };
@@ -1559,6 +1565,16 @@ export interface components {
       code: string;
     };
     /**
+     * Cover
+     * @description An article's picture, cut to 16:9.
+     */
+    Cover: {
+      /** Large */
+      large: string;
+      /** Small */
+      small: string;
+    };
+    /**
      * DSLNudgeContext
      * @description Context for DSL-driven behavioural nudges (trigger_type == "nudge").
      */
@@ -1795,6 +1811,8 @@ export interface components {
     };
     /** Help */
     Help: {
+      /** Videos */
+      videos: components["schemas"]["Video"][];
       /** Sections */
       sections: components["schemas"]["ArticleSection"][];
       /** Questions */
@@ -3274,6 +3292,17 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /** Video */
+    Video: {
+      /** Id */
+      id: string;
+      /** Youtube Id */
+      youtube_id: string;
+      /** Title */
+      title: string;
+      /** Description */
+      description: string | null;
     };
     /** VideoBlock */
     VideoBlock: {

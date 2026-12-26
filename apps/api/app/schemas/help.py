@@ -71,10 +71,22 @@ Block = Annotated[
 ]
 
 
+class Cover(BaseModel):
+    """An article's picture, cut to 16:9."""
+
+    # As wide as a phone's screen.
+    large: str
+    # Beside its title in a list.
+    small: str
+
+
 class ArticleSummary(BaseModel):
     slug: str
     title: str
     excerpt: str | None
+    cover: Cover | None
+    # How long it takes to read, at least 1.
+    minutes: int
     has_video: bool
 
 
@@ -97,6 +109,15 @@ class Question(BaseModel):
     answer: list[Block]
 
 
+class Video(BaseModel):
+    id: str
+    youtube_id: str
+    title: str
+    description: str | None
+
+
 class Help(BaseModel):
+    # The latest first.
+    videos: list[Video]
     sections: list[ArticleSection]
     questions: list[Question]

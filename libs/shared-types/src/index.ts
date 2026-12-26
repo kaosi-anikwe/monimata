@@ -165,3 +165,4 @@ export type HelpArticle = components['schemas']['Article'];
 export type HelpArticleSummary = components['schemas']['ArticleSummary'];
 export type HelpBlock = HelpArticle['body'][number];
 export type HelpText = components['schemas']['TextBlock'];
+export type HelpVideo = components['schemas']['Video'];

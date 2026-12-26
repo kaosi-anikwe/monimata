@@ -25,11 +25,13 @@ from app.schemas.help import (
     Block,
     CalloutBlock,
     CodeBlock,
+    Cover,
     Help,
     ImageBlock,
     Question,
     Span,
     TextBlock,
+    Video,
     VideoBlock,
 )
 from app.services.sanity import groq_query
@@ -48,8 +50,13 @@ _FIELDS = """
   "slug": slug.current,
   excerpt,
   "category": category->{name, "slug": slug.current},
+  "cover": mainImage.asset->url,
+  "words": count(string::split(pt::text(body), " ")),
 """
 _HELP_QUERY = f"""{{
+  "videos": *[_type == "video" && publishedAt <= now()] | order(publishedAt desc) {{
+    "id": _id, title, url, description
+  }},
   "articles": *[{_ARTICLES}] | order(publishedAt asc) {{
     {_FIELDS}
     "videos": body[_type == "videoEmbed"].url
@@ -78,6 +85,8 @@ _STYLES = {"h2": "h2", "h3": "h3", "h4": "h4", "blockquote": "quote"}
 _TONES = {"info", "warning", "tip", "note"}
 # Wide enough for a phone's screen, however sharp, and no bigger.
 _IMAGE_WIDTH = 1200
+_COVER_SIZES = {"large": (1200, 675), "small": (360, 203)}
+_WORDS_A_MINUTE = 200
 
 
 async def fetch_help() -> Help:
@@ -90,16 +99,23 @@ async def fetch_help() -> Help:
         )
         section.articles.append(
             ArticleSummary(
-                slug=raw["slug"],
-                title=raw["title"],
-                excerpt=raw.get("excerpt"),
-                has_video=any(_youtube_id(url) for url in raw.get("videos") or []),
+                **_about(raw), has_video=any(_youtube_id(url) for url in raw.get("videos") or [])
             )
         )
     for slug, section in sections.items():
         if slug != _GUIDES:
             section.articles.reverse()
     return Help(
+        videos=[
+            Video(
+                id=raw["id"],
+                youtube_id=youtube_id,
+                title=raw["title"],
+                description=raw.get("description"),
+            )
+            for raw in found.get("videos") or []
+            if (youtube_id := _youtube_id(raw.get("url")))
+        ],
         sections=[
             section
             for slug, section in sorted(
@@ -119,13 +135,30 @@ async def fetch_article(slug: str) -> Article | None:
         return None
     body = read_blocks(raw.get("body"))
     return Article(
-        slug=raw["slug"],
-        title=raw["title"],
-        excerpt=raw.get("excerpt"),
+        **_about(raw),
         has_video=any(block.type == "video" for block in body),
         url=f"{settings.SITE_URL}/{raw['category']['slug']}/{raw['slug']}/",
         body=body,
     )
+
+
+def _about(raw: dict[str, Any]) -> dict[str, Any]:
+    """What an article and its place in a list both say."""
+    cover = raw.get("cover")
+    return {
+        "slug": raw["slug"],
+        "title": raw["title"],
+        "excerpt": raw.get("excerpt"),
+        "cover": Cover(
+            **{
+                size: f"{cover}?w={width}&h={height}&fit=crop&auto=format"
+                for size, (width, height) in _COVER_SIZES.items()
+            }
+        )
+        if cover
+        else None,
+        "minutes": max(1, round((raw.get("words") or 0) / _WORDS_A_MINUTE)),
+    }
 
 
 def read_blocks(body: list[dict[str, Any]] | None) -> list[Block]:

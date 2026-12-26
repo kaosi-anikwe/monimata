@@ -57,26 +57,46 @@ def saved(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
 class TestHelp:
     def test_anyone_can_read_it(self, unauth_client: TestClient, groq: AsyncMock):
         groq.return_value = {
+            "videos": [
+                {"id": "v1", "title": "A tour", "url": "https://youtu.be/abcdefghijk"},
+                {"id": "v2", "title": "Elsewhere", "url": "https://vimeo.com/1"},
+            ],
             "articles": [
                 _post("start", videos=["https://youtu.be/abcdefghijk"]),
                 _post("older-post", "blog", videos=None),
-                _post("alerts", excerpt="Set up alerts."),
+                _post(
+                    "alerts",
+                    excerpt="Set up alerts.",
+                    cover="https://cdn.sanity.io/a.png",
+                    words=700,
+                ),
                 _post("newer-post", "blog"),
             ],
             "questions": [{"id": "q1", "question": "What is it?", "answer": [_text("A budget.")]}],
         }
         answer = unauth_client.get("/help").json()
 
+        # Only what the app's player can play.
+        assert answer["videos"] == [
+            {"id": "v1", "youtube_id": "abcdefghijk", "title": "A tour", "description": None}
+        ]
         # The guides first, from the start; then the latest posts.
         assert [(s["title"], [a["slug"] for a in s["articles"]]) for s in answer["sections"]] == [
             ("Guides", ["start", "alerts"]),
             ("Blog", ["newer-post", "older-post"]),
         ]
-        assert answer["sections"][0]["articles"][0]["has_video"] is True
+        first = answer["sections"][0]["articles"][0]
+        assert first["has_video"] is True
+        assert (first["cover"], first["minutes"]) == (None, 1)
         assert answer["sections"][0]["articles"][1] == {
             "slug": "alerts",
             "title": "Alerts",
             "excerpt": "Set up alerts.",
+            "cover": {
+                "large": "https://cdn.sanity.io/a.png?w=1200&h=675&fit=crop&auto=format",
+                "small": "https://cdn.sanity.io/a.png?w=360&h=203&fit=crop&auto=format",
+            },
+            "minutes": 4,
             "has_video": False,
         }
         [question] = answer["questions"]
