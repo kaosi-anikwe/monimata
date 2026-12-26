@@ -21,7 +21,7 @@ const CACHE_KEY = "query-cache";
  * (a new field, a renamed one). A release drops the cache by its version, but
  * two builds of the same version would open with the old response.
  */
-const SAVED_SHAPE = 3;
+const SAVED_SHAPE = 4;
 const DAY = 24 * 60 * 60 * 1000;
 
 /** Cached data older than this is dropped. */

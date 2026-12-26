@@ -1,5 +1,6 @@
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Fingerprint01 } from "@untitledui/icons/Fingerprint01";
+import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Hourglass01 } from "@untitledui/icons/Hourglass01";
 import { InfoCircle } from "@untitledui/icons/InfoCircle";
 import { LogOut01 } from "@untitledui/icons/LogOut01";
@@ -108,6 +109,13 @@ export function ProfileScreen() {
           />
           <AppearanceRow />
           <AppLockRow />
+          <ListRow
+            title="Help"
+            leading={icon(HelpCircle)}
+            accessory="chevron"
+            onPress={() => router.push("/help")}
+            testID="profile-help"
+          />
           <ListRow
             title="About MoniMata"
             leading={icon(InfoCircle)}

@@ -1,13 +1,12 @@
 import { Check } from "@untitledui/icons/Check";
 import { Copy01 } from "@untitledui/icons/Copy01";
 import * as Clipboard from "expo-clipboard";
-import { Stack } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
+import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 
+import { ALERTS_GUIDE, articleHref } from "@/features/help";
 import { errorMessage } from "@/lib/api/errors";
-import { alertsGuideUrl } from "@/lib/config";
 import {
   Button,
   Card,
@@ -30,11 +29,12 @@ const COPIED_MS = 2000;
 
 /**
  * Set up bank alerts: the user's Forwarding Address, a Gmail filter file for
- * the banks they pick, and the three steps in Gmail. The website's guide has
- * the long version with pictures.
+ * the banks they pick, and the three steps in Gmail. Help's guide has the long
+ * version with pictures.
  */
 export function BankAlertsScreen() {
   const { colors } = useTheme();
+  const router = useRouter();
   const forwarding = useForwarding();
   const banks = useSupportedBanks();
   const accounts = useAccounts();
@@ -169,7 +169,7 @@ export function BankAlertsScreen() {
         <Text
           tone="brand"
           accessibilityRole="link"
-          onPress={() => void WebBrowser.openBrowserAsync(alertsGuideUrl)}
+          onPress={() => router.push(articleHref(ALERTS_GUIDE))}
           style={styles.guide}
           testID="bank-alerts-guide"
         >

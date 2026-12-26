@@ -1,4 +1,4 @@
-import type { TextStyle } from "react-native";
+import { Platform, type TextStyle } from "react-native";
 
 /**
  * Manrope is bundled as one file per weight (assets/fonts, registered by the
@@ -11,6 +11,9 @@ export const fonts = {
   semibold: "Manrope-SemiBold",
   bold: "Manrope-Bold",
 } as const;
+
+/** Each platform's own fixed-width font, for code. */
+export const codeFont = Platform.OS === "ios" ? "Menlo" : "monospace";
 
 /**
  * Material 3's type scale, by its names, sizes, line heights and weights

@@ -43,7 +43,7 @@ The Accounts tab and everything about an account except where its transactions c
 
 - **Screens:** Set up bank alerts, reached from the Accounts tab's card, Account added and account detail's ⋯ menu: the **Forwarding Address** with Copy, the banks to forward, Save filter file, three Gmail steps and "Read the full guide" (Q192, Q204). Each account's alert status. "Alerts waiting for an account" on the Accounts tab. No Figma frame covers these.
 - **The filter file (Q191, Q203):** the user ticks banks (their accounts' banks are ticked to start with), and Save filter file opens the share sheet with one Gmail filter XML holding a filter for each. Importing a file avoids typing or pasting mistakes. The screen says the file only forwards the banks picked, and to save a new one when a bank is added later. Every bank the API reads alerts from is listed (Q202).
-- **Where to do it (Q192, Q204):** Gmail's forwarding and filter import need a computer, or Chrome's desktop mode on a phone; the screen says so and links to the website guide, whose text is corrected to match (the user publishes it in Sanity).
+- **Where to do it (Q192, Q204):** Gmail's forwarding and filter import need a computer, or Chrome's desktop mode on a phone; the screen says so and links to the guide in Help.
 - **Alert status (Q134, Q194):** judged by evidence. Not set up; Waiting for its first alert (Gmail asked to forward); working ("Last alert 2 days ago"); quiet, when no alert has come for three times the usual gap of the last 20 alerts and at least 4 days. A quiet spell sends one Update. Account detail shows the status under its balance; an Accounts row shows only a problem; while nothing is set up, one card on the Accounts tab asks instead of every row. The Plan's banner and Needs attention say "Bank alerts have gone quiet", after overspending and before targets.
 - **Alerts MoniMata can't place (Q153, Q195–Q199):** held for 30 days, then dropped, and listed on the Accounts tab under "Alerts waiting for an account", one row per bank and account digits, with one Update when the first arrives. An unknown account's row opens Add account with the bank set; its number must end in the alert's digits (Q206). When a held alert states a balance, the account starts on the first one's day with the balance before it, and the held alerts are its history; otherwise the user types today's balance and they arrive as history before the Start Date. An alert that could be either of two accounts asks which (Q197). One for a closed account waits until it's reopened (Q198). One in another currency is held like any other (Q199). Forget drops a row's alerts.
 - **Descriptions (Q155, Q162, Q205):** each bank's own cleaner turns its narration into the description shown (OPay's and FirstBank's from real alerts: channel prefixes, references, bank names, the counterparty and a note); a word in capitals is title-cased. The narration is kept as received. Text from a bank with no cleaner loses only what is never a name: how the money moved ("NIP/", "TRF FROM", "POS") and long reference numbers.
@@ -288,13 +288,15 @@ Four PRs (Q303).
 
 ### 7q4: Help
 
-- **Help center** `183:48126`: articles and FAQs from Sanity (Q314). The app draws an article itself from Sanity's raw content, with its own text and components, so it follows dark mode and large text and can be read offline once loaded. Videos are on YouTube, linked inside an article, and play in the app: the player is the only web view. No audio tips.
-- **On the website too:** each article links to the same one there, to open or to share.
-- **MoniMata links open the app:** an article's link on the website opens it in the app when it's installed (App Links and Universal Links). The website serves a file for each platform; iOS's needs the Apple team ID, which waits on the account's recovery.
-- **FAQs:** the hub's schema says which are for the app and which for the website, which shows every one today.
+- **Help center** `183:48126`, opened from Profile, in tabs (Q314): **Watch** has the videos, **Read** the guides and the blog's posts with their covers and reading times, and **Support** a card to write to us, then the **FAQs**, each opening to its answer. Watch and Read lead with one large picture: the latest video, and the guide to start with. YNAB's layout, in place of the frame's coloured tiles. A tab shows once it has something in it, so Watch comes with the first video. **Listen** goes between Read and Support when there are podcasts.
+- **An article is drawn by the app** from Sanity's raw content, with its own text and components, so it follows dark mode and large text and can be read offline once loaded. Its margins are 24 dp, wider than a page of cards, which keeps a line within Material's 40 to 60 characters. The API (`/help`) turns Portable Text into a short list of blocks the app knows, and drops anything else, so a new kind of block can't break an older app. A picture opens larger in the browser.
+- **Videos** are on YouTube and play in the app; the player is the only web view. Those under Watch are Sanity's own type, `video` (title, link, description, date), and each has a page that plays it at once. An article can have videos inside it too, which load only once they're tapped. Offline, a video says it needs a connection.
+- **On the website too:** each article links to the same one there, to open or to share. Another article's link opens in the app, and one the app doesn't have offers the website's page.
+- **MoniMata links open the app:** `monimata.ng/guides/…` and `/blog/…` open the article when the app's installed (App Links and Universal Links), signed in or not, with the app or the welcome screen behind it to go back to. The website serves a file for each platform. Android's lists the certificate of the releases on GitHub; Google Play signs with its own, so that one is added at store release (step 8).
+- **FAQs:** the hub's schema has Show on Website and Show on Mobile. The app shows only those marked for it, and the website leaves out only those marked not for it.
 - **The Streak article (Q169)** is written in Sanity.
-- **The Plan's "Watch how it works"** opens an article, and says "Watch" only once that article has a video.
-- **Support (Q315):** by email. support@ and privacy@ reach the team's own inbox. BrainText answering customers from the same articles comes after, as its own step.
+- **The Plan's "Watch how it works"** opens Getting Started. It says "Read" until that article has a video.
+- **Support (Q315):** by email to support@monimata.ng, with the app's version already in it; where there's no email app, the address is copied. support@ and privacy@ reach the team's own inbox. BrainText answering customers from the same articles comes after, as its own step.
 - **Closes:** the Plan's "Watch how it works".
 
 ## 7r. Multiple plans and MoniMata Together
@@ -320,7 +322,7 @@ Real store products, managing the subscription from Profile, 7d's open checks on
 
 ## 8. Release 0.9.0
 
-Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), and the App Store privacy labels and Google Play data safety form matching that policy.
+Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, and Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play.
 
 ## Figma frames already built
 

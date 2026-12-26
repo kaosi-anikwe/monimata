@@ -57,20 +57,6 @@ async def get_async_redis() -> redis.asyncio.Redis:
     return _async_redis_client
 
 
-# ── Content cache keys ────────────────────────────────────────────────────────
-
-_CONTENT_POST_LIST_KEY = "content:posts:{page}:{limit}:{category}"
-_CONTENT_POST_DETAIL_KEY = "content:post:{slug}"
-
-
-def content_post_list_key(*, page: int, limit: int, category: str | None) -> str:
-    return _CONTENT_POST_LIST_KEY.format(page=page, limit=limit, category=category or "")
-
-
-def content_post_detail_key(*, slug: str) -> str:
-    return _CONTENT_POST_DETAIL_KEY.format(slug=slug)
-
-
 # ── JWT access-token blocklist (read-only) ────────────────────────────────────
 # The console gateway writes blocklist entries on logout.
 # The public engine reads them to reject revoked tokens.

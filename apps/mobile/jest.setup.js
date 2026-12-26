@@ -257,3 +257,10 @@ jest.mock("@expo/ui/community/menu", () => {
       ),
   };
 });
+
+// A web page can't load under Jest: the stand-in keeps what it was given.
+jest.mock("react-native-webview", () => {
+  const { createElement } = require("react");
+  const { View } = require("react-native");
+  return { WebView: (props) => createElement(View, props) };
+});

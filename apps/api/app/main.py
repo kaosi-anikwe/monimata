@@ -72,8 +72,8 @@ from app.routers import (  # noqa: E402
     alerts,
     budget,
     categories,
-    content,
     erasure,
+    help,
     income,
     nudges,
     plans,
@@ -167,6 +167,9 @@ app.include_router(review.pushes_router, prefix="/pushes", tags=["review"])
 # Files shared from other apps, which also come with a pass.
 app.include_router(uploads.shared_router, prefix="/shared-files", tags=["uploads"])
 
+# Guides and answers, for anyone: the website has them too.
+app.include_router(help.router, prefix="/help", tags=["help"])
+
 # For the auth hub, with a token only it can sign: a user deleted their account.
 app.include_router(erasure.router)
 
@@ -175,7 +178,6 @@ ACCESS = [Depends(require_access)]
 app.include_router(plans.router, prefix="/plans", tags=["plans"])
 app.include_router(nudges.router, prefix="/nudges", tags=["nudges"], dependencies=ACCESS)
 app.include_router(streak.router, prefix="/streak", tags=["streak"], dependencies=ACCESS)
-app.include_router(content.router, prefix="/content", tags=["content"], dependencies=ACCESS)
 app.include_router(ai.router, prefix="/ai", tags=["ai"], dependencies=ACCESS)
 
 # Inside a plan (ADR 0005): each route resolves {plan_id} with get_current_plan,

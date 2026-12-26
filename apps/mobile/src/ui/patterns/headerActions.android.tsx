@@ -6,6 +6,7 @@ import { FilterLines } from "@untitledui/icons/FilterLines";
 import { FlipBackward } from "@untitledui/icons/FlipBackward";
 import { Plus } from "@untitledui/icons/Plus";
 import { Settings01 } from "@untitledui/icons/Settings01";
+import { Share07 } from "@untitledui/icons/Share07";
 import { Trash01 } from "@untitledui/icons/Trash01";
 import { StyleSheet, View } from "react-native";
 
@@ -26,6 +27,7 @@ const ICONS: Record<HeaderIcon, UntitledIcon> = {
   filter: FilterLines,
   plus: Plus,
   settings: Settings01,
+  share: Share07,
   trash: Trash01,
   undo: FlipBackward,
 };

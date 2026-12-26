@@ -57,7 +57,7 @@ Update this list as each step lands.
    - [x] 7q2b. The Streak on the Plan's header, and the eye on every screen that's mostly amounts (Q320, Q321)
    - [x] 7q3. Deleting an account in the app and on the website, and the privacy policy (Q311–Q313, Q316–Q318)
    - [x] 7q3b. Fake bank alerts: only those the bank signed or the user forwarded count (Q319)
-   - [ ] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
+   - [x] 7q4. Help: articles and FAQs from Sanity, with videos (Q314, Q315)
    - [ ] 7r. Multiple plans and MoniMata Together
    - [ ] 7s. Widgets
    - [ ] 7t. Subscriptions, including MoniMata Together
@@ -88,7 +88,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Tapping a category row opens category detail (7i)
 - [x] Category detail's Assign and Move money tiles open `AssignSheet` with `to` / `from` set, and its "N moves" link opens Recent moves filtered to the category (`useMoves(kind, categoryId)`) (7i)
 - [x] The Plan's "Start working with real numbers" card opens Add account (7j)
-- [ ] Its Watch how it works (7q4)
+- [x] Its Watch how it works (7q4)
 - [x] The **+** button beside the tab bar, a floating button on Android, for adding a transaction (7l, Q77), in the header off the tabs (Q236)
 - [ ] iOS: check transaction pushes, once there's a signed build: the stack by account, and Confirm on a push from Expo (`modules/ios-pushes`, 7m2, Q270). On iDroid, with one the app sent itself, Confirm worked with the app closed and in the background, and the push came back when the API couldn't be reached
 - [ ] iOS: check sharing from Photos, Files and WhatsApp, once there's a signed build: the card, and that the app's pass reaches the share extension (`modules/sharing/ios`, 7o2)
@@ -123,6 +123,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Profile's Delete account row (7q3)
 - [ ] Profile's Account rows lead to managing the subscription (7t)
 - [ ] iOS: check Delete account: the code sheet, and that there's no going back from "Your account is deleted" (7q3)
+- [ ] iOS: check Help: its tabs, an answer opening, the share button, an article, and a video's sound stopping when it's left (7q4)
+- [ ] iOS: check that the website's links to articles open the app, once there's a signed build (7q4)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [ ] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 
@@ -168,6 +170,7 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 - **Adding a transaction is the one change that waits.** One that can't reach the API goes into `features/transactions/waiting.ts`, in the user's store, and `useSendWaiting` sends it once online. The app makes its id, so a copy sent twice is added once. No figure counts it before then: keep it out of any total the app shows. Anything that signs out opens `SignOutSheet`, since signing out erases what's waiting: a row always does, and a button that says it (the paywall's) goes through `useSignOut`, which skips it when nothing waits.
 - **Logout or user switch** erases everything belonging to the user. Device settings (light or dark, welcome screens seen) are kept, in `deviceStorage()`.
 - **Deleting the account** is a route of the root layout (`/delete-account`), outside the paywall, which leads to it: nobody pays to leave or to take their data out, so `GET /plans` and a plan's export answer without a subscription. `signOut("deleted")` erases the phone, and `endedBecause` keeps the page up to say it's done.
+- **Help** (`@/features/help`) is public: `/help/[slug]` is a route of the root layout too, because the website's links to articles open it for anyone (`+native-intent.ts`), over the app or over onboarding (the root layout's `anchor`, and `useHomeBehind`). Its words come from Sanity through the API's `/help`, so change them there. Lead to an article with `articleHref(slug)`.
 - **App lock** (`@/lib/lock/appLock`) asks for the phone's own unlock on opening and after a minute away. `AppLockCover`, mounted once in the root layout, draws over sheets, menus and dialogs (`Cover` in `src/ui`), so a new screen has nothing to do for it.
 - **Access (Q73):** nothing works without a running trial or subscription. The auth hub's access token carries `acc` (when access ends); `useHasAccess()` from `@/lib/auth/session` reads it, and the root layout keeps a user without access on the paywall. The API refuses with 402 (`subscriptionRequired`), which makes the session ask the hub again (`recheckAccess`). Purchases go through RevenueCat (`@/lib/purchases`, the user is the hub user id; keep `react-native-purchases` on 11 while iOS builds use CocoaPods, which 12 dropped); access counts once the hub has confirmed them, never from the store's word alone.
 - **Money (ADR 0006):** amounts are milliunits of the plan's currency. Show them with `<Amount amount currency>` and `usePlanCurrency()`; format elsewhere with `formatMoney` from `@/lib/money/format`. `<Amount>` follows the hide-amounts setting (`@/lib/preferences/amounts`, Q83), so show every amount through it, including inside a sentence (nest it in `<Text>`). Where it can't go (a sheet's subtitle, a chip or button, a screen-reader label), use `useMoneyText(currency)` from `@/lib/money/useMoneyText`: `shown` gives dots and `spoken` says "amount hidden" while it's on; leave the amount out where the words read fine without it. A snackbar message that says an amount is a function of the setting (`AmountMessage`), so it follows the eye after it was written. One exception: what's in an editable field shows, and so does text in the same sheet that repeats it ("Assign ₦2,500.00"). A screen that's mostly amounts has the eye (Q321): `<HideAmounts>` beside its main figure or its title, or `useHideAmountsAction()` in its header. It's one setting for the whole app; smaller pages and sheets only follow it. Amounts are typed in `<AmountField>`, which adds the thousands commas.

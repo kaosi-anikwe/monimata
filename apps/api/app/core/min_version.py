@@ -78,7 +78,7 @@ _PROTECTED_PREFIXES = (
     "/category-groups",
     "/nudges",
     "/reports",
-    "/content",
+    "/help",
     "/uploads",
     "/ai",
     "/ws",

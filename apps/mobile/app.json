@@ -17,7 +17,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "usesAppleSignIn": true
+      "usesAppleSignIn": true,
+      "associatedDomains": ["applinks:monimata.ng"]
     },
     "android": {
       "adaptiveIcon": {
@@ -35,6 +36,25 @@
       "blockedPermissions": ["android.permission.CAMERA"],
       "softwareKeyboardLayoutMode": "pan",
       "package": "ng.monimata",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "monimata.ng",
+              "pathPattern": "/guides/..*"
+            },
+            {
+              "scheme": "https",
+              "host": "monimata.ng",
+              "pathPattern": "/blog/..*"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ],
       "googleServicesFile": "google-services.json"
     },
     "plugins": [

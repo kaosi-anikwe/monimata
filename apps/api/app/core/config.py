@@ -77,6 +77,10 @@ class Settings(BaseSettings):
     APP_UPDATE_URL_ANDROID: str = ""  # Play Store URL
     APP_UPDATE_URL_IOS: str = ""  # App Store URL
 
+    # ── Help ──────────────────────────────────────────────────────────────────
+    # The website, which has the same articles as the app's Help.
+    SITE_URL: str = "https://monimata.ng"
+
     # ── Sanity Content Lake ───────────────────────────────────────────────────
     SANITY_PROJECT_ID: str = ""
     SANITY_DATASET: str = "production"

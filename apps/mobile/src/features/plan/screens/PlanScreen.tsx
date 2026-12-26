@@ -1,4 +1,3 @@
-import { Plus } from "@untitledui/icons/Plus";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
@@ -53,6 +52,7 @@ import { OverspentSheet } from "../components/OverspentSheet";
 import { PlanHeader } from "../components/PlanHeader";
 import { PrioritiesSheet } from "../components/PrioritiesSheet";
 import { SpotlightView } from "../components/SpotlightView";
+import { StartCard } from "../components/StartCard";
 import { ReadyToAssign } from "../components/ReadyToAssign";
 import { alertsOf, attentionOf, rowsOf } from "../attention";
 import { currentMonth, openMonths } from "../month";
@@ -280,16 +280,7 @@ export function PlanScreen() {
         ) : null}
 
         {!spotlight && hasAccount === false ? (
-          <EmptyState
-            title="Start working with real numbers"
-            body="Add the accounts you spend from. Their balances fund Ready to Assign."
-            action={{
-              label: "Add account",
-              icon: Plus,
-              onPress: () =>
-                router.push({ pathname: "/accounts", params: { add: "1" } }),
-            }}
-          />
+          <StartCard />
         ) : !spotlight && alert ? (
           <AttentionBanner
             alert={alert}
