@@ -65,6 +65,7 @@ from app.services.plans import (
     delete_plan,
     fresh_start,
     has_transactions,
+    is_member,
     set_currency,
 )
 from app.ws_manager import notify_plan, notify_user
@@ -181,15 +182,20 @@ def create(
 ) -> PlanResponse:
     """Create a plan owned by the user, in `currency`. With the
     questionnaire's answers it starts with their template (and keeps the
-    answers); without, with the default categories. Needs the user's own
-    subscription, which covers the plan."""
+    answers); with `categories_from`, with the categories that plan shows;
+    without either, with the default ones. Needs the user's own subscription,
+    which covers the plan."""
     answers = body.onboarding
+    source = str(body.categories_from) if body.categories_from else None
+    if source is not None and not is_member(db, source, current_user.id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Plan not found")
     plan = create_plan(
         db,
         current_user.id,
         body.name or DEFAULT_PLAN_NAME,
         template=_template(answers) if answers else None,
         currency=body.currency,
+        categories_from=source,
     )
     if answers:
         db.add(
@@ -200,6 +206,8 @@ def create(
             )
         )
     db.commit()
+    # The user's other phones list it too.
+    notify_user(current_user.id, ["plan"])
     logger.info("Plan created: plan=%s user=%s", plan.id, current_user.id)
     return _plan_response(db, plan.id, current_user.id)
 
