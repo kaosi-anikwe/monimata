@@ -369,6 +369,11 @@ describe("An article", () => {
       "https://www.youtube.com/watch?v=x",
     );
 
+    // Its picture stays until YouTube has drawn something.
+    expect(screen.getByLabelText("Loading the video")).toBeTruthy();
+    await fireEvent(player, "loadEnd");
+    expect(screen.queryByLabelText("Loading the video")).toBeNull();
+
     await fireEvent(player, "error");
     expect(await screen.findByText(/The video didn't load/)).toBeTruthy();
     expect(screen.getByTestId("video-play")).toBeTruthy();

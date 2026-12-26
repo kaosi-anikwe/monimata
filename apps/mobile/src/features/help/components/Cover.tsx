@@ -1,7 +1,7 @@
 import { BookOpen01 } from "@untitledui/icons/BookOpen01";
 import { Play } from "@untitledui/icons/Play";
 import { Image, type ImageProps } from "expo-image";
-import { StyleSheet, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { Icon, radius, useTheme } from "@/ui";
 
@@ -12,12 +12,20 @@ type Props = {
   placeholder?: ImageProps["placeholder"];
   /** Marks a video. */
   plays?: boolean;
+  /** The video is on its way, in place of the play sign. */
+  loading?: boolean;
   /** `lead` fills the width; `row` is Material's size for one in a list. */
   size: "lead" | "row";
 };
 
 /** The 16:9 picture of an article or a video. What it's of is said beside it. */
-export function Cover({ source, placeholder, plays = false, size }: Props) {
+export function Cover({
+  source,
+  placeholder,
+  plays = false,
+  loading = false,
+  size,
+}: Props) {
   const { colors } = useTheme();
   const lead = size === "lead";
   return (
@@ -49,7 +57,11 @@ export function Cover({ source, placeholder, plays = false, size }: Props) {
             { backgroundColor: colors.accent.lime },
           ]}
         >
-          <Icon icon={Play} size={lead ? "lg" : "xs"} tone="onAccent" />
+          {loading ? (
+            <ActivityIndicator color={colors.text.onAccent} />
+          ) : (
+            <Icon icon={Play} size={lead ? "lg" : "xs"} tone="onAccent" />
+          )}
         </View>
       ) : null}
     </View>

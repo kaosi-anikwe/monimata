@@ -145,12 +145,14 @@ export function CategoryDetailScreen() {
               label: "Try again",
               onPress: () => void budget.refetch(),
             }}
+            style={styles.alone}
           />
         ) : budget.data ? (
           <EmptyState
             title="This category is gone"
             body="It was deleted, or merged into another one."
             action={{ label: "Back to the Plan", onPress: () => router.back() }}
+            style={styles.alone}
           />
         ) : (
           <ActivityIndicator
@@ -568,6 +570,8 @@ const styles = StyleSheet.create({
     gap: layout.sectionGap,
   },
   loading: { marginTop: space[10] },
+  // With no page around it to give it margins.
+  alone: { margin: layout.screenPadding },
   available: { gap: space[3] },
   availableTop: {
     flexDirection: "row",

@@ -29,18 +29,44 @@ export function Video({
   const [state, setState] = useState<"still" | "playing" | "failed">(
     plays ? started : "still",
   );
+  const [ready, setReady] = useState(false);
   const { large, small } = picturesOf(youtubeId);
+  const play = () => {
+    setReady(false);
+    setState(started());
+  };
   return (
     <View style={styles.figure}>
       {state === "playing" ? (
         <View style={styles.frame}>
-          <Player youtubeId={youtubeId} onFail={() => setState("failed")} />
+          <Player
+            youtubeId={youtubeId}
+            onReady={() => setReady(true)}
+            onFail={() => setState("failed")}
+          />
+          {ready ? null : (
+            <View
+              accessible
+              accessibilityLabel="Loading the video"
+              pointerEvents="none"
+              style={StyleSheet.absoluteFill}
+              testID="video-loading"
+            >
+              <Cover
+                source={large}
+                placeholder={small}
+                plays
+                loading
+                size="lead"
+              />
+            </View>
+          )}
         </View>
       ) : (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={title ? `Play video: ${title}` : "Play video"}
-          onPress={() => setState(started())}
+          onPress={play}
           testID="video-play"
         >
           <Cover source={large} placeholder={small} plays size="lead" />

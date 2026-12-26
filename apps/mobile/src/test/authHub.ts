@@ -123,6 +123,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   const left: { userId: string; reason: DeleteMeRequest["reason"] }[] = [];
   /** Where each user subscribed, when it isn't the Test Store. */
   const stores = new Map<string, string>();
+  const periods = new Map<string, string>();
   let issued = 0;
   const calls = {
     me: 0,
@@ -164,7 +165,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       active,
       access_until: until ? new Date(until).toISOString() : null,
       product_id: until ? "monimata_yearly" : null,
-      period_type: until ? "trial" : null,
+      period_type: until ? (periods.get(userId) ?? "trial") : null,
       store: until ? (stores.get(userId) ?? "test_store") : null,
       will_renew: active,
     };
@@ -566,7 +567,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
     /** Every account deleted, and the reason given for it. */
     left,
     /** The user pays through `store` ("play_store" or "app_store"). */
-    soldBy: (userId: string, store: string) => stores.set(userId, store),
+    soldBy(userId: string, store: string, period = "trial") {
+      stores.set(userId, store);
+      periods.set(userId, period);
+    },
     /** The body of every POST /plans. */
     createdPlans,
     /** The body of every PATCH /plans/{plan_id}. */

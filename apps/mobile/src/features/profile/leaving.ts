@@ -26,7 +26,14 @@ export const LEAVING_REASONS: readonly {
   { value: "other", label: "Something else" },
 ];
 
-export type Store = { name: string; url: string };
+export type Store = {
+  name: string;
+  /** Its page for cancelling. */
+  url: string;
+};
+
+/** Who charges the user next, and when, if they don't cancel. */
+export type NextCharge = Store & { says: string };
 
 const STORES: Partial<Record<string, Store>> = {
   app_store: {
@@ -40,12 +47,30 @@ const STORES: Partial<Record<string, Store>> = {
 };
 
 /**
- * The store that goes on charging the user, whichever phone they're on: only
+ * What the store they subscribed in does next, whichever phone they're on: only
  * they can cancel there. Null when nothing renews.
  */
-export function storeStillCharging(
+export function nextCharge(
   subscription: Subscription | undefined,
-): Store | null {
+): NextCharge | null {
   if (!subscription?.will_renew || !subscription.store) return null;
-  return STORES[subscription.store] ?? null;
+  const store = STORES[subscription.store];
+  if (!store) return null;
+  const ends = new Date(subscription.access_until ?? 0);
+  // Past, if the store's news of the renewal is still on its way.
+  if (!(ends.getTime() > Date.now())) {
+    return { ...store, says: `${store.name} goes on charging you` };
+  }
+  const day = ends.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return {
+    ...store,
+    says:
+      subscription.period_type === "trial"
+        ? `${store.name} charges you when the trial ends, on ${day}`
+        : `${store.name} charges you again on ${day}`,
+  };
 }

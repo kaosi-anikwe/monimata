@@ -2,7 +2,7 @@ import * as WebBrowser from "expo-web-browser";
 import { StyleSheet } from "react-native";
 import { WebView } from "react-native-webview";
 
-import { siteUrl } from "@/lib/config";
+import { appPlatform, siteUrl } from "@/lib/config";
 
 /**
  * YouTube's own player, the one web page in the app. It starts as soon as it's
@@ -10,9 +10,12 @@ import { siteUrl } from "@/lib/config";
  */
 export function Player({
   youtubeId,
+  onReady,
   onFail,
 }: {
   youtubeId: string;
+  /** YouTube's frame has drawn. Until then this is only black. */
+  onReady: () => void;
   onFail: () => void;
 }) {
   return (
@@ -33,6 +36,7 @@ export function Player({
       allowsFullscreenVideo
       mediaPlaybackRequiresUserAction={false}
       scrollEnabled={false}
+      onLoadEnd={onReady}
       onError={onFail}
       style={styles.web}
       testID="video-player"
@@ -40,10 +44,16 @@ export function Player({
   );
 }
 
+/**
+ * No full screen on an iPhone: on closing it, iOS leaves every header's back
+ * button out of place until the app is reopened. A video's page opens YouTube.
+ */
+const fullScreen = appPlatform === "ios" ? 0 : 1;
+
 const page = (youtubeId: string) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style>
-<iframe src="https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0"
+<iframe src="https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0&fs=${fullScreen}"
   allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
   referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 
