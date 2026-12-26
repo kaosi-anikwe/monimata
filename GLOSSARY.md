@@ -20,6 +20,10 @@ _Avoid_: Admin, creator
 Sharing a **Plan** with up to three invited **Members**. It's part of the one MoniMata subscription, and the **Owner**'s covers everyone in the **Plan**.
 _Avoid_: Family plan, household, joint budget
 
+**Invite**:
+An **Owner**'s offer of a place in one **Plan**, for one person: a link used once, or, for someone in another of the **Owner**'s **Plans**, an Update. It lasts seven days.
+_Avoid_: Referral, request
+
 **Ready to Assign**:
 Money the user has received that has not yet been assigned to any **Category** in the **Plan**.
 _Avoid_: TBB, To Be Budgeted, unassigned, free money
