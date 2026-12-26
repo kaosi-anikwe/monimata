@@ -314,7 +314,7 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 
 - **Screens:** `183:48278`: the people in the **Plan**, inviting someone, sharing the link. It opens from Plan settings, since it's about one **Plan**; Figma has it on Profile.
 - **How many (Q324, Q333):** the **Owner** and up to three people they invite, counted across all the **Owner**'s **Plans**. Figma shows five in all.
-- **One subscription (Q334):** inviting people is part of the MoniMata subscription, with nothing more to buy, as in YNAB. This replaces the separate Together subscription of Q172 and Q323.
+- **One subscription (Q334):** inviting people is part of the MoniMata subscription, with nothing more to buy, as in YNAB. This replaces the separate Together subscription of Q172 and Q323. The free trial includes it too (Q335); if it ends without a payment, everyone loses access, as when a subscription ends.
 - **Who pays (Q172, Q325):** the **Owner**'s subscription gives every **Member** access to the shared **Plan** and no other: a private one needs their own subscription. The auth hub grants it; today it counts only a person's own.
 - **Inviting (Q326):** one link per person, used once, good for 7 days, which the **Owner** can cancel. For someone without the app it opens a page on the website, and they tap it again once it's installed.
 - **Joining:** the page says that everyone in the **Plan** sees all its **Accounts** and **Transactions**. It skips the questionnaire and the paywall. An **Account** the joiner already has in their own **Plan** (Q332) is named there; joining closes it in theirs, and its alerts go to the shared one.
