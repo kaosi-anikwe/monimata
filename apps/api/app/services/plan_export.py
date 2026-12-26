@@ -59,6 +59,11 @@ def _account(tx: Transaction) -> str:
     return tx.account.alias or tx.account.account_name
 
 
+def _lines(tx: Transaction) -> list[TransactionSplit]:
+    """A split one's lines, the largest first: they have no order of their own."""
+    return sorted(tx.splits, key=lambda line: (-line.amount, line.category.name, line.id))
+
+
 def transactions_csv(db: Session, plan_id: str, currency: str) -> str:
     """Every transaction, oldest first. A split one has a row for each line."""
     rows = (
@@ -87,7 +92,7 @@ def transactions_csv(db: Session, plan_id: str, currency: str) -> str:
         other = next((name for i, name in others.items() if i != tx.id), "")
         sign = -1 if tx.type == "debit" else 1
         lines = (
-            [(line.category, line.memo or tx.memo, sign * line.amount) for line in tx.splits]
+            [(line.category, line.memo or tx.memo, sign * line.amount) for line in _lines(tx)]
             if tx.is_split
             else [(tx.category, tx.memo, tx.amount)]
         )

@@ -191,8 +191,8 @@ class TestExport:
         }
         assert [(r["Name"], r["Category"], r["Amount"]) for r in rows[1:4]] == [
             ("Salary", "Ready to Assign", "200000.00"),
-            ("Market", "Food", "-2000.00"),
             ("Market", "Rent", "-3000.00"),
+            ("Market", "Food", "-2000.00"),
         ]
         assert sorted((r["Account"], r["Transfer with"], r["Category"]) for r in rows[4:]) == [
             ("Cash", "Kuda", ""),
