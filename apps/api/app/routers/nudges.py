@@ -319,6 +319,9 @@ def register_device(
     that belonged to someone else (who signed out offline) moves to this user.
     The phone's time zone sets the user's clock for quiet hours. Sent again
     when the user hides or shows amounts on it."""
+    if db.get(User, current_user.id) is None:
+        # Deleted on another phone, while this one's token still works.
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
     device = db.get(PushDevice, body.token)
     if device is None:
         device = PushDevice(token=body.token)

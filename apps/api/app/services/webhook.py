@@ -60,6 +60,12 @@ GMAIL_REQUESTER_RE = re.compile(
 # ─── Sender resolution ───────────────────────────────────────────────────────
 
 
+def domain_of(address: str) -> str:
+    """The part of an email address that says which bank, not who: the only
+    part of one that goes in a log."""
+    return address.rpartition("@")[2].strip("<> ").lower()
+
+
 def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
     """
     Return the effective bank sender email.
@@ -81,21 +87,13 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
     if result is not None:
         _, representative_domain = result
         synthetic = f"no-reply@{representative_domain}"
-        logger.debug(
-            "resolve_sender: content probe matched domain=%s for sender=%s",
-            representative_domain,
-            direct_sender,
-        )
+        logger.debug("resolve_sender: content probe matched domain=%s", representative_domain)
         return synthetic
 
     for m in FORWARDED_FROM_RE.finditer(body):
         candidate = m.group(1).lower()
         if get_bank_by_email_domain(candidate) is not None:
-            logger.debug(
-                "resolve_sender: resolved forwarded sender %s → %s",
-                direct_sender,
-                candidate,
-            )
+            logger.debug("resolve_sender: resolved forwarded sender to %s", domain_of(candidate))
             return candidate
 
     # Fallback: scan HTML for known bank domains.  Covers emails like
@@ -107,11 +105,7 @@ def resolve_sender(direct_sender: str, body: str, html: str = "") -> str:
         bank = get_bank_by_email_domain(html)
         if bank is not None:
             synthetic = f"no-reply@{next(iter(bank.email_domains), bank.slug)}"
-            logger.debug(
-                "resolve_sender: HTML domain scan matched bank=%s for sender=%s",
-                bank.slug,
-                direct_sender,
-            )
+            logger.debug("resolve_sender: HTML domain scan matched bank=%s", bank.slug)
             return synthetic
 
     return direct_sender
@@ -139,10 +133,7 @@ def handle_gmail_verification(
     is_google = "forwarding-noreply@google.com" in sender.lower()
 
     if is_google:
-        logger.info(
-            "gmail_verification: Gmail forwarding email from %s — checking for verification link",
-            sender,
-        )
+        logger.info("gmail_verification: checking a Gmail forwarding email for its link")
         link_match = GMAIL_VERIFICATION_RE.search(body) or GMAIL_VERIFICATION_RE.search(html)
     else:
         link_match = GMAIL_VERIFICATION_RE.search(body)
@@ -152,11 +143,7 @@ def handle_gmail_verification(
         requester_match = GMAIL_REQUESTER_RE.search(body) or GMAIL_REQUESTER_RE.search(html)
         requester = requester_match.group(1) if requester_match else sender
 
-        logger.info(
-            "gmail_verification: Gmail forwarding verification for recipient=%s requester=%s",
-            recipient,
-            requester,
-        )
+        logger.info("gmail_verification: Gmail forwarding verification")
 
         if requester:
             email_body = (
@@ -172,9 +159,7 @@ def handle_gmail_verification(
                 body=email_body,
             )
             if not sent:
-                logger.error(
-                    "gmail_verification: failed to forward Gmail verification to %s", requester
-                )
+                logger.error("gmail_verification: failed to forward Gmail verification")
 
         if user is not None and db is not None:
             # Setting up bank alerts has started.
@@ -183,9 +168,7 @@ def handle_gmail_verification(
         return {"status": "ok", "reason": "gmail_verification_forwarded"}
 
     if is_google:
-        logger.info(
-            "gmail_verification: unrecognised Google system email from=%s — skipped", sender
-        )
+        logger.info("gmail_verification: unrecognised Google system email — skipped")
         return {"status": "skipped", "reason": "google_system_email"}
 
     return None
@@ -290,25 +273,25 @@ def handle_email_alert(
     try:
         alert = parse_email_alert(body, sender=effective_sender)
     except UnsupportedBankError:
-        logger.warning("handle_email_alert: unsupported bank sender=%s", effective_sender)
+        logger.warning("handle_email_alert: unsupported bank %s", domain_of(effective_sender))
         return {"status": "skipped", "reason": "unsupported_bank"}
     except ValueError:
         # Not the subject: banks put the amount in it.
-        sentry_sdk.set_context("alert_details", {"sender": effective_sender})
+        sentry_sdk.set_context("alert_details", {"bank": domain_of(effective_sender)})
         sentry_sdk.capture_message("Email parser failed for bank alert", level="warning")
-        logger.warning("handle_email_alert: parsing failed — from=%s", effective_sender)
+        logger.warning("handle_email_alert: parsing failed — from=%s", domain_of(effective_sender))
         return {"status": "skipped", "reason": "parsing_failed"}
 
     logger.info(
         "handle_email_alert: parsed alert from=%s ref=%s",
-        sender,
+        domain_of(effective_sender),
         alert.transaction_ref,
     )
 
     # Resolve institution → BankAccount.
     bank_info = get_bank_by_email_domain(effective_sender)
     if bank_info is None:
-        logger.warning("handle_email_alert: unrecognised sender=%s", effective_sender)
+        logger.warning("handle_email_alert: unrecognised bank %s", domain_of(effective_sender))
         return {"status": "skipped", "reason": "unknown_sender"}
 
     tx_date = alert.transaction_date or datetime.now(UTC)

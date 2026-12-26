@@ -112,7 +112,8 @@ export interface paths {
   "/plans": {
     /**
      * List Plans
-     * @description Every plan the user belongs to, oldest first.
+     * @description Every plan the user belongs to, oldest first. Open without a
+     * subscription, as exporting one is.
      */
     get: operations["list_plans_plans_get"];
     /**
@@ -143,7 +144,8 @@ export interface paths {
   "/plans/{plan_id}/export": {
     /**
      * Export
-     * @description Every transaction in the plan, as a spreadsheet (CSV).
+     * @description Every transaction in the plan, as a spreadsheet (CSV). Open without a
+     * subscription: nobody pays to leave with their own data.
      */
     get: operations["export_plans__plan_id__export_get"];
   };
@@ -3549,7 +3551,8 @@ export interface operations {
   };
   /**
    * List Plans
-   * @description Every plan the user belongs to, oldest first.
+   * @description Every plan the user belongs to, oldest first. Open without a
+   * subscription, as exporting one is.
    */
   list_plans_plans_get: {
     responses: {
@@ -3671,7 +3674,8 @@ export interface operations {
   };
   /**
    * Export
-   * @description Every transaction in the plan, as a spreadsheet (CSV).
+   * @description Every transaction in the plan, as a spreadsheet (CSV). Open without a
+   * subscription: nobody pays to leave with their own data.
    */
   export_plans__plan_id__export_get: {
     parameters: {

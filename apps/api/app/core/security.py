@@ -54,6 +54,20 @@ def _jwt_algorithm() -> str:
     return "RS256" if settings.JWT_PUBLIC_KEY else "HS256"
 
 
+def decode_erase_token(token: str) -> str:
+    """The id of the user the auth hub wants erased. An access token doesn't
+    do: only the hub signs these, once the user has confirmed by email."""
+    payload = jwt.decode(
+        token,
+        _jwt_decode_key(),
+        algorithms=[_jwt_algorithm()],
+        options={"require": ["sub", "exp", "type"]},
+    )
+    if payload.get("type") != "erase":
+        raise JWTError("Not an erase token")
+    return payload["sub"]
+
+
 def decode_access_token(token: str) -> dict[str, Any]:
     """
     Decode and verify an access token using the PUBLIC key.

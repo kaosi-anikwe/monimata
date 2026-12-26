@@ -57,7 +57,8 @@ def send_email(
                 smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
                 smtp.send_message(msg)
 
-        logger.info("send_email: sent '%s' to %s", subject, recipients)
+        # Not to whom: the log would keep the address of a deleted account.
+        logger.info("send_email: sent '%s'", subject)
         return True
 
     except smtplib.SMTPAuthenticationError:

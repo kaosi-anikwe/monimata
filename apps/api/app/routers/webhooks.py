@@ -19,6 +19,7 @@ from app.core.database import get_db
 from app.core.limiter import limiter
 from app.models.user import User
 from app.services.webhook import (
+    domain_of,
     handle_email_alert,
     handle_gmail_verification,
     handle_pdf_attachments,
@@ -73,18 +74,18 @@ async def bank_alert_webhook(
     # ── Resolve sender & recipient ────────────────────────────────────────────
     effective_sender = resolve_sender(sender, body, html)
     if effective_sender != sender:
-        logger.info(
-            "bank_alert_webhook: resolved forwarded sender %s → %s", sender, effective_sender
-        )
+        logger.info("bank_alert_webhook: forwarded from %s", domain_of(effective_sender))
 
     username = recipient.split("@")[0].lower() if "@" in recipient else ""
     if not username:
-        logger.warning("bank_alert_webhook: unparseable recipient=%s", recipient)
+        logger.warning("bank_alert_webhook: unparseable recipient")
         return {"status": "skipped", "reason": "invalid_recipient"}
 
     user = db.query(User).filter(User.username == username).first()
     if user is None:
-        logger.warning("bank_alert_webhook: no user for username=%s", username)
+        # Often a deleted account's address, still forwarded to. The answer is a
+        # 200 so nothing is retried or reported, and the address isn't logged.
+        logger.info("bank_alert_webhook: nobody has that address")
         return {"status": "skipped", "reason": "user_not_found"}
 
     # ── Gmail forwarding-verification intercept ───────────────────────────────
