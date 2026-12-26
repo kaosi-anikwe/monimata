@@ -31,6 +31,8 @@ export type FakeStore = {
   failNext: unknown;
   /** Whether the offerings load. */
   offline: boolean;
+  /** Set to hold the offerings back until it resolves. */
+  slow: Promise<void> | null;
   /** Whether the user can still have the trial. */
   trial: boolean;
   purchases: string[];
@@ -45,6 +47,7 @@ export function resetStore(): FakeStore {
     onPurchase: () => {},
     failNext: null,
     offline: false,
+    slow: null,
     trial: true,
     purchases: [],
     restores: 0,
@@ -90,6 +93,7 @@ export function purchasesMock() {
     },
     isAnonymous: async () => store().userId === null,
     getOfferings: async () => {
+      await store().slow;
       if (store().offline) throw { code: "10", message: "Network error" };
       const annual = pkg("ANNUAL", "monimata_yearly", "₦45,000", "₦3,750");
       const monthly = pkg("MONTHLY", "monimata_monthly", "₦4,500", null);

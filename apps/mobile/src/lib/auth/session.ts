@@ -80,8 +80,11 @@ export type SessionState = {
    * access token; null without one.
    */
   accessUntil: number | null;
-  /** Set when the session ended without the user signing out. */
-  endedBecause: "expired" | null;
+  /**
+   * Set when the session ended without the user signing out, or with their
+   * account. `deleted` keeps the page that says so on screen.
+   */
+  endedBecause: "expired" | "deleted" | null;
 };
 
 export const useSession = create<SessionState>()(() => ({
@@ -245,12 +248,9 @@ async function startSession(tokens: SignInResponse): Promise<SignInResult> {
   let plans;
   try {
     // Who they are, and whether they have a plan: without one, onboarding
-    // goes on to make it. Without access the API won't say; that waits
-    // until the paywall.
-    [user, plans] = await Promise.all([
-      getMe(),
-      hasAccess() ? apiRequest("get", "/plans") : Promise.resolve([]),
-    ]);
+    // goes on to make it. With one but no access, their paywall is a lock
+    // screen, with no second trial.
+    [user, plans] = await Promise.all([getMe(), apiRequest("get", "/plans")]);
   } catch (error) {
     await clearTokens();
     throw error;
@@ -367,13 +367,13 @@ export async function signOut(
   });
   await eraseLocalSession(userId);
   void forget();
-  // Best effort: the phone has already forgotten the session. An expired
-  // session's tokens no longer work anywhere.
-  const expired = reason === "expired";
+  // Best effort: the phone has already forgotten the session. The tokens of
+  // an expired session, or a deleted account, no longer work anywhere.
+  const over = reason !== null;
   for (const task of signOutTasks) {
-    task(expired ? null : accessToken).catch(() => {});
+    task(over ? null : accessToken).catch(() => {});
   }
-  if (accessToken && !expired) {
+  if (accessToken && !over) {
     logout(accessToken, refreshToken).catch(() => {});
   }
 }

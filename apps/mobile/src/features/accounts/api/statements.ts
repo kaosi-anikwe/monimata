@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 
 import { useOpenNudge } from "@/features/nudges/api/nudges";
 
-import { apiKey, apiRequest, uploadFetch } from "@/lib/api/client";
+import { apiKey, apiRequest, patientFetch } from "@/lib/api/client";
 import { refreshReports } from "@/lib/api/reports";
 import { useSession } from "@/lib/auth/session";
 import { useShownOnScreen } from "@/lib/notifications/push";
@@ -32,7 +32,7 @@ export function useUploadStatement(accountId?: string) {
         params: { path: { plan_id: planId } },
         body: { file: file.name, account_id: accountId },
         bodySerializer: () => form,
-        fetch: uploadFetch,
+        fetch: patientFetch,
       });
     },
     onSuccess: () =>

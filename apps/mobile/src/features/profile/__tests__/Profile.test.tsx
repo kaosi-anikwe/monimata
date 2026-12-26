@@ -147,7 +147,14 @@ describe("Profile", () => {
 
   test("its rows open what they name", async () => {
     await show(<ProfileScreen />);
-    for (const id of ["age", "notifications", "ai", "about", "details"]) {
+    for (const id of [
+      "age",
+      "notifications",
+      "ai",
+      "about",
+      "details",
+      "delete-account",
+    ]) {
       await press(`profile-${id}`);
     }
     expect(router.calls.map(([, href]) => href)).toEqual([
@@ -156,6 +163,7 @@ describe("Profile", () => {
       "/ai-settings",
       "/about",
       "/personal-details",
+      "/delete-account",
     ]);
   });
 

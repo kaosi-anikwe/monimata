@@ -10,7 +10,7 @@ import {
   UIImagePickerPreferredAssetRepresentationMode,
 } from "expo-image-picker";
 
-import { apiRequest, uploadFetch } from "@/lib/api/client";
+import { apiRequest, patientFetch } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
 import { waitUntilOnline } from "@/lib/query/online";
 
@@ -49,7 +49,7 @@ export function useReadReceipt(transactionId?: string) {
         params: { path: { plan_id: planId } },
         body: { file: file.name, transaction_id: transactionId },
         bodySerializer: () => form,
-        fetch: uploadFetch,
+        fetch: patientFetch,
       });
     },
   });

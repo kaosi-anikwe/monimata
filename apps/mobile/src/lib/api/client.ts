@@ -44,8 +44,11 @@ const authOptions = {
 /** Sends the stored access token and refreshes it on a 401. */
 export const authFetch = createAuthFetch(authOptions);
 
-/** The same for sending a file, which a slow connection needs longer for. */
-export const uploadFetch = createAuthFetch({
+/**
+ * The same for what can take longer: sending a file on a slow connection, or
+ * deleting the account, which erases every plan before it answers.
+ */
+export const patientFetch = createAuthFetch({
   ...authOptions,
   timeoutMs: 120_000,
 });

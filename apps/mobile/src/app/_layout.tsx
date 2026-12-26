@@ -12,6 +12,7 @@ import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
+import { useClearExports } from "@/features/plan";
 import { AppLockCover } from "@/features/profile";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
@@ -38,6 +39,13 @@ export default function RootLayout() {
 function RootStack() {
   const { scheme, colors } = useTheme();
   const status = useSession((state) => state.status);
+  // Deleting the account is open to anyone signed in, with a subscription or
+  // without one, and says it's done after signing them out.
+  const canDelete = useSession(
+    (state) => state.status === "signedIn" || state.endedBecause === "deleted",
+  );
+  // The files plans were exported to don't stay on the phone.
+  useClearExports();
   // The app needs a running trial or subscription and a plan; a
   // signed-in user without either is still in onboarding: the paywall, or
   // the questionnaire that makes the plan.
@@ -120,6 +128,15 @@ function RootStack() {
           </Stack.Protected>
           <Stack.Protected guard={!inApp} redirectTo={{ name: "(app)" }}>
             <Stack.Screen name="onboarding" />
+          </Stack.Protected>
+          <Stack.Protected
+            guard={canDelete}
+            redirectTo={{ name: "onboarding" }}
+          >
+            <Stack.Screen
+              name="delete-account"
+              options={{ animation: "default" }}
+            />
           </Stack.Protected>
           <Stack.Screen
             name="dev/ui-gallery"

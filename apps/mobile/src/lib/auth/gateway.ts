@@ -5,7 +5,7 @@
  */
 import { queryOptions } from "@tanstack/react-query";
 
-import { authFetch } from "../api/client";
+import { authFetch, patientFetch } from "../api/client";
 import { plainFetch, requestJson } from "../api/json";
 import { authUrl, requireUrl } from "../config";
 import type {
@@ -13,6 +13,7 @@ import type {
   ChangePasswordRequest,
   CodeRequest,
   CodeSent,
+  DeleteMeRequest,
   ForgotPasswordRequest,
   GoogleSignInRequest,
   ResetPasswordRequest,
@@ -121,6 +122,23 @@ export function changePassword(body: ChangePasswordRequest): Promise<void> {
   return requestJson(authFetch, {
     method: "POST",
     url: url("/auth/me/password"),
+    body,
+  });
+}
+
+/** Emails the user a code to delete their account with. */
+export function requestDeletionCode(): Promise<CodeSent> {
+  return requestJson(authFetch, {
+    method: "POST",
+    url: url("/auth/me/delete/code"),
+  });
+}
+
+/** Deletes the account and everything in it, everywhere, at once. */
+export function deleteMe(body: DeleteMeRequest): Promise<void> {
+  return requestJson(patientFetch, {
+    method: "POST",
+    url: url("/auth/me/delete"),
     body,
   });
 }

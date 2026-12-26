@@ -72,6 +72,18 @@ export type ChangePasswordRequest = CodeRequest & {
   new_password: string;
 };
 
+/** Why someone deletes their account. The hub only counts them. */
+export type LeavingReason =
+  | "not_using"
+  | "hard_to_use"
+  | "not_working"
+  | "too_expensive"
+  | "privacy"
+  | "another_app"
+  | "other";
+
+export type DeleteMeRequest = CodeRequest & { reason: LeavingReason | null };
+
 export type ForgotPasswordRequest = { email: string };
 export type VerifyResetCodeRequest = { email: string; code: string };
 export type ResetTokenResponse = { reset_token: string };
@@ -84,7 +96,7 @@ export type ResetPasswordRequest = {
 /** The user's subscription as the hub last heard it from RevenueCat. */
 export type Subscription = {
   active: boolean;
-  /** When access ends (ISO); null without access. */
+  /** When access ends, or ended (ISO); null if they never had any. */
   access_until: string | null;
   product_id: string | null;
   /** "trial", "intro" or "normal". */
