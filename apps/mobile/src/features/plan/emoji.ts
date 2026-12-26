@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Emojis for a category. Neither platform lets an app open the emoji
  * keyboard, so the picker offers these, and a field that takes any one emoji

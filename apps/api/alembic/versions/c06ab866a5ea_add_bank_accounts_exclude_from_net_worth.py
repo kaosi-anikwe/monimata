@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Add bank_accounts.exclude_from_net_worth
 
 Revision ID: c06ab866a5ea

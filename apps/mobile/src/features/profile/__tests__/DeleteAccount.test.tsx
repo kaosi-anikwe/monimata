@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Deleting the account: what the page offers first, the code that confirms
  * it, and what's left on the phone and on screen afterwards.

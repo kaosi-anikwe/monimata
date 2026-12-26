@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { BudgetCategory, BudgetGroup } from "@monimata/shared-types";
 import { Plus } from "@untitledui/icons/Plus";
 import { SwitchVertical01 } from "@untitledui/icons/SwitchVertical01";

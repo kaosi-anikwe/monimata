@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Saves the query cache to the signed-in user's encrypted store, so the app
  * opens with the data it last loaded and stays readable offline (ADR 0001).

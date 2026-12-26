@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** Sign in (Figma 76:1968, "O14b — Sign in (new style)"). */
 import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";

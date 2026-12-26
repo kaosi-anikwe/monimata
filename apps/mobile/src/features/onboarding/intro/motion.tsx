@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * How the intro art comes alive. Every part of an illustration enters on its
  * own (a spring from somewhere off its mark), then idles on a loop: cards and

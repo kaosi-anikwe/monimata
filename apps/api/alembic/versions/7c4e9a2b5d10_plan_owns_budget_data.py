@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Budget data belongs to a Plan (ADR 0005)
 
 Revision ID: 7c4e9a2b5d10

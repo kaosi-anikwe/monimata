@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Vector art for "Your plan is ready" (Figma O17, 74:19496): the hero naira
  * coin, the four small coins around it and the soft glow behind. Converted

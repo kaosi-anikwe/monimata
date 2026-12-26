@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """The Streak: what each day does for it, and what the numbers come to."""
 
 from datetime import UTC, date, datetime, timedelta

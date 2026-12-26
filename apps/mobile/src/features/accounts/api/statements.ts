@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Statements (7k2): sending the PDF a bank gave the user, and following it
  * while MoniMata reads it in the background.

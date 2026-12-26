@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 export type ChartScale = {
   /** The bottom and top of the chart. The top is on a gridline; below zero it
    * ends just past the lowest value, so a small dip takes little room. */

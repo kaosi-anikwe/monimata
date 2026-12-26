@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Hide amounts: the eye, on every screen that's mostly amounts, hides all of
  * them through the app, for looking at a budget in public. A device setting:

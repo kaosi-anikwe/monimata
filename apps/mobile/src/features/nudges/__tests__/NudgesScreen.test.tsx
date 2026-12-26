@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The Nudges page: the two tabs and their unread counts, rows under their
  * day, opening a nudge, Mark all as read, swiping one away, and more pages.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The target form and a target's words. The form's Repeat is the
  * API's frequency, with "date" for `custom`; Needed by is one date whatever

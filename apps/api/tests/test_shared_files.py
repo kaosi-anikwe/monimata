@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Files shared from other apps: whose they are, what's added, and what the
 user is told. Every name and number here is made up."""
 

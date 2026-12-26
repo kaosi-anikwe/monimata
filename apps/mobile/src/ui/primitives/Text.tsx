@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Text as RNText, type TextProps as RNTextProps } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";

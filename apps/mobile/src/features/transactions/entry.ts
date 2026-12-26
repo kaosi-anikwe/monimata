@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** What the add and edit form holds, and sending it to the API. */
 import type { RepeatPayload, TransactionDetail } from "@monimata/shared-types";
 

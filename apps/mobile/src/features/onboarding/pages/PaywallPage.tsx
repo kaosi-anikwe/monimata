@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The paywall (Figma 74:19163, "O15 — Trial paywall"). A new account comes
  * here from Create account; nothing in the app works without a trial

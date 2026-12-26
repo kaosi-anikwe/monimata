@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Words for money moving: the snackbar after a change, and the rows of
  * Recent moves (Figma 107:24033). No category is Ready to Assign.

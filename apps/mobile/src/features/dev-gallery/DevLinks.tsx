@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** Development builds only: links to the design-system gallery, the data-layer
  * check and the Streak's celebrations. */
 import { Link } from "expo-router";

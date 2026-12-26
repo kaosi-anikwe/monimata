@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /* global __dirname, expect, test */
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";

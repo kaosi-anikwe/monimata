@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Edit plan's API (7h): snoozes, overfunded, the summary, income, merging,
 deleting groups and ordering everything at once."""
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "Good morning" before noon, "Good afternoon" until five, then "Good
  * evening", by the phone's own clock: a greeting is about where the person

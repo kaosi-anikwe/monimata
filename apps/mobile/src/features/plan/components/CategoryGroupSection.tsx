@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { BudgetGroup } from "@monimata/shared-types";
 import { ChevronDown } from "@untitledui/icons/ChevronDown";
 import { Fragment, useState } from "react";

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The auth hub's password rules (its `app/core/passwords.py`), so the app can
  * show them as a live checklist. The hub enforces them; this only explains

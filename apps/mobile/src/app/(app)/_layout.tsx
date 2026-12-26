@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** The signed-in app. The root layout only shows it with a session. */
 import { Stack } from "expo-router";
 

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Transaction pushes and the nudge to review
 
 Revision ID: b4d8f2a6c1e3

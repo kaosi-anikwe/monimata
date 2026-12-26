@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "View all plans" from the paywall: yearly and monthly, with their
  * store prices and trial. Picking one changes what the paywall sells. Figma

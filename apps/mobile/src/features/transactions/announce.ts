@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** What the snackbar says once a transaction is saved. */
 import type { TransactionDetail } from "@monimata/shared-types";
 import type { QueryClient } from "@tanstack/react-query";

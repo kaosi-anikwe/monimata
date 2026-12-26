@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The auth hub's routes: sign-in (password, Google, Apple), sign-up (details,
  * then the emailed code), the user's profile and password reset. Failures

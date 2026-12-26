@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Reorder (7h): categories move within their group, groups move among
  * themselves, and Save sends the whole layout at once.

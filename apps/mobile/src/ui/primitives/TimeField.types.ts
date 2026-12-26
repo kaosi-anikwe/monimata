@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 export type TimeFieldProps = {
   /** A time of day, "HH:MM" on the 24-hour clock ("22:00"). */
   value: string;

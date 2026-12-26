@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Nudges by plan, rules by currency and voice, push devices
 
 Revision ID: b4d1e7a9c2f6

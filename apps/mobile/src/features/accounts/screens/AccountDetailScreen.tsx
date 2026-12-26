@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Account, Nudge } from "@monimata/shared-types";
 import { AlertCircle } from "@untitledui/icons/AlertCircle";
 import { CheckCircle } from "@untitledui/icons/CheckCircle";

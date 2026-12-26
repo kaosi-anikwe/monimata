@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Design-system gallery (development builds only). Every src/ui token and
  * component appears here, so it can be checked on iOS and Android, in light

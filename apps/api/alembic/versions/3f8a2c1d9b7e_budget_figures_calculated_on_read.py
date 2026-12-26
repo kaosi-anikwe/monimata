@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Calculate budget figures on read: drop stored activity and carry
 
 Revision ID: 3f8a2c1d9b7e

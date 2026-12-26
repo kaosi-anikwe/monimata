@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The questionnaire's calls: the starter plan its answers build (shown
  * before sign-up), creating the plan once the trial has started, and saving

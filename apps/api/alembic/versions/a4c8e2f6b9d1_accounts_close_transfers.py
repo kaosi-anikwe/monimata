@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Accounts: close and reopen, Start Date, notes, reconciled; Transfers
 
 Revision ID: a4c8e2f6b9d1

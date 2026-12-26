@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { useIsFocused, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 

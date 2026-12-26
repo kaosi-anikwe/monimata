@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "OR", then "Continue with Google" and "Continue with Apple" (the
  * official marks on dark pills). Shown on Sign in, and on Create account in

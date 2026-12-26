@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The plan itself: making one, its name and currency, taking its transactions
  * out as a spreadsheet, starting it again, and deleting it.

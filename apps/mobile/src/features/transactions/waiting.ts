@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Transactions added without a connection. They wait in the user's encrypted
  * store and are sent, oldest first, once the phone is online. No figure

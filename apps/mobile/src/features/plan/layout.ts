@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The order Reorder edits: every group with every one of its
  * categories, as the API's bulk order route takes it. Hidden groups and

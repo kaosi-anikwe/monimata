@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Home05 } from "@untitledui/icons/Home05";
 import { render, screen } from "@testing-library/react-native";
 

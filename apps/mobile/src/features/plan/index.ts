@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 export { PlanScreen } from "./screens/PlanScreen";
 export { RecentMovesScreen } from "./screens/RecentMovesScreen";
 export { EditPlanScreen } from "./screens/EditPlanScreen";

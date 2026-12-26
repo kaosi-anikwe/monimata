@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Receipts: what each bank's says, whose account it is, and finding the
 transaction it's of. Every name and number here is made up."""
 

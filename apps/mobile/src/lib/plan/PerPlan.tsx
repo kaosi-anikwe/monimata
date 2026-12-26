@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { useNavigation, useRoute } from "expo-router";
 import { Fragment, useLayoutEffect, useState, type ReactNode } from "react";
 

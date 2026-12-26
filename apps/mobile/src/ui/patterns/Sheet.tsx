@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { BottomSheet, RNHostView } from "@expo/ui";
 import { useIsFocused } from "expo-router";
 import {

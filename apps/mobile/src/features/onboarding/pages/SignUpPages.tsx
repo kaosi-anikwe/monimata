@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Create account (Figma 76:1849, "Save your plan") and the emailed code that
  * finishes it. The hub creates the account only once the code is

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * A transaction's push: its buttons, what tapping it and pressing each one
  * does, and Confirm on Android with the app closed.

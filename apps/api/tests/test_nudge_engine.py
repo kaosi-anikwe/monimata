@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Tests for the nudge engine: who gets a push, in what voice, on whose clock,
 and which rules run for a plan's currency."""
 

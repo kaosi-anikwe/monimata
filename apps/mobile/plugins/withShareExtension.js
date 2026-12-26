@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Config plugin for MoniMata in an iPhone's share sheet. iOS runs it as a
  * program of its own, a share extension, so it needs its own target in the Xcode

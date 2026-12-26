@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Data-layer check (development builds only). Shows the backend this build
  * talks to, the session, the user's first plan with a few cached reads from

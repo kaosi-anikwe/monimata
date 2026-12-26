@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** An invite: its link, what it says, and joining, signed in or not. */
 import type { InvitePreview } from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";

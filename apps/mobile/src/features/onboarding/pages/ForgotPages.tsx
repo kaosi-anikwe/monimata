@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Forgot password, in the Sign in style: email → 6-digit code → new
  * password, then signed in. The hub emails the code (`/auth/forgot-password`),

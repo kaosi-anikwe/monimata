@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The native splash (app.json `expo-splash-screen`: the logo on brand green).
  * It stays up from launch until the first screen has drawn a frame that

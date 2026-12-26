@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * What the snackbar says after a transaction is added, changed or deleted.
  * Adding closes its screen, so the message waits here for the one behind it.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Transactions: adding money out, in and between accounts, splitting,
  * editing only what changed, one transaction's detail, and the full list.

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The session's tokens, kept in the iOS Keychain / Android Keystore. The access
  * token is also held in memory so each request doesn't read the keychain.

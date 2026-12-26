@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { HelpBlock, HelpText } from "@monimata/shared-types";
 import { AlertTriangle } from "@untitledui/icons/AlertTriangle";
 import { InfoCircle } from "@untitledui/icons/InfoCircle";

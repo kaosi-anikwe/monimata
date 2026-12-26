@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The plan the app shows (its id is in the session), and what every screen
  * needs from it: its currency, to show amounts (ADR 0006).

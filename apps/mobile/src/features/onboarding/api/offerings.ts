@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The plans the paywall offers, from RevenueCat (prices are never
  * written in the app). Kept out of the persisted cache: they hold the

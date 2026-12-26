@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** Who shares a plan, and changing that: MoniMata Together. */
 import type { PlanInvite } from "@monimata/shared-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

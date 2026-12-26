@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * How page content arrives and leaves. Items rise in one after another with
  * a spring (`Rise`), from the side the user is moving towards; a page leaves

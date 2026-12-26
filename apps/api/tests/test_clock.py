@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Days and months follow the calendar in Lagos.
 
 Most tests use one moment: 23:30 UTC on 31 May 2026, which is 00:30 on

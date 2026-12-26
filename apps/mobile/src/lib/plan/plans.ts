@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The plans the user belongs to. The app shows one at a time (its id is in the
  * session); this is the others' names, for choosing one and for saying which

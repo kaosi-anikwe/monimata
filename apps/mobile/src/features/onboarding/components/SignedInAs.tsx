@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * "Signed in as ada@example.com" on the page a sign-in lands on (the
  * paywall, or the questionnaire), so the user knows which account they're

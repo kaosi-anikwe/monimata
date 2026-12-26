@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { AlertCircle } from "@untitledui/icons/AlertCircle";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import { BellOff01 } from "@untitledui/icons/BellOff01";

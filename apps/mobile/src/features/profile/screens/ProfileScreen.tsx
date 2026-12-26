@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Fingerprint01 } from "@untitledui/icons/Fingerprint01";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";

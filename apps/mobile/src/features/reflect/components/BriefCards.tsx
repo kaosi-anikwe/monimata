@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** The reports that come to one figure, in brief on the Reflect tab. */
 import type {
   AgeOfMoneyMonth,

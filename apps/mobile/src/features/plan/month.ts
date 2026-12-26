@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Plan months ("YYYY-MM", as the API names them). Days and months follow
  * Africa/Lagos, like the API: Lagos is UTC+1 all year, with no

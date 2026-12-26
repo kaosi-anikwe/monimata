@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Every failed request, to the API or the auth hub, becomes an `ApiError`, so
  * screens handle one shape: a `kind` to branch on and a message to show.

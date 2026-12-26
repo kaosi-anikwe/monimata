@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Tests for the nudges router: lists by kind, unread counts, settings and
 the phones that receive pushes."""
 

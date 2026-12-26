@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Fresh start: an account's first Start Date
 
 Revision ID: a9d4c7e2f6b1

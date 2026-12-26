@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * What the buttons on a transaction's push do. Which buttons it has is the
  * API's choice (`transaction_push.py`); `lib/notifications/push` draws them.

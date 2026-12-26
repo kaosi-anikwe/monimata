@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Code02 } from "@untitledui/icons/Code02";
 import { LinkExternal01 } from "@untitledui/icons/LinkExternal01";
 import { Scales02 } from "@untitledui/icons/Scales02";
@@ -67,9 +70,9 @@ export function AboutScreen() {
           url={licenceUrl}
           testID="about-licence"
         >
-          Copyright © {new Date().getFullYear()} MoniMata Contributors. Licensed
-          under the GNU Affero General Public License v3.0, without any
-          warranty.
+          Copyright © {new Date().getFullYear()} Desktop Technologies Limited.
+          Licensed under the GNU Affero General Public License, version 3 or
+          later, without any warranty.
         </About>
 
         <ListGroup>

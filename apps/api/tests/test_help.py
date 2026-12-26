@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Help: what the team writes in Sanity, as blocks the app can draw."""
 
 from __future__ import annotations

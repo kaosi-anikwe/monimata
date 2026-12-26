@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Tests for plans and membership (ADR 0005): the /plans routes, plan-scoped
 access, isolation between plans, deleting a plan, and work that arrives per
 user (bank alerts, notifications) finding the right plan.

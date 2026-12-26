@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { PlanSummary } from "@monimata/shared-types";
 import { Lock01 } from "@untitledui/icons/Lock01";
 import { Plus } from "@untitledui/icons/Plus";

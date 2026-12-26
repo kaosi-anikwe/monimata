@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Typed access to the MoniMata API, generated from its OpenAPI schema into
  * `@monimata/shared-types`.

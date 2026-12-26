@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Google or Apple on Create account found an account that already
  * exists. Rather than drop the user somewhere unexpected, this says so;

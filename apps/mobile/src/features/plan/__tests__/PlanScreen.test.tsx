@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The Plan tab: Ready to Assign for the month on show, the categories by
  * group, collapsing a group, rings or bars, the month picker and hiding

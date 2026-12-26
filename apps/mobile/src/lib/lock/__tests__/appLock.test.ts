@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /** App lock: when it asks for the phone's unlock, and when it doesn't. */
 import { AppState, Platform, type AppStateStatus } from "react-native";
 

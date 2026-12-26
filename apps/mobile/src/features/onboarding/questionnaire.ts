@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The onboarding questionnaire's questions and options (Figma 55:9792 to
  * 45:7651). Option values are the API's (`POST /plan-templates`), which turns

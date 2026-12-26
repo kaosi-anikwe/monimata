@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Bank alerts (7k): the user's Forwarding Address, the Gmail filter file, and
  * alerts MoniMata couldn't place on an account.

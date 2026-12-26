@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The connection the API sends changes over: a bank alert arriving, a
  * statement read, a change made on another phone. It says only which data

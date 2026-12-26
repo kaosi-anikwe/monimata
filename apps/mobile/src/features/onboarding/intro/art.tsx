@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * The four intro illustrations (Figma I3-1 to I3-4, nodes 57:640, 57:696,
  * 57:752, 57:808), rebuilt part by part so each part can arrive on its own

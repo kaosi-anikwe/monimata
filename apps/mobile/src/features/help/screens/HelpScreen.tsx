@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import type { Help } from "@monimata/shared-types";
 import * as Clipboard from "expo-clipboard";
 import { Stack } from "expo-router";

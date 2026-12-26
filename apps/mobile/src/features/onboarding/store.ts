@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Where the user is in onboarding. The flow is one route with steps, so the
  * stage can carry the logo and coins across pages (docs/onboarding-motion.md).

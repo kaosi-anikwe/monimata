@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 import { Bank } from "@untitledui/icons/Bank";
 import { Wallet02 } from "@untitledui/icons/Wallet02";
 import { Image } from "expo-image";

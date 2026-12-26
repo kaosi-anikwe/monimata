@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Build-time settings. Metro inlines `EXPO_PUBLIC_*` values from
  * apps/mobile/.env (see .env.example), so each is read with its full name.

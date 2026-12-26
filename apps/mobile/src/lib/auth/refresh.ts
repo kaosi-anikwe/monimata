@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Exchanges the refresh token for a new pair. The auth hub keeps one refresh
  * token per user and treats a reused one as stolen, so concurrent callers

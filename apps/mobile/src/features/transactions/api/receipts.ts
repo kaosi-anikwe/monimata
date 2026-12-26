@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Receipts: a screenshot or PDF the user picks is read while they wait, to
  * fill in the add or edit form with. Nothing is added until they save.

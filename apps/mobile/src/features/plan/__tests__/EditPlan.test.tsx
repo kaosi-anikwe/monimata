@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
 /**
  * Categories on the Plan and in Edit plan (7h): filter views and the Hidden
  * group, the summary, new categories, renaming a group, deleting a category

@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
 """Files shared to MoniMata from another app: receipts, and statement PDFs.
 
 Whoever shares one is told "Sent to MoniMata" and stays where they were, so
