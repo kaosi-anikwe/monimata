@@ -40,6 +40,7 @@ from app.schemas.errors import ErrorDetail
 from app.services import category_admin, review
 from app.services.budget_engine import parse_month
 from app.services.categorization.kinds import kind_named
+from app.ws_manager import notify_plan
 
 logger = logging.getLogger(__name__)
 
@@ -192,6 +193,12 @@ def _get_category_or_404(db: Session, category_id: str, plan_id: str) -> Categor
     return c
 
 
+def _tell_members(db: Session, plan: CurrentPlan) -> None:
+    """Transactions too: they show the category's name, and one of a new kind
+    can change what's predicted for the ones waiting in Review."""
+    notify_plan(db, plan.id, ["transactions", "budget"])
+
+
 def _name_kind(db: Session, cat: Category) -> None:
     """Give a category of the user's own its kind when its name says what it's
     for, so its merchants are filed there. One that has a kind keeps it."""
@@ -253,6 +260,7 @@ def create_category(
     _name_kind(db, cat)
     db.commit()
     db.refresh(cat)
+    _tell_members(db, plan)
     return cat
 
 
@@ -279,6 +287,7 @@ def update_category(
     cat.updated_at = datetime.now(UTC)
     db.commit()
     db.refresh(cat)
+    _tell_members(db, plan)
     return cat
 
 
@@ -316,6 +325,7 @@ def delete_category(
 
     db.delete(cat)
     db.commit()
+    _tell_members(db, plan)
 
 
 @router.put("/order", status_code=status.HTTP_204_NO_CONTENT)

@@ -6,6 +6,7 @@ deleting groups and ordering everything at once."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 
 from fastapi.testclient import TestClient
@@ -236,3 +237,26 @@ class TestNames:
         assert resp.status_code == 422
         resp = client.post(f"{PLAN_URL}/categories", json={"group_id": gid, "name": " Food "})
         assert resp.json()["name"] == "Food"
+
+
+def test_members_hear_of_a_category_made_changed_or_deleted(
+    client: TestClient, db: Session, _mock_redis
+):
+    """Review as well as the Plan: a new kind can change what's predicted."""
+    make_user(db)
+    group = make_group(db)
+    url = f"{PLAN_URL}/categories"
+
+    def heard() -> list[str]:
+        keys = json.loads(_mock_redis.publish.call_args.args[1])["keys"]
+        _mock_redis.publish.reset_mock()
+        return keys
+
+    made = client.post(url, json={"group_id": group, "name": "Eating out"})
+    assert made.status_code == 201
+    assert heard() == ["transactions", "budget"]
+    one = f"{url}/{made.json()['id']}"
+    assert client.patch(one, json={"name": "Chop money"}).status_code == 200
+    assert heard() == ["transactions", "budget"]
+    assert client.delete(one).status_code == 204
+    assert heard() == ["transactions", "budget"]
