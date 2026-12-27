@@ -101,6 +101,8 @@ In GitHub: **Settings → Secrets and variables → Actions**.
 | `PLAY_STORE_CONFIGURED` | `configured`, once EAS can submit to Google Play. Until then nothing is sent there                                 |
 | `APP_STORE_CONFIGURED`  | `configured`, once EAS can sign for iOS and submit to the App Store. Until then iOS isn't built                    |
 
+`EAS_BUILD_DISABLE_MAVEN_CACHE` in `apps/mobile/eas.json` makes release builds download Android libraries from where they're published, not from EAS's own copy: that copy timed out and failed four builds of 0.9.0.
+
 The keys for the stores aren't kept in GitHub. EAS has them: run `eas credentials` in `apps/mobile`.
 
 - **Google Play:** upload a service account's JSON key for submissions. In Play Console, that account needs permission to release to testing tracks. The first build ever has to be uploaded to Play Console by hand.
