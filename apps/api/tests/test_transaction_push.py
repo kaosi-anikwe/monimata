@@ -623,6 +623,16 @@ class TestConfirmPass:
             ("iphone", "tx_choose"): False,
         }
 
+    def test_an_iphone_wakes_the_app_for_its_widgets(
+        self, db: Session, sent: list, bank: str, groceries: str
+    ):
+        _phone(db, TEST_USER_ID, "iphone", platform="ios")
+        tell(db, TEST_USER_ID, [_tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")])
+        assert {p["to"]: p.get("contentAvailable") for p in sent} == {
+            "phone": None,
+            "iphone": True,
+        }
+
     def test_it_does_not_change_what_was_reviewed_since(
         self, db: Session, pressed: tuple[Transaction, Any], client: TestClient
     ):
