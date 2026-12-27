@@ -62,8 +62,8 @@ Update this list as each step lands.
    - [x] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332–Q337)
    - [x] 7r3. Sharing day to day: everyone in the Plan told of a transaction until one of them acts on it, who added and confirmed it, and joint accounts recorded once (Q322, Q331)
    - [x] 7s. Widgets: to review with the Streak, Ready to Assign or a category, Top Priorities, Everyday Spendings and quick capture (Q136, Q342–Q344)
-   - [ ] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms are built; real purchases on Google Play are being checked (`docs/subscriptions.md`, Q345, Q346)
-   - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
+   - [x] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms (Q345, Q346)
+   - [x] 7u. App updates: the page that asks for one, fixes over the air, and a row on Profile when there's a new version (Q349)
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps
@@ -132,6 +132,10 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] iOS: check that the website's links to articles open the app, once there's a signed build (7q4)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
+- [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (`docs/subscriptions.md`, 7t)
+- [ ] The same on the App Store, once there's a signed build (7t)
+- [ ] Send a fix over the air to a release build with the Mobile Update action, and see it on the next open (7u)
+- [ ] See Profile's row for a new version, once a phone has an older one from Google Play (7u)
 
 ## Legacy code
 
