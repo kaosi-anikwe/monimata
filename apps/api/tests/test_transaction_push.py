@@ -559,10 +559,13 @@ class TestRepeats:
         _phone(db, TEST_USER_ID_2, "partner")
         self._repeat(db, bank, groceries)
         generate_due_transactions(db, date(2026, 6, 1))
-        assert sorted(m["to"] for m in sent) == ["partner", "phone"]
-        assert sent[0]["title"] == "₦5,000.00 for Rent"
-        assert sent[0]["body"].startswith("It repeats, so we added it. Groceries.")
-        assert sent[0]["categoryId"] == "tx_change"
+        # In either order, and each in its person's own language.
+        by_phone = {m["to"]: m for m in sent}
+        assert len(sent) == 2 and set(by_phone) == {"partner", "phone"}
+        mine = by_phone["phone"]
+        assert mine["title"] == "₦5,000.00 for Rent"
+        assert mine["body"].startswith("It repeats, so we added it. Groceries.")
+        assert mine["categoryId"] == "tx_change"
 
     def test_not_of_one_the_bank_had_reported(
         self, db: Session, sent: list, bank: str, groceries: str
