@@ -371,7 +371,7 @@ Before the first release, because a build without the first two can't be given t
 
 ## 8. Release 0.9.0
 
-Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, the API's minimum app version, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play, and the App Store's address in the website's `src/lib/stores.ts`, for the page invites open without the app.
+Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, `MIN_APP_VERSION=0.9.0` on the live API (older apps can't work with it), the date in `CHANGELOG.md`'s two 0.9.0 headings, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy, Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play, and the App Store's address in the website's `src/lib/stores.ts`, for the page invites open without the app.
 
 ## Figma frames already built
 

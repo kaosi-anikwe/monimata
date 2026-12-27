@@ -54,15 +54,17 @@ automatically on every production build.
    "version": "0.4.0"
    ```
 
-2. **Write the changelog** in `CHANGELOG.md` — add a new section at the top:
+2. **Write the changelog** in `CHANGELOG.md` — add a new section at the top of **Mobile App**:
 
    ```markdown
-   ## [0.4.0] - 2026-06-01
+   ### [0.4.0] - 2026-06-01
 
-   ### Added
+   #### Added
 
    - ...
    ```
+
+   It becomes the text of the GitHub release, so write it for the people who use the app, in about ten lines. The heading has to look exactly like this for the workflow to find it.
 
 3. **Commit both files together:**
    ```bash
@@ -88,27 +90,23 @@ Pushing the tag triggers `.github/workflows/mobile-release.yml`, which:
 
 ### One-time setup (do once per repo)
 
-#### GitHub secrets required
+#### GitHub secrets
 
-| Secret                        | Value                                                                                                |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `EXPO_TOKEN`                  | Personal access token from [expo.dev/accounts](https://expo.dev/accounts) → Settings → Access tokens |
-| `GOOGLE_PLAY_JSON_KEY`        | JSON contents of a Google Play **service account key** with "Release manager" role                   |
-| `APP_STORE_CONNECT_KEY`       | Base-64 encoded `.p8` key downloaded from App Store Connect → Keys                                   |
-| `APP_STORE_CONNECT_KEY_ID`    | 10-character key ID shown next to the `.p8` download                                                 |
-| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from the same App Store Connect → Keys page                                                |
+In GitHub: **Settings → Secrets and variables → Actions**.
 
-#### Fill in `eas.json` submit config
+| Secret                  | Value                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `EXPO_TOKEN`            | An access token from [expo.dev](https://expo.dev) → Account settings → Access tokens. Without it, nothing is built |
+| `SENTRY_AUTH_TOKEN`     | Used by Mobile Update                                                                                              |
+| `PLAY_STORE_CONFIGURED` | `true`, once EAS can submit to Google Play. Until then nothing is sent there                                       |
+| `APP_STORE_CONFIGURED`  | `true`, once EAS can sign for iOS and submit to the App Store. Until then iOS isn't built                          |
 
-Open `apps/mobile/eas.json` and replace the placeholder values under `submit.production.ios`:
+The keys for the stores aren't kept in GitHub. EAS has them: run `eas credentials` in `apps/mobile`.
 
-```json
-"ios": {
-  "appleId": "you@example.com",
-  "ascAppId": "1234567890",      // App Store Connect → App → App Information → Apple ID
-  "appleTeamId": "ABCDE12345"    // developer.apple.com → Membership → Team ID
-}
-```
+- **Google Play:** upload a service account's JSON key for submissions. In Play Console, that account needs permission to release to testing tracks. The first build ever has to be uploaded to Play Console by hand.
+- **App Store:** let EAS create the signing certificate and the App Store Connect API key. The app's IDs are already in `eas.json`.
+
+A release goes to Play's **internal testing** track, which only testers see. Move it to production in Play Console.
 
 #### Disable auto-submit if you prefer to submit manually
 
@@ -136,7 +134,7 @@ asset. Share the APK link directly with users who want to sideload.
 
 ### Before you tag
 
-1. **Update the version** in `apps/api/pyproject.toml`:
+1. **Update the version** in `apps/api/pyproject.toml`, then run `uv lock` there. The API reads its own version from this file:
 
    ```toml
    version = "0.3.1"   # ← new version
@@ -157,7 +155,7 @@ asset. Share the APK link directly with users who want to sideload.
 
 3. **Commit** both files together:
    ```bash
-   git add CHANGELOG.md apps/api/pyproject.toml
+   git add CHANGELOG.md apps/api/pyproject.toml apps/api/uv.lock
    git commit -m "chore(api): release v0.3.1"
    ```
 
