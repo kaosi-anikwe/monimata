@@ -405,7 +405,7 @@ uv add --group dev <pkg>  # dev-only dependency
 
 ## Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the full Ubuntu production deployment guide, including systemd service units, Nginx reverse proxy configuration, and TLS setup with Certbot.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deploying to Coolify: the database, the API with its worker, and what to set up around them.
 
 For building a release APK without EAS or the Play Store, see [docs/LOCAL_APK_BUILD.md](docs/LOCAL_APK_BUILD.md).
 
@@ -420,7 +420,7 @@ For building a release APK without EAS or the Play Store, see [docs/LOCAL_APK_BU
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)       | Full system architecture and all technical decisions                     |
 | [docs/CATEGORISATION.md](docs/CATEGORISATION.md)   | Tiered auto-categorisation pipeline: narration cleaning through BYOK LLM |
 | [docs/NUDGE_DSL.md](docs/NUDGE_DSL.md)             | Nudge DSL reference: rule schema, operators, rate limiting, push data    |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)           | Ubuntu server setup and production deployment guide                      |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)           | Deploying to Coolify                                                    |
 | [docs/LOCAL_APK_BUILD.md](docs/LOCAL_APK_BUILD.md) | Building and signing a local release APK                                 |
 
 ---
