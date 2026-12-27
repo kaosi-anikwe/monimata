@@ -27,6 +27,11 @@ Play lets you create a subscription only once it has a build that can sell one.
 
 Only people on that list can install it. It isn't public.
 
+**Play rejected version 0.8.0 (18), in July 2026,** as a personal loans app that asked for the phone's storage. The app no longer asks. So that it isn't judged that way again:
+
+- In **Policy and programs → App content → Financial features**, check that nothing about loans is ticked. MoniMata doesn't lend, or lead anyone to a lender. If nothing listed fits a budgeting app, choose "My app doesn't provide any financial features".
+- In every track, make sure version code 18 and any before it are under **Not included**. **App bundle explorer** should show each one as inactive.
+
 ### 2. Create the subscription
 
 **Monetize with Play → Products → Subscriptions → Create subscription.** Product ID `monimata`, name MoniMata. IDs can never be changed or used again, so check the spelling.
