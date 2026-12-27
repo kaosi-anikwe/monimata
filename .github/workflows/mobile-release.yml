@@ -11,10 +11,10 @@
 #
 # GitHub secrets:
 #   EXPO_TOKEN              — required for any EAS build. Set this first.
-#   PLAY_STORE_CONFIGURED   — set to any non-empty value once you have a Google Play
+#   PLAY_STORE_CONFIGURED   — set to `configured` once you have a Google Play
 #                             service account configured in EAS (`eas credentials`).
 #                             Activates: Android AAB submission to Play Store.
-#   APP_STORE_CONFIGURED    — set to any non-empty value once you have Apple distribution
+#   APP_STORE_CONFIGURED    — set to `configured` once you have Apple distribution
 #                             credentials configured in EAS (`eas credentials`).
 #                             Activates: iOS IPA build + App Store submission.
 
@@ -34,6 +34,8 @@ jobs:
   # `secrets` context is not available in job-level `if:` conditions.
   # This job reads them inside a step and exposes safe string outputs that
   # downstream jobs can use in their `if: needs.check-eas.outputs.*` conditions.
+  # GitHub drops an output that contains a secret's value, so the outputs say
+  # on or off: a secret set to `true` would empty an output that says true.
   check-eas:
     name: Check EAS availability
     runs-on: ubuntu-latest
@@ -50,22 +52,22 @@ jobs:
           APPLE_READY: ${{ secrets.APP_STORE_CONFIGURED }}
         run: |
           if [ -n "$TOKEN" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "enabled=on" >> "$GITHUB_OUTPUT"
             echo "::notice::EAS builds enabled."
           else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "enabled=off" >> "$GITHUB_OUTPUT"
             echo "::notice::EXPO_TOKEN not set — EAS builds skipped."
           fi
           if [ -n "$PLAY_READY" ]; then
-            echo "play-ready=true"  >> "$GITHUB_OUTPUT"
+            echo "play-ready=on"  >> "$GITHUB_OUTPUT"
           else
-            echo "play-ready=false" >> "$GITHUB_OUTPUT"
+            echo "play-ready=off" >> "$GITHUB_OUTPUT"
             echo "::notice::PLAY_STORE_CONFIGURED not set — Play Store submission skipped."
           fi
           if [ -n "$APPLE_READY" ]; then
-            echo "apple-ready=true"  >> "$GITHUB_OUTPUT"
+            echo "apple-ready=on"  >> "$GITHUB_OUTPUT"
           else
-            echo "apple-ready=false" >> "$GITHUB_OUTPUT"
+            echo "apple-ready=off" >> "$GITHUB_OUTPUT"
             echo "::notice::APP_STORE_CONFIGURED not set — iOS build + App Store submission skipped."
           fi
 
@@ -89,7 +91,7 @@ jobs:
 
       # Node + EAS steps are skipped when EXPO_TOKEN is not configured.
       - name: Set up Node.js
-        if: needs.check-eas.outputs.enabled == 'true'
+        if: needs.check-eas.outputs.enabled == 'on'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -97,11 +99,11 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        if: needs.check-eas.outputs.enabled == 'true'
+        if: needs.check-eas.outputs.enabled == 'on'
         run: npm ci
 
       - name: Set up EAS CLI
-        if: needs.check-eas.outputs.enabled == 'true'
+        if: needs.check-eas.outputs.enabled == 'on'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -109,7 +111,7 @@ jobs:
 
       - name: Build APK via EAS
         id: apk-build
-        if: needs.check-eas.outputs.enabled == 'true'
+        if: needs.check-eas.outputs.enabled == 'on'
         working-directory: apps/mobile
         run: |
           OUTPUT=$(eas build \
@@ -122,7 +124,7 @@ jobs:
           echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
 
       - name: Download APK
-        if: needs.check-eas.outputs.enabled == 'true' && steps.apk-build.conclusion == 'success'
+        if: needs.check-eas.outputs.enabled == 'on' && steps.apk-build.conclusion == 'success'
         run: |
           curl -fsSL "${{ steps.apk-build.outputs.apk_url }}" \
             -o "monimata-${{ steps.version.outputs.semver }}.apk"
@@ -158,9 +160,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: check-eas
     if: >-
-      needs.check-eas.outputs.enabled == 'true' &&
-      (needs.check-eas.outputs.play-ready == 'true' ||
-       needs.check-eas.outputs.apple-ready == 'true')
+      needs.check-eas.outputs.enabled == 'on' &&
+      (needs.check-eas.outputs.play-ready == 'on' ||
+       needs.check-eas.outputs.apple-ready == 'on')
 
     steps:
       - name: Checkout
@@ -194,7 +196,7 @@ jobs:
 
       # iOS IPA — skipped until APP_STORE_CONFIGURED is set (needs Apple credentials).
       - name: Build IPA (iOS)
-        if: needs.check-eas.outputs.apple-ready == 'true'
+        if: needs.check-eas.outputs.apple-ready == 'on'
         working-directory: apps/mobile
         run: |
           eas build \
@@ -205,7 +207,7 @@ jobs:
 
       # Submissions — each gated by its own flag secret.
       - name: Submit to Google Play (internal track)
-        if: needs.check-eas.outputs.play-ready == 'true'
+        if: needs.check-eas.outputs.play-ready == 'on'
         working-directory: apps/mobile
         run: |
           eas submit \
@@ -215,7 +217,7 @@ jobs:
             --latest
 
       - name: Submit to App Store Connect
-        if: needs.check-eas.outputs.apple-ready == 'true'
+        if: needs.check-eas.outputs.apple-ready == 'on'
         working-directory: apps/mobile
         run: |
           eas submit \
