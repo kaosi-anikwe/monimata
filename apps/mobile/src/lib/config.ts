@@ -56,6 +56,9 @@ export const revenueCatApiKey: string | undefined =
     : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY) ||
   undefined;
 
+/** Where crash reports go. Not a secret. Without it, none are sent. */
+export const sentryDsn = process.env.EXPO_PUBLIC_SENTRY_DSN || undefined;
+
 /** The RevenueCat entitlement that unlocks MoniMata. */
 export const ENTITLEMENT = "monimata_subscription";
 
