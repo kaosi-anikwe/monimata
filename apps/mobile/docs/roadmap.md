@@ -349,9 +349,14 @@ Home-screen widgets: the app keeps working when it isn't open.
 
 ## 7t. Subscriptions
 
-Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
+Real store products, managing the subscription from Profile, and 7d's open checks on the Samsung and iOS. How the stores are set up, and what to check: [subscriptions.md](subscriptions.md). One subscription, monthly or yearly, which includes **MoniMata Together** (Q334).
 
 - **Once a subscription ends (Q338, built):** the API stops working in the **Owner**'s **Plans** at once, with an hour's margin in case word of a renewal is late. Forwarded alerts and statements aren't recorded or held, and there are no pushes, **Nudges**, evening reminder, "gone quiet" Update or AI filing. Repeats still come in, without a push, and what waits in a locked **Plan** doesn't cost a **Streak**. An alert that could be for a locked **Plan** or an open one is still asked about, never guessed. A statement fills the gap afterwards, and the locked **Plan**'s sheet and the paywall say so.
+- **Price (Q345, Q346):** ₦1,000 a month or ₦10,000 a year, converted by the store for other countries, with a month free on either.
+- **Subscription, on Profile:** whether it's monthly or yearly, when it renews or ends, and what a trial will cost. Cancelling and paying another way are done in the store, which it opens. Someone covered by another's subscription is told whose.
+- **Changing between monthly and yearly:** in the app on Android, since Google Play has no page for it; on Apple's page for an App Store one. One rule for both ways: it changes at once, and nothing is charged until the day it would have renewed.
+- **A payment that fails:** said as that, with the day it must be fixed by, not as a cancellation.
+- **The terms:** rewritten on the website, in the privacy policy's style.
 
 ## 7u. App updates
 

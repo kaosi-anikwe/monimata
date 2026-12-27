@@ -45,13 +45,15 @@ export const googleClientIds = {
 /**
  * RevenueCat's public SDK key. Development builds use the Test Store key
  * (purchases without either store); RevenueCat refuses it in release builds,
- * which use each platform's own key. Undefined: purchases are unavailable.
+ * which use each platform's own key. A development build without it uses the
+ * platform's too, to buy from the real store as one of its testers. Undefined: purchases are unavailable.
  */
 export const revenueCatApiKey: string | undefined =
-  (__DEV__ ? process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY : undefined) ??
+  // `||`: a key left empty in .env is no key.
+  (__DEV__ ? process.env.EXPO_PUBLIC_REVENUECAT_TEST_KEY : undefined) ||
   (Platform.OS === "ios"
     ? process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY
-    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY) ??
+    : process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY) ||
   undefined;
 
 /** The RevenueCat entitlement that unlocks MoniMata. */

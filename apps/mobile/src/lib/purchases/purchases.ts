@@ -14,6 +14,7 @@ import Purchases, {
   INTRO_ELIGIBILITY_STATUS,
   LOG_LEVEL,
   PURCHASES_ERROR_CODE,
+  STORE_REPLACEMENT_MODE,
   type PurchasesOfferings,
   type PurchasesPackage,
   type PurchasesStoreProduct,
@@ -70,19 +71,31 @@ export type PlanOption = {
   trialDays: number | null;
 };
 
-const DAYS: Record<string, number> = { DAY: 1, WEEK: 7, MONTH: 30, YEAR: 365 };
+/** How many days a trial that starts now lasts: a month has 28 to 31. */
+function daysIn(unit: string, count: number): number {
+  if (unit === "DAY") return count;
+  if (unit === "WEEK") return count * 7;
+  const months = unit === "MONTH" ? count : unit === "YEAR" ? count * 12 : 0;
+  const now = new Date();
+  const at = (month: number, day: number) =>
+    Date.UTC(now.getFullYear(), now.getMonth() + month, day);
+  // From the 31st, a month later is the next month's last day.
+  const lastDay = new Date(at(months + 1, 0)).getUTCDate();
+  const end = at(months, Math.min(now.getDate(), lastDay));
+  return Math.round((end - at(0, now.getDate())) / 86_400_000);
+}
 
 /** The free trial's length on this product, if it has one. */
 export function trialDays(product: PurchasesStoreProduct): number | null {
   // iOS (and the Test Store): an introductory price of 0.
   const intro = product.introPrice;
   if (intro && intro.price === 0) {
-    return (DAYS[intro.periodUnit] ?? 0) * intro.periodNumberOfUnits || null;
+    return daysIn(intro.periodUnit, intro.periodNumberOfUnits) || null;
   }
   // Google Play: the default offer's free phase. Play only includes offers
   // the user is still eligible for.
   const free = product.defaultOption?.freePhase?.billingPeriod;
-  if (free) return (DAYS[free.unit] ?? 0) * free.value || null;
+  if (free) return daysIn(free.unit, free.value) || null;
   return null;
 }
 
@@ -138,10 +151,27 @@ export class PurchaseCancelled extends Error {
   name = "PurchaseCancelled";
 }
 
-/** Buys the plan. Throws PurchaseCancelled when the user backs out. */
-export async function buy(option: PlanOption): Promise<void> {
+/**
+ * Buys the plan. Throws PurchaseCancelled when the user backs out. With
+ * `insteadOf`, the product they have on Google Play, it changes that one:
+ * nothing is charged until the day it would have renewed, and a trial goes on.
+ */
+export async function buy(
+  option: PlanOption,
+  insteadOf?: string,
+): Promise<void> {
   try {
-    await Purchases.purchasePackage(option.pkg);
+    await Purchases.purchasePackage(
+      option.pkg,
+      null,
+      insteadOf
+        ? {
+            // The subscription, without its base plan ("monimata:yearly").
+            oldProductIdentifier: insteadOf.replace(/:.*/, ""),
+            replacementMode: STORE_REPLACEMENT_MODE.WITHOUT_PRORATION,
+          }
+        : null,
+    );
   } catch (error) {
     const e = error as { userCancelled?: boolean; code?: string };
     if (

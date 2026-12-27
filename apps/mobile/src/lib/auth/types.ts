@@ -105,8 +105,11 @@ export type Subscription = {
   /** "trial", "intro" or "normal". */
   period_type: string | null;
   store: string | null;
-  /** False once cancelled: access still runs to access_until. */
+  /** False once cancelled, or when a payment has failed: access still runs to
+   * access_until. */
   will_renew: boolean;
+  /** The store couldn't take the last payment, and is still trying. */
+  billing_issue: boolean;
 };
 
 /** After a re-check: an access token whose `acc` claim matches it. */

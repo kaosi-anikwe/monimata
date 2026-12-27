@@ -134,6 +134,7 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
   /** Where each user subscribed, when it isn't the Test Store. */
   const stores = new Map<string, string>();
   const periods = new Map<string, string>();
+  const about = new Map<string, Partial<Subscription>>();
   let issued = 0;
   const calls = {
     me: 0,
@@ -189,6 +190,8 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
       period_type: until ? (periods.get(userId) ?? "trial") : null,
       store: until ? (stores.get(userId) ?? "test_store") : null,
       will_renew: active,
+      billing_issue: false,
+      ...about.get(userId),
     };
   }
 
@@ -650,6 +653,10 @@ export function createAuthHub(initialUsers: User[] = [ada, bayo]) {
      */
     subscribe(userId: string, days = 30) {
       access.set(userId, Date.now() + days * DAY_MS);
+    },
+    /** Anything else about the user's subscription. */
+    describe(userId: string, more: Partial<Subscription>) {
+      about.set(userId, { ...about.get(userId), ...more });
     },
     /** The user's access has ended. */
     lapse(userId: string) {

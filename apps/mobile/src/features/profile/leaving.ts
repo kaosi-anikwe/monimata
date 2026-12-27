@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { LeavingReason, Subscription } from "@/lib/auth/types";
+import { dayOf, storeOf, type Store } from "@/lib/purchases/subscription";
 
 export type ReasonChoice = LeavingReason | "unsaid";
 
@@ -29,25 +30,8 @@ export const LEAVING_REASONS: readonly {
   { value: "other", label: "Something else" },
 ];
 
-export type Store = {
-  name: string;
-  /** Its page for cancelling. */
-  url: string;
-};
-
 /** Who charges the user next, and when, if they don't cancel. */
 export type NextCharge = Store & { says: string };
-
-const STORES: Partial<Record<string, Store>> = {
-  app_store: {
-    name: "the App Store",
-    url: "https://apps.apple.com/account/subscriptions",
-  },
-  play_store: {
-    name: "Google Play",
-    url: "https://play.google.com/store/account/subscriptions?package=ng.monimata",
-  },
-};
 
 /**
  * What the store they subscribed in does next, whichever phone they're on: only
@@ -56,19 +40,18 @@ const STORES: Partial<Record<string, Store>> = {
 export function nextCharge(
   subscription: Subscription | undefined,
 ): NextCharge | null {
-  if (!subscription?.will_renew || !subscription.store) return null;
-  const store = STORES[subscription.store];
-  if (!store) return null;
+  const store = storeOf(subscription);
+  if (!subscription || !store) return null;
+  if (subscription.billing_issue) {
+    return { ...store, says: `${store.name} keeps trying to charge you` };
+  }
+  if (!subscription.will_renew) return null;
   const ends = new Date(subscription.access_until ?? 0);
   // Past, if the store's news of the renewal is still on its way.
   if (!(ends.getTime() > Date.now())) {
     return { ...store, says: `${store.name} goes on charging you` };
   }
-  const day = ends.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const day = dayOf(ends);
   return {
     ...store,
     says:

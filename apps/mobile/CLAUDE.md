@@ -62,7 +62,7 @@ Update this list as each step lands.
    - [x] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332–Q337)
    - [x] 7r3. Sharing day to day: everyone in the Plan told of a transaction until one of them acts on it, who added and confirmed it, and joint accounts recorded once (Q322, Q331)
    - [x] 7s. Widgets: to review with the Streak, Ready to Assign or a category, Top Priorities, Everyday Spendings and quick capture (Q136, Q342–Q344)
-   - [ ] 7t. Subscriptions
+   - [ ] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms are built; real purchases on Google Play are being checked (`docs/subscriptions.md`, Q345, Q346)
    - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
 8. [ ] Release 0.9.0
 
@@ -125,7 +125,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] The AI-key update (`ai_credential_invalid`) opens AI predictions (7n)
 - [x] Profile has a Notifications row opening the same screen as the Nudges gear (Q96), and an AI predictions row opening `/ai-settings` (7q, Q279)
 - [x] Profile's Delete account row (7q3)
-- [ ] Profile's Account rows lead to managing the subscription (7t)
+- [x] Profile's Account rows lead to managing the subscription (7t)
 - [x] iOS: check Delete account: the code sheet, and that there's no going back from "Your account is deleted" (7q3)
 - [x] iOS: check Help: its tabs, an answer opening, the share button, an article, and a video's sound stopping when it's left (7q4)
 - [ ] iOS: see on a real iPhone, once there's a signed build, whether closing a full-screen video leaves every header's back button out of place, as on iDroid (iOS 27.2, until the app is reopened). If it doesn't, give the player its full-screen button back (`Player.tsx`, 7q4)

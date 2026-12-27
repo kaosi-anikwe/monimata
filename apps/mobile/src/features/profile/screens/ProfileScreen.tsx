@@ -3,6 +3,7 @@
 
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Grid01 } from "@untitledui/icons/Grid01";
+import { CreditCard02 } from "@untitledui/icons/CreditCard02";
 import { Fingerprint01 } from "@untitledui/icons/Fingerprint01";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Hourglass01 } from "@untitledui/icons/Hourglass01";
@@ -145,6 +146,13 @@ export function ProfileScreen() {
             accessory="chevron"
             onPress={() => router.push("/personal-details")}
             testID="profile-details"
+          />
+          <ListRow
+            title="Subscription"
+            leading={icon(CreditCard02)}
+            accessory="chevron"
+            onPress={() => router.push("/subscription")}
+            testID="profile-subscription"
           />
           <ListRow
             title="Sign out"

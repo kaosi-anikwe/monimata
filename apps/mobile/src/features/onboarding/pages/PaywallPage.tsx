@@ -18,6 +18,7 @@
  *; the reminder before the trial ends is emailed by the auth hub
  *, two days before it ends.
  */
+import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -43,6 +44,7 @@ import {
   SignOutSheet,
   useSignOut,
 } from "@/features/transactions/components/SignOutSheet";
+import { subscriptionQuery } from "@/lib/auth/gateway";
 import { hasOwnAccess, recheckAccess, useSession } from "@/lib/auth/session";
 import { usePlans } from "@/lib/plan/plans";
 import {
@@ -53,6 +55,7 @@ import {
   restore,
   type PlanOption,
 } from "@/lib/purchases/purchases";
+import { openStore, storeOf } from "@/lib/purchases/subscription";
 import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
 
 import { useHadAccess, useOfferKnown, usePlanOptions } from "../api/offerings";
@@ -97,6 +100,12 @@ export function PaywallPage({ onClose, opens }: Props) {
   // first offer, and there's no second trial.
   const lapsed = useHadAccess();
   const known = useOfferKnown();
+  // The store is still trying to take the last payment.
+  const { data: subscription } = useQuery(subscriptionQuery);
+  const unpaid =
+    subscription?.billing_issue && !subscription.active
+      ? storeOf(subscription)
+      : null;
   // Part way through onboarding (answers on this phone): no way out but on
   //. Anyone else can sign out instead.
   const onboarding = useOnboarding((state) => state.template !== null);
@@ -195,9 +204,11 @@ export function PaywallPage({ onClose, opens }: Props) {
         ? "A plan of your own"
         : trialDays
           ? "How your free trial works"
-          : lapsed
-            ? "Your subscription has ended"
-            : "Subscribe to MoniMata";
+          : unpaid
+            ? "Your payment didn't go through"
+            : lapsed
+              ? "Your subscription has ended"
+              : "Subscribe to MoniMata";
 
   const steps: TimelineStep[] = lost
     ? [
@@ -304,6 +315,14 @@ export function PaywallPage({ onClose, opens }: Props) {
                 onPress={() => void purchase()}
               />
               <FormMessage message={message} />
+              {unpaid ? (
+                <LinkButton
+                  label={`Fix your payment in ${unpaid.name}`}
+                  strong
+                  disabled={working}
+                  onPress={() => openStore(unpaid)}
+                />
+              ) : null}
               <LinkButton
                 label="View all plans"
                 disabled={!options.data?.length || working}
