@@ -95,7 +95,8 @@ def _logo(slug: str) -> tuple[Path, str] | None:
 
     The logo sits in the bank's own folder beside its parsers, so adding a
     bank stays one folder. The hash goes in the URL: a changed logo
-    gets a new address, so phones can cache each one for good.
+    gets a new address, so phones can cache each one for good. It fills a
+    circle on a square canvas, since the app draws it as it is.
     """
     folder = _BANKS_DIR / slug
     for name in _LOGO_FILES:

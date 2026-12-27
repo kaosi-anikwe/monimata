@@ -483,6 +483,7 @@ Message templates use Pidgin English and are written in `nudge_engine.py`. Examp
 2. Create an `__init__.py` that imports and registers your parsers.
 3. Implement whichever protocols apply (`EmailBankParser`, `StatementBankParser`, `ReceiptBankParser`) from `app/services/ingestion/base.py`.
 4. Register the bank in `app/services/ingestion/registry.py` by adding it to the appropriate parser iterator.
+5. Add its `logo.svg` to the directory: a circle that fills a square canvas, since the app draws it as it is. The API serves it, and phones keep it until it changes.
 
 No changes are needed to routers, channels, or worker tasks — the registry lookup handles dispatch automatically.
 
