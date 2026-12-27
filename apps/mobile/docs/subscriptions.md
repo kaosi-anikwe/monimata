@@ -81,7 +81,64 @@ If RevenueCat can't add Google Play as a publisher even with Pub/Sub Admin, the 
 3. **Offerings → the default one:** put `monimata:yearly` in the Annual package and `monimata:monthly` in the Monthly one, beside the Test Store's.
 4. **API keys:** copy the Play Store app's public key, which starts with `goog_`. This one isn't a secret: every copy of the app has it.
 
+## Setting up the App Store
+
+It needs the company's Apple Developer account, and a signed build to test with. Apple changes its menus too.
+
+### 1. Agreements
+
+In App Store Connect, **Business**: accept the **Paid Apps Agreement** and fill in the bank account and tax forms. Until it says Active, the app finds nothing to sell. The **App Store Small Business Program** lowers Apple's share to 15%, and has to be applied for.
+
+### 2. Create the subscriptions
+
+Open MoniMata, then **Monetization → Subscriptions**, and create one **subscription group** called MoniMata. Both subscriptions go in it, so nobody can pay for two at once.
+
+| Product ID         | Duration | Price in Nigeria |
+| ------------------ | -------- | ---------------- |
+| `monimata_yearly`  | 1 year   | ₦10,000          |
+| `monimata_monthly` | 1 month  | ₦1,000           |
+
+A product ID can never be changed or used again. For each one:
+
+1. Choose every country, set the price with Nigeria as the base, and let Apple work out the others. If Apple has no exact match, take the nearest price: the app shows whatever the store says.
+2. Add an **introductory offer**: free, for 1 month, in every country, with no end date. Apple gives each person one per group, so nobody has a second trial by changing plan.
+3. Add a display name and a description in English. The group needs a display name too.
+4. Add a screenshot of the paywall, for Apple's reviewers.
+
+Then, for the group:
+
+- Put both on the **same level**. A change between monthly and yearly then starts at the next renewal, as on Google Play.
+- Turn on the **billing grace period**. Apple has no 7 days, so choose 3, the nearest.
+
+The first subscriptions are reviewed together with a version of the app: add both to that version before submitting it.
+
+### 3. Let RevenueCat read the App Store
+
+1. In RevenueCat, add an **App Store** app with the bundle ID `ng.monimata`.
+2. In App Store Connect, **Users and Access → Integrations → In-App Purchase**, make a key. Upload the file (`SubscriptionKey_….p8`) to RevenueCat's **In-app purchase key**, with its Key ID and Issuer ID. Purchases don't work without it.
+3. On the same page, **App Store Connect API**: make a key with **App Manager** access, and upload it (`AuthKey_….p8`) to RevenueCat too. It lets RevenueCat import the products.
+4. In RevenueCat's settings for the app, under Apple's server notifications, choose **Apply in App Store Connect**. If that fails, copy the address into **App Information → App Store Server Notifications**, for both production and sandbox, as version 2.
+
+Each file can be downloaded only once, and both are secrets: upload them to RevenueCat and nowhere else. RevenueCat's guides have pictures: [in-app purchase key](https://www.revenuecat.com/docs/service-credentials/itunesconnect-app-specific-shared-secret/in-app-purchase-key-configuration), [App Store Connect API key](https://www.revenuecat.com/docs/service-credentials/itunesconnect-app-specific-shared-secret/app-store-connect-api-key-configuration), [server notifications](https://www.revenuecat.com/docs/platform-resources/server-notifications/apple-server-notifications).
+
+### 4. Connect the products in RevenueCat
+
+As for Google Play, with `monimata_yearly` and `monimata_monthly`: import them, attach both to `monimata_subscription`, and put them in the default offering's Annual and Monthly packages. The App Store app's public key starts with `appl_`, and isn't a secret.
+
+## The keys in EAS
+
+EAS builds don't read `.env`. Each platform's public key is a variable there, for both environments that release builds use:
+
+```sh
+eas env:create --name EXPO_PUBLIC_REVENUECAT_ANDROID_KEY --value goog_… --environment production --environment preview --visibility plaintext
+eas env:create --name EXPO_PUBLIC_REVENUECAT_IOS_KEY --value appl_… --environment production --environment preview --visibility plaintext
+```
+
+A build keeps the values it was made with, so one made before this can't sell anything: its paywall says subscriptions are unavailable. Never set the Test Store key there.
+
 ## Testing purchases
+
+### On Google Play
 
 In `apps/mobile/.env`, set `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` to the `goog_` key, leave `EXPO_PUBLIC_REVENUECAT_TEST_KEY` empty, and restart Metro. The development build on a phone then buys from Google Play. Put the Test Store key back to go back.
 
@@ -101,9 +158,24 @@ Google shortens everything for testers: a free trial lasts about 3 minutes, and 
 | Restore purchase, after installing the app again                        | The app opens                                                                          |
 | Buy with the card that declines                                         | An error, and nothing opens                                                            |
 
+### On the App Store
+
+This needs a signed build on an iPhone: a development build, or one from TestFlight.
+
+1. In App Store Connect, **Users and Access → Sandbox**, add a test account, with an email that has no Apple account.
+2. For a development build, set `EXPO_PUBLIC_REVENUECAT_IOS_KEY` in `apps/mobile/.env`, leave the Test Store key empty, and restart Metro.
+3. On the iPhone, turn on **Developer Mode**, then sign in with the test account at **Settings → Developer → Sandbox Apple Account**. The phone's own Apple account stays as it is.
+
+Nothing is charged, and time is shortened: by default a month lasts 5 minutes and a year an hour. The test account's settings in App Store Connect can change that, clear its purchases so that it gets the free trial again, and make its payments fail.
+
+Go through the table above, with these differences:
+
+- Changing between monthly and yearly, and cancelling, are done on Apple's own page, which the app opens.
+- There's no card that declines: use the test account's setting for failed payments.
+
 ## Before release
 
 - [ ] The `goog_` key in EAS, as `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`, for the production and preview environments
 - [ ] RevenueCat's webhook pointing at the live auth hub, with its `REVENUECAT_WEBHOOK_AUTH`
 - [ ] One real purchase by someone who isn't a tester, then refunded in Play Console
-- [ ] The App Store's products and its checks, once the Apple account is back. Changing between monthly and yearly is done on Apple's own page there
+- [ ] The App Store set up and checked as above, with the `appl_` key in EAS as `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, once the Apple account is back
