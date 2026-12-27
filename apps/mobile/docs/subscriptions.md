@@ -63,14 +63,16 @@ If Play offers to let people pause a subscription, turn it off: the app says not
 
 Do this early: Google can take up to 36 hours to accept a new key. RevenueCat's guide has pictures: [Set up Google Play service account credentials](https://www.revenuecat.com/docs/service-credentials/creating-play-service-credentials).
 
-1. In Google Cloud, in the `monimata` project, enable **Google Play Android Developer API** and **Google Play Developer Reporting API**.
-2. Create a **service account** with the roles **Pub/Sub Editor** and **Monitoring Viewer**, then make a JSON key for it.
+1. In Google Cloud, in the `monimata` project, enable **Google Play Android Developer API**, **Google Play Developer Reporting API** and **Cloud Pub/Sub API**.
+2. Create a **service account** with the roles **Pub/Sub Admin** and **Monitoring Viewer**, then make a JSON key for it. Pub/Sub Editor isn't enough: RevenueCat also has to let Google Play publish to the topic.
 3. In Play Console, **Users and permissions → Invite new user**, with the service account's email. Give it, for the whole account: view app information, view financial data, and manage orders and subscriptions.
 4. In RevenueCat, add a **Play Store** app with the package `ng.monimata`, and upload the JSON file there.
 
 The JSON file is a secret. Upload it to RevenueCat and nowhere else: not to the repository, and not in a chat.
 
 5. RevenueCat then shows a **topic** for Google's notifications. Paste it in Play Console under **Monetize with Play → Monetization setup → Real-time developer notifications**, and send a test. Without it, news of a cancellation or a renewal comes late.
+
+If RevenueCat can't add Google Play as a publisher even with Pub/Sub Admin, the company's Google Cloud organisation is probably blocking accounts from outside it: see **IAM & Admin → Organization policies → Domain restricted sharing**, which is on by default for organisations made since May 2024.
 
 ### 5. Connect the products in RevenueCat
 
