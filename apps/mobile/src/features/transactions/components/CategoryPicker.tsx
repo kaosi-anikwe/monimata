@@ -4,11 +4,13 @@
 import type { BudgetCategory } from "@monimata/shared-types";
 import { Coins03 } from "@untitledui/icons/Coins03";
 import { Hourglass01 } from "@untitledui/icons/Hourglass01";
+import { Plus } from "@untitledui/icons/Plus";
 import { ScissorsCut01 } from "@untitledui/icons/ScissorsCut01";
 import { useMemo, useState } from "react";
 import { FlatList, StyleSheet, View } from "react-native";
 
 import { useBudget } from "@/features/plan/api/budget";
+import { useNewCategory } from "@/features/plan/components/NewCategorySheet";
 import { currentMonth } from "@/features/plan/month";
 import {
   Amount,
@@ -65,7 +67,8 @@ type Item =
 
 /**
  * Choosing a category (Figma 127:39577): the Plan's, by group, with what each
- * has left. A tap chooses and closes. Give it a new `key` for each opening.
+ * has left. A tap chooses and closes. One that isn't there can be made on the
+ * spot, and is then the one chosen. Give it a new `key` for each opening.
  */
 export function CategoryPicker({
   isPresented,
@@ -78,31 +81,73 @@ export function CategoryPicker({
 }: Props) {
   const budget = useBudget(currentMonth());
   const [query, setQuery] = useState("");
+  const [creating, setCreating] = useState(false);
+  const searched = query.trim();
+  const groups = useMemo(
+    () => (budget.data?.groups ?? []).filter((g) => !g.is_hidden),
+    [budget.data],
+  );
   const items = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (budget.data?.groups ?? [])
-      .filter((g) => !g.is_hidden)
-      .flatMap((g): Item[] => {
-        const inGroup = g.categories.filter(
-          (c) => !c.is_hidden && (!q || c.name.toLowerCase().includes(q)),
-        );
-        return inGroup.length === 0
-          ? []
-          : [
-              { key: `group-${g.id}`, group: g.name },
-              ...inGroup.map((category, i) => ({
-                key: category.id,
-                category,
-                position: positionOf(i, inGroup.length),
-              })),
-            ];
-      });
-  }, [budget.data, query]);
+    const q = searched.toLowerCase();
+    return groups.flatMap((g): Item[] => {
+      const inGroup = g.categories.filter(
+        (c) => !c.is_hidden && (!q || c.name.toLowerCase().includes(q)),
+      );
+      return inGroup.length === 0
+        ? []
+        : [
+            { key: `group-${g.id}`, group: g.name },
+            ...inGroup.map((category, i) => ({
+              key: category.id,
+              category,
+              position: positionOf(i, inGroup.length),
+            })),
+          ];
+    });
+  }, [groups, searched]);
 
   const pick = (id: string | null) => {
     onPick(id);
     onDismiss();
   };
+  const made = useNewCategory({
+    groups,
+    groupId:
+      groups.find((g) => g.categories.some((c) => c.id === selected))?.id ??
+      null,
+    onCreated: ({ id }) => pick(id),
+    onBack: () => setCreating(false),
+  });
+  // Named what was searched for, unless there's one called exactly that.
+  const exact = items.some(
+    (item) =>
+      "category" in item &&
+      item.category.name.toLowerCase() === searched.toLowerCase(),
+  );
+  const create =
+    groups.length === 0 || exact ? null : (
+      <ListRow
+        leading={<IconTile icon={Plus} />}
+        title={searched ? `Create “${searched}”` : "New category"}
+        onPress={() => {
+          made.start(searched);
+          setCreating(true);
+        }}
+        testID="category-new"
+      />
+    );
+
+  // The same sheet, so it changes in place.
+  if (creating) {
+    return (
+      <Sheet
+        isPresented={isPresented}
+        onDismiss={onDismiss}
+        testID="category-picker"
+        {...made.sheet}
+      />
+    );
+  }
 
   return (
     <Sheet
@@ -126,7 +171,7 @@ export function CategoryPicker({
           style={sheetScroll.view}
           contentContainerStyle={sheetScroll.content}
           ListHeaderComponent={
-            query ? undefined : (
+            searched ? undefined : (
               <ListGroup>
                 {onSplit ? (
                   <ListRow
@@ -150,6 +195,7 @@ export function CategoryPicker({
                     testID="category-none"
                   />
                 ) : null}
+                {create}
               </ListGroup>
             )
           }
@@ -175,11 +221,18 @@ export function CategoryPicker({
               />
             )
           }
-          ListFooterComponent={SheetEnd}
+          ListFooterComponent={
+            <>
+              {searched && budget.data && create ? (
+                <ListGroup style={styles.create}>{create}</ListGroup>
+              ) : null}
+              <SheetEnd />
+            </>
+          }
           ListEmptyComponent={
             budget.data ? (
               <Text tone="secondary" style={styles.empty}>
-                No category called “{query.trim()}”
+                No category called “{searched}”
               </Text>
             ) : undefined
           }
@@ -191,5 +244,6 @@ export function CategoryPicker({
 
 const styles = StyleSheet.create({
   body: { flex: 1, gap: space[3] },
+  create: { marginTop: space[4] },
   empty: { textAlign: "center", marginTop: space[6] },
 });

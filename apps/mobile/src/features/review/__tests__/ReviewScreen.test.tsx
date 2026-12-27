@@ -361,6 +361,60 @@ describe("A merchant's transactions together", () => {
     );
   });
 
+  test("a category that isn't there is made and chosen in one go", async () => {
+    const made: unknown[] = [];
+    server.use(
+      api.post("/plans/{plan_id}/categories", async ({ request, response }) => {
+        made.push(await request.json());
+        return response(201).json({ id: "chop" } as never);
+      }),
+    );
+    await show();
+    await press("review-group-MTN-open");
+    await press("group-choose");
+    await fireEvent.changeText(
+      await screen.findByPlaceholderText("Search categories"),
+      "Chop money ",
+    );
+    expect(screen.getByText("No category called “Chop money”")).toBeTruthy();
+    await press("category-new");
+    // It starts with what was searched for.
+    expect(screen.getByDisplayValue("Chop money")).toBeTruthy();
+    await press("new-category-continue");
+    await press("new-category-save");
+    await waitFor(() =>
+      expect(sent).toEqual([
+        ["categorise", { transaction_ids: ["c", "d"], category_id: "chop" }],
+      ]),
+    );
+    expect(made).toEqual([
+      { group_id: expect.any(String), name: "Chop money", emoji: null },
+    ]);
+  });
+
+  test("making one can be given up for the list", async () => {
+    await show();
+    await press("review-group-MTN-open");
+    await press("group-choose");
+    await press("category-new");
+    expect(screen.getByTestId("new-category-name").props.value).toBe("");
+    await press("new-category-back");
+    expect(await screen.findByTestId("category-rent")).toBeTruthy();
+    expect(sent).toEqual([]);
+  });
+
+  test("a name that's there already isn't offered again", async () => {
+    await show();
+    await press("review-group-MTN-open");
+    await press("group-choose");
+    await fireEvent.changeText(
+      await screen.findByPlaceholderText("Search categories"),
+      "rent",
+    );
+    expect(await screen.findByTestId("category-rent")).toBeTruthy();
+    expect(screen.queryByTestId("category-new")).toBeNull();
+  });
+
   test("the cards can be done first", async () => {
     await show();
     fireEvent.press(await screen.findByText("Go to the other 2"));
