@@ -12,8 +12,8 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { Linking } from "react-native";
 import * as Sharing from "expo-sharing";
-import * as WebBrowser from "expo-web-browser";
 import { http, HttpResponse } from "msw";
 
 import { useSession } from "@/lib/auth/session";
@@ -39,7 +39,6 @@ jest.mock("expo-router", () =>
     .requireActual<typeof import("@/test/router")>("@/test/router")
     .routerMock(),
 );
-jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-sharing", () => ({ shareAsync: jest.fn(async () => {}) }));
 
 startMswServer();
@@ -162,9 +161,10 @@ test("offers the export and a fresh start first", async () => {
 
 test("a subscription that renews is cancelled in its store, before or after", async () => {
   hub.soldBy(ada.id, "play_store");
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue();
   await show();
   await press("delete-account-cancel");
-  expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(
+  expect(openURL).toHaveBeenLastCalledWith(
     expect.stringContaining("play.google.com/store/account/subscriptions"),
   );
   await enterCode(CHANGE_CODE);

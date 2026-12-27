@@ -39,6 +39,8 @@ export type FakeStore = {
   /** Whether the user can still have the trial. */
   trial: boolean;
   purchases: string[];
+  /** The product the last purchase replaced. */
+  replaced: string | null;
   restores: number;
 };
 
@@ -53,6 +55,7 @@ export function resetStore(): FakeStore {
     slow: null,
     trial: true,
     purchases: [],
+    replaced: null,
     restores: 0,
   };
   return g.__purchases;
@@ -112,7 +115,11 @@ export function purchasesMock() {
       Object.fromEntries(
         ids.map((id) => [id, { status: store().trial ? 2 : 1 }]),
       ),
-    purchasePackage: async (p: FakePackage) => {
+    purchasePackage: async (
+      p: FakePackage,
+      _upgrade?: null,
+      change?: { oldProductIdentifier: string } | null,
+    ) => {
       const s = store();
       if (s.failNext) {
         const error = s.failNext;
@@ -120,6 +127,7 @@ export function purchasesMock() {
         throw error;
       }
       s.purchases.push(p.product.identifier);
+      s.replaced = change?.oldProductIdentifier ?? null;
       s.onPurchase(p);
       return {};
     },
@@ -132,6 +140,7 @@ export function purchasesMock() {
     __esModule: true,
     default: Purchases,
     LOG_LEVEL: { WARN: "WARN" },
+    STORE_REPLACEMENT_MODE: { WITHOUT_PRORATION: "WITHOUT_PRORATION" },
     INTRO_ELIGIBILITY_STATUS: {
       INTRO_ELIGIBILITY_STATUS_UNKNOWN: 0,
       INTRO_ELIGIBILITY_STATUS_INELIGIBLE: 1,

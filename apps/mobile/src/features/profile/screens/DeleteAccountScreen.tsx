@@ -4,7 +4,6 @@
 import type { PlanSummary } from "@monimata/shared-types";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 
@@ -12,6 +11,7 @@ import { useExportPlan } from "@/features/plan";
 import { apiQuery } from "@/lib/api/client";
 import { errorMessage } from "@/lib/api/errors";
 import { subscriptionQuery } from "@/lib/auth/gateway";
+import { openStore } from "@/lib/purchases/subscription";
 import {
   signOut,
   useCurrentUser,
@@ -260,7 +260,7 @@ function CancelRow({ charge }: { charge: NextCharge }) {
       title="Cancel your subscription"
       subtitle={`Or ${charge.says}`}
       accessory="external"
-      onPress={() => void WebBrowser.openBrowserAsync(charge.url)}
+      onPress={() => openStore(charge)}
       testID="delete-account-cancel"
     />
   );

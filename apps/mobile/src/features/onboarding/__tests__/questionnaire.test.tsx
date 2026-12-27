@@ -484,6 +484,19 @@ describe("the paywall", () => {
     expect(hub.createdPlans).toEqual([]);
   });
 
+  it("says when a payment failed, and where to fix it", async () => {
+    hub.lapse(ada.id);
+    hub.describe(ada.id, { billing_issue: true, store: "play_store" });
+    await signIn({ email: ada.email, password: PASSWORD });
+    continueSignedIn();
+    await show(<PaywallPage />);
+    expect(
+      await screen.findByText("Your payment didn't go through"),
+    ).toBeTruthy();
+    expect(screen.getByText("Fix your payment in Google Play")).toBeTruthy();
+    expect(screen.queryByText("Your subscription has ended")).toBeNull();
+  });
+
   it("shows no offer until it knows about the trial", async () => {
     let arrive = () => {};
     store().slow = new Promise((resolve) => (arrive = resolve));
