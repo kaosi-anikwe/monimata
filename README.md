@@ -405,7 +405,7 @@ uv add --group dev <pkg>  # dev-only dependency
 
 ## Deployment
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deploying to Coolify: the database, the auth hub, the API with its worker, and what to set up around them.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for deploying to Coolify: the database, the API with its worker, and what to set up around them.
 
 For building a release APK without EAS or the Play Store, see [docs/LOCAL_APK_BUILD.md](docs/LOCAL_APK_BUILD.md).
 

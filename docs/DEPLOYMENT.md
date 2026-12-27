@@ -1,6 +1,6 @@
-# Deploying MoniMata
+# Deploying the API
 
-MoniMata's servers run on [Coolify](https://coolify.io). This guide sets them up from nothing, and says how to update them. Coolify changes its menus, so names may differ a little.
+The API runs on [Coolify](https://coolify.io). This guide sets it up from nothing, with its database, and says how to update it. Coolify changes its menus, so names may differ a little.
 
 ## What runs
 
@@ -8,12 +8,10 @@ MoniMata's servers run on [Coolify](https://coolify.io). This guide sets them up
 | --- | --- | --- |
 | Postgres 16 with pgvector | the image `pgvector/pgvector:pg16` | private |
 | Redis 7 | Coolify's Redis | private |
-| Auth hub | the `monimata-admin` repository, `backend/` | `auth.monimata.ng` |
 | API, worker and beat | this repository, `apps/api/docker-compose.prod.yml` | `api.monimata.ng` |
-| Admin console | `monimata-admin`, `frontend/` | `console.monimata.ng` |
 | Email worker | `apps/email-parser`, on Cloudflare. GitHub Actions deploys it from `main` | none |
 
-The hub and the API share one database and one Redis. The hub makes the `users` table, and the API's tables refer to it, so **the hub is deployed first**.
+The API needs the auth hub, which signs people in and makes the `users` table. The two share one database and one Redis. The hub is a private repository with its own guide (`docs/DEPLOYMENT.md` there). The order is: Postgres and Redis, then **the hub, then the API**.
 
 The worker's image holds PyTorch and the embedding model, several GB. Leave the server at least 15 GB of free disk and 4 GB of memory for the first build.
 
@@ -48,54 +46,16 @@ Copy the **internal** URLs of both. They're `DATABASE_URL` and `REDIS_URL` below
 Make these once, and keep them in a password manager. Losing an encryption key loses what it encrypts.
 
 ```bash
-# The hub's private key, and the public one that the API checks with
-openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private.pem
-openssl rsa -in private.pem -pubout -out public.pem
-base64 -w0 private.pem   # JWT_PRIVATE_KEY, on the hub only
-base64 -w0 public.pem    # JWT_PUBLIC_KEY, on both
-
-openssl rand -hex 32     # AES_ENCRYPTION_KEY: run it twice, one for each
+openssl rand -hex 32     # AES_ENCRYPTION_KEY
 openssl rand -hex 32     # BANK_ALERT_WEBHOOK_SECRET
-openssl rand -hex 32     # REVENUECAT_WEBHOOK_AUTH
 python3 -c "import base64, secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"  # FERNET_KEY
 ```
 
-Delete the two `.pem` files afterwards.
+`JWT_PUBLIC_KEY` comes from the hub: its guide makes the pair of keys. The private one never comes here.
 
 ## 3. The auth hub
 
-Add an **Application** from the `monimata-admin` repository, branch `main`:
-
-| Setting | Value |
-| --- | --- |
-| Build pack | Dockerfile |
-| Base directory | `/backend` |
-| Port | `8001` |
-| Domain | `https://auth.monimata.ng` |
-| Health check | off: Coolify's needs `curl`, which the image doesn't have |
-
-Its variables:
-
-| Variable | Value |
-| --- | --- |
-| `ENV` | `production` |
-| `DATABASE_URL`, `REDIS_URL` | from step 1 |
-| `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | from step 2 |
-| `AES_ENCRYPTION_KEY` | from step 2 |
-| `API_URL` | `https://api.monimata.ng` |
-| `SITE_URL` | `https://monimata.ng` |
-| `CORS_ORIGINS` | `["https://console.monimata.ng"]` |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_USE_TLS` | the mail account. **Without it nobody can sign up**: the code can't be sent. Port 587 goes with `true`, 465 with `false` |
-| `GOOGLE_CLIENT_IDS` | the web and iOS client IDs, as `["…","…"]` (`apps/mobile/src/lib/config.ts`) |
-| `APPLE_CLIENT_IDS` | `["ng.monimata","ng.monimata.signin"]` |
-| `REVENUECAT_SECRET_KEY` | RevenueCat's secret key (v1). Without it nobody gets access |
-| `REVENUECAT_WEBHOOK_AUTH` | from step 2 |
-| `FORWARDED_ALLOW_IPS` | `*`. Limits on sign-ups and sign-ins count by address. Without this, everyone seems to come from Coolify's proxy and shares one limit |
-| `SENTRY_DSN` | optional |
-
-`FORWARDED_ALLOW_IPS=*` is safe only because nothing but the proxy can reach the container: don't publish its port on the server.
-
-Deploy it. It runs its own migrations, then `https://auth.monimata.ng/health` answers `ok`.
+Deploy it now, by its own guide. Its `/health` has to answer `ok` before going on.
 
 ## 4. The API, worker and beat
 
@@ -132,25 +92,20 @@ If an older API, worker or beat is still deployed on the same database or Redis,
 
 ## 5. After the first deployment
 
-1. **Nudge rules:** in the hub's terminal, run `python -m scripts.seed_nudge_rules`. A new database has none.
-2. **RevenueCat → Integrations → Webhooks:** the address `https://auth.monimata.ng/webhooks/revenuecat`, with `REVENUECAT_WEBHOOK_AUTH`'s value as the Authorization header. Send both production and sandbox events, or testers' purchases don't arrive.
-3. **Email worker:** in Cloudflare, `WEBHOOK_SECRET` has to equal `BANK_ALERT_WEBHOOK_SECRET`. If `API_BASE_URL` is set, it has to be `https://api.monimata.ng`.
-4. **Website:** in Cloudflare Pages, set `PUBLIC_HUB_URL` to `https://auth.monimata.ng` and deploy again. The delete-account page calls it, and Google Play checks that page.
-5. **Admin console:** build it again with `VITE_API_URL=https://auth.monimata.ng`. The address is fixed when it's built.
-6. **An admin:** sign up in the app, then in the database: `UPDATE users SET role = 'admin' WHERE email = '…';`
-7. **Backups:** turn on scheduled backups for Postgres, to storage outside this server, and try restoring one.
+1. **Finish the hub's guide.** Its last steps need the API's tables: the nudge rules, RevenueCat and an admin.
+2. **Email worker:** in Cloudflare, `WEBHOOK_SECRET` has to equal `BANK_ALERT_WEBHOOK_SECRET`. If `API_BASE_URL` is set, it has to be `https://api.monimata.ng`.
+3. **Backups:** turn on scheduled backups for Postgres, to storage outside this server, and try restoring one.
 
 ## 6. Check it
 
 ```bash
-curl https://auth.monimata.ng/health
 curl https://api.monimata.ng/health
 ```
 
 - The worker's log says `ready`, and beat's says `beat: Starting`.
 - With a build of the app that uses these addresses: sign up, get the code by email, start a trial, and see the Plan.
 - Forward a bank alert, and see it in Review.
-- `/docs` isn't there: `ENV=production` turns it off, on both.
+- `/docs` isn't there: `ENV=production` turns it off.
 
 ## Updating
 
