@@ -17,7 +17,10 @@ import { Backdrop, Mark } from "./CoverMark";
  */
 export function UpgradeCover() {
   const required = useUpgradeRequired((state) => state.required);
-  const waiting = useWaiting((state) => state.items.length);
+  // One the API refused stays until the user changes it.
+  const waiting = useWaiting(
+    (state) => state.items.filter((item) => !item.problem).length,
+  );
   const kept =
     waiting === 0
       ? ""
