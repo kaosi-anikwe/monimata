@@ -13,7 +13,7 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 
 ## Mobile App
 
-### [0.9.0] - Unreleased
+### [0.9.0] - 2026-12-27
 
 MoniMata, rebuilt from the ground up, with a new look on every screen.
 
@@ -360,7 +360,7 @@ the time of writing; future entries will document incremental changes only.
 
 ## API
 
-### [0.9.0] - Unreleased
+### [0.9.0] - 2026-12-27
 
 Works only with version 0.9.0 of the app and later: set `MIN_APP_VERSION` to
 `0.9.0` when deploying it.
