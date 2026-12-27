@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-const { expo } = require("../../../app.json");
+import { expo } from "../../../app.json";
 
 /**
  * Google Play rejects a money app that asks for these, even in a test track.
