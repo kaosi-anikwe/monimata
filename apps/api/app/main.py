@@ -1,8 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import tomllib
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -81,10 +83,13 @@ _docs_url = None if settings.ENV == "production" else "/docs"
 _redoc_url = None if settings.ENV == "production" else "/redoc"
 _openapi_url = None if settings.ENV == "production" else "/openapi.json"
 
+_pyproject = Path(__file__).parents[1] / "pyproject.toml"
+_version: str = tomllib.loads(_pyproject.read_text())["project"]["version"]
+
 app = FastAPI(
     title="MoniMata API",
     description="Zero-based budgeting for Nigerians — Every Kobo, Accounted For.",
-    version="0.3.0",
+    version=_version,
     docs_url=_docs_url,
     redoc_url=_redoc_url,
     openapi_url=_openapi_url,

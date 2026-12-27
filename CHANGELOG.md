@@ -13,6 +13,33 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 
 ## Mobile App
 
+### [0.9.0] - Unreleased
+
+MoniMata, rebuilt from the ground up, with a new look on every screen.
+
+#### Added
+
+- **Review** — transactions from your bank alerts arrive with a category already
+  suggested. Go through them as a stack of cards, and keep a Streak going.
+- **Spotlight** — what needs your attention, your top priorities, and where your
+  everyday money goes.
+- **MoniMata Together** — share a plan with up to three other people. They don't
+  need a subscription of their own.
+- **Several plans** — keep more than one, each in its own currency.
+- **Reflect** — reports on spending, income, net worth, the age of your money and
+  what repeats.
+- **Widgets** — five for your home screen.
+- **Share to MoniMata** — send receipts and statements from other apps without
+  leaving them. A receipt fills in the transaction for you.
+- **Add transactions offline** — they're sent when you're back online.
+- **Help** — guides, answers and videos in the app.
+- **Your data** — export a plan, start it fresh, or delete your account.
+
+#### Changed
+
+- MoniMata is now a subscription, monthly or yearly, with a month free to try.
+- You can sign in with Google or Apple as well as your email.
+
 ### [0.8.0] - 2026-06-07
 
 #### Added
@@ -332,6 +359,30 @@ the time of writing; future entries will document incremental changes only.
 ---
 
 ## API
+
+### [0.9.0] - Unreleased
+
+Works only with version 0.9.0 of the app and later: set `MIN_APP_VERSION` to
+`0.9.0` when deploying it.
+
+#### Added
+
+- Plans with members and invites. Everything in a plan is under
+  `/plans/{plan_id}`.
+- Review, the Streak, reports, repeating transactions, receipts, shared files,
+  Help, plan export, and erasing a deleted user.
+- Pushes for each transaction, and live updates over a WebSocket.
+- Access needs a running trial or subscription (402 without one).
+
+#### Changed
+
+- Budget figures are worked out when they're read, and amounts are milliunits.
+- Only bank alerts that the bank signed, or the user forwarded, count.
+- The app's version is checked on every request that names one.
+
+#### Removed
+
+- `/sync`, and the old routes outside a plan.
 
 ### [0.8.0] - 2026-06-07
 
