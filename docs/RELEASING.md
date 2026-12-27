@@ -98,8 +98,8 @@ In GitHub: **Settings → Secrets and variables → Actions**.
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | `EXPO_TOKEN`            | An access token from [expo.dev](https://expo.dev) → Account settings → Access tokens. Without it, nothing is built |
 | `SENTRY_AUTH_TOKEN`     | Used by Mobile Update                                                                                              |
-| `PLAY_STORE_CONFIGURED` | `true`, once EAS can submit to Google Play. Until then nothing is sent there                                       |
-| `APP_STORE_CONFIGURED`  | `true`, once EAS can sign for iOS and submit to the App Store. Until then iOS isn't built                          |
+| `PLAY_STORE_CONFIGURED` | `configured`, once EAS can submit to Google Play. Until then nothing is sent there                                 |
+| `APP_STORE_CONFIGURED`  | `configured`, once EAS can sign for iOS and submit to the App Store. Until then iOS isn't built                    |
 
 The keys for the stores aren't kept in GitHub. EAS has them: run `eas credentials` in `apps/mobile`.
 
@@ -275,11 +275,11 @@ The app sends its version with every request (`X-App-Version`). A request withou
 
 EAS Update sends new JavaScript and images straight to phones. In GitHub, open **Actions → Mobile Update → Run workflow**, choose the branch or tag that has the fix, and say who gets it:
 
-| Channel | Who |
-| --- | --- |
-| `preview` | Preview builds. Try the fix here first. |
+| Channel          | Who                                       |
+| ---------------- | ----------------------------------------- |
+| `preview`        | Preview builds. Try the fix here first.   |
 | `github-release` | Testers with the APK from GitHub Releases |
-| `production` | Everyone who has the app from a store |
+| `production`     | Everyone who has the app from a store     |
 
 - The app downloads the update while it's open and uses it the next time it's opened from closed. So a tester closes and opens it twice.
 - **Start from the released version's tag**, with only the fix added. An update reaches only builds with the same native code. `app.json` counts as native code too, its version number included, so don't raise the version for an update.
