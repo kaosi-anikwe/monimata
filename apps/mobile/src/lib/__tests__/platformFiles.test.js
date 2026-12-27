@@ -11,11 +11,11 @@ import { join } from "node:path";
  * nothing says so.
  */
 test("a per-platform file has the same extension as the file it replaces", () => {
-  const ui = join(__dirname, "..");
-  const shadowed = readdirSync(ui, { recursive: true, encoding: "utf8" })
+  const src = join(__dirname, "../..");
+  const shadowed = readdirSync(src, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.(android|ios)\.tsx?$/.test(file))
     .filter((file) => {
-      const base = join(ui, file.replace(/\.(android|ios)\.tsx?$/, ""));
+      const base = join(src, file.replace(/\.(android|ios)\.tsx?$/, ""));
       const other = file.endsWith(".tsx") ? ".ts" : ".tsx";
       return existsSync(base + other);
     });

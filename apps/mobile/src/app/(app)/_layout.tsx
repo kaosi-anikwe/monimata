@@ -7,6 +7,7 @@ import { Stack } from "expo-router";
 import { useNudgeNotifications } from "@/features/nudges";
 import { useLockedPlan, usePlanGone } from "@/features/plan";
 import { useSendWaiting } from "@/features/transactions";
+import { useWidgetFigures } from "@/features/widgets";
 import { useLiveUpdates } from "@/lib/live/useLiveUpdates";
 import { useUploadPass } from "@/lib/sharing/uploadPass";
 
@@ -22,6 +23,8 @@ export default function AppLayout() {
   // The plan can be deleted on another phone, or its owner stop paying.
   usePlanGone();
   const locked = useLockedPlan();
+  // Home-screen widgets show this month's plan, whichever month is open here.
+  useWidgetFigures(!locked);
   // What was added without a connection goes once there is one.
   useSendWaiting();
   // Lets the phone send what's shared from other apps with this one closed.

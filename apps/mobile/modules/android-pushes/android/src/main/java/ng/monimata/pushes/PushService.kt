@@ -3,9 +3,11 @@
 
 package ng.monimata.pushes
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import com.google.firebase.messaging.RemoteMessage
+import expo.modules.notifications.notifications.RemoteMessageSerializer
 import expo.modules.notifications.notifications.interfaces.INotificationContent
 import expo.modules.notifications.notifications.model.NotificationRequest
 import expo.modules.notifications.notifications.model.triggers.FirebaseNotificationTrigger
@@ -13,6 +15,7 @@ import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import expo.modules.notifications.service.NotificationsService
 import expo.modules.notifications.service.delegates.ExpoHandlingDelegate
 import expo.modules.notifications.service.delegates.FirebaseMessagingDelegate
+import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
@@ -54,15 +57,33 @@ class PushService : ExpoFirebaseMessagingService() {
   }
 }
 
-/** Without starting the app's JavaScript for each push: only a button needs it. */
+/**
+ * Without starting the app's JavaScript for each push: only a button needs it,
+ * and widgets, when there are any on the home screen.
+ */
 class Delegate(context: Context) : FirebaseMessagingDelegate(context) {
   override fun onMessageReceived(remoteMessage: RemoteMessage) {
     val data = fromApi(remoteMessage)
     if (data?.optString("kind") == "withdraw") {
-      val tags = data.optJSONArray("tags") ?: return
+      val tags = data.optJSONArray("tags") ?: JSONArray()
       NotificationsService.dismiss(context, Array(tags.length()) { tags.optString(it) })
     } else {
       NotificationsService.receive(context, createNotification(remoteMessage))
+    }
+    // On screen, the app hears of changes by itself.
+    if (!ExpoHandlingDelegate(context).isAppInForeground() && hasWidgets()) {
+      runTaskManagerTasks(
+        context.applicationContext,
+        RemoteMessageSerializer.toBundle(remoteMessage),
+      )
+    }
+  }
+
+  private fun hasWidgets(): Boolean {
+    val manager = AppWidgetManager.getInstance(context) ?: return false
+    return manager.installedProviders.any {
+      it.provider.packageName == context.packageName &&
+        manager.getAppWidgetIds(it.provider).isNotEmpty()
     }
   }
 

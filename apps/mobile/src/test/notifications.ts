@@ -36,6 +36,10 @@ export type FakeNotifications = {
   shown: Shown[];
   /** Where an iPhone's Confirm is sent, once the app has said. */
   confirmAt: string | null;
+  /** An iPhone's push arrives with the app in the background, and how many
+   * times the app said it was done with one. */
+  arrive: (() => void) | null;
+  arrivalsDone: number;
   /** A push that started the app, read once. */
   lastResponse: Response | null;
 };
@@ -85,6 +89,8 @@ export const notifications: FakeNotifications = (g.__notifications ??= {
   dismissed: [],
   shown: [],
   confirmAt: null,
+  arrive: null,
+  arrivalsDone: 0,
   lastResponse: null,
 });
 
@@ -113,6 +119,8 @@ export function resetNotifications(): void {
     dismissed: [],
     shown: [],
     confirmAt: null,
+    arrive: null,
+    arrivalsDone: 0,
     lastResponse: null,
   });
 }
@@ -165,6 +173,12 @@ export async function pressInBackground(
   for (const task of Object.values(tasks)) await task({ data: pressed });
 }
 
+/** Android: a push arrives while the app isn't on screen, and there's a widget
+ * on the home screen. */
+export async function arriveInBackground(data: Data): Promise<void> {
+  for (const task of Object.values(tasks)) await task({ data: { data } });
+}
+
 /** Expo's task manager, which runs the app's code with no screen. */
 export function taskManagerMock() {
   return {
@@ -180,6 +194,12 @@ export function iosButtonsMock() {
     iosButtons: {
       confirmAt: (address: string) => {
         notifications.confirmAt = address;
+      },
+      addListener: (_event: string, listener: () => void) => {
+        notifications.arrive = listener;
+      },
+      arrivalDone: () => {
+        notifications.arrivalsDone += 1;
       },
     },
   };

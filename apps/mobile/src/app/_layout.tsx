@@ -10,7 +10,7 @@ import {
   type Theme as NavigationTheme,
 } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
@@ -22,6 +22,7 @@ import {
   useOpenPendingInvite,
   usePendingInvite,
 } from "@/features/together";
+import { followWidgets } from "@/features/widgets";
 import { DataProvider } from "@/lib/DataProvider";
 import { useCurrentUser, useHasAccess, useSession } from "@/lib/auth/session";
 // Applies the chosen light or dark mode before anything is drawn.
@@ -57,6 +58,7 @@ function RootStack() {
   const canDelete = useSession(
     (state) => state.status === "signedIn" || state.endedBecause === "deleted",
   );
+  useEffect(() => followWidgets(), []);
   // The files plans were exported to don't stay on the phone.
   useClearExports();
   // The app needs a running trial or subscription and a plan; a

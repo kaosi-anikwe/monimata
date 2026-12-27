@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { Bell01 } from "@untitledui/icons/Bell01";
+import { Grid01 } from "@untitledui/icons/Grid01";
 import { Fingerprint01 } from "@untitledui/icons/Fingerprint01";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";
 import { Hourglass01 } from "@untitledui/icons/Hourglass01";
@@ -114,6 +115,13 @@ export function ProfileScreen() {
           />
           <AppearanceRow />
           <AppLockRow />
+          <ListRow
+            title="Widgets"
+            leading={icon(Grid01)}
+            accessory="chevron"
+            onPress={() => router.push("/widgets")}
+            testID="profile-widgets"
+          />
           <ListRow
             title="Help"
             leading={icon(HelpCircle)}

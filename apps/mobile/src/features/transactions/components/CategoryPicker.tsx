@@ -34,11 +34,30 @@ type Props = {
   /** Null: no category. What that means is `none`'s to say. */
   onPick: (categoryId: string | null) => void;
   /** Offers no category: money in goes to Ready to Assign, money out waits in
-   * Review. Left out where one is needed. */
-  none?: "income" | "later";
+   * Review, and `ready` is Ready to Assign itself. Left out where one is
+   * needed. */
+  none?: keyof typeof NONE;
   /** Offers splitting between several. */
   onSplit?: () => void;
 };
+
+const NONE = {
+  income: {
+    icon: Coins03,
+    title: "Ready to Assign",
+    subtitle: "Income to give a job in your plan",
+  },
+  ready: {
+    icon: Coins03,
+    title: "Ready to Assign",
+    subtitle: "What's left to give a job in your plan",
+  },
+  later: {
+    icon: Hourglass01,
+    title: "Not sure",
+    subtitle: "Leave it in Review for later",
+  },
+} as const;
 
 type Item =
   | { key: string; group: string }
@@ -123,17 +142,9 @@ export function CategoryPicker({
                 ) : null}
                 {none ? (
                   <ListRow
-                    leading={
-                      <IconTile
-                        icon={none === "income" ? Coins03 : Hourglass01}
-                      />
-                    }
-                    title={none === "income" ? "Ready to Assign" : "Not sure"}
-                    subtitle={
-                      none === "income"
-                        ? "Income to give a job in your plan"
-                        : "Leave it in Review for later"
-                    }
+                    leading={<IconTile icon={NONE[none].icon} />}
+                    title={NONE[none].title}
+                    subtitle={NONE[none].subtitle}
                     accessory={selected === null ? "check" : undefined}
                     onPress={() => pick(null)}
                     testID="category-none"

@@ -6,7 +6,7 @@ const { defineConfig } = require("eslint/config");
 const expoConfig = require("eslint-config-expo/flat");
 
 // Import boundaries (ADR 0004 and apps/mobile/CLAUDE.md "Layout"):
-// app → features → ui / lib. Only src/ui touches @expo/ui.
+// app → features → ui / lib. Only src/ui touches @expo/ui, and home-screen widgets.
 const nativeUi = {
   group: ["@expo/ui", "@expo/ui/*"],
   message: "Import native UI through the components in @/ui (ADR 0004).",
@@ -59,6 +59,14 @@ module.exports = defineConfig([
         "error",
         { patterns: [nativeUi, routes, mmkvDelete] },
       ],
+    },
+  },
+  {
+    // A home-screen widget's layout runs without the app, so it can't use @/ui:
+    // it's Expo UI's own components or nothing.
+    files: ["src/features/widgets/widgets.*.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [routes, mmkvDelete] }],
     },
   },
   {
