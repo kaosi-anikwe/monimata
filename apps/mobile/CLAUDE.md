@@ -61,7 +61,7 @@ Update this list as each step lands.
    - [x] 7r. Several plans: the Plans page, opening one, a new plan, and nudges and pushes that open their own (Q322, Q327, Q328)
    - [x] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332–Q337)
    - [x] 7r3. Sharing day to day: everyone in the Plan told of a transaction until one of them acts on it, who added and confirmed it, and joint accounts recorded once (Q322, Q331)
-   - [ ] 7s. Widgets
+   - [x] 7s. Widgets: to review with the Streak, Ready to Assign or a category, Top Priorities, Everyday Spendings and quick capture (Q136, Q342–Q344)
    - [ ] 7t. Subscriptions
    - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
 8. [ ] Release 0.9.0
@@ -109,7 +109,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] Profile shows the Streak and opens `StreakSheet` (7q, Q267)
 - [x] The Streak on the picture in the Plan's header, grey until today counts (7q2b, Q320)
 - [x] iOS: check the eye in the headers of the reports and a category's transactions, and that it changes when tapped (7q2b)
-- [ ] The widget with transactions to review shows the Streak too (7s, Q267)
+- [x] The widget with transactions to review shows the Streak too (7s, Q267)
+- [ ] iOS: check the widgets, once there's a signed build: each at its sizes, tapping a row, the new day, and that a push updates them with the app closed (`modules/ios-pushes`, 7s)
 - [x] iOS: check the Streak's moment, finish and sheet (7m3)
 - [x] "Set up alerts" on Account added and in account detail's ⋯ menu, and each account's alert status (7k)
 - [x] An alert for a closed account asks to reopen it (7k, Q171, Q198)
@@ -146,7 +147,7 @@ src/
 └── lib/        # Cross-cutting: API client, query client, storage, Sentry
 ```
 
-Imports flow `app → features → ui / lib`. Only `src/ui` touches `@expo/ui` or has per-platform files (ADR 0004). A component starts in its feature and moves to `src/ui/patterns` once two or three features use it.
+Imports flow `app → features → ui / lib`. Only `src/ui` touches `@expo/ui` or has per-platform files (ADR 0004). Home-screen widgets (`src/features/widgets`) are the exception: their layouts run without the app, so they are Expo UI's own components, a file for each platform, and get everything they show, colours included, as plain data. A component starts in its feature and moves to `src/ui/patterns` once two or three features use it.
 
 ## Building a `src/ui` component
 

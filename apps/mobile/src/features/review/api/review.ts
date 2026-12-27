@@ -49,11 +49,14 @@ export function useReview(pile: Pile) {
   return useQuery({ ...reviewQuery(planId, pile), enabled: planId !== "" });
 }
 
+export const reviewCountQuery = (planId: string) =>
+  apiQuery("/plans/{plan_id}/review/count", inPlan(planId));
+
 /** How many transactions wait in Review; 0 until it's known. */
 export function useReviewCount(): number {
   const planId = usePlanId();
   const { data } = useQuery({
-    ...apiQuery("/plans/{plan_id}/review/count", inPlan(planId)),
+    ...reviewCountQuery(planId),
     enabled: planId !== "",
   });
   return data?.count ?? 0;

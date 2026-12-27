@@ -559,10 +559,13 @@ class TestRepeats:
         _phone(db, TEST_USER_ID_2, "partner")
         self._repeat(db, bank, groceries)
         generate_due_transactions(db, date(2026, 6, 1))
-        assert sorted(m["to"] for m in sent) == ["partner", "phone"]
-        assert sent[0]["title"] == "₦5,000.00 for Rent"
-        assert sent[0]["body"].startswith("It repeats, so we added it. Groceries.")
-        assert sent[0]["categoryId"] == "tx_change"
+        # In either order, and each in its person's own language.
+        by_phone = {m["to"]: m for m in sent}
+        assert len(sent) == 2 and set(by_phone) == {"partner", "phone"}
+        mine = by_phone["phone"]
+        assert mine["title"] == "₦5,000.00 for Rent"
+        assert mine["body"].startswith("It repeats, so we added it. Groceries.")
+        assert mine["categoryId"] == "tx_change"
 
     def test_not_of_one_the_bank_had_reported(
         self, db: Session, sent: list, bank: str, groceries: str
@@ -621,6 +624,16 @@ class TestConfirmPass:
             ("iphone", "tx_confirm"): True,
             ("phone", "tx_choose"): False,
             ("iphone", "tx_choose"): False,
+        }
+
+    def test_an_iphone_wakes_the_app_for_its_widgets(
+        self, db: Session, sent: list, bank: str, groceries: str
+    ):
+        _phone(db, TEST_USER_ID, "iphone", platform="ios")
+        tell(db, TEST_USER_ID, [_tx(db, bank, -5_000_000, "POS SHOPRITE LEKKI")])
+        assert {p["to"]: p.get("contentAvailable") for p in sent} == {
+            "phone": None,
+            "iphone": True,
         }
 
     def test_it_does_not_change_what_was_reviewed_since(

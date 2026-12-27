@@ -207,6 +207,11 @@ jest.mock("expo-task-manager", () =>
   require("./src/test/notifications").taskManagerMock(),
 );
 
+// Home-screen widgets are drawn by the phone.
+jest.mock("expo-widgets", () => ({
+  createWidget: () => ({ updateSnapshot() {}, updateTimeline() {} }),
+}));
+
 // The native bottom sheet (SwiftUI / Compose) can't run under Jest: the
 // stand-in shows its React Native content while presented. The rest of
 // @expo/ui is used as it is.

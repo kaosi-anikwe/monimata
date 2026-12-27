@@ -7,7 +7,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { apiQuery } from "@/lib/api/client";
 
-const streakQuery = () => apiQuery("/streak", {});
+export const streakQuery = () => apiQuery("/streak", {});
 
 export function useStreak() {
   return useQuery(streakQuery());

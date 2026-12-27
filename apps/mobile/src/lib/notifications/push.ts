@@ -126,13 +126,24 @@ function worksInBackground(button: PushButton): boolean {
 const BACKGROUND_TASK = "push-button";
 
 /**
- * Android: calls `listener` when the user presses a button that leaves the app
- * closed. Call while the app's code loads (index.js): the phone starts it with
- * no screen to do so.
+ * While the app isn't on screen: calls `onArrived` for a push, or for one taken
+ * back, when there's a widget on the home screen; and on Android `onAnswered`
+ * when the user presses a button that leaves the app closed. Call while the
+ * app's code loads (index.js): the phone starts it with no screen to do so.
  */
-export function onPushAnsweredInBackground(
-  listener: (push: AnsweredPush) => Promise<void>,
-): void {
+export function onPushInBackground({
+  onArrived,
+  onAnswered,
+}: {
+  onArrived: () => Promise<void>;
+  onAnswered: (push: AnsweredPush) => Promise<void>;
+}): void {
+  if (Platform.OS === "ios") {
+    iosButtons?.addListener("onArrived", () => {
+      // iOS may pause the app as soon as it's told this is done.
+      void onArrived().finally(() => iosButtons?.arrivalDone());
+    });
+  }
   if (Platform.OS !== "android") return;
   // iOS builds leave this module out (package.json), so it can't be imported.
   const { defineTask } =
@@ -141,12 +152,13 @@ export function onPushAnsweredInBackground(
   defineTask<Notifications.NotificationTaskPayload>(
     BACKGROUND_TASK,
     async ({ data }) => {
-      if (!data || !("actionIdentifier" in data)) return;
+      if (!data) return;
+      if (!("actionIdentifier" in data)) return onArrived();
       // As the phone sent it: a listener would get its data parsed.
       const { content } = data.notification.request;
       const raw = (content as { dataString?: string }).dataString;
       if (raw) content.data = JSON.parse(raw) as Record<string, unknown>;
-      await listener(answered(data));
+      await onAnswered(answered(data));
     },
   );
   Notifications.registerTaskAsync(BACKGROUND_TASK).catch(() => {});
@@ -397,7 +409,7 @@ export function onPushReceived(listener: (data: PushData) => void): () => void {
 /**
  * Calls `listener` when the user taps a push or presses one of its buttons:
  * one that started the app (handled once), and each one after. One that
- * `onPushAnsweredInBackground` hears about can come here too.
+ * `onPushInBackground` hears about can come here too.
  */
 export function onPushAnswered(
   listener: (push: AnsweredPush) => void,

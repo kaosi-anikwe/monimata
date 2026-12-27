@@ -337,7 +337,15 @@ One PR each for several **Plans** (7r), **MoniMata Together** (7r2) and sharing 
 
 Home-screen widgets: the app keeps working when it isn't open.
 
-- **Widgets (Q136):** `expo-widgets` (SwiftUI and Jetpack Compose through Expo UI), built for iOS and Android together, tested on Android first and on iOS once the Apple account is back. Four widgets: transactions to review with the **Streak** (opens **Review**), **Ready to Assign** or a chosen category's **Available**, **Top Priorities**, and quick capture (Add transaction, Upload receipt). They follow hide amounts.
+- **Widgets (Q136):** `expo-widgets` (SwiftUI and Jetpack Compose through Expo UI), built for iOS and Android together, tested on Android first and on iOS once the Apple account is back. Five: transactions to review with the **Streak** (opens **Review**), **Ready to Assign** or a chosen category's **Available**, **Top Priorities**, Everyday Spendings, and quick capture (Add transaction, Upload receipt). They show the **Plan** that's open in the app.
+- **The category (Q342):** chosen on the Widgets page, from Profile, on both platforms: one for each **Plan**, whichever phone it is. An iPhone could ask on the widget itself, but Android couldn't.
+- **Up to date with the app closed (Q343):** a transaction's push, or one being taken back, starts the app's JavaScript to read their figures again, only when there's a widget on the home screen. iOS decides when that happens. Someone who turned transaction pushes off sees changes the next time they open the app.
+- **Amounts always show (Q344, changed):** whatever hide amounts and App lock say. The app locks as soon as it's left, so a widget that followed it would always be hiding its figures, and someone who forgot they hide amounts would have a widget that says nothing. The Widgets page says so.
+- **Background:** solid, 90%, 80% or 70%, on the Widgets page, for all of them, on Android only: an iPhone puts its own background behind a see-through one. See-through, all text is in the main colour, which keeps a contrast of 4.5:1 over any wallpaper down to 70%; red, amber and grey don't.
+- **Type:** Material 3's scale, by role as in `typography.md`: a widget's figure is `headlineSmall`, a count on its own `displaySmall`, a row's name `bodyLarge` and its amount `bodyMedium`.
+- **Pictures in Android's widget picker:** `assets/widgets`, drawn by the widgets themselves with sample figures. Take them again when a widget's design changes.
+- **A new month:** last month's amounts give way to "It's a new month. Open MoniMata to see it.", and the flame goes grey at midnight. iOS is told the days ahead; Android draws the widgets again every hour.
+- **No gauge:** Android's widgets can't draw one, so Everyday Spendings has what's left and a bar for each category, on both.
 
 ## 7t. Subscriptions
 

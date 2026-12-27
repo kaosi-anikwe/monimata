@@ -14,11 +14,15 @@ import { useTransactionNotice } from "@/features/transactions/notice";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { apiUrl } from "@/lib/config";
-import { setUpNotifications } from "@/lib/notifications/push";
+import {
+  onPushInBackground,
+  setUpNotifications,
+} from "@/lib/notifications/push";
 import { queryClient } from "@/lib/query/queryClient";
 import { deviceStorage } from "@/lib/storage/storage";
 import { ada, fakeJwt } from "@/test/authHub";
 import {
+  arriveInBackground,
   notifications,
   press,
   pressInBackground,
@@ -49,6 +53,11 @@ jest.mock("@/lib/auth/session", () => ({
   restoreSession: async () => {},
 }));
 
+const mockRefreshWidgets = jest.fn(async () => {});
+jest.mock("@/features/widgets/update", () => ({
+  refreshWidgets: () => mockRefreshWidgets(),
+}));
+
 startMswServer();
 afterEach(() => settleQueries(queryClient));
 
@@ -68,6 +77,7 @@ function onScreen(shown: boolean) {
 
 beforeEach(async () => {
   queryClient.clear();
+  mockRefreshWidgets.mockClear();
   resetRouter();
   resetNotifications();
   deviceStorage().clearAll();
@@ -269,6 +279,25 @@ describe("on Android", () => {
     expect(notifications.dismissed).toEqual([notifications.pushId]);
     expect(notifications.shown).toEqual([]);
     expect(said()).toBeUndefined();
+    // There's one fewer to review.
+    expect(mockRefreshWidgets).toHaveBeenCalledTimes(1);
+  });
+
+  test("a push that arrives with the app closed updates the widgets", async () => {
+    startInBackground();
+    await arriveInBackground(push);
+    expect(mockRefreshWidgets).toHaveBeenCalledTimes(1);
+    expect(filed).toEqual([]);
+  });
+
+  test("on an iPhone too, which hears when that's done", async () => {
+    onPlatform("ios");
+    const onArrived = jest.fn(async () => {});
+    onPushInBackground({ onArrived, onAnswered: async () => {} });
+    notifications.arrive?.();
+    expect(notifications.arrivalsDone).toBe(0);
+    await waitFor(() => expect(notifications.arrivalsDone).toBe(1));
+    expect(onArrived).toHaveBeenCalledTimes(1);
   });
 
   test("it tries even when the phone says a closed app is offline", async () => {

@@ -11,5 +11,19 @@ public class PushButtonsModule: Module {
     Function("confirmAt") { (address: String) in
       ConfirmButton.address = address
     }
+
+    Events("onArrived")
+
+    OnStartObserving("onArrived") {
+      Arrivals.shared.listen { [weak self] in self?.sendEvent("onArrived") }
+    }
+
+    OnStopObserving("onArrived") {
+      Arrivals.shared.listen(nil)
+    }
+
+    Function("arrivalDone") {
+      Arrivals.shared.done()
+    }
   }
 }

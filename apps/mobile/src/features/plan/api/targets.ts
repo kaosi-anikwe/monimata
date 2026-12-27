@@ -71,7 +71,7 @@ export function useSetTarget(categoryId: string) {
   });
 }
 
-const prioritiesQuery = (planId: string) =>
+export const prioritiesQuery = (planId: string) =>
   apiQuery("/plans/{plan_id}/top-priorities", {
     params: { path: { plan_id: planId } },
   });

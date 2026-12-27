@@ -23,13 +23,16 @@ public class PushButtonsSubscriber: ExpoAppDelegateSubscriber {
     didReceiveRemoteNotification userInfo: [AnyHashable: Any],
     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void
   ) {
+    // On screen, the app hears of changes by itself.
+    let widgets = application.applicationState == .active ? nil : Arrivals.shared
     // Expo's servers send what the API put in a push under "body".
     guard
       let data = userInfo["body"] as? [AnyHashable: Any],
       data["kind"] as? String == "withdraw",
       let tags = data["tags"] as? [String]
     else {
-      return completionHandler(.noData)
+      guard let widgets else { return completionHandler(.noData) }
+      return widgets.arrived(then: completionHandler)
     }
     let center = UNUserNotificationCenter.current()
     center.getDeliveredNotifications { shown in
@@ -40,7 +43,10 @@ public class PushButtonsSubscriber: ExpoAppDelegateSubscriber {
       center.removeDeliveredNotifications(withIdentifiers: theirs.map(\.identifier))
       // They go in the background: this answers once they have, and iOS may
       // pause the app as soon as it's told we're done.
-      center.getDeliveredNotifications { _ in completionHandler(.newData) }
+      center.getDeliveredNotifications { _ in
+        guard let widgets else { return completionHandler(.newData) }
+        widgets.arrived(then: completionHandler)
+      }
     }
   }
 }

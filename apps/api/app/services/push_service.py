@@ -56,7 +56,7 @@ class Push:
         if device.hide_amounts:
             title = hide_amounts(title) if self.title_hidden is None else self.title_hidden
             body = hide_amounts(body) if self.body_hidden is None else self.body_hidden
-        message = {
+        message: dict[str, Any] = {
             "to": device.token,
             "sound": "default",
             "title": title,
@@ -72,6 +72,9 @@ class Push:
         # Android runs the app's own code for the button, which is signed in.
         if self.confirm_pass and device.platform == "ios":
             message["data"] = {**self.data, "confirm_pass": self.confirm_pass}
+        # Wakes the app on an iPhone, for its widgets. Android's always hears.
+        if self.channel == "transactions" and device.platform == "ios":
+            message["contentAvailable"] = True
         return message
 
 

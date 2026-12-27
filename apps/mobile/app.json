@@ -131,7 +131,101 @@
       ],
       "expo-sharing",
       "./plugins/withShortcuts",
-      "./plugins/withShareExtension"
+      "./plugins/withShareExtension",
+      "./plugins/withWidgetResources",
+      [
+        "expo-widgets",
+        {
+          "enableAndroid": true,
+          "widgets": [
+            {
+              "name": "ToReview",
+              "displayName": "To review",
+              "description": "How many transactions wait for you, and your streak.",
+              "ios": {
+                "supportedFamilies": ["systemSmall"],
+                "initialLayout": "./src/features/widgets/widgets.ios.tsx"
+              },
+              "android": {
+                "minWidth": 110,
+                "minHeight": 110,
+                "targetCellWidth": 2,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/features/widgets/widgets.android.tsx"
+              }
+            },
+            {
+              "name": "Available",
+              "displayName": "Ready to Assign",
+              "description": "What's left to give a job, or what a category you choose has left.",
+              "ios": {
+                "supportedFamilies": ["systemSmall"],
+                "initialLayout": "./src/features/widgets/widgets.ios.tsx"
+              },
+              "android": {
+                "minWidth": 150,
+                "minHeight": 50,
+                "targetCellWidth": 3,
+                "targetCellHeight": 1,
+                "resizeMode": "both",
+                "initialLayout": "./src/features/widgets/widgets.android.tsx"
+              }
+            },
+            {
+              "name": "TopPriorities",
+              "displayName": "Top priorities",
+              "description": "What your most important categories have left.",
+              "ios": {
+                "supportedFamilies": ["systemMedium", "systemLarge"],
+                "initialLayout": "./src/features/widgets/widgets.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 110,
+                "targetCellWidth": 4,
+                "targetCellHeight": 2,
+                "resizeMode": "both",
+                "initialLayout": "./src/features/widgets/widgets.android.tsx"
+              }
+            },
+            {
+              "name": "QuickCapture",
+              "displayName": "Add transaction",
+              "description": "Add a transaction or a receipt in one tap.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium"],
+                "initialLayout": "./src/features/widgets/widgets.ios.tsx"
+              },
+              "android": {
+                "minWidth": 220,
+                "minHeight": 50,
+                "targetCellWidth": 4,
+                "targetCellHeight": 1,
+                "resizeMode": "horizontal",
+                "initialLayout": "./src/features/widgets/widgets.android.tsx"
+              }
+            },
+            {
+              "name": "EverydaySpendings",
+              "displayName": "Everyday Spendings",
+              "description": "Where most of this month's money went.",
+              "ios": {
+                "supportedFamilies": ["systemMedium", "systemLarge"],
+                "initialLayout": "./src/features/widgets/widgets.ios.tsx"
+              },
+              "android": {
+                "minWidth": 180,
+                "minHeight": 180,
+                "targetCellWidth": 4,
+                "targetCellHeight": 3,
+                "resizeMode": "both",
+                "initialLayout": "./src/features/widgets/widgets.android.tsx"
+              }
+            }
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
