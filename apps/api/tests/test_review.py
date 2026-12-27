@@ -328,6 +328,16 @@ class TestAnswers:
         )
         assert plan.tx(tx).predicted
 
+    def test_another_name_for_the_kind_does_too_once_a_plan(self, plan: Plan):
+        tx = plan.alert("KFC LEKKI")
+        url = f"{PLAN_URL}/categories"
+        ids = [
+            plan.client.post(url, json={"group_id": plan.group, "name": name}).json()["id"]
+            for name in ("Restaurants", "Takeaway")
+        ]
+        assert plan.tx(tx).category_id == ids[0]
+        assert [plan.db.get(Category, i).kind for i in ids] == ["eating_out", None]
+
 
 class TestMoneyIn:
     def test_a_reversal_goes_back_where_it_was_spent(self, plan: Plan):

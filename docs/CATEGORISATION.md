@@ -82,7 +82,7 @@ When the list, or how a **Description** is read, changes, `python -m scripts.ref
 
 ## Category Kinds
 
-The plan templates, the merchant list and the keywords all speak in kinds (`eating_out`, `fuel`, `rent`…), not in names. A **Category** made from a template keeps its kind when it's renamed, so KFC goes to "Eating out" whatever the user calls that. One the user makes gets a kind when its name is exactly a standard one.
+The plan templates, the merchant list and the keywords all speak in kinds (`eating_out`, `fuel`, `rent`…), not in names. A **Category** made from a template keeps its kind when it's renamed, so KFC goes to "Eating out" whatever the user calls that. One the user makes gets a kind when its name is a standard one or another common name for it ("Data", "Restaurants": `also` in `kinds.py`), and the Plan has none of that kind yet. The whole name has to match, and a name that could mean two kinds ("Food") is left out.
 
 The list of kinds isn't meant to cover everything a user may think of. A **Category** without one works like any other: it's learned from the user's own choices.
 
