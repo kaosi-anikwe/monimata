@@ -29,6 +29,9 @@
     "production": {
       "channel": "production",
       "environment": "production",
+      "env": {
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
+      },
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
@@ -40,6 +43,9 @@
     "github-release": {
       "channel": "github-release",
       "environment": "preview",
+      "env": {
+        "EAS_BUILD_DISABLE_MAVEN_CACHE": "1"
+      },
       "autoIncrement": true,
       "distribution": "internal",
       "android": {
