@@ -7,3 +7,4 @@ export { DeleteAccountScreen } from "./screens/DeleteAccountScreen";
 export { PersonalDetailsScreen } from "./screens/PersonalDetailsScreen";
 export { ProfileScreen } from "./screens/ProfileScreen";
 export { SubscriptionScreen } from "./screens/SubscriptionScreen";
+export { UpgradeCover } from "./components/UpgradeCover";

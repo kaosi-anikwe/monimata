@@ -263,63 +263,31 @@ the rest.
 
 ---
 
-## Client compatibility — handling stale mobile app versions
+## Old versions of the app
 
-The mobile app is distributed via app stores and users don't always update
-immediately. When the API ships a breaking change, older clients will still be
-sending requests.
+Phones don't all update at once, so the API gets requests from old versions of the app for a long time.
 
-### Approach 1 — Minimum client version header (recommended for now)
+- **Deploy the API first**, then release the app that needs it.
+- **Keep old versions working.** Add routes and fields; don't remove, rename or newly require them.
+- **When an old version can't work any more**, set `MIN_APP_VERSION` in the API's environment to the oldest one that does, once that version is in the stores. Older ones get a 426 and show a page over the whole app that leads to the store. Transactions waiting on the phone are kept, and sent after the update. Use it only when it's needed, not to hurry people.
 
-The mobile app sends its version on every request:
+The app sends its version with every request (`X-App-Version`). A request without one isn't the app's own, and goes through.
 
-```
-X-App-Version: 0.3.0
-```
+## Fixing the app without a store release
 
-The API checks it against a configured minimum. If the client is too old, return:
+EAS Update sends new JavaScript and images straight to phones. In GitHub, open **Actions → Mobile Update → Run workflow**, choose the branch or tag that has the fix, and say who gets it:
 
-```json
-HTTP 426 Upgrade Required
-{ "detail": "App update required", "min_version": "0.4.0", "update_url": "..." }
-```
+| Channel | Who |
+| --- | --- |
+| `preview` | Preview builds. Try the fix here first. |
+| `github-release` | Testers with the APK from GitHub Releases |
+| `production` | Everyone who has the app from a store |
 
-This is a single FastAPI middleware. The minimum version is controlled via an
-environment variable so you can tighten it without redeploying.
-
-### Approach 2 — URL versioning
-
-Prefix breaking routes with a version segment:
-
-```
-GET /v1/transactions   ← old behaviour, kept alive
-GET /v2/transactions   ← new behaviour
-```
-
-Old clients keep working on `/v1` until usage drops to zero, then you remove it.
-Heavier to maintain but gives clients a longer migration window.
-
-### Approach 3 — Sunset headers (for gradual deprecation)
-
-Before removing anything, add a warning header to the old endpoint for several
-releases:
-
-```
-Sunset: Sat, 01 Aug 2026 00:00:00 GMT
-Deprecation: true
-```
-
-Clients (and developers reading logs) get advance notice before the endpoint
-disappears.
-
-**Recommended path for MoniMata:**
-
-1. Add the `X-App-Version` header to the mobile app now (even if the API ignores
-   it for now) — it costs nothing and gives you the data.
-2. When the first breaking change ships, add the middleware with a permissive
-   minimum (just blocking very old versions).
-3. Adopt URL versioning only if you need to run two incompatible versions
-   simultaneously for an extended period.
+- The app downloads the update while it's open and uses it the next time it's opened from closed. So a tester closes and opens it twice.
+- **Start from the released version's tag**, with only the fix added. An update reaches only builds with the same native code. `app.json` counts as native code too, its version number included, so don't raise the version for an update.
+- A change to anything native needs a store release.
+- To undo an update, run `eas update:rollback` in `apps/mobile`.
+- It's free up to 1,000 phones a month that download an update, and 100 GiB. [Prices](https://expo.dev/pricing).
 
 ---
 

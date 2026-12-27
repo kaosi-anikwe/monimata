@@ -62,8 +62,8 @@ Update this list as each step lands.
    - [x] 7r2. MoniMata Together, included in the one subscription: inviting, joining, Members, leaving and handing over (Q322–Q326, Q329, Q330, Q332–Q337)
    - [x] 7r3. Sharing day to day: everyone in the Plan told of a transaction until one of them acts on it, who added and confirmed it, and joint accounts recorded once (Q322, Q331)
    - [x] 7s. Widgets: to review with the Streak, Ready to Assign or a category, Top Priorities, Everyday Spendings and quick capture (Q136, Q342–Q344)
-   - [ ] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms are built; real purchases on Google Play are being checked (`docs/subscriptions.md`, Q345, Q346)
-   - [ ] 7u. App updates: the page that asks for one, fixes over the air, and a word when there's a new version
+   - [x] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms (Q345, Q346)
+   - [x] 7u. App updates: the page that asks for one, fixes over the air, and a row on Profile when there's a new version (Q349)
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps
@@ -129,9 +129,14 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check Delete account: the code sheet, and that there's no going back from "Your account is deleted" (7q3)
 - [x] iOS: check Help: its tabs, an answer opening, the share button, an article, and a video's sound stopping when it's left (7q4)
 - [ ] iOS: see on a real iPhone, once there's a signed build, whether closing a full-screen video leaves every header's back button out of place, as on iDroid (iOS 27.2, until the app is reopened). If it doesn't, give the player its full-screen button back (`Player.tsx`, 7q4)
-- [ ] iOS: check that the website's links to articles open the app, once there's a signed build (7q4)
+- [ ] iOS: check that the website's links to articles, and invites, open the app, once there's a signed build (7q4, 7r2)
+- [ ] iOS: check signing in with Apple, for a new user and one who comes back, once there's a signed build (7a)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
+- [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (`docs/subscriptions.md`, 7t)
+- [ ] The same on the App Store, once there's a signed build (7t)
+- [ ] Send a fix over the air to a release build with the Mobile Update action, and see it on the next open (7u)
+- [ ] See Profile's row for a new version, once a phone has an older one from Google Play (7u)
 
 ## Legacy code
 
@@ -185,7 +190,9 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 
 ## API changes
 
-An API change lands in the same PR as the screen that needs it: the FastAPI route, its pytest test, and regenerated shared types. There are no released clients, so routes and defaults can change freely; raise the API's minimum app version when a change breaks older builds.
+An API change lands in the same PR as the screen that needs it: the FastAPI route, its pytest test, and regenerated shared types. Phones keep old versions of the app, and the API is deployed before the app that needs it. So a change must keep working for the oldest version `MIN_APP_VERSION` lets in: add routes, fields and optional parameters; don't remove, rename or newly require them. When an old version really can't work with a change, raise `MIN_APP_VERSION`, once the new one is in the stores: older ones then show a page that leads there (`UpgradeCover`). The auth hub has no such check, so its changes must always keep old versions working.
+
+A fix with only JavaScript or images can go to phones without a store build (Mobile Update in GitHub Actions; [docs/RELEASING.md](../../docs/RELEASING.md)). Anything native needs a store build: a package with native code, a config plugin, `modules/`, `app.json`.
 
 ## Testing
 

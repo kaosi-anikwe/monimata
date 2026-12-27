@@ -56,13 +56,9 @@ class Settings(BaseSettings):
     ENV: str = "development"  # "development" | "production"
 
     # ── Client version enforcement ────────────────────────────────────────────
-    # Minimum mobile app version allowed to call the API.
-    # Leave empty (or "0.0.0") to disable enforcement.
-    # When set, requests missing X-App-Version are also rejected.
+    # The oldest version of the mobile app this API still works with. Older ones
+    # show a page asking for the update. Empty (or "0.0.0") lets every one in.
     MIN_APP_VERSION: str = ""  # e.g. "0.4.0"
-    # Store deep-links sent in 426 responses (one per platform).
-    APP_UPDATE_URL_ANDROID: str = ""  # Play Store URL
-    APP_UPDATE_URL_IOS: str = ""  # App Store URL
 
     # ── Help ──────────────────────────────────────────────────────────────────
     # The website, which has the same articles as the app's Help.

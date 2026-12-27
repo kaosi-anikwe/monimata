@@ -16,7 +16,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { LaunchCurtain, useOnboarding } from "@/features/onboarding";
 import { useClearExports } from "@/features/plan";
-import { AppLockCover } from "@/features/profile";
+import { AppLockCover, UpgradeCover } from "@/features/profile";
 import {
   useOpenJoinedPlan,
   useOpenPendingInvite,
@@ -181,6 +181,7 @@ function RootStack() {
           <LaunchCurtain greeting={greeting} onDone={() => setGreeting(null)} />
         )}
         <AppLockCover />
+        <UpgradeCover />
       </View>
     </NavigationThemeProvider>
   );
