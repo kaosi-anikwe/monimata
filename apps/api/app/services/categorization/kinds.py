@@ -77,46 +77,86 @@ class KindInfo:
     name: str
     emoji: str
     group: str
+    # What else people call it. Only names that can't mean another kind: "Food"
+    # could be groceries or eating out, and "Gas" for cooking or the car.
+    also: tuple[str, ...] = ()
 
 
 KINDS: dict[CategoryKind, KindInfo] = {
-    CategoryKind.rent: KindInfo("Rent", "🏠", BILLS),
-    CategoryKind.electricity: KindInfo("Electricity", "💡", BILLS),
-    CategoryKind.internet: KindInfo("Internet & data", "📶", BILLS),
-    CategoryKind.bank_charges: KindInfo("Bank charges", "🏦", BILLS),
-    CategoryKind.utilities: KindInfo("Water & waste", "🚰", BILLS),
-    CategoryKind.groceries: KindInfo("Groceries", "🛒", EVERYDAY),
-    CategoryKind.fuel: KindInfo("Fuel", "⛽", EVERYDAY),
-    CategoryKind.car_maintenance: KindInfo("Car maintenance", "🔧", EVERYDAY),
-    CategoryKind.ride_hailing: KindInfo("Bolt or Uber", "🚕", EVERYDAY),
-    CategoryKind.transport: KindInfo("Transport", "🚌", EVERYDAY),
-    CategoryKind.health: KindInfo("Health", "🩺", EVERYDAY),
-    CategoryKind.shopping: KindInfo("Shopping", "📦", EVERYDAY),
+    CategoryKind.rent: KindInfo("Rent", "🏠", BILLS, ("House rent", "Housing", "Rent / Housing")),
+    CategoryKind.electricity: KindInfo(
+        "Electricity", "💡", BILLS, ("Light", "Light bill", "Power", "NEPA", "PHCN")
+    ),
+    CategoryKind.internet: KindInfo(
+        "Internet & data",
+        "📶",
+        BILLS,
+        ("Internet", "Data", "Airtime", "Airtime & data", "Data & airtime", "Wi-Fi", "Phone bill"),
+    ),
+    CategoryKind.bank_charges: KindInfo("Bank charges", "🏦", BILLS, ("Bank fees",)),
+    CategoryKind.utilities: KindInfo("Water & waste", "🚰", BILLS, ("Water", "Waste", "Utilities")),
+    CategoryKind.groceries: KindInfo(
+        "Groceries",
+        "🛒",
+        EVERYDAY,
+        ("Grocery", "Food & groceries", "Foodstuff", "Foodstuffs", "Supermarket"),
+    ),
+    CategoryKind.fuel: KindInfo("Fuel", "⛽", EVERYDAY, ("Petrol", "Diesel")),
+    CategoryKind.car_maintenance: KindInfo(
+        "Car maintenance", "🔧", EVERYDAY, ("Car repairs", "Mechanic")
+    ),
+    CategoryKind.ride_hailing: KindInfo(
+        "Bolt or Uber",
+        "🚕",
+        EVERYDAY,
+        ("Bolt", "Uber", "Bolt & Uber", "Uber & Bolt", "Taxi", "Cabs", "Ride hailing"),
+    ),
+    CategoryKind.transport: KindInfo(
+        "Transport", "🚌", EVERYDAY, ("Transportation", "Transport fare", "Commute")
+    ),
+    CategoryKind.health: KindInfo(
+        "Health",
+        "🩺",
+        EVERYDAY,
+        ("Healthcare", "Medical", "Medicine", "Pharmacy", "Hospital", "Health & pharmacy"),
+    ),
+    CategoryKind.shopping: KindInfo("Shopping", "📦", EVERYDAY, ("Online shopping",)),
     CategoryKind.date_night: KindInfo("Date night", "💞", FAMILY),
-    CategoryKind.school_fees: KindInfo("School fees", "🎒", FAMILY),
-    CategoryKind.kids: KindInfo("Kids", "🧸", FAMILY),
-    CategoryKind.family_support: KindInfo("Family support", "👪", FAMILY),
-    CategoryKind.pet_care: KindInfo("Pet care", "🐾", FAMILY),
+    CategoryKind.school_fees: KindInfo("School fees", "🎒", FAMILY, ("Tuition",)),
+    CategoryKind.kids: KindInfo("Kids", "🧸", FAMILY, ("Children",)),
+    CategoryKind.family_support: KindInfo("Family support", "👪", FAMILY, ("Black tax",)),
+    CategoryKind.pet_care: KindInfo("Pet care", "🐾", FAMILY, ("Pets",)),
     CategoryKind.car_loan: KindInfo("Car loan", "🚗", DEBT),
     CategoryKind.student_loan: KindInfo("Student loan", "🎓", DEBT),
     CategoryKind.credit_card: KindInfo("Credit card", "💳", DEBT),
-    CategoryKind.personal_loan: KindInfo("Personal loan", "📱", DEBT),
+    CategoryKind.personal_loan: KindInfo("Personal loan", "📱", DEBT, ("Loan repayment",)),
     CategoryKind.owed_to_family: KindInfo("Money owed to family", "🤝", DEBT),
-    CategoryKind.emergency_fund: KindInfo("Emergency fund", "🛟", SAVINGS),
+    CategoryKind.emergency_fund: KindInfo(
+        "Emergency fund", "🛟", SAVINGS, ("Emergency", "Emergencies")
+    ),
     CategoryKind.something_big: KindInfo("Something big", "🎯", SAVINGS),
-    CategoryKind.investments: KindInfo("Savings & investments", "🌱", SAVINGS),
+    CategoryKind.investments: KindInfo(
+        "Savings & investments", "🌱", SAVINGS, ("Investments", "Investing")
+    ),
     CategoryKind.guilt_free: KindInfo("Guilt-free spending", "🛍️", FUN),
-    CategoryKind.eating_out: KindInfo("Eating out", "🍲", FUN),
-    CategoryKind.events: KindInfo("Owambe & events", "🎊", FUN),
-    CategoryKind.travel: KindInfo("Travel", "✈️", FUN),
-    CategoryKind.gifts: KindInfo("Gifts", "🎁", FUN),
-    CategoryKind.streaming: KindInfo("Streaming", "📺", FUN),
-    CategoryKind.gaming: KindInfo("Gaming", "🎮", FUN),
-    CategoryKind.hobbies: KindInfo("Hobbies", "🎨", FUN),
-    CategoryKind.beauty: KindInfo("Hair & beauty", "💅", FUN),
-    CategoryKind.fashion: KindInfo("Fashion", "👗", FUN),
-    CategoryKind.gym: KindInfo("Gym", "🏋️", FUN),
-    CategoryKind.betting: KindInfo("Betting", "🎲", FUN),
+    CategoryKind.eating_out: KindInfo(
+        "Eating out",
+        "🍲",
+        FUN,
+        ("Restaurants", "Restaurant", "Dining out", "Takeaway", "Fast food"),
+    ),
+    CategoryKind.events: KindInfo("Owambe & events", "🎊", FUN, ("Owambe", "Events", "Parties")),
+    CategoryKind.travel: KindInfo("Travel", "✈️", FUN, ("Travels", "Vacation")),
+    CategoryKind.gifts: KindInfo("Gifts", "🎁", FUN, ("Gift", "Presents")),
+    CategoryKind.streaming: KindInfo("Streaming", "📺", FUN, ("Subscriptions",)),
+    CategoryKind.gaming: KindInfo("Gaming", "🎮", FUN, ("Games",)),
+    CategoryKind.hobbies: KindInfo("Hobbies", "🎨", FUN, ("Hobby",)),
+    CategoryKind.beauty: KindInfo(
+        "Hair & beauty", "💅", FUN, ("Hair", "Beauty", "Salon", "Barber")
+    ),
+    CategoryKind.fashion: KindInfo("Fashion", "👗", FUN, ("Clothing", "Clothes")),
+    CategoryKind.gym: KindInfo("Gym", "🏋️", FUN, ("Fitness",)),
+    CategoryKind.betting: KindInfo("Betting", "🎲", FUN, ("Bets", "Sports betting")),
 }
 
 # Where a Merchant goes when the Plan has no Category of its own kind but has
@@ -137,8 +177,15 @@ def home_for(kind: CategoryKind, by_kind: Mapping[str, C]) -> C | None:
     return None
 
 
+def _plain(name: str) -> str:
+    """Letters and digits only, so "Wi-Fi" is "wifi" and "&" is "and"."""
+    return "".join(c for c in name.casefold().replace("&", "and") if c.isalnum())
+
+
+_NAMED = {_plain(name): kind for kind, info in KINDS.items() for name in (info.name, *info.also)}
+
+
 def kind_named(name: str) -> CategoryKind | None:
     """The kind a new Category's name says it is, so one the user makes called
-    "Eating out" is found for KFC like the template's."""
-    wanted = name.strip().casefold()
-    return next((kind for kind, info in KINDS.items() if info.name.casefold() == wanted), None)
+    "Eating out" or "Restaurants" is found for KFC like the template's."""
+    return _NAMED.get(_plain(name))
