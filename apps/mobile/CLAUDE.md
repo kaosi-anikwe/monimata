@@ -129,7 +129,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [x] iOS: check Delete account: the code sheet, and that there's no going back from "Your account is deleted" (7q3)
 - [x] iOS: check Help: its tabs, an answer opening, the share button, an article, and a video's sound stopping when it's left (7q4)
 - [ ] iOS: see on a real iPhone, once there's a signed build, whether closing a full-screen video leaves every header's back button out of place, as on iDroid (iOS 27.2, until the app is reopened). If it doesn't, give the player its full-screen button back (`Player.tsx`, 7q4)
-- [ ] iOS: check that the website's links to articles open the app, once there's a signed build (7q4)
+- [ ] iOS: check that the website's links to articles, and invites, open the app, once there's a signed build (7q4, 7r2)
+- [ ] iOS: check signing in with Apple, for a new user and one who comes back, once there's a signed build (7a)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 - [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (`docs/subscriptions.md`, 7t)
