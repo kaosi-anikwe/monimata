@@ -55,3 +55,17 @@ jobs:
 
       - name: Jest
         run: npm test -- --ci
+
+      # What a store build does first with the JavaScript: bundles it, and lists
+      # its images for over-the-air updates. Nothing else here would notice if
+      # either stopped working.
+      - name: Bundle as a release build does
+        env:
+          NODE_ENV: production
+          # Only a build needs the real one.
+          EXPO_UPDATES_FINGERPRINT_OVERRIDE: ci
+        run: |
+          mkdir -p "$RUNNER_TEMP/updates"
+          node ../../node_modules/expo-updates/utils/build/createUpdatesResources.js \
+            android "$PWD" "$RUNNER_TEMP/updates" all "$PWD/index.js"
+          test -s "$RUNNER_TEMP/updates/app.manifest"
