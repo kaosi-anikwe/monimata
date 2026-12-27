@@ -20,8 +20,8 @@ type Props = {
 
 /**
  * A bank's logo, cached on disk by expo-image, so each one loads once
- * per phone. A bank without one gets a tile with its first letters; cash
- * gets a wallet. Decorative: the row it sits in names the account.
+ * per phone. The logos are full circles, drawn as they are. A bank without one
+ * gets a tile with its first letters; cash gets a wallet. Decorative: the row it sits in names the account.
  */
 export function BankLogo({ logoUrl, institution, cash = false }: Props) {
   const { colors } = useTheme();
@@ -29,21 +29,19 @@ export function BankLogo({ logoUrl, institution, cash = false }: Props) {
   const [failed, setFailed] = useState(false);
   if (cash) return <IconTile icon={Wallet02} />;
   if (logoUrl && !failed) {
-    const logo = (
-      <Image
-        source={{ uri: `${apiUrl}${logoUrl}` }}
-        cachePolicy="disk"
-        contentFit="contain"
-        onError={() => setFailed(true)}
-        accessible={false}
-        style={
-          inRow
-            ? styles.inCircle
-            : [styles.tile, { backgroundColor: colors.background.card }]
-        }
-      />
+    return (
+      <View style={[styles.logo, inRow]}>
+        <Image
+          source={{ uri: `${apiUrl}${logoUrl}` }}
+          cachePolicy="disk"
+          contentFit="contain"
+          onError={() => setFailed(true)}
+          accessible={false}
+          style={StyleSheet.absoluteFill}
+          testID="bank-logo"
+        />
+      </View>
     );
-    return inRow ? <View style={[styles.tile, inRow]}>{logo}</View> : logo;
   }
   const letters = lettersOf(institution);
   if (!letters) return <IconTile icon={Bank} />;
@@ -72,8 +70,7 @@ export function lettersOf(name: string): string {
 }
 
 const styles = StyleSheet.create({
-  // The largest square a 40 circle holds, so no logo loses its corners.
-  inCircle: { width: 28, height: 28 },
+  logo: { width: sizes.iconTile, height: sizes.iconTile },
   tile: {
     width: sizes.iconTile,
     height: sizes.iconTile,

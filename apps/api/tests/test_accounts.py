@@ -34,6 +34,13 @@ class TestSupportedBanks:
             assert "name" in data[0]
             assert "channels" in data[0]
 
+    def test_every_bank_has_a_logo(self, client: TestClient):
+        for bank in client.get("/accounts/supported-banks").json():
+            assert bank["logo_url"], bank["slug"]
+            logo = client.get(bank["logo_url"])
+            assert logo.status_code == 200
+            assert logo.headers["content-type"] == "image/svg+xml"
+
 
 class TestGmailFilter:
     @pytest.fixture(autouse=True)
