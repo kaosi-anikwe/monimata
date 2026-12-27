@@ -1,0 +1,81 @@
+# Sends a fix to phones that have the app, without a store review.
+#
+# Run it by hand (Actions → Mobile Update → Run workflow) from the branch or tag
+# that has the fix. Only JavaScript and images can go this way. A phone takes the
+# update only if its build has the same native code (`runtimeVersion` in
+# apps/mobile/app.json), the next time the app opens after downloading it.
+#
+# It runs here, not on a laptop, so that the code is a clean checkout, like the
+# one EAS built the app from.
+#
+# GitHub secrets:
+#   EXPO_TOKEN         — required.
+#   SENTRY_AUTH_TOKEN  — so Sentry can read the update's errors.
+
+name: Mobile Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Who gets it
+        type: choice
+        options: [preview, github-release, production]
+        default: preview
+      message:
+        description: What it fixes
+        type: string
+        required: true
+
+concurrency:
+  group: mobile-update-${{ inputs.channel }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Publish the update
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Set up EAS CLI
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      # The same settings as the build it goes to: a store build has EAS's
+      # "production" ones, the others have "preview".
+      - name: Publish
+        working-directory: apps/mobile
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          MESSAGE: ${{ inputs.message }}
+          SETTINGS: ${{ inputs.channel == 'production' && 'production' || 'preview' }}
+        run: |
+          eas update \
+            --channel "$CHANNEL" \
+            --environment "$SETTINGS" \
+            --message "$MESSAGE" \
+            --non-interactive
+
+      - name: Send source maps to Sentry
+        working-directory: apps/mobile
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: npx sentry-expo-upload-sourcemaps dist

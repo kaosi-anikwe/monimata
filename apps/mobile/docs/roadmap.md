@@ -360,13 +360,14 @@ Real store products, managing the subscription from Profile, and 7d's open check
 
 ## 7u. App updates
 
-Before the first release, because a build without the first two can't be given them later. Proposed; to confirm when the step starts.
+Before the first release, because a build without the first two can't be given them later.
 
-- **An update that's needed:** the app sends its version with every request, and the API answers 426 below `MIN_APP_VERSION`. The app notes it (`@/lib/api/upgrade`) but has no page for it, so today each screen would only show an error. It needs one page over the whole app, with a button to the store. For changes an old version can't work with, never to hurry people. Transactions waiting to be sent stay on the phone and go after the update.
-- **Fixes over the air:** `expo-updates` with EAS Update sends JavaScript and images without a store review. Anything native still needs a store build, and each update must reach only builds with the same native code (`runtimeVersion` by fingerprint). An update is taken the next time the app opens, never under the user. Check its price first.
-- **A new version, not needed:** the stores update most phones by themselves. For the rest, a row on Profile that leads to the store, and no pop-up.
-- **The API after release:** a change must keep working for the oldest version still allowed, and the API goes out before the app that needs it. This replaces "routes and defaults can change freely" in `CLAUDE.md`.
-- **To check:** the routes the version check skips (`_PROTECTED_PREFIXES` in the API's `min_version.py` has no `/alerts`, `/streak`, `/devices`, `/pushes` or `/shared-files`), the auth hub, which has no such check, and testers with the APK from GitHub, which no store updates.
+- **An update that's needed:** the API answers 426 to versions below `MIN_APP_VERSION`, and one page covers the whole app (`UpgradeCover`), with a button to where this copy came from. For changes an old version can't work with, never to hurry people. Transactions waiting to be sent stay on the phone and go after the update; the page says so.
+- **What the API checks:** every request that names a version, so new routes can't be forgotten. One without a version isn't the app's: webhooks, the auth hub, and the iPhone's own code for pushes and shared files, which have no page to show. The auth hub has no check: signing in must always work, and the app's first request to the API after it brings up the page.
+- **Fixes over the air:** `expo-updates` with EAS Update sends JavaScript and images without a store review, from the Mobile Update action in GitHub. `runtimeVersion` is the fingerprint of the native code, so an update reaches only the builds it fits. It's taken the next time the app opens, never under the user. Free up to 1,000 phones a month that download one, then $19 a month for 3,000.
+- **A new version, not needed:** a row on Profile that leads to the store, and no pop-up. On Android only Google Play can say whether there's one for this phone, through a small native module (`modules/android-play-updates`). On iOS Apple's public lookup says it.
+- **Testers with the APK from GitHub:** it's signed differently from Play's, so Play can't update it. Their page leads to GitHub's releases, and they get fixes over the air. They get no row on Profile.
+- **The API after release:** the rule is in `CLAUDE.md`, API changes.
 
 ## 8. Release 0.9.0
 

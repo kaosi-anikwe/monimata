@@ -5,15 +5,13 @@ import { useEffect, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
 
 import { PromptLink } from "@/features/onboarding/components/PromptLink";
-import { LOGO_ASPECT, Logo } from "@/features/onboarding/stage/vectors";
 import { useSignOutWords } from "@/features/transactions/components/SignOutSheet";
 import { greeting } from "@/features/plan/greeting";
 import { signOut, useCurrentUser } from "@/lib/auth/session";
 import { unlock, useAppLock } from "@/lib/lock/appLock";
-import { Button, Cover, Text, space, useTheme } from "@/ui";
+import { Button, Cover, space } from "@/ui";
 
-const LOGO_WIDTH = 120;
-const GLOW = 360;
+import { Backdrop, Mark } from "./CoverMark";
 
 /**
  * Hides the app while it's locked, and asks for the phone's unlock as soon as
@@ -34,21 +32,6 @@ export function AppLockCover() {
       <Backdrop />
       {locked ? <Locked /> : <Mark />}
     </Cover>
-  );
-}
-
-/** The launch screen's green, which the app opens from. */
-function Backdrop() {
-  const { welcome } = useTheme().colors.onboarding;
-  return (
-    <View
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          experimental_backgroundImage: `linear-gradient(180deg, ${welcome[0]} 0%, ${welcome[1]} 100%)`,
-        },
-      ]}
-    />
   );
 }
 
@@ -107,54 +90,6 @@ function Locked() {
   );
 }
 
-/** The logo in a soft glow, and what the screen says. */
-function Mark({ title, detail }: { title?: string; detail?: string }) {
-  const { glow } = useTheme().colors.onboarding;
-  return (
-    <View style={styles.middle}>
-      <View>
-        <View
-          style={[
-            styles.glow,
-            {
-              experimental_backgroundImage: `radial-gradient(circle closest-side, ${glow[0]} 0%, ${glow[1]} 100%)`,
-            },
-          ]}
-        />
-        <Logo width={LOGO_WIDTH} height={LOGO_WIDTH / LOGO_ASPECT} />
-      </View>
-      {title ? (
-        <View style={styles.words}>
-          <Text
-            variant="titleLargeEmphasized"
-            accessibilityRole="header"
-            style={styles.center}
-          >
-            {title}
-          </Text>
-          {/* Not grey, which is too faint on the green. */}
-          {detail ? <Text style={styles.center}>{detail}</Text> : null}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  middle: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: space[6],
-  },
-  glow: {
-    position: "absolute",
-    width: GLOW,
-    height: GLOW,
-    left: (LOGO_WIDTH - GLOW) / 2,
-    top: (LOGO_WIDTH / LOGO_ASPECT - GLOW) / 2,
-  },
-  words: { gap: space[2] },
-  center: { textAlign: "center" },
   actions: { alignSelf: "stretch", gap: space[3], marginBottom: space[4] },
 });

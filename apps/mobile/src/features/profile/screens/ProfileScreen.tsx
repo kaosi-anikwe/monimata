@@ -3,6 +3,7 @@
 
 import { Bell01 } from "@untitledui/icons/Bell01";
 import { Grid01 } from "@untitledui/icons/Grid01";
+import { Download01 } from "@untitledui/icons/Download01";
 import { CreditCard02 } from "@untitledui/icons/CreditCard02";
 import { Fingerprint01 } from "@untitledui/icons/Fingerprint01";
 import { HelpCircle } from "@untitledui/icons/HelpCircle";
@@ -32,6 +33,11 @@ import {
   useAppearance,
   type AppearanceChoice,
 } from "@/lib/preferences/appearance";
+import {
+  appSource,
+  getNewVersion,
+  useNewVersion,
+} from "@/lib/updates/newVersion";
 import {
   Avatar,
   ChoiceMenu,
@@ -69,6 +75,7 @@ export function ProfileScreen() {
   const { data: me } = useCurrentUser();
   const name = fullName(me);
   const [leaving, setLeaving] = useState(false);
+  const newVersion = useNewVersion();
 
   return (
     <>
@@ -100,6 +107,16 @@ export function ProfileScreen() {
         <Progress />
 
         <ListGroup title="App">
+          {newVersion ? (
+            <ListRow
+              title="Update MoniMata"
+              subtitle={`A new version is on ${appSource().name}`}
+              leading={icon(Download01)}
+              accessory="external"
+              onPress={getNewVersion}
+              testID="profile-new-version"
+            />
+          ) : null}
           <ListRow
             title="Notifications"
             leading={icon(Bell01)}

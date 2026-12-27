@@ -244,6 +244,12 @@
         "projectId": "6f68cf17-0eea-4815-8e6c-e821e0823fe6"
       }
     },
-    "owner": "kaosi_anikwe"
+    "owner": "kaosi_anikwe",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/6f68cf17-0eea-4815-8e6c-e821e0823fe6"
+    }
   }
 }

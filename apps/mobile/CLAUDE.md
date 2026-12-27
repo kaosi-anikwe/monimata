@@ -185,7 +185,9 @@ A component is done when it appears in `/dev/ui-gallery`, has been checked on An
 
 ## API changes
 
-An API change lands in the same PR as the screen that needs it: the FastAPI route, its pytest test, and regenerated shared types. There are no released clients, so routes and defaults can change freely; raise the API's minimum app version when a change breaks older builds.
+An API change lands in the same PR as the screen that needs it: the FastAPI route, its pytest test, and regenerated shared types. Phones keep old versions of the app, and the API is deployed before the app that needs it. So a change must keep working for the oldest version `MIN_APP_VERSION` lets in: add routes, fields and optional parameters; don't remove, rename or newly require them. When an old version really can't work with a change, raise `MIN_APP_VERSION`, once the new one is in the stores: older ones then show a page that leads there (`UpgradeCover`). The auth hub has no such check, so its changes must always keep old versions working.
+
+A fix with only JavaScript or images can go to phones without a store build (Mobile Update in GitHub Actions; [docs/RELEASING.md](../../docs/RELEASING.md)). Anything native needs a store build: a package with native code, a config plugin, `modules/`, `app.json`.
 
 ## Testing
 
