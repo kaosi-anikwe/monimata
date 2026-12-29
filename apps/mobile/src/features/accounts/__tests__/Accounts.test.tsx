@@ -116,6 +116,8 @@ let posted: unknown[] = [];
 let types: string[] = [];
 /** The user's Updates, newest first, and which were marked read. */
 let updates: Nudge[] = [];
+/** What each account has from before the plan, without a category. */
+let toSort: Record<string, number> = {};
 let opened: string[] = [];
 
 beforeEach(async () => {
@@ -124,6 +126,7 @@ beforeEach(async () => {
   posted = [];
   types = [];
   updates = [];
+  toSort = {};
   opened = [];
   accounts = [
     account("gt", "Salary", 300_000_000),
@@ -166,6 +169,9 @@ beforeEach(async () => {
       opened.push(params.nudge_id);
       return response(200).json(updates[0]!);
     }),
+    api.get("/plans/{plan_id}/review/history/count", ({ query, response }) =>
+      response(200).json({ count: toSort[query.get("account_id") ?? ""] ?? 0 }),
+    ),
     api.get("/plans/{plan_id}/accounts", ({ response }) =>
       response(200).json(accounts),
     ),
@@ -400,6 +406,17 @@ function statementUpdate(message: string, id: string, age = 0): Nudge {
     created_at: new Date(Date.now() - age * 1000).toISOString(),
   };
 }
+
+test("an account offers sorting what came from before the plan", async () => {
+  statementAccount();
+  toSort = { gt: 42, cash: 7 };
+  await show(<AccountDetailScreen />);
+  expect(await screen.findByTestId("sort-history")).toHaveTextContent(
+    /Sort 42 past transactions/,
+  );
+  await fireEvent.press(screen.getByTestId("sort-history"));
+  expect(router.calls).toEqual([["push", "/sort-history"]]);
+});
 
 test("a statement is sent, read in the background, then what it added shows", async () => {
   statementAccount();

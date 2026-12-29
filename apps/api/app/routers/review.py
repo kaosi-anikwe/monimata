@@ -170,9 +170,15 @@ def get_history(
 
 @router.get("/history/count", response_model=ReviewCount)
 def count_history(
-    plan: CurrentPlan = Depends(get_current_plan), db: Session = Depends(get_db)
+    account_id: UUID | None = None,
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
 ) -> ReviewCount:
-    return ReviewCount(count=review.history(db, plan.id).count())
+    """How much there is to sort, in one account with ``account_id``."""
+    left = review.history(db, plan.id)
+    if account_id is not None:
+        left = left.filter(Transaction.account_id == str(account_id))
+    return ReviewCount(count=left.count())
 
 
 @router.get("/count", response_model=ReviewCount)

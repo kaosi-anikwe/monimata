@@ -548,13 +548,23 @@ describe("Seeing further back", () => {
   const threeMonths = () => ({ ...overview, first_month: addMonths(THIS, -2) });
 });
 
+test("the Reflect tab opens with sorting history, while there's any to sort", async () => {
+  unsorted = 1;
+  await show(<ReflectScreen />);
+  expect(await screen.findByTestId("sort-history")).toHaveTextContent(
+    /Sort 1 past transaction/,
+  );
+  await fireEvent.press(screen.getByTestId("sort-history"));
+  expect(router.calls).toEqual([["push", "/sort-history"]]);
+});
+
 describe("Spending", () => {
   test("leads to sorting history, while there's any to sort", async () => {
     unsorted = 124;
     await show(<SpendingScreen />);
     const row = await screen.findByTestId("sort-history");
     expect(row).toHaveTextContent(
-      "Sort your history124 past transactions have no category",
+      "Sort 124 past transactionsSee where your money went before you started here",
     );
     await fireEvent.press(row);
     expect(router.calls).toEqual([["push", "/sort-history"]]);

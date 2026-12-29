@@ -6,6 +6,7 @@ import { useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 
 import { DevLinks } from "@/features/dev-gallery/DevLinks";
+import { SortHistoryPrompt } from "@/features/review";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import { useOnline } from "@/lib/query/online";
@@ -82,6 +83,7 @@ export function ReflectScreen() {
             </>
           ) : (
             <View style={styles.reports}>
+              <SortHistoryPrompt />
               <ThisMonth
                 overview={overview.data}
                 currency={currency}

@@ -79,6 +79,14 @@ class TestReading:
         assert found["count"] == plan.left() == 4
         assert found["cards"] == []
 
+    def test_the_count_can_be_for_one_account(self, plan: History):
+        plan.past("TRF TO ADA OBI")
+        there = plan.tx(plan.past("TRF TO BAYO COLE")).account_id
+        elsewhere = make_account(plan.db, institution="Other")
+        url = f"{PLAN_URL}/review/history/count?account_id="
+        assert plan.client.get(url + there).json()["count"] == plan.left() == 2
+        assert plan.client.get(url + elsewhere).json()["count"] == 0
+
     def test_only_what_has_no_place_is_asked_about(self, plan: History):
         plan.past("BOLT RIDE")  # its kind is known
         plan.past("TRF FROM ADA OBI", 7000)  # Income

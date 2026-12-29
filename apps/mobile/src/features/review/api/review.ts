@@ -62,11 +62,17 @@ export function useReviewCount(): number {
   return data?.count ?? 0;
 }
 
-/** How many past transactions could still be sorted; 0 until it's known. */
-export function useHistoryCount(): number {
+/** How many past transactions could still be sorted, in one account or in all;
+ * 0 until it's known. */
+export function useHistoryCount(accountId?: string): number {
   const planId = usePlanId();
   const { data } = useQuery({
-    ...apiQuery("/plans/{plan_id}/review/history/count", inPlan(planId)),
+    ...apiQuery("/plans/{plan_id}/review/history/count", {
+      params: {
+        path: { plan_id: planId },
+        query: accountId ? { account_id: accountId } : {},
+      },
+    }),
     enabled: planId !== "",
   });
   return data?.count ?? 0;

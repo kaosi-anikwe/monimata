@@ -67,6 +67,7 @@ import { CardContent } from "../components/CardContent";
 import { Deck, type Side } from "../components/Deck";
 import { GroupRow } from "../components/GroupRow";
 import { GroupSheet } from "../components/GroupSheet";
+import { SortHistoryPrompt } from "../components/SortHistoryPrompt";
 import { questionOf, type Choice } from "../questions";
 import { swipeLearned, swipeShown, useSwipeHint } from "../swipeHint";
 
@@ -503,6 +504,7 @@ function Waiting({
           groups.reduce((sum, g) => sum + g.transactions.length, 0)
         }
         held={review.held}
+        offersHistory={pile === "review"}
         onAgain={() => {
           lookAgain();
           setPassedGroups(false);
@@ -606,6 +608,7 @@ function Finished({
   earned,
   waiting,
   held,
+  offersHistory,
   onAgain,
   onHeld,
   onDone,
@@ -620,6 +623,8 @@ function Finished({
   earned: boolean;
   waiting: number;
   held: number;
+  /** With Review done, what was spent before the plan is next. */
+  offersHistory: boolean;
   onAgain: () => void;
   onHeld: () => void;
   onDone: () => void;
@@ -685,6 +690,7 @@ function Finished({
             <Held count={held} onPress={onHeld} />
           </View>
         ) : null}
+        {offersHistory && !waiting ? <SortHistoryPrompt /> : null}
       </ScrollView>
       <View
         style={[styles.footer, { paddingBottom: bottom + space[4] }]}
