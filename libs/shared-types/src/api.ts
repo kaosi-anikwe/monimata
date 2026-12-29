@@ -2852,7 +2852,7 @@ export interface components {
     };
     /**
      * StreakResponse
-     * @description The days in a row the user kept up with Review.
+     * @description The days in a row the user reviewed, added or edited a Transaction.
      */
     StreakResponse: {
       /**
@@ -2868,7 +2868,10 @@ export interface components {
       days: number;
       /** Best */
       best: number;
-      /** Reviewed Today */
+      /**
+       * Reviewed Today
+       * @description Whether today counts: they reviewed, added or edited a Transaction
+       */
       reviewed_today: boolean;
       /**
        * Week

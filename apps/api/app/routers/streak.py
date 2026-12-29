@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The user's Streak. It's theirs, not a Plan's: reviewing in any of their Plans
-counts."""
+"""The user's Streak. It's theirs, not a Plan's: what they do in any of their
+Plans counts."""
 
 from __future__ import annotations
 

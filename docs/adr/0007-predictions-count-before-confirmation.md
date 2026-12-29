@@ -10,4 +10,4 @@ When MoniMata chooses a **Category** for a **Transaction**, the **Transaction** 
 ## Consequences
 
 - Confirming a **Prediction** changes no figure; changing its **Category** moves the amount from one **Category**'s **Activity** to another's.
-- The **Streak** counts a day when the user reviews something, and confirming a **Prediction** is enough, so confirming stays part of the habit. A day that asked nothing of them neither adds to it nor ends it.
+- The **Streak** counts a day when the user reviews, adds or edits a **Transaction**, and confirming a **Prediction** is enough, so confirming stays part of the habit. A day their working **Bank Alerts** left nothing to review neither adds to it nor ends it.

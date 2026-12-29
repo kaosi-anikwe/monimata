@@ -1,12 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The Streak: the days in a row the user kept up with Review.
+"""The Streak: the days in a row the user kept up with their Transactions.
 
-A day counts once the user reviews something, however much still waits, so the
-first review starts a Streak. Two kinds of day keep one going without adding to
-it: a quiet one, when nothing waited for them, and each week's (Monday to
-Sunday) free day, the first they miss. Any other missed day ends it.
+A day counts once the user reviews, adds or edits one, however much still
+waits, so the first of those starts a Streak. Two kinds of day keep one going
+without adding to it: a quiet one, when nothing waited for them, and each week's
+(Monday to Sunday) free day, the first they miss. Any other missed day ends it.
+
+Only someone whose Bank Alerts are working has quiet days. For anyone else
+nothing might ever wait, and their Streak would never end.
 
 Only the days are stored (``StreakDay``); the numbers are worked out from them.
 Days are on the user's own clock.
@@ -27,6 +30,7 @@ from app.models.bank_account import BankAccount
 from app.models.streak_day import DayKind, StreakDay
 from app.models.transaction import Transaction, in_review
 from app.models.user import User
+from app.services.held_alerts import alerts_work
 from app.services.nudge_engine import user_zone
 from app.services.plans import running_plan_ids
 
@@ -82,10 +86,19 @@ def _add_up(days: Iterable[StreakDay]) -> tuple[int, int]:
     return running, best
 
 
-def _waited(db: Session, user: User, day: date) -> bool:
+def _asked_nothing(db: Session, user: User, day: date) -> bool:
+    """Whether the day had nothing for the user to do: their Bank Alerts were
+    working, and left nothing in Review. So does every day while all of their
+    Plans are locked, as they can't do anything there."""
+    if not db.query(running_plan_ids(str(user.id)).exists()).scalar():
+        return True
+    evening = datetime.combine(day, time(EVENING), user_zone(user))
+    return not _waited(db, user, evening) and alerts_work(db, str(user.id), evening)
+
+
+def _waited(db: Session, user: User, evening: datetime) -> bool:
     """Whether something that came in before that evening still waits in Review,
     in any of the user's Plans that aren't locked."""
-    evening = datetime.combine(day, time(EVENING), user_zone(user))
     waiting = (
         db.query(Transaction.id)
         .join(BankAccount, BankAccount.id == Transaction.account_id)
@@ -109,7 +122,7 @@ def _free_day_used(db: Session, user: User, day: date) -> bool:
 
 
 def _close_days(db: Session, user: User, today: date) -> None:
-    """Settle the days before ``today`` that ended without a review, while a
+    """Settle the days before ``today`` that ended without counting, while a
     Streak was running. Safe to run again."""
     last = (
         db.query(StreakDay)
@@ -122,7 +135,7 @@ def _close_days(db: Session, user: User, today: date) -> None:
     day, kind = last.day, last.kind
     while kind != "missed" and day + ONE_DAY < today:
         day += ONE_DAY
-        if not _waited(db, user, day):
+        if _asked_nothing(db, user, day):
             kind = "quiet"
         elif not _free_day_used(db, user, day):
             kind = "free"
@@ -153,7 +166,7 @@ def read_streak(db: Session, user: User, now: datetime | None = None) -> Streak:
 
 
 def count_today(db: Session, user_id: str, now: datetime | None = None) -> Streak | None:
-    """The user reviewed something. Returns the Streak when that made today
+    """The user reviewed, added or edited a Transaction. Returns the Streak when that made today
     count, or None when it already did."""
     user = db.get(User, user_id)
     if user is None:

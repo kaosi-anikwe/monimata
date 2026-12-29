@@ -49,6 +49,7 @@ from app.services.categorization import Categoriser, clean_narration, file_trans
 from app.services.categorization.rules import refresh_rules
 from app.services.review_nudge import reviewed
 from app.services.statements import resize_splits
+from app.services.streak import count_today
 from app.services.transaction_push import withdraw_soon
 from app.ws_manager import notify_plan
 
@@ -75,6 +76,17 @@ def _changed(db: Session, plan: CurrentPlan, *acted_on: str) -> None:
     about the ones ``acted_on`` have done their job, and go."""
     notify_plan(db, plan.id, ["transactions", "budget", "accounts"])
     withdraw_soon(acted_on)
+
+
+def _counts_for_streak(
+    db: Session, plan: CurrentPlan, tx: Transaction, waited: bool = False
+) -> None:
+    """The user added or changed the transaction, which counts the day.
+    ``waited``: it was in Review before, so this may have answered it."""
+    if waited and not tx.to_review:
+        reviewed(db, plan.user_id)
+    else:
+        count_today(db, plan.user_id)
 
 
 def _refuse(detail: str, code: int = status.HTTP_422_UNPROCESSABLE_CONTENT) -> HTTPException:
@@ -414,8 +426,7 @@ def patch_transaction(
 
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx, merchants)
-    if asked and not tx.to_review:
-        reviewed(db, plan.user_id)
+    _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     if filed and tx.type == "debit":
@@ -445,8 +456,7 @@ def split_transaction(
     _set_splits(db, plan, tx, body.splits)
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
-    if asked and not tx.to_review:
-        reviewed(db, plan.user_id)
+    _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     _changed(db, plan, tx.id)
@@ -468,6 +478,7 @@ def remove_split(
     tx.unconfirm()
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
+    _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -511,6 +522,7 @@ def create_transfer(
     )
     if body.repeat:
         _set_repeat(db, tx, body.repeat)
+    _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     # Either half may be one the bank had reported.
@@ -557,6 +569,7 @@ def mark_transfer(
         raise _refuse("This is already a transfer.", status.HTTP_409_CONFLICT)
     if tx.source == TransactionSource.system or tx.narration == STARTING_BALANCE:
         raise _refuse("MoniMata made this one, so it can't be a transfer.")
+    asked = tx.to_review
     account = (
         _open_account(db, plan, body.account_id)
         if body.account_id
@@ -583,6 +596,7 @@ def mark_transfer(
         match = found[0]
     transfers.mark(db, tx, account, match, plan.user_id)
     _follow_choice(db, tx, [match.merchant] if match else [])
+    _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     _changed(db, plan, tx.id, *([match.id] if match else []))
@@ -605,6 +619,7 @@ def unmark_transfer(
     ids = [t.id for t in (tx, other) if t is not None]
     left = transfers.unmark(db, tx)
     file_transactions(db, [t for t in (tx, other) if t is not None and inspect(t).persistent])
+    _counts_for_streak(db, plan, left)
     db.commit()
     db.refresh(left)
     _changed(db, plan, *ids)
@@ -663,6 +678,7 @@ def create_manual_transaction(
         tx.possible_duplicate_of = str(reported.id)
     if body.repeat:
         _set_repeat(db, tx, body.repeat)
+    _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
 
@@ -690,6 +706,7 @@ def set_repeat(
     if tx.account.closed_at is not None:
         raise _refuse("That account is closed. Reopen it first.")
     _set_repeat(db, tx, body)
+    _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
@@ -705,6 +722,7 @@ def stop_repeat(
     """Stop a repeat. The transactions it added stay."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     recurring.stop(db, tx)
+    _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
