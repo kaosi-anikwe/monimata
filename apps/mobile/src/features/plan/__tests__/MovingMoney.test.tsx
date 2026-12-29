@@ -6,7 +6,11 @@
  * sheet, covering overspending, and undoing and redoing from the snackbar
  * and the ⋯ menu.
  */
-import type { BudgetChange, BudgetChangePayload } from "@monimata/shared-types";
+import type {
+  AutoAssignOption,
+  BudgetChange,
+  BudgetChangePayload,
+} from "@monimata/shared-types";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
   act,
@@ -330,33 +334,125 @@ test("a source that isn't enough leaves room to select another", async () => {
   );
 });
 
-test("Fill assigns what's needed, and says how many categories got it", async () => {
-  const month = budget(MONTH);
-  // Overspent, without a target.
-  month.groups[1]!.categories[0]!.required_this_month = 4_000_000;
-  const asked: (string | undefined)[] = [];
-  server.use(
-    api.get("/plans/{plan_id}/budget", ({ response }) =>
-      response(200).json(month),
-    ),
-    api.post("/plans/{plan_id}/budget/auto-assign", ({ query, response }) => {
-      asked.push(query.get("strategy") ?? undefined);
-      return response(200).json({
-        month: MONTH,
-        change_id: "fill",
-        strategy: "underfunded",
-        assignments_made: 2,
-        total_assigned: 10_500_000,
-        still_underfunded: [],
-      });
-    }),
-  );
-  await show();
-  await fireEvent.press(screen.getByTestId("plan-assign"));
-  expect(screen.getByLabelText(/^Eating out, .* needed$/)).toBeTruthy();
-  await fireEvent.press(screen.getByText("Fill what's needed"));
-  expect(await screen.findByText("Filled 2 categories")).toBeTruthy();
-  expect(asked).toEqual(["underfunded"]);
+describe("Auto-assign", () => {
+  const option = (
+    strategy: AutoAssignOption["strategy"],
+    total: number,
+    count: number,
+    ready: number,
+  ): AutoAssignOption => ({
+    strategy,
+    total_assigned: total,
+    assignments_made: count,
+    ready_to_assign: ready,
+  });
+  const OPTIONS = [
+    option("underfunded", 10_500_000, 2, 0),
+    option("assigned_last_month", 90_000_000, 3, -5_000_000),
+    option("spent_last_month", 0, 0, 10_500_000),
+    option("avg_assigned", 1_000_000, 1, 9_500_000),
+    option("avg_spent", 2_000_000, 1, 8_500_000),
+    option("reduce_overfunding", -6_000_000, 2, 16_500_000),
+  ];
+
+  /** Opens the options, and keeps which ways were asked for. */
+  async function open(options = OPTIONS) {
+    const asked: (string | undefined)[] = [];
+    server.use(
+      api.get("/plans/{plan_id}/budget/auto-assign", ({ response }) =>
+        response(200).json(options),
+      ),
+      api.post("/plans/{plan_id}/budget/auto-assign", ({ query, response }) => {
+        const strategy = query.get("strategy") ?? undefined;
+        asked.push(strategy);
+        const chosen = OPTIONS.find((o) => o.strategy === strategy)!;
+        return response(200).json({
+          month: MONTH,
+          change_id: "auto",
+          strategy: chosen.strategy,
+          assignments_made: chosen.assignments_made,
+          total_assigned: chosen.total_assigned,
+          still_underfunded: [],
+        });
+      }),
+    );
+    await fireEvent.press(screen.getByTestId("plan-assign"));
+    await fireEvent.press(await screen.findByTestId("assign-auto"));
+    await screen.findByText("Underfunded");
+    return asked;
+  }
+
+  test("shows what each way would do, and does the one tapped", async () => {
+    await show();
+    const asked = await open();
+    expect(screen.getByText("₦10,500.00")).toBeTruthy();
+    expect(screen.getAllByText(/^Takes Ready to Assign/)).toHaveLength(1);
+    expect(screen.getByText(/^Takes Ready to Assign to .*₦5,000/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("auto-assign-underfunded"));
+    expect(
+      await screen.findByText("Assigned ₦10,500.00 to 2 categories"),
+    ).toBeTruthy();
+    expect(asked).toEqual(["underfunded"]);
+  });
+
+  test("a way with nothing to do can't be tapped", async () => {
+    await show();
+    const asked = await open();
+    expect(screen.getByText("Nothing to do")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("auto-assign-spent_last_month"));
+    expect(asked).toEqual([]);
+  });
+
+  test("Underfunded says when there's no money left for what's needed", async () => {
+    await show();
+    await open([option("underfunded", 0, 0, 0)]);
+    expect(screen.getByText("No money left")).toBeTruthy();
+    expect(screen.queryByText("Nothing to do")).toBeNull();
+  });
+
+  test("Reduce overfunding says the money went back", async () => {
+    await show();
+    await open();
+    await fireEvent.press(screen.getByTestId("auto-assign-reduce_overfunding"));
+    expect(
+      await screen.findByText(
+        "Moved ₦6,000.00 from 2 categories to Ready to Assign",
+      ),
+    ).toBeTruthy();
+  });
+
+  test("the arrow goes back to the categories", async () => {
+    await show();
+    await open();
+    await fireEvent.press(screen.getByTestId("auto-assign-back"));
+    expect(screen.getByTestId("assign-to-internet")).toBeTruthy();
+  });
+
+  test("when it fails, it says so and stays open", async () => {
+    await show();
+    await open();
+    server.use(
+      http.post("*/budget/auto-assign", () =>
+        HttpResponse.json({ detail: "Something broke" }, { status: 500 }),
+      ),
+    );
+    await fireEvent.press(screen.getByTestId("auto-assign-underfunded"));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByTestId("auto-assign-underfunded")).toBeTruthy();
+  });
+
+  test("shows no amounts while they're hidden", async () => {
+    setAmountsHidden(true);
+    await show("₦••••••");
+    await open();
+    expect(screen.getByText("Takes Ready to Assign below zero")).toBeTruthy();
+    expect(amountsOnScreen()).toEqual([]);
+    await fireEvent.press(screen.getByTestId("auto-assign-underfunded"));
+    expect(
+      await screen.findByText("Assigned money to 2 categories"),
+    ).toBeTruthy();
+  });
 });
 
 describe("while amounts are hidden", () => {

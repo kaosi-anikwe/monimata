@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import base64
 import logging
-import math
 import uuid
 from collections import defaultdict
 from dataclasses import asdict
@@ -29,13 +28,13 @@ from sqlalchemy.orm import Session
 from app.core import clock
 from app.core.database import get_db
 from app.core.deps import CurrentPlan, get_current_plan
-from app.core.money import round_up
 from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
 from app.models.income_source import IncomeSource
 from app.schemas.budget import (
     AssignRequest,
     AssignResponse,
+    AutoAssignOption,
     AutoAssignResponse,
     AutoAssignStrategy,
     BudgetCategoryResponse,
@@ -51,6 +50,7 @@ from app.schemas.budget import (
     TBBResponse,
     UnderfundedCategoryResponse,
 )
+from app.services.auto_assign import AutoAssign, categories_shown, underfunded
 from app.services.budget_changes import Move, record, redo, undo
 from app.services.budget_engine import (
     Ledger,
@@ -58,7 +58,6 @@ from app.services.budget_engine import (
     parse_month,
 )
 from app.services.budget_logic import (
-    Need,
     category_progress,
 )
 from app.services.needs import Needs
@@ -74,10 +73,6 @@ def _month_param(
 ) -> str:
     """The requested month, or the current one (worked out per request)."""
     return month or clock.current_month().strftime("%Y-%m")
-
-
-def _prev_month(m: date) -> date:
-    return date(m.year - 1, 12, 1) if m.month == 1 else date(m.year, m.month - 1, 1)
 
 
 def _category_response(cat: Category, needs: Needs) -> BudgetCategoryResponse:
@@ -482,23 +477,6 @@ def get_tbb(
 # ── GET /budget/underfunded?month= ────────────────────────────────────────────
 
 
-def _underfunded(db: Session, plan_id: str, needs: Needs) -> list[tuple[Category, Need]]:
-    """The categories the Plan shows that need money, in its order."""
-    cats = (
-        db.query(Category)
-        .join(CategoryGroup, Category.group_id == CategoryGroup.id)
-        .filter(
-            Category.plan_id == plan_id,
-            Category.is_hidden.is_(False),
-            CategoryGroup.is_hidden.is_(False),
-        )
-        .order_by(CategoryGroup.sort_order, Category.sort_order)
-        .all()
-    )
-    found = [(cat, needs.of(str(cat.id))) for cat in cats]
-    return [(cat, need) for cat, need in found if need.total > 0]
-
-
 @router.get("/underfunded", response_model=list[UnderfundedCategoryResponse])
 def list_underfunded(
     month: str = Depends(_month_param),
@@ -518,11 +496,43 @@ def list_underfunded(
             required_this_month=need.total,
             shortfall=need.total,
         )
-        for cat, need in _underfunded(db, plan.id, needs)
+        for cat, need in underfunded(categories_shown(db, plan.id), needs)
     ]
 
 
-# ── POST /budget/auto-assign?month= ──────────────────────────────────────────
+# ── /budget/auto-assign?month= ───────────────────────────────────────────────
+
+
+def _auto_assign(db: Session, plan: CurrentPlan, month: date) -> tuple[AutoAssign, Ledger, Needs]:
+    ledger = Ledger.load(db, plan.id)
+    needs = Needs(db, plan.id, month, plan.currency, ledger)
+    ways = AutoAssign(categories_shown(db, plan.id), ledger, needs, clock.current_month())
+    return ways, ledger, needs
+
+
+@router.get("/auto-assign", response_model=list[AutoAssignOption])
+def preview_auto_assign(
+    month: str = Depends(_month_param),
+    plan: CurrentPlan = Depends(get_current_plan),
+    db: Session = Depends(get_db),
+) -> list[AutoAssignOption]:
+    """What each way of auto-assigning would do now. Changes nothing."""
+    m = parse_month(month)
+    ways, ledger, _ = _auto_assign(db, plan, m)
+    ready = ledger.ready_to_assign(m)
+    options = []
+    for strategy in AutoAssignStrategy:
+        changes = ways.proposed(strategy)
+        total = sum(changes.values())
+        options.append(
+            AutoAssignOption(
+                strategy=strategy,
+                total_assigned=total,
+                assignments_made=len(changes),
+                ready_to_assign=ready - total,
+            )
+        )
+    return options
 
 
 @router.post("/auto-assign", response_model=AutoAssignResponse)
@@ -536,7 +546,7 @@ def auto_assign(
     db: Session = Depends(get_db),
 ) -> AutoAssignResponse:
     """
-    Bulk-assign categories for a month using one of five strategies:
+    Assign a whole month at once, in one of six ways:
 
     - **underfunded**          What the Plan says is needed: overspent
                                categories, then what's needed by a day this
@@ -544,89 +554,39 @@ def auto_assign(
                                of it, then what later months are saving for.
                                The soonest goes first, then the Plan's order.
                                Stops when Ready to Assign reaches zero.
-    - **assigned_last_month**  Mirror each category's assigned amount from
-                               the previous calendar month.
-    - **spent_last_month**     Assign what was actually spent last month
-                               (net spending: the negative of Activity).
-    - **avg_assigned**         3-month average of past assigned amounts
-                               (non-zero months only, ceiling-rounded).
-    - **avg_spent**            3-month average of past net spending
-                               (months with spending only, ceiling-rounded).
+    - **assigned_last_month**  Up to what was assigned the month before.
+    - **spent_last_month**     Up to what was spent the month before.
+    - **avg_assigned**         Up to the monthly average assigned, over the
+                               last 12 whole months or since the category was
+                               first used.
+    - **avg_spent**            The same, for what was spent.
+    - **reduce_overfunding**   Takes back what targets have beyond what the
+                               month needs.
 
-    Historical strategies do **not** clamp to Ready to Assign, which may go negative.
+    Only the last takes money away: the others leave a category that has the
+    amount already as it is. The four that repeat earlier months can take
+    Ready to Assign below zero, as assigning by hand can.
     """
-    plan_id = plan.id
     m = parse_month(month)
-    ledger = Ledger.load(db, plan_id)
-
-    moves: list[Move] = []
-    assignments_made = 0
-    total_assigned = 0  # minor units — net delta
+    ways, _, needs = _auto_assign(db, plan, m)
+    changes = ways.proposed(strategy)
     still_underfunded: list[uuid.UUID] = []
-
     if strategy == AutoAssignStrategy.underfunded:
-        rta = max(0, ledger.ready_to_assign(m))
-        short = _underfunded(db, plan_id, Needs(db, plan_id, m, plan.currency, ledger))
-        # Sorting keeps the Plan's order between those needed at the same time.
-        steps = sorted(
-            ((rank, str(cat.id), amount) for cat, need in short for rank, amount in need.steps),
-            key=lambda step: step[0],
-        )
-        given: dict[str, int] = defaultdict(int)
-        for _, cid, amount in steps:
-            part = min(amount, rta)
-            given[cid] += part
-            rta -= part
-        moves = [Move(None, cid, amount) for cid, amount in given.items() if amount > 0]
-        assignments_made = len(moves)
-        total_assigned = sum(given.values())
         still_underfunded = [
-            uuid.UUID(cat.id) for cat, need in short if given[str(cat.id)] < need.total
+            uuid.UUID(cat.id)
+            for cat, need in underfunded(categories_shown(db, plan.id), needs)
+            if changes.get(str(cat.id), 0) < need.total
         ]
 
-    else:
-        prev1 = _prev_month(m)
-        hist_months = [prev1, _prev_month(prev1), _prev_month(_prev_month(prev1))]
-        cats = (
-            db.query(Category)
-            .filter(Category.plan_id == plan_id, Category.is_hidden.is_(False))
-            .all()
-        )
-
-        for cat in cats:
-            cid = str(cat.id)
-            history = [ledger.category(cid, hm) for hm in hist_months]
-            # Spending is the negative of Activity; net income counts as no spending.
-            spent = [max(0, -cm.activity) for cm in history]
-
-            if strategy == AutoAssignStrategy.assigned_last_month:
-                proposed = history[0].assigned
-            elif strategy == AutoAssignStrategy.spent_last_month:
-                proposed = spent[0]
-            elif strategy == AutoAssignStrategy.avg_assigned:
-                vals = [cm.assigned for cm in history if cm.assigned > 0]
-                proposed = round_up(math.ceil(sum(vals) / len(vals)), plan.currency) if vals else 0
-            elif strategy == AutoAssignStrategy.avg_spent:
-                vals = [s for s in spent if s > 0]
-                proposed = round_up(math.ceil(sum(vals) / len(vals)), plan.currency) if vals else 0
-            else:
-                continue  # unreachable
-
-            old_assigned = ledger.category(cid, m).assigned
-            if proposed == old_assigned:
-                continue
-            moves.append(Move(None, cid, proposed - old_assigned))
-            total_assigned += proposed - old_assigned
-            assignments_made += 1
-
-    change = record(db, plan_id, plan.user_id, "auto_assign", m, moves)
+    moves = [Move(None, cid, amount) for cid, amount in changes.items()]
+    change = record(db, plan.id, plan.user_id, "auto_assign", m, moves)
     db.commit()
 
     return AutoAssignResponse(
         month=month,
         change_id=uuid.UUID(change.id) if change else None,
         strategy=strategy,
-        assignments_made=assignments_made,
-        total_assigned=total_assigned,
+        assignments_made=len(changes),
+        total_assigned=sum(changes.values()),
         still_underfunded=still_underfunded,
     )

@@ -17,6 +17,7 @@ class AutoAssignStrategy(StrEnum):
     spent_last_month = "spent_last_month"
     avg_assigned = "avg_assigned"
     avg_spent = "avg_spent"
+    reduce_overfunding = "reduce_overfunding"
 
 
 class CategoryProgress(BaseModel):
@@ -186,6 +187,18 @@ class UnderfundedCategoryResponse(BaseModel):
     available: int  # minor units
     required_this_month: int  # minor units
     shortfall: int  # minor units — the same, kept for older apps
+
+
+class AutoAssignOption(BaseModel):
+    """What one way of auto-assigning would do now."""
+
+    strategy: AutoAssignStrategy
+    # Minor units: how much it assigns. Below zero, how much it takes back.
+    total_assigned: int
+    # How many categories it changes.
+    assignments_made: int
+    # Ready to Assign afterwards. It can go below zero.
+    ready_to_assign: int
 
 
 class AutoAssignResponse(BaseModel):

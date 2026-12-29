@@ -7,6 +7,7 @@ Address, each account's alert status, and the Start Date rule."""
 from __future__ import annotations
 
 import base64
+import re
 from datetime import UTC, date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
@@ -123,8 +124,10 @@ class TestHolding:
         assert _send(client, _opay("4,217.00", "8,500.00", "REF1"))["status"] == "ok"
         assert _send(client, "You sent ₦4,217.00")["reason"] == "parsing_failed"
         assert "REF1" in app_log.text
+        # A random id can have any of these digits in it.
+        logged = re.sub(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", app_log.text)
         for said in ("4217", "4,217", "8500", "8,500", "RITA", "Transaction alert"):
-            assert said not in app_log.text
+            assert said not in logged
 
     def test_an_alert_that_could_be_two_accounts_waits_for_the_user_to_pick(
         self, client: TestClient, db: Session

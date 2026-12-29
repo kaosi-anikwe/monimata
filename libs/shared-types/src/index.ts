@@ -89,6 +89,7 @@ export type BudgetMove = components['schemas']['BudgetMoveResponse'];
 export type BudgetMovesPage = components['schemas']['BudgetMovesPage'];
 export type CategoryRef = components['schemas']['CategoryRef'];
 export type AutoAssignStrategy = components['schemas']['AutoAssignStrategy'];
+export type AutoAssignOption = components['schemas']['AutoAssignOption'];
 export type AutoAssignResponse = components['schemas']['AutoAssignResponse'];
 export type UnderfundedCategory = components['schemas']['UnderfundedCategoryResponse'];
 

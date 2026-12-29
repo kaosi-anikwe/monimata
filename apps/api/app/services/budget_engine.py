@@ -198,6 +198,11 @@ class Ledger:
             carry = max(0, cm.available)
         return CategoryMonth(category_id, month, carry, 0, 0)
 
+    def first_month(self, category_id: str) -> date | None:
+        """The first month anything was assigned to it or recorded in it."""
+        used = [month for month, amount in self._assigned.get(category_id, {}).items() if amount]
+        return min([*used, *self._activity.get(category_id, {})], default=None)
+
     def assigned_between(self, category_id: str, start: date, before: date) -> int:
         """What was assigned to it from ``start``'s month up to ``before``'s."""
         start, before = month_start(start), month_start(before)

@@ -602,8 +602,13 @@ export interface paths {
   };
   "/plans/{plan_id}/budget/auto-assign": {
     /**
+     * Preview Auto Assign
+     * @description What each way of auto-assigning would do now. Changes nothing.
+     */
+    get: operations["preview_auto_assign_plans__plan_id__budget_auto_assign_get"];
+    /**
      * Auto Assign
-     * @description Bulk-assign categories for a month using one of five strategies:
+     * @description Assign a whole month at once, in one of six ways:
      *
      * - **underfunded**          What the Plan says is needed: overspent
      *                            categories, then what's needed by a day this
@@ -611,16 +616,18 @@ export interface paths {
      *                            of it, then what later months are saving for.
      *                            The soonest goes first, then the Plan's order.
      *                            Stops when Ready to Assign reaches zero.
-     * - **assigned_last_month**  Mirror each category's assigned amount from
-     *                            the previous calendar month.
-     * - **spent_last_month**     Assign what was actually spent last month
-     *                            (net spending: the negative of Activity).
-     * - **avg_assigned**         3-month average of past assigned amounts
-     *                            (non-zero months only, ceiling-rounded).
-     * - **avg_spent**            3-month average of past net spending
-     *                            (months with spending only, ceiling-rounded).
+     * - **assigned_last_month**  Up to what was assigned the month before.
+     * - **spent_last_month**     Up to what was spent the month before.
+     * - **avg_assigned**         Up to the monthly average assigned, over the
+     *                            last 12 whole months or since the category was
+     *                            first used.
+     * - **avg_spent**            The same, for what was spent.
+     * - **reduce_overfunding**   Takes back what targets have beyond what the
+     *                            month needs.
      *
-     * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
+     * Only the last takes money away: the others leave a category that has the
+     * amount already as it is. The four that repeat earlier months can take
+     * Ready to Assign below zero, as assigning by hand can.
      */
     post: operations["auto_assign_plans__plan_id__budget_auto_assign_post"];
   };
@@ -1142,6 +1149,19 @@ export interface components {
       /** Change Id */
       change_id?: string | null;
     };
+    /**
+     * AutoAssignOption
+     * @description What one way of auto-assigning would do now.
+     */
+    AutoAssignOption: {
+      strategy: components["schemas"]["AutoAssignStrategy"];
+      /** Total Assigned */
+      total_assigned: number;
+      /** Assignments Made */
+      assignments_made: number;
+      /** Ready To Assign */
+      ready_to_assign: number;
+    };
     /** AutoAssignResponse */
     AutoAssignResponse: {
       /** Month */
@@ -1160,7 +1180,7 @@ export interface components {
      * AutoAssignStrategy
      * @enum {string}
      */
-    AutoAssignStrategy: "underfunded" | "assigned_last_month" | "spent_last_month" | "avg_assigned" | "avg_spent";
+    AutoAssignStrategy: "underfunded" | "assigned_last_month" | "spent_last_month" | "avg_assigned" | "avg_spent" | "reduce_overfunding";
     /** Body_upload_receipt_plans__plan_id__uploads_receipt_post */
     Body_upload_receipt_plans__plan_id__uploads_receipt_post: {
       /** File */
@@ -5836,8 +5856,38 @@ export interface operations {
     };
   };
   /**
+   * Preview Auto Assign
+   * @description What each way of auto-assigning would do now. Changes nothing.
+   */
+  preview_auto_assign_plans__plan_id__budget_auto_assign_get: {
+    parameters: {
+      query?: {
+        /** @description YYYY-MM */
+        month?: string | null;
+      };
+      path: {
+        /** @description The plan the request works in */
+        plan_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["AutoAssignOption"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Auto Assign
-   * @description Bulk-assign categories for a month using one of five strategies:
+   * @description Assign a whole month at once, in one of six ways:
    *
    * - **underfunded**          What the Plan says is needed: overspent
    *                            categories, then what's needed by a day this
@@ -5845,16 +5895,18 @@ export interface operations {
    *                            of it, then what later months are saving for.
    *                            The soonest goes first, then the Plan's order.
    *                            Stops when Ready to Assign reaches zero.
-   * - **assigned_last_month**  Mirror each category's assigned amount from
-   *                            the previous calendar month.
-   * - **spent_last_month**     Assign what was actually spent last month
-   *                            (net spending: the negative of Activity).
-   * - **avg_assigned**         3-month average of past assigned amounts
-   *                            (non-zero months only, ceiling-rounded).
-   * - **avg_spent**            3-month average of past net spending
-   *                            (months with spending only, ceiling-rounded).
+   * - **assigned_last_month**  Up to what was assigned the month before.
+   * - **spent_last_month**     Up to what was spent the month before.
+   * - **avg_assigned**         Up to the monthly average assigned, over the
+   *                            last 12 whole months or since the category was
+   *                            first used.
+   * - **avg_spent**            The same, for what was spent.
+   * - **reduce_overfunding**   Takes back what targets have beyond what the
+   *                            month needs.
    *
-   * Historical strategies do **not** clamp to Ready to Assign, which may go negative.
+   * Only the last takes money away: the others leave a category that has the
+   * amount already as it is. The four that repeat earlier months can take
+   * Ready to Assign below zero, as assigning by hand can.
    */
   auto_assign_plans__plan_id__budget_auto_assign_post: {
     parameters: {

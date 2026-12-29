@@ -29,9 +29,10 @@ import {
   space,
 } from "@/ui";
 
-import { useFillTargets, useMakeChange } from "../api/changes";
+import { useMakeChange } from "../api/changes";
 import type { Month } from "../month";
 import { READY_TO_ASSIGN } from "../moves";
+import { AutoAssignOptions } from "./AutoAssignOptions";
 
 /** Where money comes from: a category's id, or Ready to Assign. */
 const RTA = "ready-to-assign";
@@ -58,8 +59,8 @@ const neededBy = (category: BudgetCategory | null) =>
  * Assign and move money in one sheet: choose a category, then how
  * much and where it comes from. From Ready to Assign it's an assignment,
  * which may take Ready to Assign below zero; from another category
- * it's a move, up to that category's Available. "Fill what's needed"
- * runs the API's auto-assign. Each is one change, undoable.
+ * it's a move, up to that category's Available. Auto-assign goes
+ * through every category at once. Each is one change, undoable.
  *
  * Give it a new `key` for each opening, so it starts afresh.
  */
@@ -75,11 +76,11 @@ export function AssignSheet({
 }: Props) {
   const [target, setTarget] = useState<string | null>(to ?? null);
   const [source, setSource] = useState<string>(from ?? RTA);
+  const [auto, setAuto] = useState(false);
   const [query, setQuery] = useState("");
   const [text, setText] = useState("");
   const money = useMoneyText(currency);
   const change = useMakeChange();
-  const fill = useFillTargets();
 
   const chosen = categories.find((c) => c.id === target) ?? null;
   const sourceCategory = categories.find((c) => c.id === source) ?? null;
@@ -89,7 +90,6 @@ export function AssignSheet({
     moving && amount !== null && amount > sourceCategory.available;
   const needed = neededBy(chosen);
   const all = moving ? sourceCategory.available : readyToAssign;
-  const anyNeeded = categories.some((c) => neededBy(c) > 0);
 
   const close = () => {
     onDismiss();
@@ -159,7 +159,7 @@ export function AssignSheet({
     <Sheet
       isPresented={isPresented}
       onDismiss={onDismiss}
-      title={moving ? "Move money" : "Assign"}
+      title={auto ? "Auto-assign" : moving ? "Move money" : "Assign"}
       subtitle={
         chosen ? undefined : `${READY_TO_ASSIGN}: ${money.shown(readyToAssign)}`
       }
@@ -242,6 +242,14 @@ export function AssignSheet({
             />
           </View>
         </View>
+      ) : auto ? (
+        <AutoAssignOptions
+          month={month}
+          currency={currency}
+          anyNeeded={categories.some((c) => neededBy(c) > 0)}
+          onBack={() => setAuto(false)}
+          onDone={close}
+        />
       ) : (
         <CategoryChoice
           categories={categories}
@@ -249,15 +257,8 @@ export function AssignSheet({
           query={query}
           onQuery={setQuery}
           onChoose={setTarget}
-          fill={
-            anyNeeded && readyToAssign > 0
-              ? {
-                  busy: fill.isPending,
-                  error: fill.isError ? errorMessage(fill.error) : null,
-                  run: () => fill.mutate(month, { onSuccess: close }),
-                }
-              : null
-          }
+          // It works from Ready to Assign, not from the category being moved from.
+          onAuto={moving ? undefined : () => setAuto(true)}
         />
       )}
     </Sheet>
@@ -270,7 +271,7 @@ type ChoiceProps = {
   query: string;
   onQuery: (query: string) => void;
   onChoose: (id: string) => void;
-  fill: { busy: boolean; error: string | null; run: () => void } | null;
+  onAuto?: () => void;
 };
 
 /** The categories, the ones that still need money first, with a search. */
@@ -280,7 +281,7 @@ function CategoryChoice({
   query,
   onQuery,
   onChoose,
-  fill,
+  onAuto,
 }: ChoiceProps) {
   const money = useMoneyText(currency);
   const shown = useMemo(() => {
@@ -303,15 +304,14 @@ function CategoryChoice({
         keyboardShouldPersistTaps="handled"
       >
         <ListGroup>
-          {fill && !query ? (
+          {onAuto && !query ? (
             <ListRow
-              title={fill.busy ? "Filling…" : "Fill what's needed"}
-              subtitle={
-                fill.error ?? "Assigns from Ready to Assign, most urgent first"
-              }
+              title="Auto-assign"
+              subtitle="All your categories at once"
               leading={<IconTile icon={Stars02} />}
-              onPress={fill.busy ? undefined : fill.run}
-              testID="assign-fill"
+              accessory="chevron"
+              onPress={onAuto}
+              testID="assign-auto"
             />
           ) : null}
           {shown.map((c) => (
