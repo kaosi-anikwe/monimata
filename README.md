@@ -97,6 +97,7 @@ npm run format:check && npm run lint && npm run typecheck && npm test
 | [Subscriptions](apps/mobile/docs/subscriptions.md) | How the app sells and checks them |
 | [Deploying](docs/DEPLOYMENT.md) | The API and its workers, on Coolify |
 | [Releasing](docs/RELEASING.md) | New versions of the app and the API |
+| [Store listings](docs/STORE_LISTINGS.md) | The app's page in each store, and their privacy forms |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## License
