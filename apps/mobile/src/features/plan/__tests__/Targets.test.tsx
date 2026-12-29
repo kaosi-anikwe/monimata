@@ -369,6 +369,22 @@ describe("Category detail", () => {
     expect(screen.getByTestId("category-add-target")).toBeTruthy();
   });
 
+  test("a target whose date has passed says so, and asks for nothing", async () => {
+    router.params = { id: "insurance" };
+    Object.assign(month.groups[0]!.categories[2]!, {
+      target_amount: 120_000_000,
+      target_frequency: "custom",
+      target_behavior: "refill",
+      target_date: "2020-03-20",
+    });
+    await show(<CategoryDetailScreen />);
+    expect(await screen.findByText("Ended")).toBeTruthy();
+    expect(screen.getByText(/by 20 March 2020/)).toBeTruthy();
+    expect(screen.getByText("Edit it to save by a new date")).toBeTruthy();
+    expect(screen.queryByText(/%/)).toBeNull();
+    expect(screen.getByTestId("category-edit-target")).toBeTruthy();
+  });
+
   test("Assign and Move money open the sheet for this category", async () => {
     router.params = { id: "rent" };
     await show(<CategoryDetailScreen />);

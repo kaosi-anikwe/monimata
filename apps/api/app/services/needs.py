@@ -83,8 +83,9 @@ class Needs:
         """Whether a target has more assigned than the whole month needs."""
         if category_id not in self.targets or self.snoozed(category_id):
             return False
-        whole = self._need(category_id, assigned=0).total
-        return self.ledger.category(category_id, self.month).assigned > whole
+        whole = self._need(category_id, assigned=0)
+        assigned = self.ledger.category(category_id, self.month).assigned
+        return whole.has_target and assigned > whole.total
 
     def target_ask(self, category_id: str) -> int:
         """What its target asks for this month, whatever it has."""

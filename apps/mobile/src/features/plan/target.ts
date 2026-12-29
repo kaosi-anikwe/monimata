@@ -9,10 +9,13 @@
  * API calls `refill`.
  */
 import type {
+  BudgetCategory,
   CategoryTarget,
   CategoryTargetUpsert,
   TargetBehavior,
 } from "@monimata/shared-types";
+
+import type { Month } from "./month";
 
 export type Repeat = "weekly" | "monthly" | "yearly" | "date";
 
@@ -130,6 +133,21 @@ export function upsertOf(draft: TargetDraft): CategoryTargetUpsert | null {
 function parseDay(value: string): Date {
   const [y = 1970, m = 1, d = 1] = value.split("-").map(Number);
   return new Date(y, m - 1, d);
+}
+
+/**
+ * Whether a target by a date is over in this month, which it is once its own
+ * has passed: the API asks for nothing until it gets a new date.
+ */
+export function hasEnded(
+  target: Pick<BudgetCategory, "target_frequency" | "target_date">,
+  month: Month,
+): boolean {
+  return (
+    target.target_frequency === "custom" &&
+    target.target_date != null &&
+    target.target_date.slice(0, 7) < month
+  );
 }
 
 /**

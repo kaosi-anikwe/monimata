@@ -7,6 +7,7 @@ import {
   MONTH_DAYS,
   WEEKDAYS,
   draftOf,
+  hasEnded,
   targetCadence,
   upsertOf,
 } from "../target";
@@ -118,4 +119,13 @@ test("says when a target falls due", () => {
   expect(
     targetCadence({ frequency: "custom", target_date: "2027-03-20" }),
   ).toBe("by 20 March 2027");
+});
+
+test("only a target by a date ends, after its month", () => {
+  const trip = { target_frequency: "custom", target_date: "2026-03-02" };
+  expect(hasEnded(trip, "2026-03")).toBe(false);
+  expect(hasEnded(trip, "2026-04")).toBe(true);
+  expect(hasEnded({ ...trip, target_frequency: "yearly" }, "2026-04")).toBe(
+    false,
+  );
 });

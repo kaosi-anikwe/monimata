@@ -115,6 +115,12 @@ class TestSavingByADate:
         assert now.steps == (((Urgency.this_month, date(2026, 5, 20)), 100_000),)
         assert later.steps == (((Urgency.later, date(2026, 8, 20)), 25_000),)
 
+    def test_one_by_a_date_asks_until_its_month_ends(self):
+        trip = _target("custom", target_date=date(2026, 5, 2), behavior="refill")
+        assert need(trip, _month()).total == 100_000
+        june = need(trip, _month(month=date(2026, 6, 1)))
+        assert (june.total, june.has_target) == (0, False)
+
     def test_a_yearly_one_goes_on_to_next_years(self):
         target = _target("yearly", target_date=date(2024, 3, 20), created_at=None)
         assert due_in(target, date(2026, 3, 1)) == date(2026, 3, 20)
@@ -404,6 +410,23 @@ def test_money_a_repeat_needs_isnt_too_much(client: TestClient, db: Session):
     assert _category(client, rent)["overfunded"] is True
     _repeating(db, make_account(db), date(2026, 4, 28), amount=-90_000, category_id=rent)
     assert _category(client, rent)["overfunded"] is False
+
+
+def test_a_target_whose_date_has_passed_is_left_alone(client: TestClient, db: Session):
+    make_user(db)
+    trip = make_category(db, make_group(db), name="Trip")
+    account = make_account(db)
+    _income(db, account, 500_000)
+    _put_target(
+        client, trip, 100_000, frequency="custom", behavior="refill", target_date="2026-04-20"
+    )
+    assert _category(client, trip, "2026-04")["required_this_month"] == 100_000
+    cat = _category(client, trip)
+    assert (cat["required_this_month"], cat["cost_per_month"]) == (None, 0)
+    assert _budget(client)["targets_this_month"] == 0
+    assert _fill(client)["total_assigned"] == 0
+    make_budget_month(db, TEST_PLAN_ID, trip, MONTH, assigned=5_000)
+    assert _category(client, trip)["overfunded"] is False
 
 
 def test_a_yearly_target_counts_what_earlier_months_set_aside(client: TestClient, db: Session):

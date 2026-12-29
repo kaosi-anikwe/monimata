@@ -90,7 +90,7 @@ def _target_steps(
     target, bm: CategoryMonth, currency: str, saved: int
 ) -> list[tuple[Rank, int]] | None:
     """What a target needs assigned by each time it's due in the month, adding
-    up. None when that can't be worked out."""
+    up. None when that can't be worked out, or its date has passed."""
     month = bm.month
     last_day = monthrange(month.year, month.month)[1]
     behavior: str = target.behavior
@@ -132,9 +132,12 @@ def _target_steps(
         rank = (Urgency.later if months > 1 else Urgency.this_month, due_date)
         if behavior == "balance":
             return [(rank, amount - funded)]
+        if months < 1:
+            # One by a date is over once its month is: what it saved for is paid.
+            return None
         # What's left to save, spread over the months up to its date.
         before = saved if behavior == "set_aside" else bm.carried_over
-        share = round_up(ceil(max(0, amount - before) / max(1, months)), currency)
+        share = round_up(ceil(max(0, amount - before) / months), currency)
         return [(rank, share - bm.assigned)]
 
     return None
