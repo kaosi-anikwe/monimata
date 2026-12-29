@@ -19,7 +19,14 @@ from app.models.category_snooze import CategorySnooze
 from app.models.target import CategoryTarget
 from app.services import recurring
 from app.services.budget_engine import Ledger
-from app.services.budget_logic import Need, due_in, need, saving_since, target_ask
+from app.services.budget_logic import (
+    Need,
+    due_in,
+    monthly_equivalent,
+    need,
+    saving_since,
+    target_ask,
+)
 
 
 class Needs:
@@ -86,6 +93,16 @@ class Needs:
         whole = self._need(category_id, assigned=0)
         assigned = self.ledger.category(category_id, self.month).assigned
         return whole.has_target and assigned > whole.total
+
+    def cost_per_month(self, category_id: str) -> int | None:
+        """What its target costs spread over a month, snoozed or not. None
+        without one."""
+        target = self.targets.get(category_id)
+        if target is None:
+            return None
+        carried = self.ledger.category(category_id, self.month).carried_over
+        saved = self._saved(category_id)
+        return monthly_equivalent(target, carried, self.month, self.currency, saved)
 
     def target_ask(self, category_id: str) -> int:
         """What its target asks for this month, whatever it has."""

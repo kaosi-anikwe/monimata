@@ -199,16 +199,19 @@ def target_ask(
     target, carried_over: int, month: date, currency: str = DEFAULT_CURRENCY, saved: int = 0
 ) -> int:
     """What a target asks for in a month before anything is assigned to it or
-    spent. "Monthly targets" on Edit plan adds these up."""
+    spent."""
     from app.services.budget_engine import CategoryMonth
 
     empty = CategoryMonth("", month.replace(day=1), carried_over, 0, 0)
     return need(target, empty, currency, saved=saved).total
 
 
-def monthly_equivalent(target, today: date, currency: str = DEFAULT_CURRENCY) -> int:
+def monthly_equivalent(
+    target, carried_over: int, month: date, currency: str = DEFAULT_CURRENCY, saved: int = 0
+) -> int:
     """A target's cost spread over a month, whatever its frequency: what it
-    adds to "Cost to be me"."""
+    adds to "Cost to be me". One by a date counts what's saved for it already,
+    or it would cost more every month."""
     amount: int = target.target_amount
     if target.frequency == "monthly":
         return amount
@@ -217,7 +220,7 @@ def monthly_equivalent(target, today: date, currency: str = DEFAULT_CURRENCY) ->
     if target.frequency == "yearly":
         return round_up(ceil(amount / 12), currency)
     # A one-off goal by a date: this month's share of it.
-    return target_ask(target, 0, today, currency)
+    return target_ask(target, carried_over, month, currency, saved)
 
 
 @dataclass(frozen=True)

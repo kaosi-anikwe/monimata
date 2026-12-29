@@ -23,7 +23,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, tuple_
+from sqlalchemy import func, or_, tuple_
 from sqlalchemy.orm import Session
 
 from app.core import clock
@@ -32,6 +32,7 @@ from app.core.deps import CurrentPlan, get_current_plan
 from app.core.money import round_up
 from app.models.budget_change import BudgetChange, BudgetMove
 from app.models.category import Category, CategoryGroup
+from app.models.income_source import IncomeSource
 from app.schemas.budget import (
     AssignRequest,
     AssignResponse,
@@ -59,7 +60,6 @@ from app.services.budget_engine import (
 from app.services.budget_logic import (
     Need,
     category_progress,
-    monthly_equivalent,
 )
 from app.services.needs import Needs
 
@@ -109,9 +109,7 @@ def _category_response(cat: Category, needs: Needs) -> BudgetCategoryResponse:
         snoozed=snoozed,
         overfunded=needs.overfunded(cid),
         repeats_due=needs.repeats_due(cid),
-        cost_per_month=(
-            monthly_equivalent(target, clock.today(), needs.currency) if target else None
-        ),
+        cost_per_month=needs.cost_per_month(cid),
     )
 
 
@@ -161,7 +159,6 @@ def get_budget(
     Full budget view for a month: all groups → categories with carried over /
     assigned / activity / available / required_this_month, plus Ready to Assign.
     """
-    today = clock.today()
     plan_id = plan.id
     m = parse_month(month)
     ledger = Ledger.load(db, plan_id)
@@ -203,11 +200,15 @@ def get_budget(
     cost_to_be_me = 0
     targets_this_month = 0
     for cat in cats:
-        target = needs.targets.get(str(cat.id))
-        if target is None or cat.is_hidden or str(cat.group_id) in hidden_groups:
+        cost = needs.cost_per_month(str(cat.id))
+        if cost is None or cat.is_hidden or str(cat.group_id) in hidden_groups:
             continue
-        cost_to_be_me += monthly_equivalent(target, today, plan.currency)
+        cost_to_be_me += cost
         targets_this_month += needs.target_ask(str(cat.id))
+
+    income = (
+        db.query(func.sum(IncomeSource.amount)).filter(IncomeSource.plan_id == plan_id).scalar()
+    )
 
     shown = [
         c
@@ -226,6 +227,7 @@ def get_budget(
         tbb=ledger.ready_to_assign(m),
         groups=group_responses,
         cost_to_be_me=cost_to_be_me,
+        income_left_over=int(income) - cost_to_be_me if income else None,
         targets_this_month=targets_this_month,
         needed_this_month=sum(c.required_this_month or 0 for c in listed if c.available >= 0),
         everyday=EverydaySpending(

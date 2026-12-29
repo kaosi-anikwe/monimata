@@ -60,6 +60,7 @@ let calls: string[] = [];
 let created: CategoryCreatePayload[] = [];
 let groupEdits: CategoryGroupUpdatePayload[] = [];
 let income: IncomePayload | null = null;
+let leftOver: number | null = null;
 
 function plan(): BudgetResponse {
   const month = budget(MONTH);
@@ -73,6 +74,7 @@ function plan(): BudgetResponse {
     ...month,
     cost_to_be_me: 505_000_000,
     targets_this_month: 18_500_000,
+    income_left_over: leftOver,
   };
 }
 
@@ -84,6 +86,7 @@ beforeEach(async () => {
   created = [];
   groupEdits = [];
   income = null;
+  leftOver = 95_000_000;
   useUndoStack.setState({ done: [], undone: [], notice: null });
   usePlanView.setState({
     month: MONTH,
@@ -252,19 +255,60 @@ describe("Edit plan", () => {
     await show(<EditPlanScreen />);
     expect(await screen.findByText("₦505,000.00")).toBeTruthy();
     expect(await screen.findByText("₦600,000.00")).toBeTruthy();
-    // Monthly Targets, and Internet's own target.
-    expect(screen.getAllByText("₦18,500.00")).toHaveLength(2);
+    // Internet's own target.
+    expect(screen.getByText("₦18,500.00")).toBeTruthy();
     // Bills: Rent's ₦250,000 and Internet's ₦18,500 a month.
     expect(screen.getByText("₦268,500.00")).toBeTruthy();
     await fireEvent.press(screen.getByTestId("edit-plan-done"));
     expect(router.calls).toContainEqual(["back", undefined]);
   });
 
+  test("says what income leaves over, or how far short it is", async () => {
+    await show(<EditPlanScreen />);
+    const row = await screen.findByTestId("edit-plan-left-over");
+    expect(row).toHaveTextContent(/^Left over.*₦95,000\.00$/);
+    expect(row).not.toHaveTextContent(/Short/);
+  });
+
+  test("income that doesn't cover the plan is short by the rest", async () => {
+    leftOver = -25_000_000;
+    await show(<EditPlanScreen />);
+    const row = await screen.findByTestId("edit-plan-left-over");
+    expect(row).toHaveTextContent(/^Short by.*₦25,000\.00$/);
+  });
+
+  test("without any income it asks for it, then compares", async () => {
+    leftOver = null;
+    server.use(
+      api.get("/plans/{plan_id}/income", ({ response }) =>
+        response(200).json({ sources: [], total: 0 }),
+      ),
+    );
+    await show(<EditPlanScreen />);
+    expect(
+      await screen.findByText("Add it to see if it covers your plan"),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("edit-plan-left-over")).toBeNull();
+
+    leftOver = 10_000_000;
+    await fireEvent.press(screen.getByTestId("edit-plan-income"));
+    await fireEvent.press(screen.getByTestId("income-add"));
+    await fireEvent.changeText(screen.getByTestId("income-name"), "Salary");
+    await fireEvent.changeText(screen.getByTestId("income-amount"), "515,000");
+    await fireEvent.press(screen.getByTestId("income-save"));
+    expect(await screen.findByTestId("edit-plan-left-over")).toBeTruthy();
+    expect(
+      screen.queryByText("Add it to see if it covers your plan"),
+    ).toBeNull();
+  });
+
   test("a new category gets a name, a group and an emoji", async () => {
     await show(<EditPlanScreen />);
     await screen.findByText("Rent");
     await fireEvent.press(
-      screen.getByRole("menuitem", { name: "New category" }),
+      within(screen.getByTestId("edit-plan-add")).getByRole("menuitem", {
+        name: "New category",
+      }),
     );
     await fireEvent.changeText(
       screen.getByTestId("new-category-name"),
@@ -279,6 +323,32 @@ describe("Edit plan", () => {
         { group_id: "everyday", name: "Savings goals", emoji: "💰" },
       ]),
     );
+  });
+
+  test("a new category from a group's menu goes in that group", async () => {
+    await show(<EditPlanScreen />);
+    await screen.findByText("Rent");
+    const menu = screen.getByTestId("edit-group-menu-everyday");
+    await fireEvent.press(
+      within(menu).getByRole("menuitem", { name: "New category" }),
+    );
+    await fireEvent.changeText(
+      screen.getByTestId("new-category-name"),
+      "Lunch",
+    );
+    await fireEvent.press(screen.getByTestId("new-category-continue"));
+    expect(screen.getByTestId("new-category-group-everyday")).toBeChecked();
+    await fireEvent.press(screen.getByTestId("new-category-save"));
+    await waitFor(() =>
+      expect(created).toEqual([
+        expect.objectContaining({ group_id: "everyday", name: "Lunch" }),
+      ]),
+    );
+    // A hidden group has to be shown before it gets more.
+    const hidden = screen.getByTestId("edit-group-menu-archived");
+    expect(
+      within(hidden).queryByRole("menuitem", { name: "New category" }),
+    ).toBeNull();
   });
 
   test("renames a group from its menu", async () => {

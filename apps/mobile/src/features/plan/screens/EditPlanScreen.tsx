@@ -103,6 +103,20 @@ export function EditPlanScreen() {
     [groups],
   );
 
+  const noIncome = income.data?.total === 0;
+  const leftOver = budget.data?.income_left_over ?? null;
+
+  const onGroupMenu = (group: BudgetGroup, action: GroupAction) => {
+    if (action === "show") {
+      updateGroup.mutate({ id: group.id, is_hidden: false });
+    } else if (action === "newCategory") {
+      setLastGroup(group.id);
+      setOpen({ sheet: action });
+    } else {
+      setOpen({ sheet: action, group });
+    }
+  };
+
   const editing = open?.sheet === "category" ? open : null;
   const groupOf = (open as { group?: BudgetGroup } | null)?.group ?? null;
 
@@ -178,26 +192,41 @@ export function EditPlanScreen() {
             <View>
               <ListRow
                 title="Monthly income"
+                subtitle={
+                  noIncome ? "Add it to see if it covers your plan" : undefined
+                }
                 trailing={
-                  <Figure
-                    amount={income.data?.total ?? null}
-                    currency={currency}
-                  />
+                  noIncome ? undefined : (
+                    <Figure
+                      amount={income.data?.total ?? null}
+                      currency={currency}
+                    />
+                  )
                 }
                 accessory="chevron"
                 accessibilityHint="Shows where it comes from"
                 onPress={() => setOpen({ sheet: "income" })}
                 testID="edit-plan-income"
               />
-              <ListRow
-                title="Monthly targets"
-                trailing={
-                  <Figure
-                    amount={budget.data.targets_this_month ?? 0}
-                    currency={currency}
-                  />
-                }
-              />
+              {leftOver === null || noIncome ? null : (
+                <ListRow
+                  title={leftOver < 0 ? "Short by" : "Left over"}
+                  subtitle={
+                    leftOver < 0
+                      ? "To cover cost to be me"
+                      : "After cost to be me"
+                  }
+                  trailing={
+                    <Amount
+                      amount={Math.abs(leftOver)}
+                      currency={currency}
+                      variant="bodyLarge"
+                      tone={leftOver < 0 ? "danger" : "primary"}
+                    />
+                  }
+                  testID="edit-plan-left-over"
+                />
+              )}
             </View>
           </Card>
 
@@ -206,11 +235,7 @@ export function EditPlanScreen() {
               key={group.id}
               group={group}
               currency={currency}
-              onMenu={(action) =>
-                action === "show"
-                  ? updateGroup.mutate({ id: group.id, is_hidden: false })
-                  : setOpen({ sheet: action, group })
-              }
+              onMenu={(action) => onGroupMenu(group, action)}
               onCategory={(category) =>
                 setOpen({ sheet: "category", category, groupId: group.id })
               }
@@ -236,11 +261,7 @@ export function EditPlanScreen() {
                   key={group.id}
                   group={group}
                   currency={currency}
-                  onMenu={(action) =>
-                    action === "show"
-                      ? updateGroup.mutate({ id: group.id, is_hidden: false })
-                      : setOpen({ sheet: action, group })
-                  }
+                  onMenu={(action) => onGroupMenu(group, action)}
                   onCategory={(category) =>
                     setOpen({ sheet: "category", category, groupId: group.id })
                   }
@@ -377,7 +398,7 @@ function Figure({
   );
 }
 
-type GroupAction = "rename" | "hide" | "show" | "delete";
+type GroupAction = "newCategory" | "rename" | "hide" | "show" | "delete";
 
 function GroupCard({
   group,
@@ -417,11 +438,14 @@ function GroupCard({
           sections={[
             {
               items: [
+                ...(group.is_hidden
+                  ? []
+                  : [{ id: "newCategory", title: "New category" }]),
                 group.is_hidden
                   ? { id: "show", title: "Show group" }
                   : { id: "hide", title: "Hide group" },
-                { id: "delete", title: "Delete group", destructive: true },
                 { id: "rename", title: "Rename" },
+                { id: "delete", title: "Delete group", destructive: true },
               ],
             },
           ]}
