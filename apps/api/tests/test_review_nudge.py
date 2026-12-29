@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.nudge import Nudge
 from app.models.push_device import PushDevice
 from app.models.user import User
@@ -168,6 +169,20 @@ def test_it_stops_after_three_evenings_until_they_review(
     assert resp.status_code == 200
     db.expire_all()
     assert user.review_nudges == 0
+
+
+def test_adding_one_isnt_an_answer(client: TestClient, db: Session, user: User, waiting: str):
+    nudge_to_review(db, EVENING)
+    body = {
+        "account_id": make_account(db),
+        "date": clock.now().isoformat(),
+        "amount": 5000,
+        "type": "debit",
+        "narration": "Lunch",
+    }
+    assert client.post(f"{PLAN_URL}/transactions/manual", json=body).status_code == 201
+    db.expire_all()
+    assert user.review_nudges == 1
 
 
 def test_filing_it_from_its_own_screen_counts_as_reviewing(

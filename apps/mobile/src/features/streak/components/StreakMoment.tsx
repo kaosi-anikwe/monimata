@@ -28,8 +28,8 @@ import { CountUp } from "./CountUp";
 import { LitFlame } from "./LitFlame";
 
 /**
- * The day's first review: the Streak shows for a moment at the bottom, clear
- * of what the next card asks. A tap opens it.
+ * Today has just counted: the Streak shows for a moment at the bottom, clear
+ * of what the screen asks next. A tap opens it.
  */
 export function StreakMoment({
   streak,

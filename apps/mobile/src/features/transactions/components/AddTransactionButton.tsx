@@ -3,8 +3,17 @@
 
 import { useIsFocused, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
+import { useWindowDimensions } from "react-native";
 
-import { Fab, Snackbar, SnackbarSlot, type HeaderAction } from "@/ui";
+import { StreakEarned } from "@/features/streak";
+import {
+  Fab,
+  Snackbar,
+  SNACKBAR_ROOM,
+  SnackbarSlot,
+  useSnackbarBottom,
+  type HeaderAction,
+} from "@/ui";
 
 import { hush, useTransactionNotice } from "../notice";
 import { ReportSheet } from "./ReportSheet";
@@ -55,12 +64,17 @@ export function useAddTransactionAction({
   };
 }
 
-/** What was just added, changed or deleted, on whichever screen is in front. */
+/**
+ * What was just added, changed or deleted, on whichever screen is in front,
+ * and above it the Streak, when that made today count.
+ */
 export function TransactionSnackbar(
   place: Pick<ComponentProps<typeof SnackbarSlot>, "aboveFab" | "above">,
 ) {
   const notice = useTransactionNotice((state) => state.notice);
   const focused = useIsFocused();
+  const bottom = useSnackbarBottom(place);
+  const { fontScale } = useWindowDimensions();
   return (
     <>
       <SnackbarSlot {...place}>
@@ -79,7 +93,15 @@ export function TransactionSnackbar(
           />
         ) : null}
       </SnackbarSlot>
-      {focused ? <ReportSheet /> : null}
+      {focused ? (
+        <>
+          <StreakEarned
+            // Clear of the snackbar even before it's there, so it stays put.
+            above={bottom + SNACKBAR_ROOM * Math.max(1, fontScale)}
+          />
+          <ReportSheet />
+        </>
+      ) : null}
     </>
   );
 }

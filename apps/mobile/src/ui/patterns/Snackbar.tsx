@@ -236,28 +236,32 @@ export function Snackbar({
   );
 }
 
+/** Room for a snackbar of two lines, and the gaps around it. */
+export const SNACKBAR_ROOM = 84;
+
+type SnackbarPlace = {
+  /** The screen has a floating button: the message sits above it. */
+  aboveFab?: boolean;
+  /** The height of the buttons along the bottom edge, which it sits above. */
+  above?: number;
+};
+
+/** How far above the bottom edge a screen's snackbar sits. */
+export function useSnackbarBottom({ aboveFab, above }: SnackbarPlace): number {
+  // The tabs already keep clear of the system's bar at the bottom.
+  const { bottom } = useSafeAreaInsets();
+  return aboveFab ? FAB_CLEARANCE : (above ?? bottom + space[4]);
+}
+
 /** Where a screen puts its snackbar: pinned above the bottom edge. */
 export function SnackbarSlot({
   children,
   aboveFab = false,
   above,
-}: {
-  children?: React.ReactNode;
-  /** The screen has a floating button: the message sits above it. */
-  aboveFab?: boolean;
-  /** The height of the buttons along the bottom edge, which it sits above. */
-  above?: number;
-}) {
-  // The tabs already keep clear of the system's bar at the bottom.
-  const { bottom } = useSafeAreaInsets();
+}: SnackbarPlace & { children?: React.ReactNode }) {
+  const bottom = useSnackbarBottom({ aboveFab, above });
   return (
-    <View
-      pointerEvents="box-none"
-      style={[
-        styles.slot,
-        { bottom: aboveFab ? FAB_CLEARANCE : (above ?? bottom + space[4]) },
-      ]}
-    >
+    <View pointerEvents="box-none" style={[styles.slot, { bottom }]}>
       <AboveFabContext.Provider value={aboveFab}>
         {children}
       </AboveFabContext.Provider>

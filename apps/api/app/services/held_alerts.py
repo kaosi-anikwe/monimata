@@ -333,7 +333,9 @@ class AlertStatus:
     quiet_days: int | None = None
 
 
-def alert_times(db: Session, account: BankAccount) -> list[datetime]:
+def alert_times(
+    db: Session, account: BankAccount, before: datetime | None = None
+) -> list[datetime]:
     """When the account's latest alerts arrived, newest first."""
     return [
         row[0]
@@ -341,6 +343,7 @@ def alert_times(db: Session, account: BankAccount) -> list[datetime]:
         .filter(
             Transaction.account_id == account.id,
             Transaction.source == TransactionSource.bank_alert,
+            *([Transaction.created_at < before] if before else []),
         )
         .order_by(Transaction.created_at.desc())
         .limit(GAP_SAMPLE + 1)
@@ -369,6 +372,19 @@ def alert_status(
     if days is not None:
         return AlertStatus("quiet", times[0], days)
     return AlertStatus("working", times[0])
+
+
+def alerts_work(db: Session, user_id: str, when: datetime) -> bool:
+    """Whether alerts were arriving then for any open account in the user's
+    Plans that aren't locked, whichever Member forwards them."""
+    accounts = db.query(BankAccount).filter(
+        BankAccount.plan_id.in_(running_plan_ids(user_id)), BankAccount.closed_at.is_(None)
+    )
+    for account in accounts:
+        times = alert_times(db, account, before=when)
+        if times and quiet_days(times, when) is None:
+            return True
+    return False
 
 
 def tell_quiet_accounts(db: Session) -> int:

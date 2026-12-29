@@ -9,6 +9,7 @@ import type {
   Account,
   ReceiptDraft,
   ReceiptRead,
+  Streak,
   Transaction,
   TransactionDetail,
 } from "@monimata/shared-types";
@@ -26,6 +27,8 @@ import { http, HttpResponse } from "msw";
 import { useState, type ReactElement } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
+import { forgetEarned } from "@/features/streak/earned";
+import { useExplained } from "@/features/streak/explained";
 import { useSession } from "@/lib/auth/session";
 import { saveAccessToken } from "@/lib/auth/tokens";
 import { messageText } from "@/lib/preferences/amounts";
@@ -41,6 +44,7 @@ import {
   settleQueries,
   startMswServer,
 } from "@/test/server";
+import { streak } from "@/test/streak";
 import { Button, ThemeProvider } from "@/ui";
 
 import {
@@ -137,6 +141,7 @@ beforeEach(async () => {
   useTransactionNotice.setState({ notice: null });
   useWaiting.setState({ items: [], sending: null, held: null });
   useReport.setState({ report: null });
+  forgetEarned();
   accounts = [
     account("opay", "OPay"),
     account("gt", "GTBank", { institution: "GTBank", bank_slug: "gtbank" }),
@@ -505,6 +510,71 @@ describe("Adding", () => {
     await waitFor(() => expect(sent).toEqual([["delete", "new"]]));
     expect(await screen.findByText("Undone")).toBeTruthy();
     await act(async () => hush(notice()!.key));
+  });
+});
+
+describe("The Streak", () => {
+  const earns = (counted: Streak) =>
+    server.use(
+      api.patch(`${plan}/{tx_id}`, ({ response }) =>
+        response(200).json({ ...one, streak: counted, others_to_review: 0 }),
+      ),
+    );
+  beforeEach(() => {
+    router.params = { id: "t1" };
+  });
+  const changeMemo = async () => {
+    await type("transaction-memo", "With Ada");
+    await fireEvent(screen.getByTestId("transaction-memo"), "blur");
+  };
+
+  test("a change that makes today count shows it for a moment", async () => {
+    useExplained.setState({ explained: true });
+    earns(streak(12));
+    await show(<TransactionDetailScreen />);
+    await changeMemo();
+    const moment = await screen.findByTestId("streak-moment");
+    expect(moment.props.accessibilityLabel).toBe("12-day streak");
+    fireEvent.press(moment);
+    expect(await screen.findByText("Best streak")).toBeTruthy();
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+  });
+
+  test("the first time ever, the sheet explains it", async () => {
+    useExplained.setState({ explained: false });
+    earns(streak(1, {}, [null, null, null, null, "reviewed"]));
+    await show(<TransactionDetailScreen />);
+    await changeMemo();
+    expect(
+      await screen.findByText("Your streak starts today", undefined, {
+        timeout: 3000,
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+    expect(useExplained.getState().explained).toBe(true);
+  });
+
+  test("adding leaves it for the screen behind, which shows it once", async () => {
+    useExplained.setState({ explained: true });
+    server.use(
+      api.post(`${plan}/manual`, ({ response }) =>
+        response(201).json(tx({ id: "new", streak: streak(12) })),
+      ),
+    );
+    await show(<AddTransactionScreen />);
+    await type("amount-input", "2500");
+    await press("transaction-account");
+    await press("pick-account-opay");
+    await press("transaction-save");
+    await waitFor(() => expect(notice()).not.toBeNull());
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
+    await screen.unmount();
+
+    await show(<TransactionSnackbar />);
+    expect(await screen.findByTestId("streak-moment")).toBeTruthy();
+    await screen.unmount();
+    await show(<TransactionSnackbar />);
+    expect(screen.queryByTestId("streak-moment")).toBeNull();
   });
 });
 

@@ -162,7 +162,7 @@ describe("the Streak on the avatar", () => {
     await show();
     expect(
       await screen.findByLabelText(
-        "Profile, Ada, 12-day streak, not reviewed yet today",
+        "Profile, Ada, 12-day streak, today not counted yet",
       ),
     ).toBeTruthy();
     const hidden = { includeHiddenElements: true };
@@ -175,7 +175,7 @@ describe("the Streak on the avatar", () => {
     await act(() => keepStreak(queryClient, streak(13)));
     expect(
       await screen.findByLabelText(
-        "Profile, Ada, 13-day streak, reviewed today",
+        "Profile, Ada, 13-day streak, today counted",
       ),
     ).toBeTruthy();
     expect(screen.getByTestId("streak-badge-lit", hidden)).toBeTruthy();
@@ -189,7 +189,7 @@ describe("the Streak on the avatar", () => {
     await show();
     expect(
       await screen.findByLabelText(
-        "Profile, Ada, 12-day streak, not reviewed yet today",
+        "Profile, Ada, 12-day streak, today not counted yet",
       ),
     ).toBeTruthy();
   });

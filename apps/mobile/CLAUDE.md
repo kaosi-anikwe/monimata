@@ -68,7 +68,7 @@ Update this list as each step lands.
      - [x] The targets form: needed by a weekday or a day of the month, and a sheet that closes once saved
      - [x] Underfunded: YNAB's order, with what repeats, one calculation for the Plan and filling, and targets by a date that ask for the right share
      - [x] Monthly income against Cost to be me, and New category in each group's menu
-     - [ ] The Streak counts adding and editing transactions
+     - [x] The Streak counts adding and editing transactions, and an empty day only keeps it for someone with working bank alerts
      - [ ] Onboarding data
      - [ ] The store listings
      - [ ] The other ways to fill

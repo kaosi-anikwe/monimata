@@ -374,7 +374,7 @@ Every row has the `plan_id` of the plan it is about, or none for updates about t
 Two things are neither:
 
 - **A transaction's push** (`app/services/transaction_push.py`) has no row: the transaction itself is the record. It has a switch of its own, `transactions_push`.
-- **The evening nudge to review** (`app/services/review_nudge.py`) is a nudge no rule sends. At 19:00 on the user's clock, once a day at most, it says how many transactions wait in Review and names a running Streak. It isn't sent to someone who already reviewed something that day, and is pushed whatever the daily limit. It stops after three evenings without an answer, until the user next reviews something.
+- **The evening nudge to review** (`app/services/review_nudge.py`) is a nudge no rule sends. At 19:00 on the user's clock, once a day at most, it says how many transactions wait in Review and names a running Streak. It isn't sent on a day that already counts for the Streak, and is pushed whatever the daily limit. It stops after three evenings without an answer, until the user next reviews something.
 
 ## Push Data Shape
 

@@ -27,7 +27,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { StreakFinish, StreakInReview, useStreak } from "@/features/streak";
+import { StreakCelebration, StreakFinish, useStreak } from "@/features/streak";
 import { usePlanAccounts } from "@/features/transactions/api/transactions";
 import { TransactionSnackbar } from "@/features/transactions/components/AddTransactionButton";
 import { CategoryPicker } from "@/features/transactions/components/CategoryPicker";
@@ -51,6 +51,7 @@ import {
   stackHeader,
   successFeedback,
   useTheme,
+  SNACKBAR_ROOM,
 } from "@/ui";
 
 import { useAnswers } from "../answers";
@@ -559,10 +560,10 @@ function Waiting({
         }
       />
       <TransactionSnackbar above={footer} />
-      <StreakInReview
+      <StreakCelebration
         earned={earned}
         finished={finished}
-        above={saying ? footer + SNACKBAR : footer}
+        above={saying ? footer + SNACKBAR_ROOM : footer}
       />
     </>
   );
@@ -692,8 +693,6 @@ function Finished({
   );
 }
 
-/** Room for a snackbar of two lines, and the gaps around it. */
-const SNACKBAR = 84;
 /** As tall as a card gets, for text at its usual size. */
 const CARD_HEIGHT = 480;
 const CLOSE_UP = LinearTransition.duration(motion.duration.base);

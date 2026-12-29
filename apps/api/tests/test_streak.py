@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core import clock
+from app.models.bank_account import BankAccount
 from app.models.held_alert import HeldAlert
 from app.models.push_device import PushDevice
 from app.models.streak_day import StreakDay
@@ -60,6 +61,23 @@ def backlog(db: Session, user: User) -> str:
     return _arrives(db, on(-3))
 
 
+@pytest.fixture()
+def alerts(db: Session, user: User) -> None:
+    """Bank Alerts that keep arriving, each already dealt with."""
+    _alert_on(db, *range(-3, 10))
+
+
+def _alert_on(db: Session, *days: int) -> str:
+    account = make_account(db)
+    for day in days:
+        tx = make_transaction(db, TEST_PLAN_ID, account, source="bank_alert")
+        db.query(Transaction).filter(Transaction.id == tx).update(
+            {"created_at": on(day, 8), "confirmed_at": on(day, 9)}
+        )
+    db.commit()
+    return account
+
+
 def _review(db: Session, *days: int) -> None:
     for day in days:
         count_today(db, TEST_USER_ID, on(day))
@@ -96,6 +114,7 @@ class TestCounting:
         assert (tomorrow.days, tomorrow.reviewed_today) == (3, False)
 
 
+@pytest.mark.usefixtures("alerts")
 class TestQuietDays:
     def test_nothing_waiting_keeps_the_streak_without_adding_to_it(self, db: Session, user: User):
         _review(db, 0)
@@ -148,6 +167,38 @@ class TestQuietDays:
             )
         )
         db.commit()
+        read_streak(db, user, on(2))
+        assert _kinds(db)[1] == "quiet"
+
+
+class TestWithoutBankAlerts:
+    """Nothing would ever wait for them, so an empty day is a missed one."""
+
+    def test_an_empty_day_is_missed(self, db: Session, user: User):
+        _review(db, 0)
+        streak = read_streak(db, user, on(3))
+        assert (streak.days, streak.best) == (0, 1)
+        assert _kinds(db) == {0: "reviewed", 1: "free", 2: "missed"}
+
+    def test_alerts_that_stopped_dont_help(self, db: Session, user: User):
+        # The last came on Monday. By Friday evening that's too long ago.
+        _alert_on(db, -2, -1, 0)
+        _review(db, 0)
+        assert read_streak(db, user, on(5)).days == 1
+        assert _kinds(db)[3] == "quiet"
+        assert _kinds(db)[4] == "free"
+
+    def test_nor_do_a_closed_accounts(self, db: Session, user: User):
+        account = _alert_on(db, *range(-3, 3))
+        db.query(BankAccount).filter(BankAccount.id == account).update({"closed_at": on(0)})
+        db.commit()
+        _review(db, 0)
+        read_streak(db, user, on(2))
+        assert _kinds(db)[1] == "free"
+
+    def test_one_account_with_alerts_is_enough(self, db: Session, user: User, alerts: None):
+        make_account(db)
+        _review(db, 0)
         read_streak(db, user, on(2))
         assert _kinds(db)[1] == "quiet"
 
@@ -211,7 +262,7 @@ class TestTheUsersClock:
         assert streak is not None
         assert streak.today == MONDAY + timedelta(days=1)
 
-    def test_the_job_waits_for_their_midnight(self, db: Session, in_tokyo: User):
+    def test_the_job_waits_for_their_midnight(self, db: Session, in_tokyo: User, alerts: None):
         count_today(db, TEST_USER_ID, on(0, 9))
         db.commit()
         # 23:45 on Tuesday in Tokyo, then 00:15 on Wednesday.
@@ -221,7 +272,7 @@ class TestTheUsersClock:
 
 
 class TestTheJob:
-    def test_it_settles_yesterday_once(self, db: Session, user: User):
+    def test_it_settles_yesterday_once(self, db: Session, user: User, alerts: None):
         _review(db, 0)
         assert close_all(db, on(1)) == 0
         assert close_all(db, on(2)) == 1
@@ -229,11 +280,11 @@ class TestTheJob:
         assert _kinds(db) == {0: "reviewed", 1: "quiet"}
 
     def test_a_later_answer_doesnt_change_a_settled_day(
-        self, db: Session, user: User, backlog: str
+        self, db: Session, user: User, backlog: str, alerts: None
     ):
         _review(db, 0)
         close_all(db, on(2))
-        db.query(Transaction).delete()
+        db.query(Transaction).filter(Transaction.id == backlog).delete()
         db.commit()
         close_all(db, on(3))
         assert _kinds(db) == {0: "reviewed", 1: "free", 2: "quiet"}
@@ -274,3 +325,87 @@ class TestRoutes:
         undone = client.post(f"{PLAN_URL}/review/undo/{done['undo_id']}")
         assert undone.status_code < 300, undone.text
         assert client.get("/streak").json()["days"] == 1
+
+
+class TestTransactions:
+    """Adding one and changing one count the day, as reviewing does."""
+
+    @pytest.fixture()
+    def account(self, db: Session, user: User) -> str:
+        return make_account(db)
+
+    @pytest.fixture()
+    def tx(self, db: Session, account: str) -> str:
+        return make_transaction(db, TEST_PLAN_ID, account)
+
+    @staticmethod
+    def _counted(client: TestClient) -> bool:
+        return client.get("/streak").json()["reviewed_today"]
+
+    @pytest.mark.parametrize("from_receipt", [False, True])
+    def test_adding_one(self, client: TestClient, db: Session, account: str, from_receipt: bool):
+        body = {
+            "account_id": account,
+            "date": clock.now().isoformat(),
+            "amount": 5000,
+            "type": "debit",
+            "narration": "Lunch",
+            "from_receipt": from_receipt,
+        }
+        added = client.post(f"{PLAN_URL}/transactions/manual", json=body)
+        assert added.status_code == 201, added.text
+        assert added.json()["streak"]["days"] == 1
+        assert self._counted(client)
+
+    def test_adding_a_transfer(self, client: TestClient, db: Session, account: str):
+        body = {
+            "from_account_id": account,
+            "to_account_id": make_account(db),
+            "date": clock.now().isoformat(),
+            "amount": 5000,
+        }
+        added = client.post(f"{PLAN_URL}/transactions/transfers", json=body)
+        assert added.status_code == 201, added.text
+        assert added.json()["streak"]["days"] == 1
+        assert self._counted(client)
+
+    @pytest.mark.parametrize(
+        ("method", "path", "body"),
+        [
+            ("PATCH", "", {"memo": "With Ada"}),
+            ("POST", "/transfer", {}),
+            ("PUT", "/repeat", {"frequency": "monthly"}),
+        ],
+    )
+    def test_changing_one(self, client: TestClient, tx: str, method: str, path: str, body: dict):
+        done = client.request(method, f"{PLAN_URL}/transactions/{tx}{path}", json=body)
+        assert done.status_code == 200, done.text
+        assert done.json()["streak"]["days"] == 1
+        assert self._counted(client)
+
+    def test_splitting_one_and_putting_it_back(self, client: TestClient, db: Session, tx: str):
+        group = make_group(db)
+        lines = [{"category_id": make_category(db, group), "amount": 2500} for _ in range(2)]
+        for method, body in (("POST", {"splits": lines}), ("DELETE", None)):
+            db.query(StreakDay).delete()
+            db.commit()
+            done = client.request(method, f"{PLAN_URL}/transactions/{tx}/split", json=body)
+            assert done.status_code == 200, done.text
+            assert done.json()["streak"]["days"] == 1
+            assert self._counted(client)
+
+    def test_deleting_one_doesnt(self, client: TestClient, tx: str):
+        assert client.delete(f"{PLAN_URL}/transactions/{tx}").status_code == 204
+        assert not self._counted(client)
+
+    def test_a_change_thats_refused_doesnt(self, client: TestClient, tx: str):
+        body = {"account_id": TEST_PLAN_ID}
+        assert client.patch(f"{PLAN_URL}/transactions/{tx}", json=body).status_code == 422
+        assert not self._counted(client)
+
+    def test_only_the_days_first_change_says_so(self, client: TestClient, tx: str):
+        url = f"{PLAN_URL}/transactions/{tx}"
+        first = client.patch(url, json={"memo": "With Ada"}).json()["streak"]
+        assert (first["days"], first["reviewed_today"]) == (1, True)
+        assert client.patch(url, json={"memo": "With Obi"}).json()["streak"] is None
+        assert client.get(url).json()["streak"] is None

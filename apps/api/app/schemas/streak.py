@@ -22,12 +22,14 @@ class StreakWeekDay(BaseModel):
 
 
 class StreakResponse(BaseModel):
-    """The days in a row the user kept up with Review."""
+    """The days in a row the user reviewed, added or edited a Transaction."""
 
     model_config = ConfigDict(from_attributes=True)
 
     today: date = Field(description="The day it is on the user's clock")
     days: int = Field(description="0 when none is running")
     best: int
-    reviewed_today: bool
+    reviewed_today: bool = Field(
+        description="Whether today counts: they reviewed, added or edited a Transaction"
+    )
     week: list[StreakWeekDay] = Field(description="This week, Monday first")

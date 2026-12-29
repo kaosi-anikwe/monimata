@@ -36,9 +36,11 @@ test("shows the number, this week and the best one", async () => {
   expect(screen.getByText("20 days")).toBeTruthy();
   expect(screen.getByText("Used on Wednesday")).toBeTruthy();
   expect(screen.getByTestId("streak-week").props.accessibilityLabel).toBe(
-    "This week: Monday, reviewed. Tuesday, nothing to review. Wednesday, free day. Thursday, reviewed. Friday, reviewed.",
+    "This week: Monday, counted. Tuesday, nothing to review. Wednesday, free day. Thursday, counted. Friday, counted.",
   );
-  expect(screen.getByText(/Review each day to build/)).toBeTruthy();
+  expect(
+    screen.getByText(/Review, add or edit a transaction each day/),
+  ).toBeTruthy();
   fireEvent.press(screen.getByText("Done"));
   expect(onDismiss).toHaveBeenCalled();
 });

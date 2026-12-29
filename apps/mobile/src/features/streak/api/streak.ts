@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** The user's Streak: the days in a row they kept up with Review. */
+/** The user's Streak: the days in a row they reviewed, added or edited a transaction. */
 import type { Streak } from "@monimata/shared-types";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 
@@ -25,7 +25,7 @@ export function useStreakToday(): { days: number; lit: boolean } | null {
   return { days: data.days, lit: data.reviewed_today && readToday };
 }
 
-/** An answer in Review came back with the Streak it moved on. */
+/** An answer or a change came back with the Streak it moved on. */
 export function keepStreak(client: QueryClient, streak: Streak): void {
   client.setQueryData(streakQuery().queryKey, streak);
 }

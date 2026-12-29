@@ -11,7 +11,7 @@ const MILESTONES: Record<number, string> = {
   365: "A whole year of knowing where your money goes.",
 };
 
-/** What the finish says about the milestone today's review reached, if any. */
+/** What the finish says about the milestone today reached, if any. */
 export const milestoneLine = (streak: Streak): string | null =>
   (streak.reviewed_today && MILESTONES[streak.days]) || null;
 
@@ -45,7 +45,7 @@ const DAYS = [
 export const dayName = (index: number): string => DAYS[index] ?? "";
 
 const DID: Record<NonNullable<StreakWeekDay["kind"]>, string> = {
-  reviewed: "reviewed",
+  reviewed: "counted",
   quiet: "nothing to review",
   free: "free day",
   missed: "missed",

@@ -20,6 +20,7 @@ import {
   type QueryClient,
 } from "@tanstack/react-query";
 
+import { earnStreak } from "@/features/streak";
 import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
 import { REPORTS } from "@/lib/api/reports";
 import { useSession } from "@/lib/auth/session";
@@ -147,7 +148,10 @@ export function useAddTransaction() {
   const planId = usePlanId();
   return useMutation({
     mutationFn: (sending: Sending) => sendEntry(planId, sending),
-    onSuccess: () => void refreshTransactions(queryClient),
+    onSuccess: (tx) => {
+      earnStreak(tx.streak);
+      void refreshTransactions(queryClient);
+    },
   });
 }
 
@@ -158,6 +162,7 @@ export function useTransactionActions(id: string) {
   const path = { params: { path: { plan_id: planId, tx_id: id } } };
   const saved = (tx: TransactionDetail) => {
     queryClient.setQueryData(oneQuery(planId, tx.id).queryKey, tx);
+    earnStreak(tx.streak);
     void refreshTransactions(queryClient);
   };
   return {

@@ -17,9 +17,9 @@ DayKind = Literal["reviewed", "quiet", "free", "missed"]
 
 class StreakDay(Base):
     """What one day, on the user's clock, did for their Streak. They
-    ``reviewed`` something, which adds to it. It was ``quiet``, with nothing
-    waiting for them, or the week's ``free`` day, which both only keep it. Or
-    they ``missed`` it, which ended the Streak."""
+    ``reviewed``, added or edited a Transaction, which adds to it. It was
+    ``quiet``, with nothing waiting for them, or the week's ``free`` day, which
+    both only keep it. Or they ``missed`` it, which ended the Streak."""
 
     __tablename__ = "streak_days"
 
