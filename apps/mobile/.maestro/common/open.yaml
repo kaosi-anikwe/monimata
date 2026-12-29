@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Opens the app, signed in or not.
+appId: ng.monimata
+---
+- launchApp:
+    permissions:
+      notifications: deny
+- extendedWaitUntil:
+    visible: "Sign in|Plan"
+    timeout: 60000

@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Signs in from the welcome page.
+appId: ng.monimata
+---
+- runFlow: hide-logs.yaml
+# The page behind it never stops moving, so there's no waiting for it to.
+- tapOn:
+    text: "Sign in"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Password"
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible:
+      id: "plan"
+    timeout: 30000

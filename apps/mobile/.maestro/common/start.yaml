@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Opens the app, signed in, on the plan setup.js has just made.
+appId: ng.monimata
+---
+- runFlow: open.yaml
+- runFlow:
+    when:
+      visible: "Sign in"
+    file: sign-in.yaml
+- tapOn:
+    id: "plan-profile"
+- tapOn:
+    id: "profile-plan"
+- tapOn:
+    id: "plan-${output.planId}"
+- runFlow: hide-logs.yaml

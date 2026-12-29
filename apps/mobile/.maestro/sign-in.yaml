@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Signing out, a wrong password, then signing in.
+appId: ng.monimata
+name: sign-in
+---
+- runFlow: common/open.yaml
+- runFlow:
+    when:
+      visible: "Plan"
+    commands:
+      - tapOn:
+          id: "plan-profile"
+      - scrollUntilVisible:
+          element:
+            id: "profile-sign-out"
+      - tapOn:
+          id: "profile-sign-out"
+      - tapOn:
+          id: "sign-out-confirm"
+      - extendedWaitUntil:
+          visible: "Get Started"
+          timeout: 15000
+- runFlow: common/hide-logs.yaml
+# The page behind it never stops moving, so there's no waiting for it to.
+- tapOn:
+    text: "Sign in"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${MAESTRO_EMAIL}
+- tapOn: "Password"
+# Short, so the tap that comes back to it lands after its last letter.
+- inputText: "wrong"
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: ".*(incorrect|don't match|wrong).*"
+    timeout: 10000
+- tapOn: "Password"
+- eraseText
+- inputText: ${MAESTRO_PASSWORD}
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible:
+      id: "plan"
+    timeout: 30000

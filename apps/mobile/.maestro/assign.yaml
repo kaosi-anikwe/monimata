@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Giving money a job, then undoing it.
+appId: ng.monimata
+name: assign
+onFlowStart:
+  - runScript: scripts/setup.js
+onFlowComplete:
+  - runScript: scripts/cleanup.js
+---
+- runFlow: common/start.yaml
+- assertVisible: ".*₦100,000.*"
+- tapOn:
+    id: "plan-assign"
+- tapOn:
+    id: "assign-to-${output.category.id}"
+- tapOn:
+    id: "assign-amount"
+- inputText: "20000"
+- tapOn:
+    id: "assign-save"
+- assertVisible: "Assigned ₦20,000.*"
+- assertVisible: ".*₦80,000.*"
+# From the menu: the message with Undo leaves after a few seconds.
+- tapOn:
+    id: "plan-menu"
+- tapOn: "Undo"
+- assertVisible: ".*₦100,000.*"
