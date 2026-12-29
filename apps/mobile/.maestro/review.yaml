@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Filing a payment that Review asks about, and undoing it.
+appId: ng.monimata
+name: review
+env:
+  TO_REVIEW: "Maestro shop"
+onFlowStart:
+  - runScript: scripts/setup.js
+onFlowComplete:
+  - runScript: scripts/cleanup.js
+---
+- runFlow: common/start.yaml
+- tapOn:
+    id: "attention-banner-review"
+- assertVisible: "Maestro shop.*"
+- tapOn:
+    id: "review-choose-first"
+- tapOn:
+    id: "category-${output.category.id}"
+- assertVisible:
+    id: "review-finished"
+- tapOn:
+    id: "review-undo"
+- assertVisible: "Maestro shop.*"

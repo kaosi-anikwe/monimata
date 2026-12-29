@@ -207,7 +207,7 @@ A fix with only JavaScript or images can go to phones without a store build (Mob
 
 - Unit tests for stores and data hooks, with MSW serving responses typed from the generated API types. `src/test/` has the MSW server and typed `api` handlers, a fake auth hub that rotates refresh tokens like the real one, and `launchApp()`, which restarts the app with its keychain and MMKV files kept.
 - A component test for every `src/ui` component.
-- Maestro end-to-end flows for log in, assign money, add a transaction and recategorise, added as each flow is built.
+- Maestro end-to-end flows in `.maestro/` for signing in, adding a transaction, assigning money and Review, run on a device before a release (`.maestro/README.md`). They find things by `testID`, or by what the user reads.
 
 ## A screen is done when
 

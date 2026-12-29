@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# A development build shows a bar over the tabs when something is logged as an
+# error, as RevenueCat does without a key that works here. Its close button has
+# no name, only a place.
+appId: ng.monimata
+---
+- runFlow:
+    when:
+      visible: '\d+, \[RevenueCat\].*'
+    commands:
+      - tapOn:
+          point: "92%,92%"

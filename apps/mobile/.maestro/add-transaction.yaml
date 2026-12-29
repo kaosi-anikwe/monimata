@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Adding a payment, then finding it in the list with its category.
+appId: ng.monimata
+name: add-transaction
+onFlowStart:
+  - runScript: scripts/setup.js
+onFlowComplete:
+  - runScript: scripts/cleanup.js
+---
+- runFlow: common/start.yaml
+- tapOn: "Add transaction"
+- extendedWaitUntil:
+    visible:
+      id: "transaction-form"
+    timeout: 10000
+# The amount has the keyboard already.
+- inputText: "2500"
+- tapOn:
+    id: "transaction-category"
+- tapOn:
+    id: "category-${output.category.id}"
+- scrollUntilVisible:
+    element:
+      id: "transaction-description"
+- tapOn:
+    id: "transaction-description"
+- inputText: "Maestro lunch"
+- hideKeyboard
+- tapOn:
+    id: "transaction-save"
+- assertVisible: ".*₦2,500.*"
+- runFlow: common/hide-logs.yaml
+- tapOn: "Transactions.*"
+- tapOn: "Maestro lunch.*"
+- assertVisible:
+    id: "transaction-detail"
+- assertVisible: "${output.category.name}.*"

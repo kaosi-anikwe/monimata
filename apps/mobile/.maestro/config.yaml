@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Each flow stands alone, in a plan of its own. How to run them: README.md.
+flows:
+  - "*.yaml"
+executionOrder:
+  continueOnFailure: true
+  flowsOrder:
+    - sign-in
+    - add-transaction
+    - assign
+    - review
