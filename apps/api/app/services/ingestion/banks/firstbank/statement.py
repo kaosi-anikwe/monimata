@@ -39,6 +39,7 @@ import pdfplumber
 
 from app.services.ingestion.base import ParsedStatement, ParsedTransaction, StatementBankParser
 from app.services.ingestion.channels.statement import register_statement_password_fn
+from app.services.ingestion.pdf import first_page
 from app.services.ingestion.registry import BankInfo, register_statement_parser
 
 if TYPE_CHECKING:
@@ -359,10 +360,7 @@ class _FirstBankStatementParser(StatementBankParser):
 
         # 1b. Open the PDF (with password if provided).
         try:
-            open_kwargs: dict = {}
-            if password:
-                open_kwargs["password"] = password
-            with pdfplumber.open(io.BytesIO(content), **open_kwargs) as pdf:
+            with pdfplumber.open(io.BytesIO(first_page(content, password))) as pdf:
                 page_text = pdf.pages[0].extract_text() or ""
         except Exception:
             return None

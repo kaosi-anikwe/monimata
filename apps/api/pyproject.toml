@@ -47,6 +47,7 @@ dependencies = [
     "packaging==26.0",
     "pathspec==1.0.4",
     "pdfplumber>=0.11.9",
+    "pypdfium2>=5.8.0",
     "pgvector>=0.4.2",
     "pillow>=12.2.0",
     "platformdirs==4.9.4",
