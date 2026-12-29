@@ -170,6 +170,14 @@ def handle_gmail_verification(
     return {"status": "ok", "reason": "gmail_verification_forwarded"}
 
 
+def note_forwarding(db: Session, user: User, proven: frozenset[str]) -> None:
+    """The user's forwarding works, once a bank's own email comes through it.
+    One they forwarded by hand is signed by their mail provider instead."""
+    if user.forwarding_worked_at is None and bank_that_sent(proven):
+        user.forwarding_worked_at = datetime.now(UTC)
+        db.commit()
+
+
 # ─── PDF statement handling ──────────────────────────────────────────────────
 
 
@@ -353,12 +361,14 @@ def handle_email_alert(
         ref=alert.transaction_ref,
         user_id=str(user.id),
     ):
+        account.known_alert_at = datetime.now(UTC)
         db.commit()
         logger.info("handle_email_alert: account=%s — already here", account.id)
         return {"status": "skipped", "reason": "duplicate"}
     if already_on_statement(
         db, account, amount=signed_amount, when=tx_date, ref=alert.transaction_ref
     ):
+        account.known_alert_at = datetime.now(UTC)
         db.commit()
         logger.info("handle_email_alert: account=%s — already on a statement", account.id)
         return {"status": "skipped", "reason": "duplicate"}

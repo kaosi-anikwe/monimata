@@ -21,7 +21,14 @@ from app.models.nudge import Nudge
 from app.models.plan import PlanMember, PlanRole
 from app.models.transaction import Transaction
 from app.models.user import User
-from app.services.held_alerts import purge, quiet_days, release, tell_quiet_accounts
+from app.services.held_alerts import (
+    alert_status,
+    alerts_work,
+    purge,
+    quiet_days,
+    release,
+    tell_quiet_accounts,
+)
 from app.services.webhook import handle_pdf_attachments
 from tests.conftest import (
     PLAN_URL,
@@ -57,6 +64,7 @@ def _send(
     body: str,
     sender: str = "no-reply@opay-nigeria.com",
     authentication: str | None = None,
+    attachments: list[dict] | None = None,
 ) -> dict:
     """An email as the worker hands it over, signed by its sender's domain
     unless *authentication* says otherwise."""
@@ -69,6 +77,7 @@ def _send(
                 "authentication": authentication or signed_by(sender.partition("@")[2]),
                 "subject": "Transaction alert",
                 "body": body,
+                "attachments": attachments or [],
             },
             headers={"X-MoniMata-Secret": SECRET},
         )
@@ -359,6 +368,44 @@ class TestAlertStatus:
         _send(client, _opay("1,500.00", "8,500.00", "REF1"))
         assert self._status(client)["state"] == "working"
 
+    def test_a_forwarded_statement_shows_the_forwarding_works(
+        self, client: TestClient, db: Session
+    ):
+        make_user(db)
+        make_account(db, bank_slug="opay")
+        opened = MagicMock(bank_slug="opay", account_number="1234567890")
+        pdf = {
+            "content": base64.b64encode(b"%PDF").decode(),
+            "filename": "s.pdf",
+            "mimeType": "application/pdf",
+        }
+        with (
+            patch("app.services.webhook.open_statement", return_value=opened),
+            patch("app.services.webhook.start_reading"),
+        ):
+            # By hand, from their own address: nothing was set up for that.
+            by_hand = f"testuser-{TEST_USER_ID[:8]}@example.com"
+            assert _send(client, "", by_hand, attachments=[pdf]) == {"status": "accepted"}
+            assert self._status(client)["state"] == "not_set_up"
+
+            assert _send(client, "", attachments=[pdf]) == {"status": "accepted"}
+        assert self._status(client)["state"] == "waiting"
+        # Gmail never asked, so the guide doesn't say it did.
+        assert client.get("/alerts/forwarding").json()["requested_at"] is None
+
+    def test_an_alert_a_statement_was_ahead_of_still_arrived(self, client: TestClient, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        tx = make_transaction(db, TEST_PLAN_ID, account, source="statement")
+        db.get(Transaction, tx).external_ref = "REF1"  # type: ignore[union-attr]
+        db.commit()
+        assert self._status(client)["state"] == "not_set_up"
+
+        assert _send(client, _opay("1,500.00", "8,500.00", "REF1"))["reason"] == "duplicate"
+        status = self._status(client)
+        assert status["state"] == "working"
+        assert status["last_alert_at"] is not None
+
     def test_banks_without_alerts_have_no_status(self, client: TestClient, db: Session):
         make_user(db)
         make_account(db, bank_slug="testbank")
@@ -372,6 +419,24 @@ class TestAlertStatus:
         weekly = [now - timedelta(days=10 + 7 * w) for w in range(5)]
         assert quiet_days(weekly, now) is None  # 10 days, but alerts come weekly
         assert quiet_days([], now) is None
+
+    def test_alerts_that_add_nothing_keep_an_account_from_going_quiet(self, db: Session):
+        make_user(db)
+        account = make_account(db, bank_slug="opay")
+        now = datetime.now(UTC)
+        for days in (20, 19, 18, 17):
+            tx = make_transaction(db, TEST_PLAN_ID, account, source="bank_alert")
+            db.get(Transaction, tx).created_at = now - timedelta(days=days)  # type: ignore[union-attr]
+        found = db.get(BankAccount, account)
+        assert found is not None
+        db.commit()
+        assert alert_status(db, found, None).state == "quiet"
+        found.known_alert_at = now
+        db.commit()
+        assert alert_status(db, found, None).state == "working"
+        assert tell_quiet_accounts(db) == 0
+        # It hadn't come yet, on an evening before it.
+        assert not alerts_work(db, TEST_USER_ID, now - timedelta(days=1))
 
     def test_a_quiet_account_is_told_once_per_spell(self, client: TestClient, db: Session):
         make_user(db)

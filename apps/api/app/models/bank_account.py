@@ -81,6 +81,9 @@ class BankAccount(Base):
     # NULL = open. A closed account keeps its transactions in the Plan and in
     # Reports, and can be reopened.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When the last alert came that added nothing, as a statement had already
+    # brought what it was about: alerts are arriving all the same.
+    known_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # When the user was last told this account's alerts had gone quiet, so
     # each quiet spell is told once.
     quiet_told_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

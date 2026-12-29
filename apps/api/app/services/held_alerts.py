@@ -342,7 +342,7 @@ def alert_times(
     db: Session, account: BankAccount, before: datetime | None = None
 ) -> list[datetime]:
     """When the account's latest alerts arrived, newest first."""
-    return [
+    times = [
         row[0]
         for row in db.query(Transaction.created_at)
         .filter(
@@ -354,6 +354,10 @@ def alert_times(
         .limit(GAP_SAMPLE + 1)
         .all()
     ]
+    known = account.known_alert_at
+    if known and (before is None or known < before) and (not times or known > times[0]):
+        times.insert(0, known)
+    return times
 
 
 def quiet_days(times: list[datetime], now: datetime) -> int | None:
@@ -368,11 +372,13 @@ def quiet_days(times: list[datetime], now: datetime) -> int | None:
 
 
 def alert_status(
-    db: Session, account: BankAccount, forwarding_requested_at: datetime | None
+    db: Session, account: BankAccount, forwarding_since: datetime | None
 ) -> AlertStatus:
+    """``forwarding_since``: when its member's forwarding was asked for, or
+    first worked."""
     times = alert_times(db, account)
     if not times:
-        return AlertStatus("waiting" if forwarding_requested_at else "not_set_up")
+        return AlertStatus("waiting" if forwarding_since else "not_set_up")
     days = quiet_days(times, datetime.now(UTC))
     if days is not None:
         return AlertStatus("quiet", times[0], days)
