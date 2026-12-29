@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon, space, Text, useTheme } from "@/ui";
 
+import { PageHeading } from "./PageHeading";
 import { Rise } from "../stage/enter";
 import {
   AUTH_LOGO,
@@ -96,13 +97,9 @@ export function AuthPage({
         ]}
       >
         <Rise index={0}>
-          <Text
-            variant="headlineSmallEmphasized"
-            style={styles.center}
-            accessibilityRole="header"
-          >
+          <PageHeading variant="headlineSmallEmphasized" style={styles.center}>
             {title}
-          </Text>
+          </PageHeading>
         </Rise>
         <Rise index={1}>
           <Text tone="secondary" style={[styles.center, styles.subtitle]}>

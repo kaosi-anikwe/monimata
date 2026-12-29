@@ -1,14 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Text as RNText, type TextProps as RNTextProps } from "react-native";
+import type { Ref } from "react";
+import {
+  Text as RNText,
+  type HostInstance,
+  type TextProps as RNTextProps,
+} from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
 import { textStyles, type ColorTokens, type TextStyleName } from "../tokens";
 
 export type TextTone = keyof ColorTokens["text"];
 
-export type TextProps = RNTextProps & {
+export type TextProps = Omit<RNTextProps, "ref"> & {
+  ref?: Ref<HostInstance>;
   /** Material 3 text style, by role. Defaults to `bodyMedium`. */
   variant?: TextStyleName;
   /** Semantic colour. Defaults to `primary`. */

@@ -41,7 +41,7 @@ export type ListRowProps = {
   /** Its place in its group, where a FlatList lays the rows out. */
   position?: ListPosition;
   onPress?: () => void;
-  /** Defaults to the title and subtitle text. */
+  /** Defaults to all the row's text, amounts as they're spoken. */
   accessibilityLabel?: string;
   accessibilityHint?: string;
   testID?: string;
@@ -100,9 +100,12 @@ export function ListRow({
     </>
   );
 
+  // With an amount or anything else beside the text, the row is left to read
+  // out all it holds, or that would be missing.
+  const plain = !trailing && (!subtitle || typeof subtitle === "string");
   const label =
     accessibilityLabel ??
-    (typeof subtitle === "string" ? `${title}, ${subtitle}` : title);
+    (plain ? [title, subtitle].filter(Boolean).join(", ") : undefined);
 
   if (place) {
     return (

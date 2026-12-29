@@ -21,6 +21,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { createGestureController } from "react-native-gesture-handler/jest-utils";
 
@@ -463,6 +464,27 @@ describe("The deck", () => {
     expect(await screen.findByText("1 for later")).toBeTruthy();
     await press("review-again");
     expect(await screen.findByTestId("review-card-e")).toBeTruthy();
+  });
+
+  test("a screen reader is taken to the next card, then to the end", async () => {
+    const focused = jest.mocked(AccessibilityInfo.sendAccessibilityEvent);
+    const enabled = jest.mocked(AccessibilityInfo.isScreenReaderEnabled);
+    focused.mockClear();
+    enabled.mockResolvedValue(true);
+    review = {
+      ...review,
+      count: 2,
+      cards: [card("e", "Uber"), card("f", "Bolt")],
+    };
+    await show();
+    await screen.findByText("2 to go");
+    expect(focused).not.toHaveBeenCalled();
+    await press("review-later");
+    await waitFor(() => expect(focused).toHaveBeenCalledTimes(1));
+    await press("review-later");
+    await waitFor(() => expect(focused).toHaveBeenCalledTimes(2));
+    expect(focused).toHaveBeenLastCalledWith(expect.anything(), "focus");
+    enabled.mockResolvedValue(false);
   });
 
   test("says cards can be swiped, until one has been", async () => {

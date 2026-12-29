@@ -32,6 +32,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { Button, layout, radius, sizes, space, Text, useTheme } from "@/ui";
 
+import { PageHeading } from "../components/PageHeading";
 import {
   AccountsArt,
   ART,
@@ -353,13 +354,13 @@ function SlideView({
         }
       >
         <Rise index={1}>
-          <Text
+          <PageHeading
+            current={current}
             variant="displaySmallEmphasized"
             style={[styles.center, styles.title]}
-            accessibilityRole="header"
           >
             {slide.title}
-          </Text>
+          </PageHeading>
         </Rise>
         <Rise index={2}>
           <Text

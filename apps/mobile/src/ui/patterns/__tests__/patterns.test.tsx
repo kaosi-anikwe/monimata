@@ -92,9 +92,12 @@ test("list group separates rows and pressable rows read as one button", async ()
     </ListGroup>,
   );
   expect(screen.getByRole("header", { name: "Cash" })).toBeTruthy();
-  await fireEvent.press(
-    screen.getByRole("button", { name: "GTBank Current, 3 uncleared" }),
-  );
+  // No label of its own, which would leave the balance out: the platform
+  // reads all the row holds.
+  const row = screen.getByRole("button", { name: /GTBank Current/ });
+  expect(row.props.accessibilityLabel).toBeUndefined();
+  expect(row).toHaveTextContent(/3 uncleared.*₦842,300\.00/);
+  await fireEvent.press(row);
   expect(onPress).toHaveBeenCalled();
   expect(screen.getByText("₦842,300.00")).toBeTruthy();
 });

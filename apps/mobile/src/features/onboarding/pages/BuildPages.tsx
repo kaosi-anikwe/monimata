@@ -29,6 +29,7 @@ import {
   type UntitledIcon,
 } from "@/ui";
 
+import { PageHeading } from "../components/PageHeading";
 import { buildTemplate } from "../api/plan";
 import { FormMessage } from "../components/FormMessage";
 import { BottomActions, useActionBottom } from "../components/QuestionPage";
@@ -129,13 +130,9 @@ export function LetsBuildPage({ frame }: { frame: Frame }) {
         ]}
       >
         <Rise index={0}>
-          <Text
-            variant="titleLargeEmphasized"
-            style={styles.center}
-            accessibilityRole="header"
-          >
+          <PageHeading variant="titleLargeEmphasized" style={styles.center}>
             Let’s build your plan
-          </Text>
+          </PageHeading>
         </Rise>
         <Rise index={1} style={styles.subtitle}>
           <Text tone="secondary" style={styles.center}>

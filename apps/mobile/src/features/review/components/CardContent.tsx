@@ -4,7 +4,14 @@
 import type { Account, ReviewCard } from "@monimata/shared-types";
 import { ChevronRight } from "@untitledui/icons/ChevronRight";
 import { DotsHorizontal } from "@untitledui/icons/DotsHorizontal";
-import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import type { Ref } from "react";
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  type HostInstance,
+} from "react-native";
 
 import { dayLabel, timeLabel } from "@/lib/time/day";
 import { Amount, Chip, Icon, ListGroup, ListRow, Text, space } from "@/ui";
@@ -21,6 +28,8 @@ type Props = {
   /** Choosing any Category. */
   onChoose: () => void;
   onOpen: () => void;
+  /** What a screen reader reads first: the transaction. */
+  first?: Ref<HostInstance>;
 };
 
 /** One transaction in the deck: what it was, and what Review asks about it. */
@@ -32,6 +41,7 @@ export function CardContent({
   onAnswer,
   onChoose,
   onOpen,
+  first,
 }: Props) {
   const { transaction: tx } = card;
   const when = new Date(tx.date);
@@ -51,6 +61,7 @@ export function CardContent({
       testID={`review-card-${tx.id}`}
     >
       <Pressable
+        ref={first}
         accessibilityRole="button"
         accessibilityHint="Opens the transaction"
         onPress={onOpen}

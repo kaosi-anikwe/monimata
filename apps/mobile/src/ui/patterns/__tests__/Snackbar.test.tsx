@@ -3,6 +3,7 @@
 
 import { fireEvent, render, screen } from "@testing-library/react-native";
 
+import { AccessibilityInfo } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import { ThemeProvider } from "../../theme/ThemeProvider";
@@ -42,6 +43,20 @@ test("goes once its time is up", async () => {
   // The screen-reader check resolves first, then the timer starts.
   await Promise.resolve();
   await Promise.resolve();
+  jest.advanceTimersByTime(1000);
+  expect(onHide).toHaveBeenCalledTimes(1);
+});
+
+test("a screen reader gets time to hear it and reach its action", async () => {
+  jest
+    .mocked(AccessibilityInfo.isScreenReaderEnabled)
+    .mockResolvedValueOnce(true);
+  const onHide = jest.fn();
+  await show(onHide);
+  await Promise.resolve();
+  await Promise.resolve();
+  jest.advanceTimersByTime(19_000);
+  expect(onHide).not.toHaveBeenCalled();
   jest.advanceTimersByTime(1000);
   expect(onHide).toHaveBeenCalledTimes(1);
 });

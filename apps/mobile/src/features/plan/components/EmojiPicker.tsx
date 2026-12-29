@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useSaysChecked } from "@/lib/a11y/useSaysChecked";
 import {
   Emoji,
   Text,
@@ -27,41 +28,18 @@ type Props = {
  * keeps the emoji typed last from the keyboard.
  */
 export function EmojiPicker({ value, onChange }: Props) {
-  const { colors } = useTheme();
   const [typed, setTyped] = useState("");
   return (
     <View style={styles.picker}>
       <View accessibilityRole="radiogroup" style={styles.grid}>
-        {CATEGORY_EMOJIS.map((emoji) => {
-          const selected = emoji === value;
-          return (
-            <Pressable
-              key={emoji}
-              accessibilityRole="radio"
-              accessibilityLabel={emoji}
-              accessibilityState={{ checked: selected }}
-              onPress={() => {
-                selectionFeedback();
-                onChange(emoji);
-              }}
-              style={({ pressed }) => [
-                styles.cell,
-                {
-                  backgroundColor: selected
-                    ? colors.background.brandTint
-                    : colors.background.subtle,
-                  borderColor: selected
-                    ? colors.border.selected
-                    : "transparent",
-                },
-                pressed && styles.pressed,
-              ]}
-              testID={`emoji-${emoji}`}
-            >
-              <Emoji emoji={emoji} box={sizes.touchTarget} />
-            </Pressable>
-          );
-        })}
+        {CATEGORY_EMOJIS.map((emoji) => (
+          <Choice
+            key={emoji}
+            emoji={emoji}
+            selected={emoji === value}
+            onPress={() => onChange(emoji)}
+          />
+        ))}
       </View>
       <TextField
         label="Any emoji"
@@ -81,6 +59,44 @@ export function EmojiPicker({ value, onChange }: Props) {
         </Text>
       ) : null}
     </View>
+  );
+}
+
+function Choice({
+  emoji,
+  selected,
+  onPress,
+}: {
+  emoji: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  const saysChecked = useSaysChecked(selected);
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={emoji}
+      accessibilityState={{ checked: selected }}
+      onPress={() => {
+        saysChecked();
+        selectionFeedback();
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.cell,
+        {
+          backgroundColor: selected
+            ? colors.background.brandTint
+            : colors.background.subtle,
+          borderColor: selected ? colors.border.selected : "transparent",
+        },
+        pressed && styles.pressed,
+      ]}
+      testID={`emoji-${emoji}`}
+    >
+      <Emoji emoji={emoji} box={sizes.touchTarget} />
+    </Pressable>
   );
 }
 
