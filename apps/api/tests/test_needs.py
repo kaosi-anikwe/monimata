@@ -429,6 +429,19 @@ def test_a_target_whose_date_has_passed_is_left_alone(client: TestClient, db: Se
     assert _category(client, trip)["overfunded"] is False
 
 
+def test_a_target_by_a_date_costs_the_same_every_month(client: TestClient, db: Session):
+    make_user(db)
+    trip = make_category(db, make_group(db), name="Trip")
+    _put_target(
+        client, trip, 120_000, frequency="custom", behavior="refill", target_date="2026-06-20"
+    )
+    for month in ("2026-03", "2026-04", "2026-05", "2026-06"):
+        budget = _budget(client, month)
+        assert (budget["cost_to_be_me"], budget["targets_this_month"]) == (30_000, 30_000), month
+        make_budget_month(db, TEST_PLAN_ID, trip, month, assigned=30_000)
+    assert _budget(client, "2026-07")["cost_to_be_me"] == 0
+
+
 def test_a_yearly_target_counts_what_earlier_months_set_aside(client: TestClient, db: Session):
     make_user(db)
     insurance = make_category(db, make_group(db), name="Insurance")

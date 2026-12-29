@@ -123,6 +123,25 @@ class TestIncome:
         ).json()
         assert body["total"] == 1 and len(body["sources"]) == 1
 
+    def test_what_it_leaves_over_after_cost_to_be_me(self, client: TestClient, db: Session):
+        make_user(db)
+        rent = make_category(db, make_group(db), name="Rent")
+        _target(client, rent, 100_000)
+        assert _budget(client)["income_left_over"] is None
+
+        def left_over(*amounts: int) -> int | None:
+            sources = [{"name": "Work", "amount": amount} for amount in amounts]
+            client.put(f"{PLAN_URL}/income", json={"sources": sources})
+            return _budget(client)["income_left_over"]
+
+        assert left_over(150_000, 10_000) == 60_000
+        assert left_over(100_000) == 0
+        assert left_over(70_000) == -30_000
+        # A snoozed target still costs what it does.
+        client.put(f"{PLAN_URL}/categories/{rent}/snooze?month={MONTH}")
+        assert left_over(70_000) == -30_000
+        assert left_over() is None
+
     def test_amounts_and_names_are_checked(self, client: TestClient, db: Session):
         make_user(db)
         for source in ({"name": "", "amount": 1}, {"name": "Salary", "amount": -1}):

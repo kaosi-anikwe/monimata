@@ -87,6 +87,9 @@ class BudgetResponse(BaseModel):
     # every target's cost spread over a month, and what targets ask this month.
     cost_to_be_me: int = 0
     targets_this_month: int = 0
+    # The Monthly income the user typed, less cost_to_be_me: below zero when it
+    # doesn't cover it. None until they've typed one.
+    income_left_over: int | None = None
     everyday: EverydaySpending = EverydaySpending()
     # What's still needed this month, over categories that aren't hidden or
     # overspent, which are listed by themselves: Spotlight's "₦X needed this

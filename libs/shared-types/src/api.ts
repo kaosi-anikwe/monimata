@@ -1339,6 +1339,8 @@ export interface components {
        * @default 0
        */
       targets_this_month?: number;
+      /** Income Left Over */
+      income_left_over?: number | null;
       /**
        * @default {
        *   "category_ids": [],
