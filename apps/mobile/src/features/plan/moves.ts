@@ -48,6 +48,21 @@ export function describeChange(
   return `Moved ${money} from ${nameOf(first.from_category)} to ${nameOf(first.to_category)}`;
 }
 
+/** After auto-assigning, which can also take money back. */
+export function describeAutoAssign(
+  total: number,
+  count: number,
+  currency: string,
+  hidden: boolean,
+): string {
+  if (count === 0) return "Nothing to change";
+  const money = hidden ? "money" : formatMoney(Math.abs(total), currency);
+  const categories = `${count} ${count === 1 ? "category" : "categories"}`;
+  return total < 0
+    ? `Moved ${money} from ${categories} to ${READY_TO_ASSIGN}`
+    : `Assigned ${money} to ${categories}`;
+}
+
 /** A Recent moves row: "From Fitness" over "Moved to Eating out". */
 export function moveLines(move: BudgetMove): {
   title: string;

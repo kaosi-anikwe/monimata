@@ -86,13 +86,17 @@ class Needs:
         """What its repeats still have to spend this month."""
         return sum(amount for _, amount in self._repeats.get(category_id, []))
 
-    def overfunded(self, category_id: str) -> bool:
-        """Whether a target has more assigned than the whole month needs."""
+    def extra(self, category_id: str) -> int:
+        """What a target has assigned beyond what the whole month needs: its
+        target, its spending and its repeats."""
         if category_id not in self.targets or self.snoozed(category_id):
-            return False
+            return 0
         whole = self._need(category_id, assigned=0)
         assigned = self.ledger.category(category_id, self.month).assigned
-        return whole.has_target and assigned > whole.total
+        return max(0, assigned - whole.total) if whole.has_target else 0
+
+    def overfunded(self, category_id: str) -> bool:
+        return self.extra(category_id) > 0
 
     def cost_per_month(self, category_id: str) -> int | None:
         """What its target costs spread over a month, snoozed or not. None

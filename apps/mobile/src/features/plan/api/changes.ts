@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type {
+  AutoAssignStrategy,
   BudgetChange,
   BudgetChangePayload,
   BudgetMovesPage,
@@ -9,16 +10,17 @@ import type {
 import {
   useInfiniteQuery,
   useMutation,
+  useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
 
-import { apiKey, apiRequest } from "@/lib/api/client";
+import { apiKey, apiQuery, apiRequest } from "@/lib/api/client";
 import { useSession } from "@/lib/auth/session";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 
 import type { Month } from "../month";
-import { describeChange } from "../moves";
+import { describeAutoAssign, describeChange } from "../moves";
 import { recordChange, useUndoStack } from "../undo";
 
 export type MovesFilter = "all" | "assigned" | "moved";
@@ -67,25 +69,41 @@ export function useMakeChange() {
   });
 }
 
-/** "Fill what's needed": the API's underfunded auto-assign, as one change. */
-export function useFillTargets() {
+/**
+ * What each way of auto-assigning would do to the month now. Asked for each
+ * time the options open, since any transaction can change it.
+ */
+export function useAutoAssignOptions(month: Month) {
+  const planId = usePlanId();
+  return useQuery({
+    ...apiQuery("/plans/{plan_id}/budget/auto-assign", {
+      params: { path: { plan_id: planId }, query: { month } },
+    }),
+    enabled: planId !== "",
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** Assigns the whole month in one of those ways, as one change. */
+export function useAutoAssign(month: Month) {
   const queryClient = useQueryClient();
   const planId = usePlanId();
+  const currency = usePlanCurrency();
   return useMutation({
-    mutationFn: (month: Month) =>
+    mutationFn: (strategy: AutoAssignStrategy) =>
       apiRequest("post", "/plans/{plan_id}/budget/auto-assign", {
-        params: {
-          path: { plan_id: planId },
-          query: { month, strategy: "underfunded" },
-        },
+        params: { path: { plan_id: planId }, query: { month, strategy } },
       }),
-    onSuccess: (result) => {
-      if (result.change_id) {
-        const n = result.assignments_made;
-        recordChange(
-          planId,
-          result.change_id,
-          `Filled ${n} ${n === 1 ? "category" : "categories"}`,
+    onSuccess: (done) => {
+      if (done.change_id) {
+        recordChange(planId, done.change_id, (hidden) =>
+          describeAutoAssign(
+            done.total_assigned,
+            done.assignments_made,
+            currency,
+            hidden,
+          ),
         );
       }
       void refreshBudget(queryClient);

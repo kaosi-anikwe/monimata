@@ -60,6 +60,10 @@ _Avoid_: Goal
 A **Category** that still needs money assigned this month, for its **Target** or for a **Repeat** that's still due.
 _Avoid_: Short, behind
 
+**Auto-assign**:
+Assigning to every **Category** at once, in one of six ways: Underfunded, Assigned last month, Spent last month, Average assigned, Average spent, and Reduce overfunding, the only one that takes money back.
+_Avoid_: Fill, quick budget
+
 **Spotlight**:
 The view of the **Plan** that shows the user's **Top Priorities** and the **Categories** that need attention (overspent or underfunded).
 _Avoid_: Highlights, attention list
