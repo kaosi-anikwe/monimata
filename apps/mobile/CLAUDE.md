@@ -70,7 +70,7 @@ Update this list as each step lands.
      - [x] Monthly income against Cost to be me, and New category in each group's menu
      - [x] The Streak counts adding and editing transactions, and an empty day only keeps it for someone with working bank alerts
      - [x] Onboarding data: anonymous counts through our API, and no answers kept
-     - [ ] The store listings
+     - [x] The store listings: words, privacy forms and pictures for both stores
      - [ ] The other ways to fill
 8. [ ] Release 0.9.0
 
