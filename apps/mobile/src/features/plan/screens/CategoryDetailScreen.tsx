@@ -9,6 +9,7 @@ import { Target04 } from "@untitledui/icons/Target04";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Pressable,
   ScrollView,
@@ -48,6 +49,7 @@ import {
   Text,
   layout,
   radius,
+  sizes,
   space,
   useTheme,
   type BadgeTone,
@@ -59,12 +61,20 @@ import {
 } from "@/ui";
 
 import { useBudget } from "../api/budget";
+import { useSnooze } from "../api/categories";
 import { useUndoRedo } from "../api/changes";
 import { useTarget } from "../api/targets";
 import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
-import { daysOf, longMonthLabel, monthName, parseMonth } from "../month";
+import {
+  addMonths,
+  daysOf,
+  longMonthLabel,
+  monthName,
+  parseMonth,
+  type Month,
+} from "../month";
 import { categoryLook, targetShare, type CategoryState } from "../status";
 import { usePlanView } from "../store";
 import { hasEnded, targetCadence } from "../target";
@@ -236,6 +246,7 @@ export function CategoryDetailScreen() {
           state={look.state}
           share={targetShare(look)}
           currency={currency}
+          month={month}
           onEdit={() => setOpen("target")}
         />
 
@@ -436,6 +447,7 @@ function TargetCard({
   state,
   share,
   currency,
+  month,
   onEdit,
 }: {
   category: BudgetCategory;
@@ -446,10 +458,14 @@ function TargetCard({
   /** How much of the target it has, 0 to 1. */
   share: number;
   currency: string;
+  month: Month;
   onEdit: () => void;
 }) {
   const { colors } = useTheme();
   const stacked = useStacked();
+  const snooze = useSnooze();
+  const snoozed = category.snoozed === true;
+  const next = monthName(parseMonth(addMonths(month, 1)).index);
   const [from, to] = colors.gradient.targetCard;
   const brand = {
     backgroundColor: from,
@@ -493,7 +509,7 @@ function TargetCard({
       {target?.reason ? <Text tone="onBrandCard">{target.reason}</Text> : null}
       <View style={[styles.targetFigures, stacked && styles.column]}>
         <Text variant="headlineSmall" tone="onBrandCardStrong">
-          {ended ? "Ended" : `${percent}%`}
+          {ended ? "Ended" : snoozed ? "Snoozed" : `${percent}%`}
         </Text>
         <Text
           variant="bodyMedium"
@@ -512,7 +528,7 @@ function TargetCard({
           })}
         </Text>
       </View>
-      {ended ? null : (
+      {ended || snoozed ? null : (
         <ProgressBar
           value={share}
           size="lg"
@@ -520,25 +536,65 @@ function TargetCard({
           accessibilityLabel={`${category.name} target, ${percent}% funded`}
         />
       )}
-      <View style={[styles.targetFoot, stacked && styles.column]}>
-        <Text
-          variant="bodyMedium"
-          tone="onBrandCard"
-          style={!stacked && styles.flex}
-        >
-          {ended ? (
-            "Edit it to save by a new date"
-          ) : (
-            <TargetLine state={state} currency={currency} />
-          )}
-        </Text>
+      <Text variant="bodyMedium" tone="onBrandCard">
+        {ended ? (
+          "Edit it to save by a new date"
+        ) : snoozed ? (
+          `It asks for nothing until ${next}`
+        ) : (
+          <TargetLine state={state} currency={currency} />
+        )}
+      </Text>
+      <View style={styles.targetActions}>
         <Button
           label="Edit target"
           size="sm"
           onPress={onEdit}
+          style={styles.centered}
           testID="category-edit-target"
         />
+        {/* Quieter than Edit target. One that has ended asks for nothing already. */}
+        {ended && !snoozed ? null : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={
+              snoozed
+                ? "The target asks for its money again"
+                : `The target asks for nothing in ${longMonthLabel(month)}`
+            }
+            accessibilityState={{
+              busy: snooze.isPending,
+              disabled: snooze.isPending,
+            }}
+            disabled={snooze.isPending}
+            onPress={() =>
+              snooze.mutate(
+                { id: category.id, month, snoozed: !snoozed },
+                {
+                  onSuccess: () =>
+                    AccessibilityInfo.announceForAccessibility(
+                      snoozed ? "Snooze ended" : `Snoozed until ${next}`,
+                    ),
+                },
+              )
+            }
+            testID="category-snooze"
+            style={({ pressed }) => [
+              styles.snooze,
+              (pressed || snooze.isPending) && styles.pressed,
+            ]}
+          >
+            <Text variant="labelLarge" tone="onBrandCardStrong">
+              {snoozed ? "End snooze" : "Snooze this month"}
+            </Text>
+          </Pressable>
+        )}
       </View>
+      {snooze.error ? (
+        <Text tone="onBrandCardStrong" accessibilityRole="alert">
+          {errorMessage(snooze.error)}
+        </Text>
+      ) : null}
     </Card>
   );
 }
@@ -551,8 +607,6 @@ function TargetLine({
   currency: string;
 }) {
   switch (state.kind) {
-    case "snoozed":
-      return "Snoozed this month";
     case "underfunded":
       return (
         <>
@@ -612,8 +666,15 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   cadence: { flex: 1, textAlign: "right" },
-  targetFoot: { flexDirection: "row", alignItems: "center", gap: space[3] },
-  flex: { flex: 1 },
+  targetActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: space[4],
+  },
+  centered: { alignSelf: "center" },
+  snooze: { minHeight: sizes.touchTarget, justifyContent: "center" },
   selfStart: { alignSelf: "flex-start" },
   section: { gap: space[3] },
   actions: { flexDirection: "row", gap: space[2] },

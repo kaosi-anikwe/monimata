@@ -44,7 +44,7 @@ import {
 } from "@/test/server";
 import { ThemeProvider, radius } from "@/ui";
 
-import { currentMonth, monthName, parseMonth } from "../month";
+import { addMonths, currentMonth, monthName, parseMonth } from "../month";
 import { CategoryDetailScreen } from "../screens/CategoryDetailScreen";
 import { EditPlanScreen } from "../screens/EditPlanScreen";
 import { PlanScreen } from "../screens/PlanScreen";
@@ -383,6 +383,59 @@ describe("Category detail", () => {
     expect(screen.getByText("Edit it to save by a new date")).toBeTruthy();
     expect(screen.queryByText(/%/)).toBeNull();
     expect(screen.getByTestId("category-edit-target")).toBeTruthy();
+    expect(screen.queryByTestId("category-snooze")).toBeNull();
+  });
+
+  test("snoozes its target for the month, and ends that", async () => {
+    router.params = { id: "rent" };
+    const rent = month.groups[0]!.categories[0]!;
+    const asked: string[] = [];
+    server.use(
+      api.put(
+        "/plans/{plan_id}/categories/{category_id}/snooze",
+        ({ params, query, response }) => {
+          asked.push(`snooze ${params.category_id} ${query.get("month")}`);
+          rent.snoozed = true;
+          return response(204).empty();
+        },
+      ),
+      api.delete(
+        "/plans/{plan_id}/categories/{category_id}/snooze",
+        ({ params, query, response }) => {
+          asked.push(`end ${params.category_id} ${query.get("month")}`);
+          rent.snoozed = false;
+          return response(204).empty();
+        },
+      ),
+    );
+    await show(<CategoryDetailScreen />);
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Snooze this month" }),
+    );
+    const next = monthName(parseMonth(addMonths(MONTH, 1)).index);
+    expect(
+      await screen.findByText(`It asks for nothing until ${next}`),
+    ).toBeTruthy();
+    // What it has of its target isn't the point this month.
+    expect(screen.queryByText(/%/)).toBeNull();
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "End snooze" }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Snooze this month" }),
+    ).toBeTruthy();
+    expect(asked).toEqual([`snooze rent ${MONTH}`, `end rent ${MONTH}`]);
+  });
+
+  test("says so when a snooze doesn't go through", async () => {
+    router.params = { id: "rent" };
+    server.use(
+      http.put("*/categories/rent/snooze", () => HttpResponse.error()),
+    );
+    await show(<CategoryDetailScreen />);
+    await fireEvent.press(await screen.findByTestId("category-snooze"));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Snooze this month")).toBeTruthy();
   });
 
   test("Assign and Move money open the sheet for this category", async () => {
