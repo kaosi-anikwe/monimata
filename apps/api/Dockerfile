@@ -6,7 +6,7 @@ FROM python:3.11-slim
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
-# EMBEDDINGS=false builds a lighter image (several GB smaller) without PyTorch,
+# EMBEDDINGS=false builds a lighter image (about 2 GB smaller) without PyTorch,
 # sentence-transformers and the embedding model. The web API and Celery beat
 # never load the model, so docker-compose.yml uses it for local development.
 # Only the Celery worker needs the full image, which stays the default.
@@ -32,12 +32,14 @@ COPY pyproject.toml uv.lock ./
 
 # Install dependencies into the system Python (no virtualenv inside Docker).
 # --frozen ensures the lockfile is respected exactly. The light image skips
-# PyTorch, its CUDA libraries and sentence-transformers, as listed in uv.lock.
+# PyTorch and sentence-transformers. pyproject.toml takes PyTorch's CPU build on
+# Linux, so neither image carries GPU libraries.
 RUN if [ "$EMBEDDINGS" = "true" ]; then \
         uv sync --frozen --no-dev --no-install-project; \
     else \
         uv sync --frozen --no-dev --no-install-project \
-            $(sed -nE 's/^name = "(torch|triton|sentence-transformers|nvidia-[a-z0-9-]+)"$/--no-install-package \1/p' uv.lock); \
+            --no-install-package torch \
+            --no-install-package sentence-transformers; \
     fi
 
 # Pre-download all-MiniLM-L6-v2 into the image.

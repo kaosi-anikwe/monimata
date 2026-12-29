@@ -13,7 +13,7 @@ The API runs on [Coolify](https://coolify.io). This guide sets it up from nothin
 
 The API needs the auth hub, which signs people in and makes the `users` table. The two share one database and one Redis. The hub is a private repository with its own guide (`docs/DEPLOYMENT.md` there). The order is: Postgres and Redis, then **the hub, then the API**.
 
-The worker's image holds PyTorch and the embedding model, several GB. Leave the server at least 15 GB of free disk and 4 GB of memory for the first build.
+The worker's image holds PyTorch (the CPU build) and the embedding model, about 3.5 GB unpacked. Leave the server at least 15 GB of free disk and 4 GB of memory for the first build.
 
 ## 1. Postgres and Redis
 

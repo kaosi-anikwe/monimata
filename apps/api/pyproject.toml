@@ -80,6 +80,7 @@ dependencies = [
     "sqlalchemy==2.0.48",
     "starlette==0.52.1",
     "thefuzz==0.22.1",
+    "torch>=2.12.0",
     "typer==0.24.1",
     "typing-extensions==4.15.0",
     "typing-inspection==0.4.2",
@@ -105,6 +106,18 @@ dev = [
     "ipykernel>=6.29.0",
     "pandas>=3.0.3",
 ]
+
+# On Linux, PyPI's PyTorch brings several GB of NVIDIA libraries. Our servers have
+# no GPU, so Linux takes the CPU build from PyTorch's own index. sentence-transformers
+# needs torch anyway; it is listed above only because uv applies a source to direct
+# dependencies.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.ruff]
 line-length = 100
