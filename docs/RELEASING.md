@@ -79,6 +79,8 @@ git tag -a mobile/v0.4.0 -m "mobile: release v0.4.0"
 git push && git push origin mobile/v0.4.0
 ```
 
+**Wait while Google Play is reviewing something.** The workflow uploads to Google Play, and by default an upload through its API cancels the review in progress and sends everything again. Look at **Publishing overview** in Play Console first.
+
 Pushing the tag triggers `.github/workflows/mobile-release.yml`, which:
 
 1. **Builds a signed APK** via EAS (`github-release` profile) and publishes a

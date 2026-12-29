@@ -13,6 +13,29 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 
 ## Mobile App
 
+### [0.9.2] - 2026-12-29
+
+#### Added
+
+- **Make the plan yours before it starts** — tap any suggested category you don't
+  need, and it's left out.
+- **Sort your history** where you'll see it — at the top of Reflect, on an
+  account's page and after Review. See where your money went before you started.
+
+#### Changed
+
+- Bank alerts waiting for an account come first on Accounts. When one could
+  belong to two accounts, tapping its update asks you which.
+- The app works better with TalkBack. It reads amounts, says what you've ticked
+  and moves to what's new on the screen.
+
+#### Fixed
+
+- Statements that had stopped importing after a bank changed their layout can be
+  read again.
+- An account no longer says its alerts aren't set up when your bank's emails are
+  already arriving.
+
 ### [0.9.1] - 2026-12-29
 
 #### Added
@@ -386,7 +409,11 @@ the time of writing; future entries will document incremental changes only.
 
 ## API
 
-### [Unreleased]
+### [0.9.2] - 2026-12-29
+
+Deploy it before version 0.9.2 of the app. Version 0.9.0 keeps working, so
+`MIN_APP_VERSION` stays as it is. The migration only adds two empty columns, and
+there are no new settings.
 
 #### Added
 
@@ -395,12 +422,26 @@ the time of writing; future entries will document incremental changes only.
 - Receipts that don't print the sender's account number find their account. When
   it could be any of several at the bank, the user is told.
 - `POST /plans` takes `leave_out`, the suggested categories the user turned off.
-  Deploy it before the app that sends it: an older API creates them anyway.
+  An older API ignores it and creates them anyway.
+- `GET /plans/{plan_id}/review/history/count` takes an `account_id`.
+- An update about waiting alerts says which ones, so the app can open them, and
+  the app hears of every alert that has to wait.
 
 #### Fixed
 
+- OPay statements are read again, after a change of layout that lost every row.
+  Moves between the wallet and OPay's own savings aren't transactions, and a
+  statement whose rows don't match its totals is reported, not imported.
+- Payments that failed and went back to OWealth are left out of OPay statements.
+  They were imported as spending, or stopped the whole statement being read.
+  Ones already imported stay until they're deleted.
 - Access Bank's email alerts are read. They come as HTML only, which was taken
   for an empty email.
+- An account no longer says its alerts aren't set up while its bank's emails
+  arrive through the user's forwarding, or when a statement had already brought
+  everything its alerts were about.
+- Finding whose statement a PDF is reads only its first page. A long one took
+  most of a minute.
 
 ### [0.9.1] - 2026-12-29
 
