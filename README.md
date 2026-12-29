@@ -4,6 +4,23 @@
 
 MoniMata (Pidgin: _Money Matters_) is a zero-based budgeting app built specifically for Nigerians. It automatically captures transactions from bank alert emails, lets you give every Naira a job before you spend it, and delivers AI-powered spending nudges in Pidgin English — like a knowledgeable friend advising you, not a cold alert.
 
+## What's open
+
+**We have nothing to hide. The app on your phone and the API behind it are public, so anyone can read how MoniMata handles your alerts.**
+
+| Part | Where |
+| --- | --- |
+| The Android and iPhone app | `apps/mobile` |
+| The API: reading alerts, categories, budgets, reports | `apps/api` |
+| The worker that receives forwarded alerts | `apps/email-parser` |
+| Sign-in, accounts and our admin console | Private |
+
+The API only accepts sign-ins from that private service, so this repository can't run as a complete MoniMata by itself.
+
+- **[Contributing](CONTRIBUTING.md):** how to help, and what must never be in an issue or a pull request
+- **[Security](SECURITY.md):** how to tell us about a problem privately
+- **[Name and logo](TRADEMARKS.md):** use the code, but not our name
+
 ---
 
 ## The Three Problems MoniMata Solves
@@ -429,6 +446,8 @@ For building a release APK without EAS or the Play Store, see [docs/LOCAL_APK_BU
 
 This project is licensed under the **GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later)**.  
 See the [LICENSE](LICENSE) file for details.
+
+The licence covers the code, not the MoniMata name, logo or app icons: see [TRADEMARKS.md](TRADEMARKS.md).
 
 Copyright (C) 2026 Desktop Technologies Limited.
 
