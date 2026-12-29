@@ -315,8 +315,7 @@ export function CategoryDetailScreen() {
         month={month}
       />
       <TargetSheet
-        // Starts again once its target has loaded.
-        key={`target-${openings}-${target.data ? "set" : "none"}`}
+        key={`target-${openings}`}
         isPresented={open === "target"}
         onDismiss={() => setOpen(null)}
         category={category}

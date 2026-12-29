@@ -13,10 +13,12 @@ import {
   AmountField,
   Button,
   ChipGroup,
+  ChoiceMenu,
   DateField,
   Icon,
   KeyboardScrollView,
   OptionRow,
+  SettingRow,
   Sheet,
   Text,
   TextField,
@@ -24,7 +26,16 @@ import {
 } from "@/ui";
 
 import { useSetTarget } from "../api/targets";
-import { draftOf, needsDate, upsertOf, type Repeat } from "../target";
+import {
+  MONTH_DAYS,
+  WEEKDAYS,
+  draftOf,
+  missingSomeMonths,
+  needsDate,
+  upsertOf,
+  type Repeat,
+  type TargetDraft,
+} from "../target";
 
 type Props = {
   isPresented: boolean;
@@ -51,28 +62,40 @@ function today(): Date {
 /**
  * A category's target (Figma 115:31139): how much, how often, by
  * when and why, and for a repeating one whether next time it refills or
- * sets aside another. Give it a new `key` when it opens.
+ * sets aside another. It can open before `target` has loaded: what the user
+ * has changed stays. Give it a new `key` when it opens, and not before it has
+ * closed, or it never hears that it saved.
  */
 export function TargetSheet({
   isPresented,
   onDismiss,
   category,
-  target,
+  target: latest,
   currency,
 }: Props) {
   const save = useSetTarget(category.id);
-  const [draft, setDraft] = useState(() => draftOf(target));
-  const [text, setText] = useState(() =>
-    draft.amount ? typedAmount(draft.amount) : "",
+  // The target it had when it was saved, so the form stays as it is while the
+  // sheet closes.
+  const [before, setBefore] = useState<{ target: Props["target"] } | null>(
+    null,
   );
+  const target = before ? before.target : latest;
+  const [changes, setChanges] = useState<Partial<TargetDraft>>({});
+  const set = (change: Partial<TargetDraft>) =>
+    setChanges((c) => ({ ...c, ...change }));
+  const [typed, setTyped] = useState<string | null>(null);
+  const start = draftOf(target);
+  const text = typed ?? (start.amount ? typedAmount(start.amount) : "");
   const amount = parseAmount(text, currency);
-  const body = upsertOf({ ...draft, amount });
-  const set = (change: Partial<typeof draft>) =>
-    setDraft((d) => ({ ...d, ...change }));
+  const draft = { ...start, ...changes, amount };
+  const body = upsertOf(draft);
   // What's in the field, so it shows even while amounts are hidden.
   const shown = amount ? formatMoney(amount, currency) : "the amount";
 
-  const close = () => save.mutate(body, { onSuccess: onDismiss });
+  const saveAndClose = (next: typeof body) => {
+    setBefore({ target });
+    save.mutate(next, { onSuccess: onDismiss });
+  };
 
   return (
     <Sheet
@@ -92,7 +115,7 @@ export function TargetSheet({
             label="Save target"
             disabled={body === null}
             loading={save.isPending && save.variables !== null}
-            onPress={close}
+            onPress={() => saveAndClose(body)}
             testID="target-save"
           />
           {target ? (
@@ -100,7 +123,7 @@ export function TargetSheet({
               label="Remove target"
               variant="danger"
               loading={save.isPending && save.variables === null}
-              onPress={() => save.mutate(null, { onSuccess: onDismiss })}
+              onPress={() => saveAndClose(null)}
               testID="target-remove"
             />
           ) : null}
@@ -116,7 +139,7 @@ export function TargetSheet({
         <AmountField
           label="I need"
           value={text}
-          onChangeText={setText}
+          onChangeText={setTyped}
           error={
             text && amount === null ? "Type an amount, like 2500" : undefined
           }
@@ -128,17 +151,46 @@ export function TargetSheet({
           value={draft.repeat}
           onChange={(repeat: Repeat) => set({ repeat })}
         />
-        <DateField
-          label="Needed by"
-          value={draft.neededBy}
-          onChange={(neededBy) => set({ neededBy })}
-          placeholder={
-            needsDate(draft.repeat) ? "Pick a date" : "End of the period"
-          }
-          minimumDate={today()}
-          optional={!needsDate(draft.repeat)}
-          testID="target-date"
-        />
+        {needsDate(draft.repeat) ? (
+          <DateField
+            label="Needed by"
+            value={draft.date}
+            onChange={(date) => set({ date })}
+            minimumDate={today()}
+            testID="target-date"
+          />
+        ) : draft.repeat === "weekly" ? (
+          <SettingRow
+            title="Needed by"
+            control={
+              <ChoiceMenu
+                value={String(draft.weekday)}
+                options={WEEKDAYS}
+                onChange={(day) => set({ weekday: Number(day) })}
+                accessibilityLabel="Needed by"
+                testID="target-weekday"
+              />
+            }
+          />
+        ) : (
+          <SettingRow
+            title="Needed by"
+            description={
+              missingSomeMonths(draft.monthDay)
+                ? "In shorter months, the last day"
+                : undefined
+            }
+            control={
+              <ChoiceMenu
+                value={String(draft.monthDay)}
+                options={MONTH_DAYS}
+                onChange={(day) => set({ monthDay: Number(day) })}
+                accessibilityLabel="Needed by"
+                testID="target-month-day"
+              />
+            }
+          />
+        )}
         <TextField
           label="Reason"
           value={draft.reason}

@@ -30,6 +30,8 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+SUNDAY = 6
+
 # ── Month helpers ─────────────────────────────────────────────────────────────
 
 
@@ -89,8 +91,9 @@ def required_this_month(
 
     if freq == "weekly":
         # Scale target_amount by the exact number of occurrences of day_of_week
-        # in the active month (spec §7.2).
-        dow: int = target.day_of_week if target.day_of_week is not None else today.weekday()
+        # in the active month (spec §7.2). One saved without a day is needed by
+        # the end of the week, Sunday.
+        dow: int = target.day_of_week if target.day_of_week is not None else SUNDAY
         _, days_in_month = monthrange(today.year, today.month)
         count = sum(
             1

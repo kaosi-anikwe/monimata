@@ -66,7 +66,7 @@ export function useSetTarget(categoryId: string) {
         targetQuery(planId, categoryId).queryKey,
         target,
       );
-      return refreshBudget(queryClient);
+      void refreshBudget(queryClient);
     },
   });
 }
