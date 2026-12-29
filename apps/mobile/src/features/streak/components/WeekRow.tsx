@@ -29,7 +29,7 @@ import {
 import { dayName, weekInWords } from "../words";
 
 /**
- * What a day did: a tick when they reviewed, a dash when there was nothing to
+ * What a day did: a tick when it counted, a dash when there was nothing to
  * review, an umbrella for the free one, and a ring round today until then.
  * The sheet's rules explain each with the same mark.
  */

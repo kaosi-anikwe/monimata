@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** The user's Streak: the days in a row they kept up with Review. */
+/** The user's Streak: the days in a row they reviewed, added or edited a transaction. */
 import type { Streak } from "@monimata/shared-types";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 

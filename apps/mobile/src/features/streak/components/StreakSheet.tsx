@@ -23,11 +23,11 @@ import { DayMark, WeekRow } from "./WeekRow";
 const RULES = [
   {
     kind: "reviewed",
-    text: "Review each day to build your streak.",
+    text: "Review, add or edit a transaction each day to build your streak.",
   },
   {
     kind: "quiet",
-    text: "Nothing to review? Your streak stays as it is.",
+    text: "With bank alerts on, a day with nothing to review keeps your streak as it is.",
   },
   {
     kind: "free",

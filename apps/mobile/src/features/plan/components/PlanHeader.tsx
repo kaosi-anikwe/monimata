@@ -62,7 +62,7 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
           ...(streak
             ? [
                 `${streak.days}-day streak`,
-                streak.lit ? "reviewed today" : "not reviewed yet today",
+                streak.lit ? "today counted" : "today not counted yet",
               ]
             : []),
         ].join(", ")}

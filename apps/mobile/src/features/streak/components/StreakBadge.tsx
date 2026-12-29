@@ -9,8 +9,8 @@ import { Flame } from "./Flame";
 
 /**
  * The Streak on the edge of the user's picture: its days, and a flame that's
- * grey until today counts. It says nothing more: whether to review is the
- * user's to decide. What it sits on speaks for it (`inShort`).
+ * grey until today counts. It says nothing more: what to do about it is
+ * the user's to decide. What it sits on speaks for it (`inShort`).
  */
 export function StreakBadge({ days, lit }: { days: number; lit: boolean }) {
   const { colors } = useTheme();
