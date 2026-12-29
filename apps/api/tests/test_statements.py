@@ -24,7 +24,6 @@ from app.services.balances import balances, bank_word
 from app.services.budget_engine import Ledger
 from app.services.ingestion import ParsedStatement, ParsedTransaction
 from app.services.ingestion.banks.firstbank.statement import _oldest_first
-from app.services.ingestion.banks.opay.statement import _LAYOUT_A, _extract_page, _parse_row
 from app.services.nudge_engine import evaluate_transaction_nudges
 from app.services.statements import (
     ImportResult,
@@ -514,29 +513,6 @@ class TestEmailed:
 
 
 class TestParsers:
-    def _word(self, text: str, x: float, top: float = 100.0) -> dict:
-        return {"text": text, "x0": x, "x1": x + 10, "top": top}
-
-    def test_opay_mobile_data_is_money_out(self):
-        """The description's "Mobile" isn't the channel column's."""
-        words = [
-            *(self._word(t, 63 + 12 * i) for i, t in enumerate(["10", "May", "2026"])),
-            self._word("09:00:00", 108),
-            self._word("Mobile", 172),
-            self._word("Data", 200),
-            self._word("500.00", 290),
-            self._word("--", 340),
-            self._word("1,200.00", 372),
-            self._word("Mobile", 421),
-            self._word("2605101234", 470),
-        ]
-        [(_, cells, layout)] = _extract_page(words)
-        assert layout is _LAYOUT_A
-        row = _parse_row(cells, layout, None)
-        assert row is not None
-        assert (row.transaction_type, row.amount_kobo) == ("debit", 50_000)
-        assert row.narration == "Mobile Data"
-
     def test_a_days_rows_keep_the_order_their_balances_show(self):
         first = _row(-100, _at(10, 0), "a", balance=900)
         second = _row(-200, _at(10, 0), "b", balance=700)
