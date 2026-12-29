@@ -14,6 +14,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { useCategoryLabels } from "@/features/plan";
+import { SortHistoryPrompt } from "@/features/review";
 import {
   useAddTransactionAction,
   TransactionSnackbar,
@@ -198,6 +199,7 @@ export function AccountDetailScreen() {
           onUploadStatement={uploadStatement}
           onReconcile={() => setOpen("reconcile")}
         />
+        <SortHistoryPrompt accountId={account.id} />
         <Transactions account={account} />
       </ScrollView>
 

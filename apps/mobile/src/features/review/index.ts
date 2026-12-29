@@ -2,4 +2,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export { ReviewScreen, SortHistoryScreen } from "./screens/ReviewScreen";
-export { useHistoryCount, useReviewCount } from "./api/review";
+export { useReviewCount } from "./api/review";
+export { SortHistoryPrompt } from "./components/SortHistoryPrompt";

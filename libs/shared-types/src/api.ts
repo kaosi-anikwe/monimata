@@ -469,7 +469,10 @@ export interface paths {
     get: operations["get_history_plans__plan_id__review_history_get"];
   };
   "/plans/{plan_id}/review/history/count": {
-    /** Count History */
+    /**
+     * Count History
+     * @description How much there is to sort, in one account with ``account_id``.
+     */
     get: operations["count_history_plans__plan_id__review_history_count_get"];
   };
   "/plans/{plan_id}/review/count": {
@@ -5313,9 +5316,15 @@ export interface operations {
       };
     };
   };
-  /** Count History */
+  /**
+   * Count History
+   * @description How much there is to sort, in one account with ``account_id``.
+   */
   count_history_plans__plan_id__review_history_count_get: {
     parameters: {
+      query?: {
+        account_id?: string | null;
+      };
       path: {
         /** @description The plan the request works in */
         plan_id: string;

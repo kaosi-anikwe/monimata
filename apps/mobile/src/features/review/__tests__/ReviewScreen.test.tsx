@@ -213,6 +213,9 @@ beforeEach(async () => {
     ),
     api.get(path, ({ response }) => response(200).json(review)),
     api.get(`${path}/history`, ({ response }) => response(200).json(past)),
+    api.get(`${path}/history/count`, ({ response }) =>
+      response(200).json({ count: past.count }),
+    ),
     api.get("/streak", ({ response }) => response(200).json(before)),
     api.get(`${path}/count`, ({ response }) =>
       response(200).json({ count: review.count }),
@@ -730,6 +733,20 @@ test("nothing to review, but alerts wait for an account", async () => {
   expect(await screen.findByText("All caught up")).toBeTruthy();
   await press("review-held");
   expect(router.calls).toEqual([["push", "/bank-alerts"]]);
+});
+
+test("with Review done, history is there to sort", async () => {
+  past = { ...past, count: 12 };
+  review = { ...review, count: 1, cards: [card("e", "Uber")] };
+  await show();
+  await screen.findByText("Last one");
+  expect(screen.queryByTestId("sort-history")).toBeNull();
+  await press("review-yes");
+  expect(await screen.findByTestId("sort-history")).toHaveTextContent(
+    /Sort 12 past transactions/,
+  );
+  await press("sort-history");
+  expect(router.calls).toEqual([["push", "/sort-history"]]);
 });
 
 describe("The Streak", () => {
