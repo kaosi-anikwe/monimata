@@ -236,6 +236,32 @@ describe("the preview", () => {
     expect(state().step).toBe("createAccount");
   });
 
+  it("leaves out what's tapped, and takes it back", async () => {
+    answered();
+    goTo("preview");
+    await show(<PreviewPage />);
+    const rent = () => screen.getByRole("checkbox", { name: "Rent" });
+    expect(rent()).toBeChecked();
+    await fireEvent.press(rent());
+    expect(rent()).not.toBeChecked();
+    expect(state().leftOut).toEqual(["Rent"]);
+    await fireEvent.press(rent());
+    expect(rent()).toBeChecked();
+    expect(state().leftOut).toEqual([]);
+  });
+
+  it("needs one category at least", async () => {
+    answered();
+    goTo("preview");
+    await show(<PreviewPage />);
+    for (const pill of screen.getAllByRole("checkbox"))
+      await fireEvent.press(pill);
+    const go = () => screen.getByRole("button", { name: "Looks good" });
+    expect(go()).toBeDisabled();
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Rent" }));
+    expect(go()).toBeEnabled();
+  });
+
   it("goes back to the questions that shape the plan", async () => {
     answered();
     goTo("preview");
@@ -365,9 +391,11 @@ describe("signed in without a plan", () => {
     await screen.unmount();
 
     await show(<PreviewPage />);
+    await fireEvent.press(screen.getByRole("checkbox", { name: "Rent" }));
     await fireEvent.press(screen.getByRole("button", { name: "Looks good" }));
     await waitFor(() => expect(state().step).toBe("ready"));
     expect(hub.createdPlans).toHaveLength(1);
+    expect(hub.createdPlans[0]?.body).toMatchObject({ leave_out: ["Rent"] });
     expect(state().newPlanId).not.toBeNull();
     // The app opens from Ready's "Start planning".
     expect(useSession.getState().planId).toBeNull();

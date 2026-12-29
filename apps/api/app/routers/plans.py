@@ -14,6 +14,7 @@ routers, which resolve the plan with ``get_current_plan``. Sharing one is in
 from __future__ import annotations
 
 import logging
+from collections.abc import Collection
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -65,13 +66,14 @@ router = APIRouter()
 templates_router = APIRouter()
 
 
-def _template(answers: PlanTemplateRequest) -> list[TemplateGroup]:
+def _template(answers: PlanTemplateRequest, leave_out: Collection[str] = ()) -> list[TemplateGroup]:
     return build_template(
         goals=answers.goals,
         household=answers.household,
         debts=answers.debts,
         transport=answers.transport,
         fun=answers.fun,
+        leave_out=leave_out,
     )
 
 
@@ -172,10 +174,10 @@ def create(
     db: Session = Depends(get_db),
 ) -> PlanResponse:
     """Create a plan owned by the user, in `currency`. With the
-    questionnaire's answers it starts with their template (the answers aren't
-    kept); with `categories_from`, with the categories that plan shows;
-    without either, with the default ones. Needs the user's own subscription,
-    which covers the plan."""
+    questionnaire's answers it starts with their template, less what's in
+    ``leave_out`` (the answers aren't kept); with `categories_from`, with the
+    categories that plan shows; without either, with the default ones. Needs
+    the user's own subscription, which covers the plan."""
     answers = body.onboarding
     source = str(body.categories_from) if body.categories_from else None
     if source is not None and not is_member(db, source, current_user.id):
@@ -184,7 +186,7 @@ def create(
         db,
         current_user.id,
         body.name or DEFAULT_PLAN_NAME,
-        template=_template(answers) if answers else None,
+        template=_template(answers, body.leave_out) if answers else None,
         currency=body.currency,
         categories_from=source,
     )

@@ -4,12 +4,14 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Annotated
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.currencies import DEFAULT_CURRENCY, is_supported
 from app.models.plan import PlanRole
+from app.services.categorization.kinds import KINDS
 from app.services.plan_templates import Debt, Fun, Goal, Household, Transport
 
 PLAN_NAME_MAX = 60
@@ -83,6 +85,11 @@ class PlanCreateRequest(BaseModel):
     # build. The answers aren't kept. Without it or `categories_from`, the plan
     # starts with the default categories.
     onboarding: PlanTemplateRequest | None = None
+    leave_out: list[Annotated[str, Field(max_length=100)]] = Field(
+        default_factory=list,
+        max_length=len(KINDS),
+        description="Names of the template's categories the user doesn't want",
+    )
     categories_from: UUID | None = Field(
         default=None,
         description="Start with the groups and categories one of the user's plans shows, "
