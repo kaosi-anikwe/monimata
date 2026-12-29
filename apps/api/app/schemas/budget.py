@@ -83,9 +83,10 @@ class BudgetResponse(BaseModel):
     month: str  # "YYYY-MM"
     tbb: int  # minor units: Ready to Assign
     groups: list[BudgetGroupResponse]
-    # Edit plan's summary, over categories that aren't hidden:
-    # every target's cost spread over a month, and what targets ask this month.
+    # Edit plan's summary, over categories that aren't hidden: every target's
+    # cost spread over a month.
     cost_to_be_me: int = 0
+    # What those targets ask this month. Only older apps still show it.
     targets_this_month: int = 0
     # The Monthly income the user typed, less cost_to_be_me: below zero when it
     # doesn't cover it. None until they've typed one.

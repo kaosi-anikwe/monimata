@@ -199,7 +199,7 @@ def target_ask(
     target, carried_over: int, month: date, currency: str = DEFAULT_CURRENCY, saved: int = 0
 ) -> int:
     """What a target asks for in a month before anything is assigned to it or
-    spent. "Monthly targets" on Edit plan adds these up."""
+    spent."""
     from app.services.budget_engine import CategoryMonth
 
     empty = CategoryMonth("", month.replace(day=1), carried_over, 0, 0)

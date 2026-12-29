@@ -227,15 +227,6 @@ export function EditPlanScreen() {
                   testID="edit-plan-left-over"
                 />
               )}
-              <ListRow
-                title="Monthly targets"
-                trailing={
-                  <Figure
-                    amount={budget.data.targets_this_month ?? 0}
-                    currency={currency}
-                  />
-                }
-              />
             </View>
           </Card>
 
