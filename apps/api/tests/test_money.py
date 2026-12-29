@@ -13,7 +13,7 @@ import pytest
 
 from app.core.currencies import DECIMALS, is_supported
 from app.core.money import format_money, from_kobo, hide_amounts, round_up, step
-from app.services.budget_logic import required_this_month
+from app.services.budget_logic import target_ask
 from app.services.dsl_engine import Money, hydrate_context
 from app.services.ingestion.base import ParsedTransaction
 
@@ -85,9 +85,9 @@ class TestTargetsRound:
     def test_a_share_rounds_up_to_the_currencys_coin(self):
         today = date(2027, 1, 15)  # three months to go
         # ₦100,000 over 3 months: ₦33,333.34 a month, not 33,333.333…
-        assert required_this_month(self._target(100_000_000), None, today, "NGN") == 33_333_340
+        assert target_ask(self._target(100_000_000), 0, today, "NGN") == 33_333_340
         # ¥100,000 over 3 months: ¥33,334.
-        assert required_this_month(self._target(100_000_000), None, today, "JPY") == 33_334_000
+        assert target_ask(self._target(100_000_000), 0, today, "JPY") == 33_334_000
 
 
 class TestWeeklyTargets:
@@ -101,9 +101,9 @@ class TestWeeklyTargets:
         )
         # December 2026 has four Sundays and Mondays, and five Tuesdays.
         for day in range(1, 32):
-            assert required_this_month(target, None, date(2026, 12, day), "NGN") == 20_000_000
+            assert target_ask(target, 0, date(2026, 12, day), "NGN") == 20_000_000
         target.day_of_week = 1
-        assert required_this_month(target, None, date(2026, 12, 6), "NGN") == 25_000_000
+        assert target_ask(target, 0, date(2026, 12, 6), "NGN") == 25_000_000
 
 
 class TestNudgeText:

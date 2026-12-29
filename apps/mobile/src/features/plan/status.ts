@@ -40,8 +40,9 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
   const { available, activity, progress } = category;
   const spending = Math.max(0, -activity);
   const funded = progress.spent + progress.available;
-  // Without a target, or one whose need this month can't be worked out.
-  const hasTarget = category.required_this_month != null;
+  // Not without a target, or one whose need this month can't be worked out,
+  // unless what repeats this month needs money.
+  const asks = category.required_this_month != null;
   const required = category.required_this_month ?? 0;
 
   if (available < 0) {
@@ -60,7 +61,7 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
       progress,
     };
   }
-  if (hasTarget) {
+  if (asks) {
     if (required > 0) {
       return {
         state: { kind: "underfunded", amount: required },
@@ -87,6 +88,18 @@ export function categoryLook(category: BudgetCategory): CategoryLook {
     tone: "positive",
     progress,
   };
+}
+
+/**
+ * How much of its target a category has, 0 to 1. An overspent one's ring is
+ * full, to be red all round, so it can't say.
+ */
+export function targetShare({ state, ring, progress }: CategoryLook): number {
+  if (state.kind !== "overspent") return ring;
+  if (progress.needed === 0) return 1;
+  // What covers it counts towards its target too.
+  const funded = progress.spent + progress.available;
+  return funded / (funded + progress.needed + progress.overspent);
 }
 
 /** The Available pill's colour, as YNAB colours it. */

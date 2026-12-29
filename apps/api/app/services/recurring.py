@@ -17,6 +17,7 @@ instead of adding another.
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
@@ -162,6 +163,54 @@ def _is_next(tx: Transaction, last: Transaction) -> bool:
     return merchant is None or merchant == merchant_name(tx.narration)
 
 
+def _reported(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Transaction | None:
+    """The one due on ``due``, when the bank had it first."""
+    near = transfers.matches(
+        db,
+        rule.plan_id,
+        amount=last.amount,
+        when=clock.day_start(due),
+        account_id=last.account_id,
+        days=REPEAT_DAYS_APART,
+    )
+    return next((t for t in near if _is_next(t, last)), None)
+
+
+def coming_up(db: Session, plan_id: str, month: date) -> dict[str, list[tuple[date, int]]]:
+    """The spending repeats still have to add in ``month``, for each category:
+    the day and amount of each, as the next copies the latest."""
+    start = month.replace(day=1)
+    end = start + relativedelta(months=1, days=-1)
+    rules = (
+        db.query(RecurringRule)
+        .filter(RecurringRule.plan_id == plan_id, RecurringRule.next_due <= end)
+        .all()
+    )
+    found: defaultdict[str, list[tuple[date, int]]] = defaultdict(list)
+    for rule in rules:
+        last = latest(db, rule)
+        if last is None or last.type != "debit" or last.account.closed_at is not None:
+            continue
+        parts: list[tuple[str | None, int]]
+        if last.is_split:
+            parts = [(split.category_id, split.amount) for split in last.splits]
+        else:
+            parts = [(last.category_id, -last.amount)]
+        filed = [(category_id, amount) for category_id, amount in parts if category_id]
+        if not filed:
+            continue
+        due = rule.next_due
+        if _reported(db, rule, last, due) is not None:
+            due = due_after(rule.frequency, rule.starts_on, due)
+        until = min(end, rule.ends_on or end)
+        while due <= until:
+            if due >= start:
+                for category_id, amount in filed:
+                    found[category_id].append((due, amount))
+            due = due_after(rule.frequency, rule.starts_on, due)
+    return found
+
+
 def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Transaction | None:
     """Returns the one MoniMata wrote, or None when the bank had reported it."""
     when = clock.day_start(due)
@@ -178,21 +227,7 @@ def _add(db: Session, rule: RecurringRule, last: Transaction, due: date) -> Tran
             repeat_id=rule.id,
         )
         return next((h for h in _halves(db, out) if h.from_repeat), None)
-    reported = next(
-        (
-            t
-            for t in transfers.matches(
-                db,
-                rule.plan_id,
-                amount=last.amount,
-                when=when,
-                account_id=last.account_id,
-                days=REPEAT_DAYS_APART,
-            )
-            if _is_next(t, last)
-        ),
-        None,
-    )
+    reported = _reported(db, rule, last, due)
     if reported is not None:
         reported.recurrence_id = rule.id
         if last.narration:

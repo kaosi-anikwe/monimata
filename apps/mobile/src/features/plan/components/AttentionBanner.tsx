@@ -90,13 +90,13 @@ export function AttentionBanner({
       message = label = "Bank alerts have gone quiet";
       break;
     case "underfunded": {
-      const targets = `${alert.count} ${alert.count === 1 ? "target needs" : "targets need"}`;
+      const short = `${alert.count} ${alert.count === 1 ? "category needs" : "categories need"}`;
       message = (
         <>
-          {targets} {amount(alert.needed)} more
+          {short} {amount(alert.needed)} more
         </>
       );
-      label = `${targets} ${spoken(alert.needed)} more`;
+      label = `${short} ${spoken(alert.needed)} more`;
       break;
     }
   }

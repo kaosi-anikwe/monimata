@@ -65,9 +65,9 @@ import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
 import { daysOf, longMonthLabel, monthName, parseMonth } from "../month";
-import { categoryLook, type CategoryState } from "../status";
+import { categoryLook, targetShare, type CategoryState } from "../status";
 import { usePlanView } from "../store";
-import { targetCadence } from "../target";
+import { hasEnded, targetCadence } from "../target";
 import { dismissNotice, useUndoStack } from "../undo";
 
 type Open = "edit" | "target" | "assign" | "move" | null;
@@ -218,14 +218,23 @@ export function CategoryDetailScreen() {
               amount={category.activity}
               currency={currency}
             />
+            {/* Why it can need money without a target. */}
+            {category.repeats_due ? (
+              <Figure
+                label="Repeats still due"
+                amount={category.repeats_due}
+                currency={currency}
+              />
+            ) : null}
           </View>
         </Card>
 
         <TargetCard
           category={category}
           target={target.data}
+          ended={hasEnded(category, month)}
           state={look.state}
-          ring={look.ring}
+          share={targetShare(look)}
           currency={currency}
           onEdit={() => setOpen("target")}
         />
@@ -423,15 +432,19 @@ function Action({
 function TargetCard({
   category,
   target,
+  ended,
   state,
-  ring,
+  share,
   currency,
   onEdit,
 }: {
   category: BudgetCategory;
   target: CategoryTarget | null | undefined;
   state: CategoryState;
-  ring: number;
+  /** Its date has passed, so it asks for nothing. */
+  ended: boolean;
+  /** How much of the target it has, 0 to 1. */
+  share: number;
   currency: string;
   onEdit: () => void;
 }) {
@@ -468,7 +481,7 @@ function TargetCard({
     );
   }
 
-  const percent = Math.round(ring * 100);
+  const percent = Math.round(share * 100);
   return (
     <Card padded style={[styles.target, brand]} testID="category-target">
       <View style={styles.targetTitle}>
@@ -480,7 +493,7 @@ function TargetCard({
       {target?.reason ? <Text tone="onBrandCard">{target.reason}</Text> : null}
       <View style={[styles.targetFigures, stacked && styles.column]}>
         <Text variant="headlineSmall" tone="onBrandCardStrong">
-          {percent}%
+          {ended ? "Ended" : `${percent}%`}
         </Text>
         <Text
           variant="bodyMedium"
@@ -499,19 +512,25 @@ function TargetCard({
           })}
         </Text>
       </View>
-      <ProgressBar
-        value={ring}
-        size="lg"
-        glow
-        accessibilityLabel={`${category.name} target, ${percent}% funded`}
-      />
+      {ended ? null : (
+        <ProgressBar
+          value={share}
+          size="lg"
+          glow
+          accessibilityLabel={`${category.name} target, ${percent}% funded`}
+        />
+      )}
       <View style={[styles.targetFoot, stacked && styles.column]}>
         <Text
           variant="bodyMedium"
           tone="onBrandCard"
           style={!stacked && styles.flex}
         >
-          <TargetLine state={state} currency={currency} />
+          {ended ? (
+            "Edit it to save by a new date"
+          ) : (
+            <TargetLine state={state} currency={currency} />
+          )}
         </Text>
         <Button
           label="Edit target"

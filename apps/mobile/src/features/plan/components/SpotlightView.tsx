@@ -177,7 +177,7 @@ export function SpotlightView({
     });
   }
   if (underfunded.length > 0) {
-    const title = `${underfunded.length} ${underfunded.length === 1 ? "target" : "targets"} underfunded`;
+    const title = `${underfunded.length} ${underfunded.length === 1 ? "category" : "categories"} underfunded`;
     problems.push({
       key: "underfunded",
       icon: Target04,

@@ -587,7 +587,8 @@ export interface paths {
   "/plans/{plan_id}/budget/underfunded": {
     /**
      * List Underfunded
-     * @description Return categories where available < required_this_month.
+     * @description The categories that need money: overspent, short of their target, or
+     * short of what repeats this month.
      */
     get: operations["list_underfunded_plans__plan_id__budget_underfunded_get"];
   };
@@ -596,9 +597,12 @@ export interface paths {
      * Auto Assign
      * @description Bulk-assign categories for a month using one of five strategies:
      *
-     * - **underfunded**          Fill categories behind their targets.
-     *                            Respects target-type priority order and stops
-     *                            when Ready to Assign reaches zero.
+     * - **underfunded**          What the Plan says is needed: overspent
+     *                            categories, then what's needed by a day this
+     *                            month (targets and repeats), then by the end
+     *                            of it, then what later months are saving for.
+     *                            The soonest goes first, then the Plan's order.
+     *                            Stops when Ready to Assign reaches zero.
      * - **assigned_last_month**  Mirror each category's assigned amount from
      *                            the previous calendar month.
      * - **spent_last_month**     Assign what was actually spent last month
@@ -1115,6 +1119,11 @@ export interface components {
        * @default false
        */
       overfunded?: boolean;
+      /**
+       * Repeats Due
+       * @default 0
+       */
+      repeats_due?: number;
       /** Cost Per Month */
       cost_per_month?: number | null;
       /**
@@ -1202,6 +1211,11 @@ export interface components {
        * @default false
        */
       overfunded?: boolean;
+      /**
+       * Repeats Due
+       * @default 0
+       */
+      repeats_due?: number;
       /** Cost Per Month */
       cost_per_month?: number | null;
       /**
@@ -5747,7 +5761,8 @@ export interface operations {
   };
   /**
    * List Underfunded
-   * @description Return categories where available < required_this_month.
+   * @description The categories that need money: overspent, short of their target, or
+   * short of what repeats this month.
    */
   list_underfunded_plans__plan_id__budget_underfunded_get: {
     parameters: {
@@ -5779,9 +5794,12 @@ export interface operations {
    * Auto Assign
    * @description Bulk-assign categories for a month using one of five strategies:
    *
-   * - **underfunded**          Fill categories behind their targets.
-   *                            Respects target-type priority order and stops
-   *                            when Ready to Assign reaches zero.
+   * - **underfunded**          What the Plan says is needed: overspent
+   *                            categories, then what's needed by a day this
+   *                            month (targets and repeats), then by the end
+   *                            of it, then what later months are saving for.
+   *                            The soonest goes first, then the Plan's order.
+   *                            Stops when Ready to Assign reaches zero.
    * - **assigned_last_month**  Mirror each category's assigned amount from
    *                            the previous calendar month.
    * - **spent_last_month**     Assign what was actually spent last month

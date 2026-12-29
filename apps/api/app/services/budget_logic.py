@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """
-Budget business logic: month helpers, target funding (required_this_month)
-and default category seeding. The figures themselves (Activity, Available,
+Budget business logic: month helpers, what a category needs in a month
+(``need``) and default category seeding. The figures themselves (Activity, Available,
 Ready to Assign) come from ``app.services.budget_engine``.
 
 All money values are in minor units.
@@ -13,13 +13,17 @@ from __future__ import annotations
 
 import logging
 from calendar import monthrange
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
+from enum import IntEnum
 from math import ceil
 from typing import TYPE_CHECKING
 
+from dateutil.relativedelta import relativedelta
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.core.currencies import DEFAULT_CURRENCY
 from app.core.money import round_up
 from app.models.category import Category, CategoryGroup
@@ -41,102 +45,165 @@ def str_to_month_date(month: str) -> date:
     return date(y, m, 1)
 
 
-# ── required_this_month ───────────────────────────────────────────────────────
+# ── What a category needs in a month ──────────────────────────────────────────
 
 
-def required_this_month(
-    target, bm: CategoryMonth | None, today: date, currency: str = DEFAULT_CURRENCY
-) -> int | None:
+class Urgency(IntEnum):
+    """What Ready to Assign goes to first."""
+
+    overspent = 0
+    this_month = 1
+    month_end = 2
+    later = 3
+
+
+# How urgent money is, then the day it's needed by.
+Rank = tuple[Urgency, date]
+
+
+def due_in(target, month: date) -> date | None:
+    """The date a yearly target or one by a date is saving for in ``month``.
+    A yearly one whose month has passed is saving for next year's. None for one
+    by a date that has no date.
     """
-    Return the amount (milliunits) that should be assigned this month to meet
-    the target. Returns None if the target is unknown or inapplicable. A share
-    of a sinking fund rounds up to the currency's smallest coin.
+    due: date | None = target.target_date
+    if target.frequency != "yearly":
+        return due
+    due = due or date(month.year, 12, 31)
+    years = month.year - due.year + (due.month < month.month)
+    return due + relativedelta(years=max(0, years))
 
-    Implements three behavior models (spec §7.1):
-      set_aside — fund fresh each period, ignoring carried-over rollover
-                  underfunded = max(0, amount - assigned_t)
-      refill    — top up counting both carry-forward and current assignment
-                  underfunded = max(0, amount - carried_over_t - assigned_t)
-      balance   — maintain live available balance at or above target
-                  underfunded = max(0, amount - available_t)
 
-    For weekly frequency the target_amount is first scaled by the exact number
-    of occurrences of target.day_of_week in the active month (spec §7.2).
-    For yearly/custom sinking funds, the behavior-aware underfunded amount is
-    spread evenly over the months remaining until target_date.
+def saving_since(target, due: date) -> date:
+    """The first month that counts towards ``due`` for a target that sets
+    another amount aside: the twelve months up to it for a yearly one, and
+    since the target was made for one by a date, or one due later than that.
     """
-    if target is None:
-        return None
+    since = due.replace(day=1) - relativedelta(months=11)
+    made = clock.month_of(target.created_at)
+    if target.frequency == "yearly":
+        return min(since, made) if due == target.target_date else since
+    return made
 
-    freq: str = target.frequency
+
+def _target_steps(
+    target, bm: CategoryMonth, currency: str, saved: int
+) -> list[tuple[Rank, int]] | None:
+    """What a target needs assigned by each time it's due in the month, adding
+    up. None when that can't be worked out, or its date has passed."""
+    month = bm.month
+    last_day = monthrange(month.year, month.month)[1]
     behavior: str = target.behavior
     amount: int = target.target_amount
+    # What counts towards it: this month's Assigned for set_aside, with what
+    # was carried over for refill, and what's Available for balance.
+    funded = {
+        "set_aside": bm.assigned,
+        "refill": bm.carried_over + bm.assigned,
+    }.get(behavior, bm.available)
 
-    # The three figures the formulas need
-    assigned_t: int = bm.assigned if bm is not None else 0
-    carried_over_t: int = bm.carried_over if bm is not None else 0
-    available_t: int = bm.available if bm is not None else 0
+    if target.frequency == "monthly":
+        day = target.day_of_month
+        if not day:
+            return [((Urgency.month_end, month), amount - funded)]
+        due = month.replace(day=min(day, last_day))
+        return [((Urgency.this_month, due), amount - funded)]
 
-    def _needed(scaled_amount: int) -> int:
-        """Behavior-aware underfunded amount for a given (possibly scaled) target."""
-        if behavior == "set_aside":
-            return max(0, scaled_amount - assigned_t)
-        if behavior == "refill":
-            return max(0, scaled_amount - carried_over_t - assigned_t)
-        # balance
-        return max(0, scaled_amount - available_t)
+    if target.frequency == "weekly":
+        # Once for each of its days in the month. One saved without a day is
+        # needed by the end of the week, Sunday.
+        weekday = target.day_of_week if target.day_of_week is not None else SUNDAY
+        days = [
+            day
+            for n in range(1, last_day + 1)
+            if (day := month.replace(day=n)).weekday() == weekday
+        ]
+        return [
+            ((Urgency.this_month, day), amount * times - funded)
+            for times, day in enumerate(days, start=1)
+        ]
 
-    if freq == "monthly":
-        return _needed(amount)
-
-    if freq == "weekly":
-        # Scale target_amount by the exact number of occurrences of day_of_week
-        # in the active month (spec §7.2). One saved without a day is needed by
-        # the end of the week, Sunday.
-        dow: int = target.day_of_week if target.day_of_week is not None else SUNDAY
-        _, days_in_month = monthrange(today.year, today.month)
-        count = sum(
-            1
-            for d in range(1, days_in_month + 1)
-            if date(today.year, today.month, d).weekday() == dow
-        )
-        return _needed(amount * count)
-
-    if freq in ("yearly", "custom"):
-        total_needed = _needed(amount)
-        if total_needed <= 0:
-            return 0
-
+    if target.frequency in ("yearly", "custom"):
+        due_date = due_in(target, month)
+        if due_date is None:
+            # A cushion to keep needs no date; the rest can't be spread.
+            return [((Urgency.later, date.max), amount - funded)] if behavior == "balance" else None
+        months = (due_date.year - month.year) * 12 + due_date.month - month.month + 1
+        rank = (Urgency.later if months > 1 else Urgency.this_month, due_date)
         if behavior == "balance":
-            # Live cushion — no sinking-fund spread; just top up now
-            return total_needed
-
-        # set_aside / refill: sinking fund spread over remaining months
-        target_dt = target.target_date
-        if not target_dt:
-            if freq == "custom":
-                return None  # no date → spread is undefined
-            target_dt = date(today.year, 12, 31)  # yearly fallback: end of year
-
-        if target_dt <= today:
-            return total_needed  # past due — assign the full shortfall now
-
-        months_left = (target_dt.year - today.year) * 12 + (target_dt.month - today.month) + 1
-        return round_up(ceil(total_needed / max(1, months_left)), currency)
+            return [(rank, amount - funded)]
+        if months < 1:
+            # One by a date is over once its month is: what it saved for is paid.
+            return None
+        # What's left to save, spread over the months up to its date.
+        before = saved if behavior == "set_aside" else bm.carried_over
+        share = round_up(ceil(max(0, amount - before) / months), currency)
+        return [(rank, share - bm.assigned)]
 
     return None
 
 
-def target_ask(target, carried_over: int, today: date, currency: str = DEFAULT_CURRENCY) -> int:
-    """What a target asks for in a month before anything is assigned to it:
-    its need with nothing assigned and nothing spent. "Monthly targets" on
-    Edit plan adds these up, and a category is overfunded when its
-    Assigned is more than this.
+@dataclass(frozen=True)
+class Need:
+    """What a category still needs assigned in a month, and in which order."""
+
+    # Each part of it, most urgent first, in minor units above zero.
+    steps: tuple[tuple[Rank, int], ...]
+    # Whether its target asks for an amount this month, even one it has.
+    has_target: bool
+
+    @property
+    def total(self) -> int:
+        return sum(amount for _, amount in self.steps)
+
+
+def need(
+    target,
+    bm: CategoryMonth,
+    currency: str = DEFAULT_CURRENCY,
+    *,
+    repeats: Iterable[tuple[date, int]] = (),
+    saved: int = 0,
+) -> Need:
     """
+    The least a category needs assigned so that its target has what it asks,
+    it isn't overspent, and it can pay for the ``repeats`` still to come this
+    month (the day and amount of each). The money for a target is there to pay
+    its repeats with, so they aren't added together.
+
+    ``saved`` is what earlier months assigned towards a target that sets
+    another amount aside by a date (``saving_since``).
+    """
+    target_steps = _target_steps(target, bm, currency, saved) if target is not None else None
+    # By each point, how much must have been assigned in all.
+    points = list(target_steps or [])
+    owed = -bm.available
+    for day, amount in sorted(repeats):
+        owed += amount
+        points.append(((Urgency.this_month, day), owed))
+    if bm.available < 0:
+        # Whatever else it needs comes with covering it.
+        most = max([owed, *(amount for _, amount in points)])
+        points = [((Urgency.overspent, bm.month), most)]
+
+    steps: list[tuple[Rank, int]] = []
+    reached = 0
+    for rank, amount in sorted(points):
+        if amount > reached:
+            steps.append((rank, amount - reached))
+            reached = amount
+    return Need(tuple(steps), has_target=target_steps is not None)
+
+
+def target_ask(
+    target, carried_over: int, month: date, currency: str = DEFAULT_CURRENCY, saved: int = 0
+) -> int:
+    """What a target asks for in a month before anything is assigned to it or
+    spent. "Monthly targets" on Edit plan adds these up."""
     from app.services.budget_engine import CategoryMonth
 
-    empty = CategoryMonth("", today.replace(day=1), carried_over, 0, 0)
-    return required_this_month(target, empty, today, currency) or 0
+    empty = CategoryMonth("", month.replace(day=1), carried_over, 0, 0)
+    return need(target, empty, currency, saved=saved).total
 
 
 def monthly_equivalent(target, today: date, currency: str = DEFAULT_CURRENCY) -> int:
@@ -161,7 +228,7 @@ class Progress:
 
     - ``spent``: spending covered by the month's funding,
     - ``available``: funding not yet spent,
-    - ``needed``: what the target still needs this month,
+    - ``needed``: what it still needs this month, besides being covered,
     - ``overspent``: how far Available is below zero.
 
     The funding is what the target's behaviour counts: assigned for
@@ -191,7 +258,7 @@ def category_progress(target, bm: CategoryMonth, required: int | None) -> Progre
     return Progress(
         spent=spent,
         available=funded - spent,
-        needed=max(0, required or 0) if has_target else 0,
+        needed=max(0, (required or 0) - max(0, -bm.available)),
         overspent=max(0, -bm.available),
     )
 

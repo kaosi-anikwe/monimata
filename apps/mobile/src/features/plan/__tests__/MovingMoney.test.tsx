@@ -330,6 +330,35 @@ test("a source that isn't enough leaves room to select another", async () => {
   );
 });
 
+test("Fill assigns what's needed, and says how many categories got it", async () => {
+  const month = budget(MONTH);
+  // Overspent, without a target.
+  month.groups[1]!.categories[0]!.required_this_month = 4_000_000;
+  const asked: (string | undefined)[] = [];
+  server.use(
+    api.get("/plans/{plan_id}/budget", ({ response }) =>
+      response(200).json(month),
+    ),
+    api.post("/plans/{plan_id}/budget/auto-assign", ({ query, response }) => {
+      asked.push(query.get("strategy") ?? undefined);
+      return response(200).json({
+        month: MONTH,
+        change_id: "fill",
+        strategy: "underfunded",
+        assignments_made: 2,
+        total_assigned: 10_500_000,
+        still_underfunded: [],
+      });
+    }),
+  );
+  await show();
+  await fireEvent.press(screen.getByTestId("plan-assign"));
+  expect(screen.getByLabelText(/^Eating out, .* needed$/)).toBeTruthy();
+  await fireEvent.press(screen.getByText("Fill what's needed"));
+  expect(await screen.findByText("Filled 2 categories")).toBeTruthy();
+  expect(asked).toEqual(["underfunded"]);
+});
+
 describe("while amounts are hidden", () => {
   beforeEach(() => setAmountsHidden(true));
 
@@ -488,7 +517,7 @@ describe("the banner shows the most urgent problem", () => {
     expect(screen.queryByTestId("attention-banner")).toBeNull();
   });
 
-  test("with nothing overspent, targets short of money show", async () => {
+  test("with nothing overspent, categories short of money show", async () => {
     const month = budget(MONTH);
     month.groups[1]!.categories[0]!.available = 0;
     server.use(
@@ -498,7 +527,7 @@ describe("the banner shows the most urgent problem", () => {
     );
     await show();
     const banner = screen.getByTestId("attention-banner-underfunded");
-    expect(banner).toHaveTextContent("1 target needs ₦6,500.00 more");
+    expect(banner).toHaveTextContent("1 category needs ₦6,500.00 more");
     await fireEvent.press(banner);
     expect(screen.getByTestId("assign-sheet")).toBeTruthy();
     expect(screen.queryByTestId("attention-banner-more")).toBeNull();

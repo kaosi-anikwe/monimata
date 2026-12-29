@@ -40,7 +40,9 @@ class BudgetCategoryResponse(BaseModel):
     assigned: int  # minor units
     activity: int  # minor units: negative for net spending
     available: int  # minor units: carried_over + assigned + activity
-    required_this_month: int | None  # minor units — None when no target set
+    # What it still needs assigned this month, for its target, what repeats and
+    # being overspent. None when nothing asks for any.
+    required_this_month: int | None  # minor units
     progress: CategoryProgress
     target_amount: int | None  # minor units — None when no target set
     target_frequency: str | None  # "weekly" | "monthly" | "yearly" | "custom" | None
@@ -48,8 +50,10 @@ class BudgetCategoryResponse(BaseModel):
     target_date: date | None  # "YYYY-MM-DD" deadline for yearly/custom targets; None otherwise
     # Its target is snoozed this month: it asks for nothing.
     snoozed: bool = False
-    # It has a target and more was assigned this month than the target asked.
+    # It has a target and more was assigned this month than it needs.
     overfunded: bool = False
+    # What its repeats still have to spend this month, already in what it needs.
+    repeats_due: int = 0
     # Its target's cost spread over a month, for Edit plan; None
     # without a target.
     cost_per_month: int | None = None
@@ -84,8 +88,9 @@ class BudgetResponse(BaseModel):
     cost_to_be_me: int = 0
     targets_this_month: int = 0
     everyday: EverydaySpending = EverydaySpending()
-    # What targets still need this month, over categories that aren't
-    # hidden: Spotlight's "₦X needed this month".
+    # What's still needed this month, over categories that aren't hidden or
+    # overspent, which are listed by themselves: Spotlight's "₦X needed this
+    # month".
     needed_this_month: int = 0
     total_debit: int = 0  # calculated on mobile
 
@@ -176,7 +181,7 @@ class UnderfundedCategoryResponse(BaseModel):
     name: str
     available: int  # minor units
     required_this_month: int  # minor units
-    shortfall: int  # minor units — required_this_month - available
+    shortfall: int  # minor units — the same, kept for older apps
 
 
 class AutoAssignResponse(BaseModel):
@@ -188,6 +193,4 @@ class AutoAssignResponse(BaseModel):
     total_assigned: (
         int  # minor units — net delta; positive = net increase, negative = net reduction
     )
-    still_underfunded: list[
-        UUID
-    ]  # underfunded strategy only: categories TBB ran out before reaching
+    still_underfunded: list[UUID]  # underfunded strategy only: categories that still need money

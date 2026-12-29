@@ -257,7 +257,7 @@ describe("Spotlight", () => {
       await screen.findByText("What matters most this month?"),
     ).toBeTruthy();
     expect(screen.getByText("Eating out is overspent")).toBeTruthy();
-    expect(screen.getByText("1 target underfunded")).toBeTruthy();
+    expect(screen.getByText("1 category underfunded")).toBeTruthy();
     expect(screen.getByText("₦6,500.00")).toBeTruthy();
     expect(screen.getByTestId("everyday-eating-out")).toBeTruthy();
     // Filter views are the Categories view's.
@@ -336,6 +336,7 @@ describe("Category detail", () => {
     nudges = [nudge("n1", "rent")];
     await show(<CategoryDetailScreen />);
     expect(await screen.findByText("Fully funded")).toBeTruthy();
+    expect(screen.queryByText("Repeats still due")).toBeNull();
     // How Available adds up.
     expect(screen.getByText("Carried over")).toBeTruthy();
     expect(
@@ -353,6 +354,35 @@ describe("Category detail", () => {
       "push",
       { pathname: "/moves", params: { category: "rent" } },
     ]);
+  });
+
+  test("says what its repeats still have to spend, when they do", async () => {
+    router.params = { id: "insurance" };
+    const insurance = month.groups[0]!.categories[2]!;
+    insurance.repeats_due = 4_500_000;
+    insurance.required_this_month = 4_500_000;
+    insurance.progress = { ...insurance.progress, needed: 4_500_000 };
+    await show(<CategoryDetailScreen />);
+    expect(await screen.findByText("Repeats still due")).toBeTruthy();
+    expect(screen.getByText("₦4,500.00")).toBeTruthy();
+    expect(screen.getByText("Underfunded")).toBeTruthy();
+    expect(screen.getByTestId("category-add-target")).toBeTruthy();
+  });
+
+  test("a target whose date has passed says so, and asks for nothing", async () => {
+    router.params = { id: "insurance" };
+    Object.assign(month.groups[0]!.categories[2]!, {
+      target_amount: 120_000_000,
+      target_frequency: "custom",
+      target_behavior: "refill",
+      target_date: "2020-03-20",
+    });
+    await show(<CategoryDetailScreen />);
+    expect(await screen.findByText("Ended")).toBeTruthy();
+    expect(screen.getByText(/by 20 March 2020/)).toBeTruthy();
+    expect(screen.getByText("Edit it to save by a new date")).toBeTruthy();
+    expect(screen.queryByText(/%/)).toBeNull();
+    expect(screen.getByTestId("category-edit-target")).toBeTruthy();
   });
 
   test("Assign and Move money open the sheet for this category", async () => {
