@@ -432,6 +432,9 @@ there are no new settings.
 - OPay statements are read again, after a change of layout that lost every row.
   Moves between the wallet and OPay's own savings aren't transactions, and a
   statement whose rows don't match its totals is reported, not imported.
+- Payments that failed and went back to OWealth are left out of OPay statements.
+  They were imported as spending, or stopped the whole statement being read.
+  Ones already imported stay until they're deleted.
 - Access Bank's email alerts are read. They come as HTML only, which was taken
   for an empty email.
 - An account no longer says its alerts aren't set up while its bank's emails
