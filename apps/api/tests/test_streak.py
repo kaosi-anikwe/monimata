@@ -354,6 +354,7 @@ class TestTransactions:
         }
         added = client.post(f"{PLAN_URL}/transactions/manual", json=body)
         assert added.status_code == 201, added.text
+        assert added.json()["streak"]["days"] == 1
         assert self._counted(client)
 
     def test_adding_a_transfer(self, client: TestClient, db: Session, account: str):
@@ -365,6 +366,7 @@ class TestTransactions:
         }
         added = client.post(f"{PLAN_URL}/transactions/transfers", json=body)
         assert added.status_code == 201, added.text
+        assert added.json()["streak"]["days"] == 1
         assert self._counted(client)
 
     @pytest.mark.parametrize(
@@ -378,6 +380,7 @@ class TestTransactions:
     def test_changing_one(self, client: TestClient, tx: str, method: str, path: str, body: dict):
         done = client.request(method, f"{PLAN_URL}/transactions/{tx}{path}", json=body)
         assert done.status_code == 200, done.text
+        assert done.json()["streak"]["days"] == 1
         assert self._counted(client)
 
     def test_splitting_one_and_putting_it_back(self, client: TestClient, db: Session, tx: str):
@@ -388,6 +391,7 @@ class TestTransactions:
             db.commit()
             done = client.request(method, f"{PLAN_URL}/transactions/{tx}/split", json=body)
             assert done.status_code == 200, done.text
+            assert done.json()["streak"]["days"] == 1
             assert self._counted(client)
 
     def test_deleting_one_doesnt(self, client: TestClient, tx: str):
@@ -398,3 +402,10 @@ class TestTransactions:
         body = {"account_id": TEST_PLAN_ID}
         assert client.patch(f"{PLAN_URL}/transactions/{tx}", json=body).status_code == 422
         assert not self._counted(client)
+
+    def test_only_the_days_first_change_says_so(self, client: TestClient, tx: str):
+        url = f"{PLAN_URL}/transactions/{tx}"
+        first = client.patch(url, json={"memo": "With Ada"}).json()["streak"]
+        assert (first["days"], first["reviewed_today"]) == (1, True)
+        assert client.patch(url, json={"memo": "With Obi"}).json()["streak"] is None
+        assert client.get(url).json()["streak"] is None

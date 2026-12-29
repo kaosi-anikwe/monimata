@@ -12,6 +12,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
 from app.models.transaction import TransactionSource
+from app.schemas.streak import StreakResponse
 
 
 class TransactionTypeFilter(StrEnum):
@@ -120,6 +121,9 @@ class TransactionDetailResponse(TransactionResponse):
     other_half: OtherHalf | None = None
     # How it repeats, when it does.
     repeat: RepeatResponse | None = None
+    streak: StreakResponse | None = Field(
+        None, description="Set when this change is what made today count for the user's Streak"
+    )
 
 
 class TransactionEditedResponse(TransactionDetailResponse):

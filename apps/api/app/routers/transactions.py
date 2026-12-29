@@ -27,6 +27,7 @@ from app.models.transaction import (
     TransactionSource,
     TransactionSplit,
 )
+from app.schemas.streak import StreakResponse
 from app.schemas.transactions import (
     CategorySuggestion,
     ManualTransactionRequest,
@@ -49,7 +50,7 @@ from app.services.categorization import Categoriser, clean_narration, file_trans
 from app.services.categorization.rules import refresh_rules
 from app.services.review_nudge import reviewed
 from app.services.statements import resize_splits
-from app.services.streak import count_today
+from app.services.streak import Streak, count_today
 from app.services.transaction_push import withdraw_soon
 from app.ws_manager import notify_plan
 
@@ -80,13 +81,13 @@ def _changed(db: Session, plan: CurrentPlan, *acted_on: str) -> None:
 
 def _counts_for_streak(
     db: Session, plan: CurrentPlan, tx: Transaction, waited: bool = False
-) -> None:
-    """The user added or changed the transaction, which counts the day.
-    ``waited``: it was in Review before, so this may have answered it."""
+) -> Streak | None:
+    """The user added or changed the transaction, which counts the day. Returns
+    their Streak when this is what did. ``waited``: it was in Review before, so
+    this may have answered it."""
     if waited and not tx.to_review:
-        reviewed(db, plan.user_id)
-    else:
-        count_today(db, plan.user_id)
+        return reviewed(db, plan.user_id)
+    return count_today(db, plan.user_id)
 
 
 def _refuse(detail: str, code: int = status.HTTP_422_UNPROCESSABLE_CONTENT) -> HTTPException:
@@ -165,8 +166,11 @@ def _evaluate_nudges(db: Session, tx: Transaction) -> None:
         logger.exception("evaluate_transaction_nudges failed for tx=%s", tx.id)
 
 
-def _detail(db: Session, tx: Transaction) -> TransactionDetailResponse:
+def _detail(
+    db: Session, tx: Transaction, streak: Streak | None = None
+) -> TransactionDetailResponse:
     response = TransactionDetailResponse.model_validate(tx)
+    response.streak = StreakResponse.model_validate(streak) if streak else None
     other = transfers.other_half(db, tx)
     if other is not None:
         response.other_half = OtherHalf.model_validate(other)
@@ -426,14 +430,14 @@ def patch_transaction(
 
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx, merchants)
-    _counts_for_streak(db, plan, tx, asked)
+    streak = _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     if filed and tx.type == "debit":
         _evaluate_nudges(db, tx)
     # A memo on one that waits in Review doesn't answer it.
     _changed(db, plan, *([] if tx.to_review else [tx.id]))
-    response = TransactionEditedResponse.model_validate(_detail(db, tx).model_dump())
+    response = TransactionEditedResponse.model_validate(_detail(db, tx, streak).model_dump())
     if filed:
         response.others_to_review = review.others_like(db, tx).count()
     return response
@@ -456,11 +460,11 @@ def split_transaction(
     _set_splits(db, plan, tx, body.splits)
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
-    _counts_for_streak(db, plan, tx, asked)
+    streak = _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     _changed(db, plan, tx.id)
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 @router.delete("/{tx_id}/split", response_model=TransactionDetailResponse)
@@ -478,11 +482,11 @@ def remove_split(
     tx.unconfirm()
     tx.updated_at = datetime.now(UTC)
     _follow_choice(db, tx)
-    _counts_for_streak(db, plan, tx)
+    streak = _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 # ── Transfers ─────────────────────────────────────────────────────────────────
@@ -522,13 +526,13 @@ def create_transfer(
     )
     if body.repeat:
         _set_repeat(db, tx, body.repeat)
-    _counts_for_streak(db, plan, tx)
+    streak = _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     # Either half may be one the bank had reported.
     other = transfers.other_half(db, tx)
     _changed(db, plan, tx.id, *([other.id] if other else []))
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 @router.get("/{tx_id}/transfer/matches", response_model=list[TransactionResponse])
@@ -596,11 +600,11 @@ def mark_transfer(
         match = found[0]
     transfers.mark(db, tx, account, match, plan.user_id)
     _follow_choice(db, tx, [match.merchant] if match else [])
-    _counts_for_streak(db, plan, tx, asked)
+    streak = _counts_for_streak(db, plan, tx, asked)
     db.commit()
     db.refresh(tx)
     _changed(db, plan, tx.id, *([match.id] if match else []))
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 @router.delete("/{tx_id}/transfer", response_model=TransactionDetailResponse)
@@ -619,11 +623,11 @@ def unmark_transfer(
     ids = [t.id for t in (tx, other) if t is not None]
     left = transfers.unmark(db, tx)
     file_transactions(db, [t for t in (tx, other) if t is not None and inspect(t).persistent])
-    _counts_for_streak(db, plan, left)
+    streak = _counts_for_streak(db, plan, left)
     db.commit()
     db.refresh(left)
     _changed(db, plan, *ids)
-    return _detail(db, left)
+    return _detail(db, left, streak)
 
 
 # ── POST /transactions/manual ─────────────────────────────────────────────────
@@ -678,14 +682,14 @@ def create_manual_transaction(
         tx.possible_duplicate_of = str(reported.id)
     if body.repeat:
         _set_repeat(db, tx, body.repeat)
-    _counts_for_streak(db, plan, tx)
+    streak = _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
 
     if tx.category_id:
         _evaluate_nudges(db, tx)
     _changed(db, plan)
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 # ── Repeats ───────────────────────────────────────────────────────────────────
@@ -706,11 +710,11 @@ def set_repeat(
     if tx.account.closed_at is not None:
         raise _refuse("That account is closed. Reopen it first.")
     _set_repeat(db, tx, body)
-    _counts_for_streak(db, plan, tx)
+    streak = _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 @router.delete("/{tx_id}/repeat", response_model=TransactionDetailResponse)
@@ -722,11 +726,11 @@ def stop_repeat(
     """Stop a repeat. The transactions it added stay."""
     tx = _get_tx_or_404(db, str(tx_id), plan.id)
     recurring.stop(db, tx)
-    _counts_for_streak(db, plan, tx)
+    streak = _counts_for_streak(db, plan, tx)
     db.commit()
     db.refresh(tx)
     _changed(db, plan)
-    return _detail(db, tx)
+    return _detail(db, tx, streak)
 
 
 # ── DELETE /transactions/{id} ─────────────────────────────────────────────────

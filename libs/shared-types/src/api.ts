@@ -3088,6 +3088,8 @@ export interface components {
       category_confidence: number;
       other_half?: components["schemas"]["OtherHalf"] | null;
       repeat?: components["schemas"]["RepeatResponse"] | null;
+      /** @description Set when this change is what made today count for the user's Streak */
+      streak?: components["schemas"]["StreakResponse"] | null;
     };
     /** TransactionEditedResponse */
     TransactionEditedResponse: {
@@ -3184,6 +3186,8 @@ export interface components {
       category_confidence: number;
       other_half?: components["schemas"]["OtherHalf"] | null;
       repeat?: components["schemas"]["RepeatResponse"] | null;
+      /** @description Set when this change is what made today count for the user's Streak */
+      streak?: components["schemas"]["StreakResponse"] | null;
       /**
        * Others To Review
        * @default 0
