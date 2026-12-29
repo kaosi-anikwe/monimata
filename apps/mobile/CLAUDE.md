@@ -72,7 +72,7 @@ Update this list as each step lands.
      - [x] Onboarding data: anonymous counts through our API, and no answers kept
      - [x] The store listings: words, privacy forms and pictures
      - [x] Auto-assign, in six ways, each showing what it would do
-8. [x] Release 0.9.0 (27 December 2026), then 0.9.1 with 7v (29 December 2026)
+8. [x] Release 0.9.0 (27 December 2026), then 0.9.1 with 7v (29 December 2026), and 0.9.2
 
 ## Waiting on later steps
 

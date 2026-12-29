@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoniMata",
     "slug": "monimata-mobile",
-    "version": "0.9.1",
+    "version": "0.9.2",
     "orientation": "portrait",
     "scheme": "monimata-mobile",
     "userInterfaceStyle": "automatic",

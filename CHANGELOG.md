@@ -13,6 +13,29 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 
 ## Mobile App
 
+### [0.9.2] - 2026-12-29
+
+#### Added
+
+- **Make the plan yours before it starts** — tap any suggested category you don't
+  need, and it's left out.
+- **Sort your history** where you'll see it — at the top of Reflect, on an
+  account's page and after Review. See where your money went before you started.
+
+#### Changed
+
+- Bank alerts waiting for an account come first on Accounts. When one could
+  belong to two accounts, tapping its update asks you which.
+- The app works better with TalkBack. It reads amounts, says what you've ticked
+  and moves to what's new on the screen.
+
+#### Fixed
+
+- Statements that had stopped importing after a bank changed their layout can be
+  read again.
+- An account no longer says its alerts aren't set up when your bank's emails are
+  already arriving.
+
 ### [0.9.1] - 2026-12-29
 
 #### Added
