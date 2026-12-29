@@ -29,6 +29,7 @@ from app.services.webhook import (
     handle_email_alert,
     handle_gmail_verification,
     handle_pdf_attachments,
+    note_forwarding,
 )
 
 logger = logging.getLogger(__name__)
@@ -118,6 +119,8 @@ async def bank_alert_webhook(
         # A 200, so whoever wrote it learns nothing.
         logger.info("bank_alert_webhook: nothing proves who sent it — skipped")
         return {"status": "skipped", "reason": "not_genuine"}
+
+    note_forwarding(db, user, proven)
 
     # ── PDF bank statement attachments ────────────────────────────────────────
     if pdf_attachments:

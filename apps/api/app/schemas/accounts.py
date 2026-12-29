@@ -77,8 +77,9 @@ class SupportedBankResponse(BaseModel):
 class AlertStatusResponse(BaseModel):
     """How an account's forwarded alerts are doing.
 
-    - ``not_set_up``: no alert yet, and Gmail hasn't asked to forward to the user.
-    - ``waiting``: Gmail has asked, and no alert for this account has come.
+    - ``not_set_up``: no alert yet, and no sign of the user's forwarding.
+    - ``waiting``: Gmail has asked to forward, or a bank's email has come that
+      way, such as a statement; no alert for this account has.
     - ``working``: alerts are arriving; ``last_alert_at`` is the latest.
     - ``quiet``: none for much longer than usual (``quiet_days``).
     """

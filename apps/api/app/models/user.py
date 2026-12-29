@@ -64,6 +64,12 @@ class User(Base):
     forwarding_requested_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # When a bank's own email first reached this user's address by itself, an
+    # alert or a statement: their forwarding works. One they forward by hand
+    # doesn't say so.
+    forwarding_worked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     @property
     def name(self) -> str:

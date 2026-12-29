@@ -255,9 +255,8 @@ def _alerts(db: Session, account: BankAccount) -> AlertStatusResponse | None:
     if bank is None or "email" not in bank.channels:
         return None
     # The member whose account it is forwards its alerts.
-    theirs = db.query(func.max(User.forwarding_requested_at)).join(
-        PlanMember, PlanMember.user_id == User.id
-    )
+    since = func.coalesce(User.forwarding_requested_at, User.forwarding_worked_at)
+    theirs = db.query(func.max(since)).join(PlanMember, PlanMember.user_id == User.id)
     theirs = theirs.filter(PlanMember.plan_id == account.plan_id)
     if account.added_by is not None:
         theirs = theirs.filter(User.id == account.added_by)
