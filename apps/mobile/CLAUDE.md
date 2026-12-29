@@ -6,7 +6,7 @@ MoniMata budgets the YNAB way but works differently, for the Nigerian market: tr
 
 - **Vocabulary:** name things with the terms in the root `GLOSSARY.md`, in code, UI copy and commits. Where the API uses a different name (e.g. `tbb`), convert it at the API layer.
 - **Decisions:** read `docs/adr/` before changing how data flows, how platform UI is built, or what may import what.
-- **Roadmap:** read `docs/roadmap.md` before starting a step: its screens, the legacy features it carries over, its API work and its open decisions.
+- **Roadmap:** the team's own notes are in the private `monimata-admin` repo, in `docs/product`. Read `roadmap.md` there before starting a step: its screens, its API work and its open decisions. This repo is public: plans, store setup and other internal documents don't go in it.
 - **Design inventory:** read `docs/figma-audit.md` before building a screen or a `src/ui` component. It maps every building block to its layer and lists what each feature needs from the API.
 
 ## Rebuild progress
@@ -23,7 +23,7 @@ Update this list as each step lands.
    - [x] 6a. Remove `/sync`; recurring transactions come from a daily job and the recurring-rule routes
    - [x] 6b. Budget figures calculated on read: Activity from transactions, Available month by month, YNAB's Ready to Assign
    - [x] 6c. Plan entity and membership: routes under `/plans/{plan_id}`, the API creates plans, the auth hub stops seeding categories
-7. [ ] Features, each with its own API routes, in the order of `docs/roadmap.md`
+7. [ ] Features, each with its own API routes, in the roadmap's order
    - [x] 7a. Auth hub: Google and Apple sign-in, generated usernames, password rules (monimata-admin#3)
    - [x] 7b. Onboarding stage and motion: native splash, Welcome, intro, Sign in, Forgot password
    - [x] 7c. Questionnaire, plan template, building and preview, Create account with email verification
@@ -141,7 +141,7 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] iOS: check signing in with Apple, for a new user and one who comes back, once there's a signed build (7a)
 - [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
 - [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
-- [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (`docs/subscriptions.md`, 7t)
+- [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (7t)
 - [ ] The same on the App Store, once there's a signed build (7t)
 - [ ] Send a fix over the air to a release build with the Mobile Update action, and see it on the next open (7u)
 - [ ] See Profile's row for a new version, once a phone has an older one from Google Play (7u)
