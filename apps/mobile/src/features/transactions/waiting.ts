@@ -14,6 +14,7 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { create } from "zustand";
 
+import { earnStreak } from "@/features/streak";
 import { errorMessage, isApiError, type ApiErrorKind } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
 import { queryClient } from "@/lib/query/queryClient";
@@ -166,8 +167,9 @@ async function send(client: QueryClient): Promise<void> {
     change(next.id, { tried: true });
     useWaiting.setState({ sending: next.id });
     try {
-      await sendEntry(next.planId, next);
+      const { streak } = await sendEntry(next.planId, next);
       if (!same()) return;
+      earnStreak(streak);
       dropWaiting(next.id);
       sent += 1;
     } catch (error) {

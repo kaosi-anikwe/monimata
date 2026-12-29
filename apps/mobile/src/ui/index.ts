@@ -136,7 +136,9 @@ export { useHideAmountsAction } from "./patterns/useHideAmountsAction";
 export { stackHeader } from "./patterns/stackHeader";
 export {
   Snackbar,
+  SNACKBAR_ROOM,
   SnackbarSlot,
+  useSnackbarBottom,
   type SnackbarProps,
 } from "./patterns/Snackbar";
 export { StatusBarFade } from "./patterns/StatusBarFade";

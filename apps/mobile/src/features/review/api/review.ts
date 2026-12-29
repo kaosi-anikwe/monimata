@@ -16,7 +16,7 @@ import type {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { keepStreak } from "@/features/streak";
+import { earnStreak } from "@/features/streak";
 import { refreshTransactions } from "@/features/transactions/api/transactions";
 import { say } from "@/features/transactions/notice";
 import { apiQuery, apiRequest, backgroundFetch } from "@/lib/api/client";
@@ -265,7 +265,7 @@ export function useConfirm() {
     try {
       const done = await sendAnswer(planId, answer);
       sayDone(planId, answer, done, name);
-      if (done.streak) keepStreak(client, done.streak);
+      earnStreak(done.streak);
     } catch (error) {
       say(errorMessage(error));
     }

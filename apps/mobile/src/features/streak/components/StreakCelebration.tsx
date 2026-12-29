@@ -9,20 +9,23 @@ import { StreakMoment } from "./StreakMoment";
 import { StreakSheet } from "./StreakSheet";
 
 /**
- * What the day's first review sets off over Review: a moment above its
- * buttons, or, the first time ever, the sheet that explains Streaks. Once
- * Review is finished its own celebration takes the moment's place.
+ * What it sets off when today counts: a moment near the bottom, or, the first
+ * time ever, the sheet that explains Streaks. Once Review is finished its own
+ * celebration takes the moment's place.
  */
-export function StreakInReview({
+export function StreakCelebration({
   earned,
-  finished,
+  finished = false,
   above,
+  explainsAfter = 0,
 }: {
-  /** The Streak, once an answer here made today count. */
+  /** The Streak, once something made today count. */
   earned: Streak | null;
-  finished: boolean;
+  finished?: boolean;
   /** How far up the moment sits: over the buttons at the bottom. */
   above: number;
+  /** Ms before the sheet opens by itself, for the screen to settle. */
+  explainsAfter?: number;
 }) {
   const { explained } = useExplained();
   const [first] = useState(!explained);
@@ -39,10 +42,10 @@ export function StreakInReview({
         setOpen(true);
         streakExplained();
       },
-      finished ? 2200 : 0,
+      finished ? 2200 : explainsAfter,
     );
     return () => clearTimeout(timer);
-  }, [explain, finished]);
+  }, [explain, finished, explainsAfter]);
 
   if (!earned) return null;
   return (

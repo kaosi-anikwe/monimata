@@ -25,7 +25,7 @@ export function useStreakToday(): { days: number; lit: boolean } | null {
   return { days: data.days, lit: data.reviewed_today && readToday };
 }
 
-/** An answer in Review came back with the Streak it moved on. */
+/** An answer or a change came back with the Streak it moved on. */
 export function keepStreak(client: QueryClient, streak: Streak): void {
   client.setQueryData(streakQuery().queryKey, streak);
 }
