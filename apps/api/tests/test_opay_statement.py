@@ -273,6 +273,58 @@ class TestPrintedWithoutAnAmount:
         assert self._debits(later) == []
 
 
+class TestFailedPayments:
+    """OPay prints a payment that failed as a debit, but not in the total."""
+
+    BET: Row = ("10 May 2026 12:00:00", ["Betting | 9010001234"], "300.00", "--", "300.00", "B1")
+    FUNDED: Row = (
+        "10 May 2026 12:04:30",
+        ["Withdrawal and Payment"],
+        "--",
+        "300.00",
+        "300.00",
+        "M1",
+    )
+    RETURNED: Row = (
+        "10 May 2026 12:04:31",
+        ["Withdrawal Payout Returned"],
+        "300.00",
+        "--",
+        "0.00",
+        "M2",
+    )
+
+    def _refs(self, rows: list[Row], total_debit: str) -> list[str | None]:
+        statement = _read(_section("Wallet Account", rows, 180, total_debit=total_debit))
+        # The savings section would have the other half of a return.
+        return [
+            t.transaction_ref
+            for t in statement.transactions
+            if t.narration != "Withdrawal Payout Returned"
+        ]
+
+    def test_one_is_not_a_transaction(self):
+        assert self._refs([self.BET, self.FUNDED, self.RETURNED], "300.00") == []
+
+    def test_the_next_try_is(self):
+        again: Row = ("10 May 2026 12:05:00", *self.BET[1:5], "B2")
+        funded: Row = ("10 May 2026 12:05:03", *self.FUNDED[1:5], "M3")
+        rows = [self.BET, self.FUNDED, self.RETURNED, again, funded]
+        assert self._refs(rows, "600.00") == ["B2"]
+
+    def test_one_the_wallet_had_some_of(self):
+        funded: Row = (*self.FUNDED[:3], "249.00", "300.00", "M1")
+        returned: Row = (*self.RETURNED[:2], "249.00", "--", "51.00", "M2")
+        assert self._refs([self.BET, funded, returned], "249.00") == []
+
+    @pytest.mark.parametrize("money_first", [False, True])
+    def test_a_return_without_a_payment_leaves_the_one_before(self, money_first: bool):
+        paid: Row = ("10 May 2026 12:00:00", *self.BET[1:5], "B0")
+        funded: Row = ("10 May 2026 12:00:00", *self.FUNDED[1:5], "M0")
+        before = [funded, paid] if money_first else [paid, funded]
+        assert self._refs([*before, self.FUNDED, self.RETURNED], "600.00") == ["B0"]
+
+
 def test_a_fee_with_its_payments_reference_is_kept():
     paid: Row = ("10 May 2026 10:00:00", ["Transfer to EMEKA EZE"], "509.30", "--", "0.70", "A9")
     vat: Row = ("10 May 2026 10:00:01", ["VAT on Transfer Fee"], "0.70", "--", "0.00", "A9")

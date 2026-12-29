@@ -17,6 +17,8 @@ MoniMata's account is the wallet and OWealth together, so moves between them,
 and to and from OPay's savings pots (Spend & Save, SafeBox, Fixed), aren't
 transactions.
 
+A payment that failed is printed as a debit all the same, and isn't one either.
+
 What was read is checked against the totals OPay prints. If they differ the
 layout has changed, and nothing is imported.
 """
@@ -86,6 +88,14 @@ _OWEALTH_MOVE_RE = re.compile(
 # A wallet payment's money coming out of OWealth.
 _FUNDING_RE = re.compile(r"^Withdrawal and Payment\s*$", re.IGNORECASE)
 
+# A failed payment's money going back into OWealth.
+_RETURN_RE = re.compile(r"^Withdrawal Payout Returned\b", re.IGNORECASE)
+# How far a payment and its money coming out of OWealth can be from each other,
+# and how long the money can take to go back.
+_FUNDED_WITHIN = timedelta(minutes=10)
+_RETURNED_WITHIN = timedelta(days=1)
+_ROWS_TO_FUNDED = 10
+
 _ADD_MONEY_RE = re.compile(r"^Add Money\b", re.IGNORECASE)
 # How soon after a payment the money added for it arrives.
 _ADDED_WITHIN = timedelta(minutes=5)
@@ -101,9 +111,13 @@ class _Row:
     credit: int | None
     balance: int | None
     ref: str | None
+    # A payment that didn't go through, so nothing left the account.
+    failed: bool = False
 
     @property
     def change(self) -> int:
+        if self.failed:
+            return 0
         return (self.credit or 0) - (self.debit or 0)
 
 
@@ -262,8 +276,9 @@ def _read_sections(content: bytes) -> list[_Section]:
 def _check(section: _Section) -> None:
     """Raise ``ValueError`` unless the rows are the ones OPay counted.
 
-    The rows' debits can come to less than the total: see ``_find_amounts``,
-    and moves into Fixed savings have no row at all.
+    OPay counts failed payments, but leaves them out of the total. The rows'
+    debits can come to less than it: see ``_find_amounts``, and moves into Fixed
+    savings have no row at all.
     """
     name = "wallet" if section.is_wallet else "savings"
     debits = [r.debit for r in section.rows if r.debit is not None]
@@ -274,13 +289,61 @@ def _check(section: _Section) -> None:
     total_debit = _naira_to_kobo(section.totals.get("Total Debit", ""))
     if (
         total_debit is None
-        or sum(debits) > total_debit
+        or sum(debits) - sum(r.debit or 0 for r in section.rows if r.failed) > total_debit
         or sum(credits) != _naira_to_kobo(section.totals.get("Total Credit", ""))
     ):
         raise ValueError(f"OPay statement: the {name} rows don't add up to its totals")
 
 
 # ── What the rows mean ───────────────────────────────────────────────────────
+
+
+def _mark_failed(rows: list[_Row]) -> None:
+    """Mark the payments that didn't go through.
+
+    OPay prints one like any other payment, then the money coming out of OWealth
+    for it, then that money going back. Some returns have no payment printed.
+    """
+    unfunded: list[_Row] = []
+    # The money that came out of OWealth, each with its payment once it's known.
+    funded: list[tuple[_Row, _Row | None]] = []
+    for row in rows:
+        if row.credit and _FUNDING_RE.match(row.description):
+            payment = next(
+                (
+                    p
+                    for p in reversed(unfunded)
+                    # The balance is the payment's amount when the wallet had
+                    # some of it.
+                    if p.debit in (row.credit, row.balance) and row.when - p.when <= _FUNDED_WITHIN
+                ),
+                None,
+            )
+            if payment is not None:
+                unfunded.remove(payment)
+            funded.append((row, payment))
+        elif row.debit and _RETURN_RE.match(row.description):
+            for i in range(len(funded) - 1, -1, -1):
+                funding, payment = funded[i]
+                if row.when - funding.when > _RETURNED_WITHIN:
+                    break
+                if funding.credit == row.debit:
+                    if payment is not None:
+                        payment.failed = True
+                    del funded[i]
+                    break
+        elif row.debit:
+            # Rows of the same second can be out of order.
+            if (
+                funded
+                and funded[-1][1] is None
+                and funded[-1][0].when == row.when
+                and row.debit in (funded[-1][0].credit, funded[-1][0].balance)
+            ):
+                funded[-1] = (funded[-1][0], row)
+            else:
+                unfunded.append(row)
+                del unfunded[:-_ROWS_TO_FUNDED]
 
 
 def _was_spent(rows: list[_Row], added: int) -> bool:
@@ -413,6 +476,8 @@ class _OPayStatementParser(StatementBankParser):
         if not any(s.is_wallet for s in sections):
             raise ValueError("OPay statement: no Wallet Account section")
         for section in sections:
+            if section.is_wallet:
+                _mark_failed(section.rows)
             _check(section)
 
         # The filename can be changed on the way, so the number is the PDF's own.
