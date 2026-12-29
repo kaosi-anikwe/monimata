@@ -167,7 +167,7 @@ docker compose --profile worker up --build    # plus the Celery worker and beat
 ```
 
 - **Database:** the container runs `alembic upgrade head` on start, after waiting for the hub to create `users` ([`scripts/wait_for_users.py`](scripts/wait_for_users.py)), then [`scripts/refresh_merchants.py`](scripts/refresh_merchants.py). The hub owns that table; the API's tables refer to it. A database made before migrations were committed (by the old `create_tables` script) is already at the first two revisions: mark it once with `docker compose exec api uv run alembic stamp c06ab866a5ea`.
-- **Images:** the API runs a light image built with `EMBEDDINGS=false`, without PyTorch or the embedding model, because only the Celery worker loads the model. The worker image is the full production build, several GB larger.
+- **Images:** the API runs a light image built with `EMBEDDINGS=false`, without PyTorch or the embedding model, because only the Celery worker loads the model. The worker image is the full production build, about 2 GB larger. PyTorch is its CPU build (`tool.uv.sources` in `pyproject.toml`), because the servers have no GPU.
 - **Code changes:** `app/` is mounted into the container and uvicorn reloads on change.
 - **The phone:** for a development build on a USB-connected Android device, `adb reverse tcp:8000 tcp:8000` and `adb reverse tcp:8001 tcp:8001` make the API and the hub reachable at `localhost`.
 - **Overrides:** `API_PORT`, `HUB_NETWORK` (default `monimata-admin_default`), `API_DATABASE_URL` and `API_REDIS_URL`.
