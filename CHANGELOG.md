@@ -360,6 +360,43 @@ the time of writing; future entries will document incremental changes only.
 
 ## API
 
+### [0.9.1] - 2026-12-29
+
+Version 0.9.0 of the app keeps working, so `MIN_APP_VERSION` stays as it is.
+When deploying it, `RESEND_API_KEY` replaces the `SMTP_…` settings.
+
+#### Added
+
+- `GET /plans/{plan_id}/budget/auto-assign` says what each way of assigning
+  would do, and `POST` can also take back what targets don't need.
+- `POST /counts/onboarding` counts how far people get in the first questions,
+  without knowing who. Nothing is counted until `UMAMI_WEBSITE_ID` is set.
+- The budget says how much income is left after everything the plan costs, and
+  how much each category's repeating transactions still need this month.
+- A transaction carries the Streak when it's what made the day count.
+
+#### Changed
+
+- One calculation says what a category needs, for the Plan and for filling. It
+  covers overspending and repeating transactions as well as targets.
+- Assigning automatically only adds. Averages cover up to 12 whole months and
+  count the empty ones, and hidden groups are left alone.
+- Adding or editing a transaction counts for the Streak. A day with nothing to
+  review keeps it only for someone whose bank alerts are working.
+- The Gmail forwarding email goes through Resend.
+- The worker uses PyTorch's CPU build, which makes its image 2.6 GB smaller.
+
+#### Fixed
+
+- Yearly targets and ones by a date asked for too much. One by a date asks for
+  nothing once its month is over.
+- A weekly target without a day counts Sundays, not today's weekday.
+
+#### Removed
+
+- Answers to the first questions are no longer kept. The migration deletes the
+  `onboarding_answers` table and everything in it, for good.
+
 ### [0.9.0] - 2026-12-27
 
 Works only with version 0.9.0 of the app and later: set `MIN_APP_VERSION` to
