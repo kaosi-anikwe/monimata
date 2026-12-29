@@ -689,18 +689,27 @@ def send_ai_key_update(db: Session, user: User, problem: AiKeyProblem, provider:
     )
 
 
-def send_alert_held(db: Session, user: User, *, reason: str, bank_name: str, account: str) -> Nudge:
+def send_alert_held(
+    db: Session, user: User, *, held_key: str, reason: str, bank_name: str, account: str
+) -> Nudge:
     """Tell the user once that alerts are waiting for an account."""
+    context = {"held_key": held_key}
     if reason == "closed":
         return _update(
-            db, user, "alert_held_closed", "alert_held_closed", {}, plan_id=None, account=account
+            db,
+            user,
+            "alert_held_closed",
+            "alert_held_closed",
+            context,
+            plan_id=None,
+            account=account,
         )
     return _update(
         db,
         user,
         f"alert_held_{reason}",
         "alert_held",
-        {},
+        context,
         plan_id=None,
         bank_name=bank_name,
         account=account,

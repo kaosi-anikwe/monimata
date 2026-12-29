@@ -31,7 +31,7 @@ from app.schemas.alerts import (
     HeldAccountChoice,
     HeldGroupResponse,
 )
-from app.services.held_alerts import group_key, release
+from app.services.held_alerts import group_key, last4_of, release
 from app.services.ingestion.registry import get_bank
 from app.services.plans import running_plan_ids
 
@@ -76,7 +76,12 @@ def held_alerts(
         bank = get_bank(first.bank_slug)
         ids = {i for a in alerts for i in a.account_ids}
         choices = [
-            HeldAccountChoice(id=a.id, name=a.alias or a.institution, plan_id=a.plan_id)
+            HeldAccountChoice(
+                id=a.id,
+                name=a.alias or a.institution,
+                last4=last4_of(a),
+                plan_id=a.plan_id,
+            )
             for a in db.query(BankAccount).filter(BankAccount.id.in_(ids)).all()
             if a.plan_id in plans
         ]

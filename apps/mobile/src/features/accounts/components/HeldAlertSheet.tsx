@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/api/errors";
 import { Button, OptionRow, Sheet, Text, space } from "@/ui";
 
 import { useAssignHeld, useForgetHeld } from "../api/alerts";
-import { heldTitle } from "../describe";
+import { choiceName, heldTitle } from "../describe";
 
 type Props = {
   group: HeldAlertGroup | null;
@@ -101,7 +101,7 @@ export function HeldAlertSheet({
           {(group.accounts ?? []).map((account) => (
             <OptionRow
               key={account.id}
-              label={account.name}
+              label={choiceName(account)}
               selected={picked === account.id}
               onPress={() => setPicked(account.id)}
               testID={`held-pick-${account.id}`}

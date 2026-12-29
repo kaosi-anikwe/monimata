@@ -138,12 +138,25 @@ class TestHolding:
         _send(client, _opay("1,500.00", "8,500.00", "REF1"))
         [group] = client.get("/alerts/held").json()
         assert group["reason"] == "ambiguous"
-        assert len(group["accounts"]) == 2
+        # Neither has a nickname, so only their numbers tell them apart.
+        assert len({a["name"] for a in group["accounts"]}) == 1
+        assert len({a["last4"] for a in group["accounts"]}) == 2
+        # The update leads to them.
+        [update] = _updates(db, "alert_held")
+        assert update.context is not None
+        assert update.context["held_key"] == group["key"]
 
         resp = client.post("/alerts/held/assign", json={"key": group["key"], "account_id": second})
         assert resp.json() == {"added": 1}
         assert db.query(Transaction).one().account_id == second
         assert client.get("/alerts/held").json() == []
+
+    def test_the_app_hears_of_every_held_alert(self, client: TestClient, db: Session):
+        make_user(db)
+        with patch("app.ws_manager.notify_user") as notify:
+            _send(client, _opay("1,500.00", "8,500.00", "REF1"))
+            _send(client, _opay("500.00", "8,000.00", "REF2"))
+        assert [c.args[1] for c in notify.call_args_list] == [["accounts"], ["accounts"]]
 
     def test_an_alert_for_a_closed_account_comes_in_when_it_reopens(
         self, client: TestClient, db: Session

@@ -140,6 +140,8 @@ def hold(
     date: datetime,
 ) -> HeldAlert | None:
     """Keep an alert MoniMata can't place. None when it's already held."""
+    from app.ws_manager import notify_user
+
     assert placement.reason is not None
     if external_ref and (
         db.query(HeldAlert)
@@ -193,6 +195,7 @@ def hold(
             send_alert_held(
                 db,
                 user,
+                held_key=group_key(held),
                 reason=placement.reason,
                 bank_name=bank_name,
                 account=(closed.alias or closed.institution)
@@ -203,6 +206,8 @@ def hold(
             )
         except Exception:
             logger.exception("hold: send_alert_held failed")
+    # The accounts page lists what's waiting.
+    notify_user(str(user.id), ["accounts"])
     return held
 
 
