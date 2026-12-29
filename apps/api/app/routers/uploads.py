@@ -114,7 +114,11 @@ def upload_receipt(
         )
     try:
         read = receipts.place(
-            db, [plan.id], receipt, account_id=editing.account_id if editing else None
+            db,
+            [plan.id],
+            receipt,
+            user_id=plan.user_id,
+            account_id=editing.account_id if editing else None,
         )
     except receipts.ReceiptError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None

@@ -42,11 +42,13 @@ def _runs(page: pdfium.PdfPage) -> list[Run]:
     return runs
 
 
-def read_pages(content: bytes, *, first_only: bool = False) -> Iterator[list[Run]]:
+def read_pages(
+    content: bytes, *, first_only: bool = False, password: str = ""
+) -> Iterator[list[Run]]:
     """Each page's text. Raises ``ValueError`` when the file can't be opened."""
     with _LOCK:
         try:
-            pdf = pdfium.PdfDocument(content)
+            pdf = pdfium.PdfDocument(content, password=password or None)
         except pdfium.PdfiumError as exc:
             raise ValueError("The PDF can't be opened") from exc
     try:

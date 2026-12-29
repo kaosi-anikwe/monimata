@@ -84,14 +84,14 @@ def _receipt(db: Session, user: User, receipt: ParsedReceipt, plans: list[str]) 
     from app.worker.tasks import categorize_transactions
 
     try:
-        found = receipts.place(db, plans, receipt)
+        found = receipts.place(db, plans, receipt, user_id=str(user.id))
     except receipts.ReceiptError as why:
         send_shared_file_failed_push(
             db,
             user,
-            "closed" if why.closed else "no_account",
+            "closed" if why.closed else "several" if why.several else "no_account",
             kind="receipt",
-            account=why.closed or "",
+            account=why.closed or why.several or "",
         )
         return
     # The same receipt can be shared twice, at the same moment.

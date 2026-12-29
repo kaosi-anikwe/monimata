@@ -386,6 +386,20 @@ the time of writing; future entries will document incremental changes only.
 
 ## API
 
+### [Unreleased]
+
+#### Added
+
+- Access Bank statements and receipts can be read. Its statements are opened
+  with the account number.
+- Receipts that don't print the sender's account number find their account. When
+  it could be any of several at the bank, the user is told.
+
+#### Fixed
+
+- Access Bank's email alerts are read. They come as HTML only, which was taken
+  for an empty email.
+
 ### [0.9.1] - 2026-12-29
 
 Version 0.9.0 of the app keeps working, so `MIN_APP_VERSION` stays as it is.

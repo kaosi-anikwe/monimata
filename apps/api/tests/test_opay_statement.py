@@ -9,6 +9,7 @@ import pytest
 
 from app.services.ingestion import ParsedStatement, ParsedTransaction, identify_statement
 from app.services.ingestion.channels.statement import parse_statement
+from tests.pdfs import Text, make_pdf
 
 LABELS = (
     "Trans. Time",
@@ -22,38 +23,8 @@ LABELS = (
 )
 COLUMNS = (56, 123, 164, 290, 331, 372, 420, 461)
 
-Text = tuple[float, float, str]
 # Time, description lines, debit, credit, balance, reference.
 Row = tuple[str, list[str], str, str, str, str]
-
-
-def _escaped(text: str) -> str:
-    return text.replace("(", r"\(").replace(")", r"\)")
-
-
-def _pdf(pages: list[list[Text]]) -> bytes:
-    """A PDF with each text at its place, measured from the top left."""
-    objects = ["<< /Type /Catalog /Pages 2 0 R >>", ""]
-    objects.append("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
-    kids = []
-    for page in pages:
-        drawn = "\n".join(f"BT /F1 5 Tf {x} {792 - y} Td ({_escaped(t)}) Tj ET" for x, y, t in page)
-        objects.append(f"<< /Length {len(drawn)} >>\nstream\n{drawn}\nendstream")
-        objects.append(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {len(objects)} 0 R >>"
-        )
-        kids.append(f"{len(objects)} 0 R")
-    objects[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {len(kids)} >>"
-    out, places = "%PDF-1.4\n", []
-    for number, body in enumerate(objects, 1):
-        places.append(len(out))
-        out += f"{number} 0 obj\n{body}\nendobj\n"
-    table = len(out)
-    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n"
-    out += "".join(f"{place:010} 00000 n \n" for place in places)
-    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{table}\n%%EOF"
-    return out.encode()
 
 
 def _sum(rows: list[Row], column: int) -> tuple[str, str]:
@@ -121,7 +92,7 @@ TOP: list[Text] = [
 
 
 def _read(*pages: list[Text]) -> ParsedStatement:
-    return parse_statement(_pdf([TOP + pages[0], *pages[1:]]), "statement.pdf", "opay")
+    return parse_statement(make_pdf([TOP + pages[0], *pages[1:]]), "statement.pdf", "opay")
 
 
 def _brief(tx: ParsedTransaction) -> tuple[str, int, str | None]:
@@ -147,12 +118,12 @@ DATA: Row = (
 
 
 def test_it_is_known_from_its_first_page():
-    pdf = _pdf([TOP + _section("Wallet Account", [RECEIVED], 180)])
+    pdf = make_pdf([TOP + _section("Wallet Account", [RECEIVED], 180)])
     assert identify_statement(pdf) == ("9010001234", "opay")
 
 
 def test_another_banks_is_not():
-    assert identify_statement(_pdf([[(51, 100, "Statement of Account")]])) is None
+    assert identify_statement(make_pdf([[(51, 100, "Statement of Account")]])) is None
     assert identify_statement(b"%PDF-1.4 broken") is None
 
 

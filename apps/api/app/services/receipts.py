@@ -36,15 +36,23 @@ _AT_ONCE = timedelta(minutes=15)
 
 class ReceiptError(Exception):
     """Why a receipt can't be used, in words for the user. ``closed`` is the name
-    of its account, when that's why; otherwise it isn't in any of the Plans."""
+    of its account, when that's why. ``several`` is its bank's, when the user has
+    more than one account there and nothing says which paid. Otherwise it isn't
+    in any of the Plans."""
 
-    def __init__(self, closed: str | None = None) -> None:
-        super().__init__(
-            f"{closed} is closed. Reopen it to add this receipt."
-            if closed
-            else "This receipt isn't for an account in your plan. Add that account first."
-        )
+    def __init__(self, closed: str | None = None, several: str | None = None) -> None:
+        if closed:
+            why = f"{closed} is closed. Reopen it to add this receipt."
+        elif several:
+            why = (
+                f"This receipt doesn't say which of your {several} accounts paid. "
+                "Fill it in by hand."
+            )
+        else:
+            why = "This receipt isn't for an account in your plan. Add that account first."
+        super().__init__(why)
         self.closed = closed
+        self.several = several
 
 
 @dataclass
@@ -95,10 +103,51 @@ def _is_side(account: BankAccount, side: Party) -> bool:
     return side.number[-10:] == number and (named is None or named.slug == account.bank_slug)
 
 
+def _same_person(one: str | None, other: str | None) -> bool:
+    """Whether two banks' names are one person's: they put them in another
+    order, and can leave a middle name out."""
+    ours, theirs = (set((name or "").upper().replace(",", " ").split()) for name in (one, other))
+    return len(ours & theirs) >= 2 and (ours <= theirs or theirs <= ours)
+
+
+def _unnumbered_sender(
+    accounts: list[BankAccount],
+    receipt: ParsedReceipt,
+    recipient: BankAccount | None,
+    user_id: str,
+    account_id: str | None,
+) -> BankAccount | None:
+    """The sender's account, on a receipt that only says their bank and name.
+
+    Someone paying the user sends a receipt like that too. So when the user was
+    paid, it's theirs only if both names are the same. When they weren't, the
+    receipt is of what they paid. Raises ``ReceiptError`` when it could be any
+    of several accounts.
+    """
+    if recipient is not None and not _same_person(receipt.sender.name, receipt.recipient.name):
+        return None
+    bank = bank_named(receipt.sender.bank)
+    there = [a for a in accounts if bank is not None and a.bank_slug == bank.slug]
+    could_be = [a for a in there if a.closed_at is None] or there[:1]
+    # Two people in a plan can each have one: it's the one of who has the receipt.
+    if len(own := [a for a in could_be if a.added_by == user_id]) == 1:
+        could_be = own
+    could_be = [a for a in could_be if a.id == account_id] or could_be
+    if len(could_be) > 1:
+        raise ReceiptError(several=bank.display_name if bank else None)
+    return could_be[0] if could_be else None
+
+
 def place(
-    db: Session, plan_ids: Iterable[str], receipt: ParsedReceipt, *, account_id: str | None = None
+    db: Session,
+    plan_ids: Iterable[str],
+    receipt: ParsedReceipt,
+    *,
+    user_id: str,
+    account_id: str | None = None,
 ) -> Read:
-    """Find the receipt's account in the Plans. Raises ``ReceiptError``.
+    """Find the receipt's account in the Plans of *user_id*, who has the
+    receipt. Raises ``ReceiptError``.
 
     When both sides are the user's it's the sender, or *account_id* if that's
     the other one.
@@ -109,8 +158,11 @@ def place(
         .order_by(BankAccount.closed_at.isnot(None), BankAccount.created_at)
         .all()
     )
-    sender = next((a for a in accounts if _is_side(a, receipt.sender)), None)
     recipient = next((a for a in accounts if _is_side(a, receipt.recipient)), None)
+    if receipt.sender.unnumbered:
+        sender = _unnumbered_sender(accounts, receipt, recipient, user_id, account_id)
+    else:
+        sender = next((a for a in accounts if _is_side(a, receipt.sender)), None)
     still_open = [a for a in (sender, recipient) if a is not None and a.closed_at is None]
     if not still_open:
         closed = sender or recipient
