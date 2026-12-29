@@ -67,7 +67,7 @@ Update this list as each step lands.
    - [ ] 7v. Before the launch, a pull request each (Q355–Q365)
      - [x] The targets form: needed by a weekday or a day of the month, and a sheet that closes once saved
      - [x] Underfunded: YNAB's order, with what repeats, one calculation for the Plan and filling, and targets by a date that ask for the right share
-     - [ ] Monthly income against Cost to be me, and New category in each group's menu
+     - [x] Monthly income against Cost to be me, and New category in each group's menu
      - [ ] The Streak counts adding and editing transactions
      - [ ] Onboarding data
      - [ ] The store listings

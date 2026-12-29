@@ -159,11 +159,14 @@ export function useSetIncome() {
   return useMutation({
     mutationFn: (body: IncomePayload) =>
       apiRequest("put", "/plans/{plan_id}/income", { ...path(planId), body }),
-    onSuccess: (income) =>
+    onSuccess: (income) => {
       queryClient.setQueryData(
         apiQuery("/plans/{plan_id}/income", path(planId)).queryKey,
         income,
-      ),
+      );
+      // What it leaves over comes with the budget.
+      void refreshBudget(queryClient);
+    },
   });
 }
 
