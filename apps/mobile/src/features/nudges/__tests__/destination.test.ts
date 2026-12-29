@@ -1,7 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { destinationOf, isInItsPlan, stacks } from "../destination";
+import type { Nudge } from "@monimata/shared-types";
+
+import {
+  aboutOf,
+  destinationOf,
+  heldKeyOf,
+  isInItsPlan,
+  stacks,
+} from "../destination";
 
 test("a target nudge about a category opens the category", () => {
   const to = destinationOf("target", { categoryId: "rent" });
@@ -27,6 +35,23 @@ test("an account's nudge opens the account; others open Accounts", () => {
     params: { id: "acc-1" },
   });
   expect(destinationOf("accounts")).toBe("/accounts");
+});
+
+test("one about alerts waiting for an account opens them on Accounts", () => {
+  const to = destinationOf("accounts", { heldKey: "ambiguous:opay:" });
+  expect(to).toEqual({
+    pathname: "/accounts",
+    params: { held: "ambiguous:opay:" },
+  });
+  expect(stacks(to!)).toBe(false);
+  // One from before updates said which.
+  expect(heldKeyOf("alert_held", null)).toBe("latest");
+  expect(heldKeyOf("alerts_quiet", null)).toBeNull();
+  const listed = {
+    trigger_type: "alert_held",
+    context: { screen: "accounts", held_key: "ambiguous:opay:" },
+  } as unknown as Nudge;
+  expect(aboutOf(listed).heldKey).toBe("ambiguous:opay:");
 });
 
 test("one about a transaction opens it; others go to their tab", () => {

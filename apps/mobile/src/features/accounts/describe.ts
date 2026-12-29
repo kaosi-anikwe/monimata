@@ -63,6 +63,14 @@ export function heldTitle(group: HeldAlertGroup): string {
     : `${group.bank_name} account`;
 }
 
+/** An account alerts could be for: "OPay ••4321". Two at one bank can have the
+ * same name. */
+export function choiceName(
+  account: NonNullable<HeldAlertGroup["accounts"]>[number],
+): string {
+  return account.last4 ? `${account.name} ••${account.last4}` : account.name;
+}
+
 /** A held group's second line. */
 export function heldLine(group: HeldAlertGroup): string {
   const count = `${group.count} ${group.count === 1 ? "alert" : "alerts"}`;

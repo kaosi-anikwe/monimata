@@ -21,6 +21,8 @@ class ForwardingResponse(BaseModel):
 class HeldAccountChoice(BaseModel):
     id: str
     name: str
+    # Two accounts at one bank can have the same name.
+    last4: str | None = None
     plan_id: str
 
 

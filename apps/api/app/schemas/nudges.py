@@ -105,6 +105,9 @@ class OperationalNudgeContext(BaseModel):
     )
     account_id: str | None = Field(None, description="The account it's about, to open it")
     invite_code: str | None = Field(None, description="The invite to a plan, to open it")
+    held_key: str | None = Field(
+        None, description="The held alerts it's about (a GET /alerts/held key), to place them"
+    )
     days: int | None = Field(None, description="How many days an account's alerts have been quiet")
 
 

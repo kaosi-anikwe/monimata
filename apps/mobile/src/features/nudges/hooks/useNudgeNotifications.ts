@@ -22,7 +22,7 @@ import { useAmountsHidden } from "@/lib/preferences/amounts";
 
 import { refreshNudges, useOpenNudge } from "../api/nudges";
 import { buttonDestination, confirmFromPush } from "../buttons";
-import { destinationOf, isInItsPlan } from "../destination";
+import { destinationOf, heldKeyOf, isInItsPlan } from "../destination";
 
 /**
  * Pushes while the user is in the app (mount once, in the signed-in
@@ -69,6 +69,7 @@ export function useNudgeNotifications(): void {
         transactionId: data.transaction_id,
         planId: data.plan_id,
         inviteCode: data.invite_code,
+        heldKey: heldKeyOf(data.trigger_type, data.held_key),
       }) ?? {
         pathname: "/nudges",
         params: { tab: kind },

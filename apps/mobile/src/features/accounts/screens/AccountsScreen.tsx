@@ -4,7 +4,7 @@
 import type { HeldAlertGroup } from "@monimata/shared-types";
 import { Plus } from "@untitledui/icons/Plus";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   RefreshControl,
@@ -15,6 +15,7 @@ import {
 import Animated, { LinearTransition } from "react-native-reanimated";
 
 import { DevLinks } from "@/features/dev-gallery/DevLinks";
+import { ANY_HELD } from "@/features/nudges/destination";
 import { AddTransactionButton } from "@/features/transactions/components/AddTransactionButton";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
@@ -51,7 +52,8 @@ import { netWorthOf, sliceOf, splitOf } from "../split";
 
 /**
  * The Accounts tab (Figma 140:40250): net worth and how it's spread
- * across accounts, the open accounts, and the closed ones behind a row.
+ * across accounts, the open accounts, and the closed ones behind a row. Alerts
+ * waiting for an account come first: they need the user.
  */
 export function AccountsScreen() {
   const { colors } = useTheme();
@@ -61,7 +63,10 @@ export function AccountsScreen() {
   const accounts = useAccounts();
   const [adding, setAdding] = useState(false);
   // The Plan's "Add account" opens this tab with the sheet up.
-  const { add } = useLocalSearchParams<{ add?: string }>();
+  const { add, held: heldKey } = useLocalSearchParams<{
+    add?: string;
+    held?: string;
+  }>();
   const sheetUp = adding || add === "1";
   const closeSheet = () => {
     setAdding(false);
@@ -73,6 +78,28 @@ export function AccountsScreen() {
   const held = useHeldAlerts();
   const [heldOpen, setHeldOpen] = useState<HeldAlertGroup | null>(null);
   const [heldUp, setHeldUp] = useState(false);
+  // An update about waiting alerts opens this tab with their sheet up. They're
+  // read again first, as they may be newer than the list, or already placed.
+  const { refetch: readHeld } = held;
+  useEffect(() => {
+    if (!heldKey) return;
+    let left = false;
+    void readHeld().then(({ data }) => {
+      if (left) return;
+      const group =
+        heldKey === ANY_HELD
+          ? data?.[0]
+          : data?.find(({ key }) => key === heldKey);
+      if (group) {
+        setHeldOpen(group);
+        setHeldUp(true);
+      }
+      router.setParams({ held: undefined });
+    });
+    return () => {
+      left = true;
+    };
+  }, [heldKey, readHeld, router]);
   const all = useMemo(() => accounts.data ?? [], [accounts.data]);
   const open = all.filter((a) => !a.closed_at);
   // Until any alert setup has begun, one card asks for it instead of every
@@ -101,7 +128,7 @@ export function AccountsScreen() {
             colors={[colors.accent.brand]}
             onRefresh={async () => {
               setRefreshing(true);
-              await accounts.refetch();
+              await Promise.all([accounts.refetch(), readHeld()]);
               setRefreshing(false);
             }}
           />
@@ -130,6 +157,30 @@ export function AccountsScreen() {
           <OfflineNote>
             Offline. These are your last saved balances.
           </OfflineNote>
+        ) : null}
+
+        {held.data && held.data.length > 0 ? (
+          <ListGroup title="Alerts waiting for an account">
+            {held.data.map((group) => (
+              <ListRow
+                key={group.key}
+                leading={
+                  <BankLogo
+                    logoUrl={group.logo_url}
+                    institution={group.bank_name}
+                  />
+                }
+                title={heldTitle(group)}
+                subtitle={heldLine(group)}
+                accessory="chevron"
+                onPress={() => {
+                  setHeldOpen(group);
+                  setHeldUp(true);
+                }}
+                testID={`held-${group.key}`}
+              />
+            ))}
+          </ListGroup>
         ) : null}
 
         {accounts.data ? (
@@ -217,30 +268,6 @@ export function AccountsScreen() {
             style={styles.loading}
           />
         )}
-
-        {held.data && held.data.length > 0 ? (
-          <ListGroup title="Alerts waiting for an account">
-            {held.data.map((group) => (
-              <ListRow
-                key={group.key}
-                leading={
-                  <BankLogo
-                    logoUrl={group.logo_url}
-                    institution={group.bank_name}
-                  />
-                }
-                title={heldTitle(group)}
-                subtitle={heldLine(group)}
-                accessory="chevron"
-                onPress={() => {
-                  setHeldOpen(group);
-                  setHeldUp(true);
-                }}
-                testID={`held-${group.key}`}
-              />
-            ))}
-          </ListGroup>
-        ) : null}
 
         {closed > 0 ? (
           <ListGroup>

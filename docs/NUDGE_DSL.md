@@ -406,6 +406,8 @@ Pushes go to every phone in the user's `push_devices` (the app registers its pho
 
 The client can render a rich nudge card immediately from the push data — no follow-up `GET` required. The same context is also available via `GET /nudges?kind=nudge|update` for the in-app list. The app ignores a push whose `user_id` isn't the signed-in user's.
 
+An update about alerts waiting for an account has `held_key`, the key of their group in `GET /alerts/held`, and opens on placing them.
+
 ### A transaction's push
 
 ```json

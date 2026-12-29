@@ -1856,6 +1856,8 @@ export interface components {
       id: string;
       /** Name */
       name: string;
+      /** Last4 */
+      last4?: string | null;
       /** Plan Id */
       plan_id: string;
     };
@@ -2315,6 +2317,11 @@ export interface components {
        * @description The invite to a plan, to open it
        */
       invite_code?: string | null;
+      /**
+       * Held Key
+       * @description The held alerts it's about (a GET /alerts/held key), to place them
+       */
+      held_key?: string | null;
       /**
        * Days
        * @description How many days an account's alerts have been quiet

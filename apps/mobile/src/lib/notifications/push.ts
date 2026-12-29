@@ -84,6 +84,8 @@ export type PushData = {
   transaction_id?: string | null;
   /** An invite to a plan: opens it. */
   invite_code?: string | null;
+  /** Alerts waiting for an account: opens them. */
+  held_key?: string | null;
 };
 
 export function pushData(notification: Notifications.Notification): PushData {

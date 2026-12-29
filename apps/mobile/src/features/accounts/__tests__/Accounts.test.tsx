@@ -578,6 +578,52 @@ test("asks to set alerts up, and lists alerts waiting for an account", async () 
   ]);
 });
 
+const twoOpays: HeldAlertGroup = {
+  ...waitingOpay,
+  key: "ambiguous:opay:",
+  reason: "ambiguous",
+  account_last4: null,
+  accounts: [
+    { id: "o1", name: "OPay", last4: "1111", plan_id: PLAN_ID },
+    { id: "o2", name: "OPay", last4: "2222", plan_id: PLAN_ID },
+  ],
+};
+
+test("an update about waiting alerts opens them, to say which account", async () => {
+  router.params = { held: twoOpays.key };
+  let sent: unknown;
+  server.use(
+    api.get("/alerts/held", ({ response }) =>
+      response(200).json([waitingOpay, twoOpays]),
+    ),
+    api.post("/alerts/held/assign", async ({ request, response }) => {
+      sent = await request.json();
+      return response(200).json({ added: 2 });
+    }),
+  );
+  await show(<AccountsScreen />);
+  // Both have the bank's name, so their numbers tell them apart.
+  expect(await screen.findByText("OPay ••1111")).toBeTruthy();
+  await fireEvent.press(screen.getByText("OPay ••2222"));
+  await fireEvent.press(screen.getByTestId("held-assign"));
+  await waitFor(() =>
+    expect(sent).toEqual({ key: twoOpays.key, account_id: "o2" }),
+  );
+  expect(router.calls).toContainEqual(["setParams", { held: undefined }]);
+});
+
+test("an update about alerts already placed only opens Accounts", async () => {
+  router.params = { held: "ambiguous:gtbank:" };
+  server.use(
+    api.get("/alerts/held", ({ response }) => response(200).json([twoOpays])),
+  );
+  await show(<AccountsScreen />);
+  await waitFor(() =>
+    expect(router.calls).toContainEqual(["setParams", { held: undefined }]),
+  );
+  expect(screen.queryByTestId("held-assign")).toBeNull();
+});
+
 test("an account from waiting alerts must end in their digits, and starts before them", async () => {
   router.params = {
     kind: "bank",
