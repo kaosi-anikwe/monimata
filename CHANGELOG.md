@@ -13,6 +13,32 @@ Git tags follow the pattern `mobile/vX.Y.Z` and `api/vX.Y.Z`.
 
 ## Mobile App
 
+### [0.9.1] - 2026-12-29
+
+#### Added
+
+- **Auto-assign** — six ways to share out your money, from what your targets need
+  to what you spent last month. Each shows how much it would move first, and you
+  can undo it.
+- **Does your income cover your plan?** — Edit plan shows what's left over each
+  month, or how much you're short.
+- **Targets by the day** — choose the weekday for a weekly target, or the day of
+  the month for a monthly one.
+- **New category** in the menu of each category group.
+
+#### Changed
+
+- Your Streak also counts days when you add or edit a transaction.
+- What a category needs now includes overspending and bills that repeat.
+- We no longer keep your answers to the questions at the start. We only count
+  them, without knowing whose they are.
+
+#### Fixed
+
+- Yearly targets and ones by a date no longer ask for more than they need.
+- The target sheet closes once you save.
+- Large text on Android is no longer cut off.
+
 ### [0.9.0] - 2026-12-27
 
 MoniMata, rebuilt from the ground up, with a new look on every screen.
