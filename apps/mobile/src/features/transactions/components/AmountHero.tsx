@@ -15,16 +15,7 @@ import Animated, {
 
 import { currency as currencyOf } from "@/lib/money/currencies";
 import { groupDigits } from "@/lib/money/format";
-import {
-  Amount,
-  Icon,
-  Text,
-  motion,
-  radius,
-  space,
-  textStyles,
-  useTheme,
-} from "@/ui";
+import { Amount, Icon, Text, motion, radius, space, useTheme } from "@/ui";
 
 /** Which way the money goes. */
 export type Way = "out" | "in" | "transfer";
@@ -61,7 +52,7 @@ export function AmountHero({
   settled,
   autoFocus = false,
 }: Props) {
-  const { colors } = useTheme();
+  const { colors, textStyles } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const arriving = useSharedValue(way === "in" ? 1 : 0);
   useEffect(() => {

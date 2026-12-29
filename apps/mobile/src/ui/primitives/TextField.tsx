@@ -21,7 +21,7 @@ import Animated, {
 import { FeedbackPressable } from "../internal/FeedbackPressable";
 import { cssEasing } from "../internal/motion";
 import { useTheme } from "../theme/ThemeProvider";
-import { motion, radius, sizes, space, textStyles } from "../tokens";
+import { motion, radius, sizes, space } from "../tokens";
 import { Icon, type UntitledIcon } from "./Icon";
 import { Text } from "./Text";
 
@@ -120,7 +120,7 @@ export function TextField({
   onBlur,
   ...inputProps
 }: TextFieldProps) {
-  const { colors } = useTheme();
+  const { colors, textStyles } = useTheme();
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
@@ -162,7 +162,11 @@ export function TextField({
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[styles.input, { color: colors.text.primary }]}
+          style={[
+            textStyles.bodyLarge,
+            styles.input,
+            { color: colors.text.primary },
+          ]}
           {...inputProps}
         />
       </FieldChrome>
@@ -241,7 +245,7 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   column: { flex: 1, gap: space[1] },
-  input: { ...textStyles.bodyLarge, padding: 0, margin: 0 },
+  input: { padding: 0, margin: 0 },
 });
 
 const borderTransition: CSSTransitionProperties<ViewStyle> = {

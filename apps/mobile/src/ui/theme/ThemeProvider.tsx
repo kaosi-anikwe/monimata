@@ -2,15 +2,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { createContext, use, useMemo, type ReactNode } from "react";
-import { useColorScheme } from "react-native";
+import { PixelRatio, useColorScheme, useWindowDimensions } from "react-native";
 
 import {
   colorSchemes,
+  textStylesAt,
   type ColorSchemeName,
   type ColorTokens,
+  type TextStyles,
 } from "../tokens";
 
-export type Theme = { scheme: ColorSchemeName; colors: ColorTokens };
+export type Theme = {
+  scheme: ColorSchemeName;
+  colors: ColorTokens;
+  /** The type scale, fitted to the system text size. */
+  textStyles: TextStyles;
+};
 
 const ThemeContext = createContext<Theme | null>(null);
 
@@ -29,18 +36,23 @@ export function ThemeProvider({
   const system = useColorScheme();
   const resolved: ColorSchemeName =
     scheme ?? (system === "dark" ? "dark" : "light");
+  const textStyles = textStylesAt(useWindowDimensions().fontScale);
   const value = useMemo(
-    () => ({ scheme: resolved, colors: colorSchemes[resolved] }),
-    [resolved],
+    () => ({ scheme: resolved, colors: colorSchemes[resolved], textStyles }),
+    [resolved, textStyles],
   );
   return <ThemeContext value={value}>{children}</ThemeContext>;
 }
 
-/** The active scheme and its colour tokens. Falls back to the system scheme outside a provider. */
+/** The active scheme, its colour tokens and the text styles. Falls back to the system's settings outside a provider. */
 export function useTheme(): Theme {
   const theme = use(ThemeContext);
   const system = useColorScheme();
   if (theme) return theme;
   const scheme: ColorSchemeName = system === "dark" ? "dark" : "light";
-  return { scheme, colors: colorSchemes[scheme] };
+  return {
+    scheme,
+    colors: colorSchemes[scheme],
+    textStyles: textStylesAt(PixelRatio.getFontScale()),
+  };
 }

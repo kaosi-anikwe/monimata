@@ -26,10 +26,12 @@ export function Text({
   style,
   ...props
 }: TextProps) {
-  const { colors } = useTheme();
+  const { colors, textStyles: scaled } = useTheme();
+  // Text that keeps its size keeps its line height too.
+  const styles = props.allowFontScaling === false ? textStyles : scaled;
   return (
     <RNText
-      style={[textStyles[variant], { color: colors.text[tone] }, style]}
+      style={[styles[variant], { color: colors.text[tone] }, style]}
       {...props}
     />
   );
