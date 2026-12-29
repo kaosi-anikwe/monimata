@@ -184,7 +184,15 @@ class TestWhoSentIt:
                 body=f"ada@gmail.com has requested to automatically forward mail.\n{GMAIL_LINK}",
             )
         assert answer["reason"] == reason
-        assert sent.called == (reason == "gmail_verification_forwarded")
+        if reason == "gmail_verification_forwarded":
+            sent.assert_called_once_with(
+                "ada@gmail.com",
+                "forwarding-setup",
+                ADDRESS=f"testuser-{TEST_USER_ID[:8]}@monimata.ng",
+                LINK=GMAIL_LINK,
+            )
+        else:
+            sent.assert_not_called()
 
 
 class TestProvenDomains:

@@ -44,13 +44,10 @@ class Settings(BaseSettings):
     # Domain used for alert forwarding addresses (<username>@<domain>).
     DOMAIN: str = "monimata.ng"
 
-    # ── Outbound SMTP ─────────────────────────────────────────────────────────
-    SMTP_HOST: str = ""
-    SMTP_PORT: int = 587
-    SMTP_USERNAME: str = ""
-    SMTP_PASSWORD: str = ""
-    SMTP_FROM: str = ""  # e.g. "MoniMata <no-reply@monimata.ng>"
-    SMTP_USE_TLS: bool = True  # STARTTLS on port 587; set False for SSL-only (port 465)
+    # ── Email ─────────────────────────────────────────────────────────────────
+    # Resend's key. One that can only send is enough. Without it, nobody gets
+    # Gmail's link to finish setting up forwarding.
+    RESEND_API_KEY: str = ""
 
     # ── Environment ───────────────────────────────────────────────────────────
     ENV: str = "development"  # "development" | "production"

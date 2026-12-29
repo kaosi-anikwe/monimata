@@ -154,15 +154,10 @@ def handle_gmail_verification(
     logger.info("gmail_verification: Gmail forwarding verification")
     requester_match = GMAIL_REQUESTER_RE.search(body) or GMAIL_REQUESTER_RE.search(html)
     sent = requester_match is not None and send_email(
-        to=requester_match.group(1),
-        subject="Complete your Gmail forwarding setup for MoniMata",
-        body=(
-            f"Hi,\n\n"
-            f"To complete Gmail forwarding setup to {recipient}, click the link below:\n\n"
-            f"{link_match.group(1)}\n\n"
-            f"If you did not request this, you can safely ignore this email.\n\n"
-            f"— MoniMata"
-        ),
+        requester_match.group(1),
+        "forwarding-setup",
+        ADDRESS=recipient,
+        LINK=link_match.group(1),
     )
     if not sent:
         logger.error("gmail_verification: failed to forward Gmail verification")
