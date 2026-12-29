@@ -13,21 +13,21 @@ Rules for the words:
 
 ### Google Play
 
-| Field | Limit | Text |
-| --- | --- | --- |
-| App name | 30 | MoniMata: Budget Planner |
-| Short description | 80 | See where your money went, and what's left. An expense tracker for Nigerians. |
+| Field             | Limit | Text                                                                          |
+| ----------------- | ----- | ----------------------------------------------------------------------------- |
+| App name          | 30    | MoniMata: Budget Planner                                                      |
+| Short description | 80    | See where your money went, and what's left. An expense tracker for Nigerians. |
 
 The full description is below. Google reads all of it for search.
 
 ### App Store
 
-| Field | Limit | Text |
-| --- | --- | --- |
-| Name | 30 | MoniMata: Budget Planner |
-| Subtitle | 30 | Expense tracker for Nigerians |
-| Promotional text | 170 | Your bank alerts do the writing. You decide what each naira is for, and MoniMata shows you what's left for food, data, rent and everything else. |
-| Keywords | 100 | naira,money,spending,savings,bills,rent,finance,salary,kobo,receipt,statement,family,couple,goals |
+| Field            | Limit | Text                                                                                                                                             |
+| ---------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name             | 30    | MoniMata: Budget Planner                                                                                                                         |
+| Subtitle         | 30    | Expense tracker for Nigerians                                                                                                                    |
+| Promotional text | 170   | Your bank alerts do the writing. You decide what each naira is for, and MoniMata shows you what's left for food, data, rent and everything else. |
+| Keywords         | 100   | naira,money,spending,savings,bills,rent,finance,salary,kobo,receipt,statement,family,couple,goals                                                |
 
 Apple doesn't search the description, so the keywords do that work. They leave out every word already in the name and subtitle, because Apple counts each word once.
 
@@ -36,6 +36,7 @@ Apple doesn't search the description, so the keywords do that work. They leave o
 The limit is 4,000 characters. The last paragraph is for the App Store only.
 
 <!-- description -->
+
 ```text
 Money entered. Two weeks later, you're asking where it went.
 
@@ -93,6 +94,7 @@ Questions: support@monimata.ng
 ```
 
 <!-- app store ending -->
+
 ```text
 The subscription renews by itself unless you cancel at least 24 hours before the period ends. Payment is charged to your Apple Account when the trial ends. Manage or cancel it in your Apple Account settings.
 ```
@@ -102,6 +104,7 @@ The subscription renews by itself unless you cancel at least 24 hours before the
 Google Play's limit is 500 characters.
 
 <!-- whats new -->
+
 ```text
 MoniMata is rebuilt from the ground up.
 • A clearer plan: what's left for each category, at a glance
@@ -116,26 +119,26 @@ The App Store doesn't ask for this on an app's first version.
 
 ## The details
 
-| | Google Play | App Store |
-| --- | --- | --- |
-| Category | Finance | Finance, then Productivity |
-| Age | Target age: 16–17 and 18 and over. Then the content rating questions: no to everything | Answer the questions, then raise the rating to 16+, the youngest our privacy policy allows |
-| Privacy policy | https://monimata.ng/privacy-policy/ | the same |
-| Deleting an account | https://monimata.ng/delete-account/ | In the app: Profile |
-| Support | support@monimata.ng, https://monimata.ng | https://monimata.ng |
-| Ads | No | No |
-| Signing in to review it | The reviewers' account, under App access | The same account, under App Review Information |
-| Loans | None. See [Subscriptions](../apps/mobile/docs/subscriptions.md) for the Financial features form | None |
+|                         | Google Play                                                                                     | App Store                                                                                  |
+| ----------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Category                | Finance                                                                                         | Finance, then Productivity                                                                 |
+| Age                     | Target age: 16–17 and 18 and over. Then the content rating questions: no to everything          | Answer the questions, then raise the rating to 16+, the youngest our privacy policy allows |
+| Privacy policy          | https://monimata.ng/privacy-policy/                                                             | the same                                                                                   |
+| Deleting an account     | https://monimata.ng/delete-account/                                                             | In the app: Profile                                                                        |
+| Support                 | support@monimata.ng, https://monimata.ng                                                        | https://monimata.ng                                                                        |
+| Ads                     | No                                                                                              | No                                                                                         |
+| Signing in to review it | The reviewers' account, under App access                                                        | The same account, under App Review Information                                             |
+| Loans                   | None. See [Subscriptions](../apps/mobile/docs/subscriptions.md) for the Financial features form | None                                                                                       |
 
 ## The pictures
 
 They're in the Figma file MoniMata-Store-Assets, one long board for each store.
 
-| | Google Play | App Store |
-| --- | --- | --- |
-| Phone | 8 at 1440 × 2560 | 10 at 1290 × 2796 (the 6.9-inch size) |
-| Feature graphic | 1024 × 500 | none |
-| Icon | 512 × 512 | comes with the build |
+|                 | Google Play      | App Store                             |
+| --------------- | ---------------- | ------------------------------------- |
+| Phone           | 8 at 1440 × 2560 | 10 at 1290 × 2796 (the 6.9-inch size) |
+| Feature graphic | 1024 × 500       | none                                  |
+| Icon            | 512 × 512        | comes with the build                  |
 
 Rules for them:
 
@@ -155,19 +158,19 @@ Both are answered from the [privacy policy](https://monimata.ng/privacy-policy/)
 - People can ask for their data to be deleted: **yes**, at https://monimata.ng/delete-account/
 - **Shared: nothing.** The companies in the policy work for us, which Google doesn't count as sharing. With a user's own AI key, they choose to send it themselves.
 
-| Collected | Needed or optional | Why |
-| --- | --- | --- |
-| Name | Optional | App functionality |
-| Email address | Needed | App functionality, account management |
-| User IDs | Needed | App functionality, account management |
-| Purchase history | Needed | App functionality |
-| Other financial info: accounts, balances, transactions, plans | Needed | App functionality |
-| Photos: a receipt's picture | Optional | App functionality |
-| Files and docs: statements and receipts | Optional | App functionality |
-| Other user-generated content: notes | Optional | App functionality |
-| App interactions: the anonymous counts of setting up the app | Needed | Analytics |
-| Crash logs | Needed | Analytics |
-| Device or other IDs: the address for notifications | Optional | App functionality |
+| Collected                                                     | Needed or optional | Why                                   |
+| ------------------------------------------------------------- | ------------------ | ------------------------------------- |
+| Name                                                          | Optional           | App functionality                     |
+| Email address                                                 | Needed             | App functionality, account management |
+| User IDs                                                      | Needed             | App functionality, account management |
+| Purchase history                                              | Needed             | App functionality                     |
+| Other financial info: accounts, balances, transactions, plans | Needed             | App functionality                     |
+| Photos: a receipt's picture                                   | Optional           | App functionality                     |
+| Files and docs: statements and receipts                       | Optional           | App functionality                     |
+| Other user-generated content: notes                           | Optional           | App functionality                     |
+| App interactions: the anonymous counts of setting up the app  | Needed             | Analytics                             |
+| Crash logs                                                    | Needed             | Analytics                             |
+| Device or other IDs: the address for notifications            | Optional           | App functionality                     |
 
 Google also asks if each one is "processed ephemerally", which means it's held only in memory while we answer. Say **no** to all of them. We delete statements and receipts once we've read them, but a statement can wait its turn first.
 
@@ -179,16 +182,16 @@ Apple counts something as collected only if we keep it longer than it takes to a
 
 **Nothing is used to track people.**
 
-| Collected | Linked to the person | Why |
-| --- | --- | --- |
-| Name | Yes | App functionality |
-| Email address | Yes | App functionality |
-| User ID | Yes | App functionality |
-| Device ID: the address for notifications | Yes | App functionality |
-| Purchase history | Yes | App functionality |
-| Other financial info: accounts, balances, transactions, plans | Yes | App functionality |
-| Other user content: notes | Yes | App functionality |
-| Product interaction: how far people get in setting up the app | **No** | Analytics |
-| Other usage data: where they heard of us, and their goals | **No** | Analytics |
-| Crash data | **No** | App functionality |
-| Other diagnostic data: a report about an alert we read wrongly | **No** | App functionality |
+| Collected                                                      | Linked to the person | Why               |
+| -------------------------------------------------------------- | -------------------- | ----------------- |
+| Name                                                           | Yes                  | App functionality |
+| Email address                                                  | Yes                  | App functionality |
+| User ID                                                        | Yes                  | App functionality |
+| Device ID: the address for notifications                       | Yes                  | App functionality |
+| Purchase history                                               | Yes                  | App functionality |
+| Other financial info: accounts, balances, transactions, plans  | Yes                  | App functionality |
+| Other user content: notes                                      | Yes                  | App functionality |
+| Product interaction: how far people get in setting up the app  | **No**               | Analytics         |
+| Other usage data: where they heard of us, and their goals      | **No**               | Analytics         |
+| Crash data                                                     | **No**               | App functionality |
+| Other diagnostic data: a report about an alert we read wrongly | **No**               | App functionality |

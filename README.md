@@ -8,12 +8,12 @@ It's coming to Android and iPhone: [monimata.ng](https://monimata.ng).
 
 **We have nothing to hide. The app on your phone and the API behind it are public, so anyone can read how MoniMata handles your alerts.**
 
-| Part | Where |
-| --- | --- |
-| The Android and iPhone app | `apps/mobile` |
-| The API: reading alerts, categories, budgets, reports | `apps/api` |
-| The worker that receives forwarded alerts | `apps/email-parser` |
-| Sign-in, accounts and our admin console | Private |
+| Part                                                  | Where               |
+| ----------------------------------------------------- | ------------------- |
+| The Android and iPhone app                            | `apps/mobile`       |
+| The API: reading alerts, categories, budgets, reports | `apps/api`          |
+| The worker that receives forwarded alerts             | `apps/email-parser` |
+| Sign-in, accounts and our admin console               | Private             |
 
 The API only accepts sign-ins from that private service, so this repository can't run as a complete MoniMata by itself.
 
@@ -56,12 +56,12 @@ Bank alert, forwarded from your email      The app (Android, iPhone)
 
 The reasons behind these are in [docs/adr](docs/adr), and the words we use for things are in the [glossary](GLOSSARY.md).
 
-| Part | Built with |
-| --- | --- |
-| `apps/mobile` | React Native, Expo, native controls through `@expo/ui`, TanStack Query |
-| `apps/api` | Python, FastAPI, SQLAlchemy, Celery, PostgreSQL with pgvector, Redis |
-| `apps/email-parser` | TypeScript on Cloudflare Workers |
-| `libs/shared-types` | The API's types for the app, made from its OpenAPI description |
+| Part                | Built with                                                             |
+| ------------------- | ---------------------------------------------------------------------- |
+| `apps/mobile`       | React Native, Expo, native controls through `@expo/ui`, TanStack Query |
+| `apps/api`          | Python, FastAPI, SQLAlchemy, Celery, PostgreSQL with pgvector, Redis   |
+| `apps/email-parser` | TypeScript on Cloudflare Workers                                       |
+| `libs/shared-types` | The API's types for the app, made from its OpenAPI description         |
 
 ## Running it
 
@@ -90,15 +90,15 @@ npm run format:check && npm run lint && npm run typecheck && npm test
 
 ## More to read
 
-| Guide | What's in it |
-| --- | --- |
-| [Categories](docs/CATEGORISATION.md) | How a transaction gets its category |
-| [Nudges](docs/NUDGE_DSL.md) | The rules behind nudges, and [how to test them](docs/NUDGE_TESTING.md) |
-| [Subscriptions](apps/mobile/docs/subscriptions.md) | How the app sells and checks them |
-| [Deploying](docs/DEPLOYMENT.md) | The API and its workers, on Coolify |
-| [Releasing](docs/RELEASING.md) | New versions of the app and the API |
-| [Store listings](docs/STORE_LISTINGS.md) | The app's page in each store, and their privacy forms |
-| [Changelog](CHANGELOG.md) | What changed in each version |
+| Guide                                              | What's in it                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------------- |
+| [Categories](docs/CATEGORISATION.md)               | How a transaction gets its category                                    |
+| [Nudges](docs/NUDGE_DSL.md)                        | The rules behind nudges, and [how to test them](docs/NUDGE_TESTING.md) |
+| [Subscriptions](apps/mobile/docs/subscriptions.md) | How the app sells and checks them                                      |
+| [Deploying](docs/DEPLOYMENT.md)                    | The API and its workers, on Coolify                                    |
+| [Releasing](docs/RELEASING.md)                     | New versions of the app and the API                                    |
+| [Store listings](docs/STORE_LISTINGS.md)           | The app's page in each store, and their privacy forms                  |
+| [Changelog](CHANGELOG.md)                          | What changed in each version                                           |
 
 ## License
 
