@@ -2,7 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useId } from "react";
-import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import {
+  StyleSheet,
+  useWindowDimensions,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import Animated, {
   useReducedMotion,
   type CSSTransitionProperties,
@@ -110,12 +116,17 @@ const TILE = 8;
  */
 const STRIPES = `M0 ${TILE}L${TILE} 0H${TILE / 2}L0 ${TILE / 2}ZM${TILE} ${TILE}V${TILE / 2}L${TILE / 2} ${TILE}Z`;
 
-/** Diagonal stripes of `color` over the track, filling the parent. */
+/**
+ * Diagonal stripes of `color` over the track. They're as wide as a bar can be,
+ * and the part shows as many as it has room for: stripes as wide as the part
+ * aren't all drawn again as it grows, which leaves a gap after them.
+ */
 function Stripes({ color }: { color: string }) {
+  const { width } = useWindowDimensions();
   // useId's ":" isn't safe inside url(#…).
   const id = `stripes-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
-    <Svg style={StyleSheet.absoluteFill}>
+    <Svg style={[styles.stripes, { width }]}>
       <Defs>
         <Pattern
           id={id}
@@ -139,6 +150,7 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   part: { height: "100%", overflow: "hidden" },
+  stripes: { position: "absolute", top: 0, bottom: 0, left: 0 },
 });
 
 const widthTransition: CSSTransitionProperties<ViewStyle> = {
