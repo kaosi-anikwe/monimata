@@ -28,6 +28,8 @@ Letter spacing is Manrope's own (Material's values were tuned for Roboto); displ
 
 `<Amount>` always uses tabular figures, whatever its style.
 
+On Android, above the normal system text size, the styles leave the line height out and lines take the font's own (`textStylesAt` in `typography.ts` says why). `<Text>` does this by itself. A `TextInput` or anything else that needs a whole style takes it from `useTheme().textStyles`, not from the tokens.
+
 ## Figma to Material, by role
 
 | Figma text (size, weight)       | Role                                                                                               | Style                                                     |

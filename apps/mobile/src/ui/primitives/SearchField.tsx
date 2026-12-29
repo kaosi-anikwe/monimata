@@ -14,7 +14,7 @@ import {
 } from "react-native";
 
 import { useTheme } from "../theme/ThemeProvider";
-import { radius, sizes, space, textStyles } from "../tokens";
+import { radius, sizes, space } from "../tokens";
 import { Icon } from "./Icon";
 
 export type SearchFieldProps = Omit<
@@ -36,7 +36,7 @@ export function SearchField({
   style,
   ...inputProps
 }: SearchFieldProps) {
-  const { colors } = useTheme();
+  const { colors, textStyles } = useTheme();
   return (
     <View
       style={[styles.box, { backgroundColor: colors.background.subtle }, style]}
@@ -52,7 +52,11 @@ export function SearchField({
         selectionColor={colors.text.brand}
         returnKeyType="search"
         autoCorrect={false}
-        style={[styles.input, { color: colors.text.primary }]}
+        style={[
+          textStyles.bodyLarge,
+          styles.input,
+          { color: colors.text.primary },
+        ]}
         {...inputProps}
       />
       {value.length > 0 && (
@@ -80,7 +84,6 @@ const styles = StyleSheet.create({
     gap: space[2],
   },
   input: {
-    ...textStyles.bodyLarge,
     flex: 1,
     paddingVertical: space[2],
     margin: 0,

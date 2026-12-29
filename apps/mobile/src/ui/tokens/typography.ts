@@ -58,6 +58,7 @@ const scale = {
 
 type BaseStyle = keyof typeof scale;
 export type TextStyleName = BaseStyle | `${BaseStyle}Emphasized`;
+export type TextStyles = Record<TextStyleName, TextStyle>;
 
 const emphasized = (name: BaseStyle): keyof typeof fonts =>
   name.startsWith("body") ? "medium" : "semibold";
@@ -77,4 +78,24 @@ export const textStyles = Object.fromEntries(
     [name, style(scale[name], scale[name].weight)],
     [`${name}Emphasized`, style(scale[name], emphasized(name))],
   ]),
-) as Record<TextStyleName, TextStyle>;
+) as TextStyles;
+
+const ownLineHeight = Object.fromEntries(
+  Object.entries(textStyles).map(([name, { lineHeight: _, ...rest }]) => [
+    name,
+    rest,
+  ]),
+) as TextStyles;
+
+/**
+ * The styles to draw with at a system text size.
+ *
+ * From Android 14, the bigger a text already is, the less the setting enlarges
+ * it, and React Native puts the font size and the line height through that
+ * separately. A line height is the bigger number, so it falls behind its
+ * letters: at 200% a 22/28 title is drawn at 35/37, and the bottom of a "g" is
+ * cut off. JavaScript can't see Android's curve to correct for it, so above
+ * the normal size lines take the font's own height, which always fits.
+ */
+export const textStylesAt = (fontScale: number): TextStyles =>
+  Platform.OS === "android" && fontScale > 1 ? ownLineHeight : textStyles;
