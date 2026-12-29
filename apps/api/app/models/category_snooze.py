@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """
-A snoozed target: for one month, the category's target asks for
-nothing, so it isn't underfunded and "Fill what targets need" skips it.
+A snoozed target: for one month, the category asks for nothing, for its target
+or what repeats, so it isn't underfunded and auto-assign skips it. Being
+overspent still counts.
 """
 
 from __future__ import annotations

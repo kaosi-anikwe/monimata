@@ -65,7 +65,7 @@ import { AssignSheet } from "../components/AssignSheet";
 import { EditCategorySheet } from "../components/EditCategorySheet";
 import { TargetSheet } from "../components/TargetSheet";
 import { daysOf, longMonthLabel, monthName, parseMonth } from "../month";
-import { categoryLook, type CategoryState } from "../status";
+import { categoryLook, targetShare, type CategoryState } from "../status";
 import { usePlanView } from "../store";
 import { targetCadence } from "../target";
 import { dismissNotice, useUndoStack } from "../undo";
@@ -218,6 +218,14 @@ export function CategoryDetailScreen() {
               amount={category.activity}
               currency={currency}
             />
+            {/* Why it can need money without a target. */}
+            {category.repeats_due ? (
+              <Figure
+                label="Repeats still due"
+                amount={category.repeats_due}
+                currency={currency}
+              />
+            ) : null}
           </View>
         </Card>
 
@@ -225,7 +233,7 @@ export function CategoryDetailScreen() {
           category={category}
           target={target.data}
           state={look.state}
-          ring={look.ring}
+          share={targetShare(look)}
           currency={currency}
           onEdit={() => setOpen("target")}
         />
@@ -424,14 +432,15 @@ function TargetCard({
   category,
   target,
   state,
-  ring,
+  share,
   currency,
   onEdit,
 }: {
   category: BudgetCategory;
   target: CategoryTarget | null | undefined;
   state: CategoryState;
-  ring: number;
+  /** How much of the target it has, 0 to 1. */
+  share: number;
   currency: string;
   onEdit: () => void;
 }) {
@@ -468,7 +477,7 @@ function TargetCard({
     );
   }
 
-  const percent = Math.round(ring * 100);
+  const percent = Math.round(share * 100);
   return (
     <Card padded style={[styles.target, brand]} testID="category-target">
       <View style={styles.targetTitle}>
@@ -500,7 +509,7 @@ function TargetCard({
         </Text>
       </View>
       <ProgressBar
-        value={ring}
+        value={share}
         size="lg"
         glow
         accessibilityLabel={`${category.name} target, ${percent}% funded`}

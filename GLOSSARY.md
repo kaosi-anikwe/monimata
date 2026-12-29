@@ -56,6 +56,10 @@ _Avoid_: Balance (reserved for accounts), remaining
 How much a **Category** needs, and by when, so the user knows what to assign.
 _Avoid_: Goal
 
+**Underfunded**:
+A **Category** that still needs money assigned this month, for its **Target** or for a **Repeat** that's still due.
+_Avoid_: Short, behind
+
 **Spotlight**:
 The view of the **Plan** that shows the user's **Top Priorities** and the **Categories** that need attention (overspent or underfunded).
 _Avoid_: Highlights, attention list

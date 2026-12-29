@@ -3,7 +3,7 @@
 
 import type { BudgetCategory } from "@monimata/shared-types";
 
-import { categoryLook, pillTone } from "../status";
+import { categoryLook, pillTone, targetShare } from "../status";
 
 function category(figures: Partial<BudgetCategory>): BudgetCategory {
   const base = {
@@ -62,6 +62,40 @@ test("a target that still needs money says how much", () => {
   expect(look.state).toEqual({ kind: "underfunded", amount: 10_000 });
   expect(look.ring).toBe(0.75);
   expect(look.tone).toBe("warning");
+});
+
+test("what repeats can need money without a target", () => {
+  const look = categoryLook(
+    category({
+      required_this_month: 90_000,
+      progress: { spent: 0, available: 0, needed: 90_000, overspent: 0 },
+    }),
+  );
+  expect(look.state).toEqual({ kind: "underfunded", amount: 90_000 });
+  expect(look.ring).toBe(0);
+});
+
+test("an overspent category's target says how much of it is there", () => {
+  const share = (spent: number, needed: number, overspent: number) => {
+    const look = categoryLook(
+      category({
+        available: -overspent,
+        required_this_month: needed + overspent,
+        progress: { spent, available: 0, needed, overspent },
+      }),
+    );
+    expect(look.ring).toBe(1);
+    return targetShare(look);
+  };
+  // Of ₦50: nothing assigned, then ₦10, then all of it.
+  expect(share(0, 45_000, 5_000)).toBe(0);
+  expect(share(10_000, 35_000, 5_000)).toBe(0.2);
+  expect(share(50_000, 0, 5_000)).toBe(1);
+  // Otherwise it's the ring.
+  const met = categoryLook(
+    category({ assigned: 40_000, required_this_month: 0 }),
+  );
+  expect(targetShare(met)).toBe(1);
 });
 
 test("a met target is funded", () => {

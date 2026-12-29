@@ -17,9 +17,9 @@ export type Attention = {
   /** How far Ready to Assign is below zero: assigned more than there is. */
   overAssigned: number;
   overspent: BudgetCategory[];
-  /** Categories whose target still needs money this month. */
+  /** Categories that still need money this month, for a target or what repeats. */
   underfunded: BudgetCategory[];
-  /** What the underfunded targets still need. */
+  /** What the underfunded ones still need. */
   needed: number;
   snoozed: BudgetCategory[];
   /** Accounts whose forwarded alerts stopped: the plan is missing spending. */
@@ -60,7 +60,7 @@ export function attentionOf(
  * What to deal with, most urgent first: transactions to review, since the rest
  * may come from a wrong Prediction, then assigning more than there is, then
  * overspending, then alerts that stopped (spending the plan can't see), then
- * targets short of money. Snoozing is a choice, not one.
+ * categories short of money. Snoozing is a choice, not one.
  */
 export function alertsOf(attention: Attention): Alert[] {
   const alerts: Alert[] = [];

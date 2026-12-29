@@ -50,11 +50,15 @@ type Props = {
   from?: string;
 };
 
+/** What it still needs this month, with covering it when it's overspent. */
+const neededBy = (category: BudgetCategory | null) =>
+  category?.required_this_month ?? 0;
+
 /**
  * Assign and move money in one sheet: choose a category, then how
  * much and where it comes from. From Ready to Assign it's an assignment,
  * which may take Ready to Assign below zero; from another category
- * it's a move, up to that category's Available. "Fill what targets need"
+ * it's a move, up to that category's Available. "Fill what's needed"
  * runs the API's auto-assign. Each is one change, undoable.
  *
  * Give it a new `key` for each opening, so it starts afresh.
@@ -83,9 +87,9 @@ export function AssignSheet({
   const amount = parseAmount(text, currency);
   const tooMuch =
     moving && amount !== null && amount > sourceCategory.available;
-  const needed = chosen?.progress.needed ?? 0;
+  const needed = neededBy(chosen);
   const all = moving ? sourceCategory.available : readyToAssign;
-  const anyNeeded = categories.some((c) => c.progress.needed > 0);
+  const anyNeeded = categories.some((c) => neededBy(c) > 0);
 
   const close = () => {
     onDismiss();
@@ -283,9 +287,7 @@ function CategoryChoice({
     const q = query.trim().toLowerCase();
     return categories
       .filter((c) => !q || c.name.toLowerCase().includes(q))
-      .sort(
-        (a, b) => Number(b.progress.needed > 0) - Number(a.progress.needed > 0),
-      );
+      .sort((a, b) => Number(neededBy(b) > 0) - Number(neededBy(a) > 0));
   }, [categories, query]);
 
   return (
@@ -303,7 +305,7 @@ function CategoryChoice({
         <ListGroup>
           {fill && !query ? (
             <ListRow
-              title={fill.busy ? "Filling…" : "Fill what targets need"}
+              title={fill.busy ? "Filling…" : "Fill what's needed"}
               subtitle={
                 fill.error ?? "Assigns from Ready to Assign, most urgent first"
               }
@@ -317,13 +319,13 @@ function CategoryChoice({
               key={c.id}
               title={c.name}
               subtitle={
-                c.progress.needed > 0
-                  ? `${money.shown(c.progress.needed)} needed`
+                neededBy(c) > 0
+                  ? `${money.shown(neededBy(c))} needed`
                   : undefined
               }
               accessibilityLabel={
-                c.progress.needed > 0
-                  ? `${c.name}, ${money.spoken(c.progress.needed)} needed`
+                neededBy(c) > 0
+                  ? `${c.name}, ${money.spoken(neededBy(c))} needed`
                   : undefined
               }
               leading={<IconTile icon={c.emoji ?? "📁"} />}

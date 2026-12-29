@@ -67,7 +67,7 @@ export function useMakeChange() {
   });
 }
 
-/** "Fill what targets need": the API's underfunded auto-assign, as one change. */
+/** "Fill what's needed": the API's underfunded auto-assign, as one change. */
 export function useFillTargets() {
   const queryClient = useQueryClient();
   const planId = usePlanId();
@@ -85,7 +85,7 @@ export function useFillTargets() {
         recordChange(
           planId,
           result.change_id,
-          `Filled ${n} ${n === 1 ? "target" : "targets"}`,
+          `Filled ${n} ${n === 1 ? "category" : "categories"}`,
         );
       }
       void refreshBudget(queryClient);

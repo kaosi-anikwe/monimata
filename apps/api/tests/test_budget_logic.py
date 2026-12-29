@@ -70,9 +70,10 @@ class TestCategoryProgress:
         )
 
     def test_overspent_shows_how_far_below_zero(self):
+        # A target of 15,000: 5,000 more covers the 4,000 and leaves 1,000.
         month = self._month(assigned=10_000, activity=-14_000)
         assert category_progress(self._target("refill"), month, 5_000) == Progress(
-            spent=10_000, available=0, needed=5_000, overspent=4_000
+            spent=10_000, available=0, needed=1_000, overspent=4_000
         )
 
     def test_a_target_whose_need_is_undefined_draws_like_no_target(self):
