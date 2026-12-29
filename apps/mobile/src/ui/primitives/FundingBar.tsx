@@ -68,7 +68,8 @@ export function FundingBar({
 
   return (
     <View
-      accessible
+      // An empty label: what it's in already says it.
+      accessible={accessibilityLabel !== ""}
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(funded * 100) }}

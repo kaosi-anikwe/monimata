@@ -58,6 +58,7 @@ import {
 import { openStore, storeOf } from "@/lib/purchases/subscription";
 import { Button, layout, motion, radius, space, Text, useTheme } from "@/ui";
 
+import { PageHeading } from "../components/PageHeading";
 import { useHadAccess, useOfferKnown, usePlanOptions } from "../api/offerings";
 import { FormMessage } from "../components/FormMessage";
 import { PlansSheet } from "../sheets/PlansSheet";
@@ -282,13 +283,12 @@ export function PaywallPage({ onClose, opens }: Props) {
         >
           <View style={styles.top}>
             <Rise index={0}>
-              <Text
+              <PageHeading
                 variant="headlineMediumEmphasized"
-                accessibilityRole="header"
                 style={styles.title}
               >
                 {title}
-              </Text>
+              </PageHeading>
             </Rise>
             <SignedInAs index={1} centred />
             <Timeline steps={steps} />

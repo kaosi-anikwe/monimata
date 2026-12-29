@@ -107,6 +107,8 @@ export function PreviewPage() {
             {group.categories.map((category) => (
               <View
                 key={category.name}
+                accessible
+                accessibilityLabel={category.name}
                 style={[
                   styles.pill,
                   {

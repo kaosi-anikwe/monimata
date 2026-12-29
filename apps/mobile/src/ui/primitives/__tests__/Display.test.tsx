@@ -114,3 +114,8 @@ test("badge, card and icon tile render their content", async () => {
   });
   expect(screen.getByText("🛒", { includeHiddenElements: true })).toBeTruthy();
 });
+
+test("a bar beside its own numbers isn't another stop for screen readers", async () => {
+  await render(<ProgressBar value={0.4} accessibilityLabel="" />);
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});

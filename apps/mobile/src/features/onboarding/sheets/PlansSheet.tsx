@@ -10,6 +10,7 @@ import { Check } from "@untitledui/icons/Check";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { useSaysChecked } from "@/lib/a11y/useSaysChecked";
 import type { Billing, PlanOption } from "@/lib/purchases/purchases";
 import { Button, Icon, radius, Sheet, space, Text, useTheme } from "@/ui";
 
@@ -82,6 +83,7 @@ function PlanCard({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const saysChecked = useSaysChecked(selected);
   const yearly = option.billing === "yearly";
   const name = yearly ? "Yearly" : "Monthly";
   const price = `${option.price} / ${yearly ? "year" : "month"}`;
@@ -99,7 +101,10 @@ function PlanCard({
       accessibilityLabel={[name, price, detail, badge]
         .filter(Boolean)
         .join(", ")}
-      onPress={onPress}
+      onPress={() => {
+        saysChecked();
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.card,
         {

@@ -76,7 +76,9 @@ export function PlanHeader({ view, onChangeView, onAssign, onFilter }: Props) {
         testID="plan-profile"
       >
         <View>
-          <Avatar name={fullName(me) || "You"} />
+          <View importantForAccessibility="no-hide-descendants">
+            <Avatar name={fullName(me) || "You"} />
+          </View>
           {streak ? <StreakBadge {...streak} /> : null}
         </View>
         <View style={styles.text}>

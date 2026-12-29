@@ -37,13 +37,16 @@ export type SnackbarProps = {
   action?: { label: string; onPress: () => void };
   /** Its time is up, or its action was taken: stop rendering it. */
   onHide: () => void;
-  /** How long it stays, in ms. Screen readers get it twice as long. */
+  /** How long it stays, in ms. Longer with a screen reader. */
   duration?: number;
   testID?: string;
 };
 
 // Long enough to read and reach Undo; Undo is also in the screen's menu.
 const DURATION = 4000;
+/** With a screen reader: time to hear it out, and to find its action. */
+const READING = 2;
+const FINDING = 20000;
 /** How far it rises from: about its own height, from behind the tab bar. */
 const RISE = 64;
 /** Over a floating button it grows from this size, in place, as Material's. */
@@ -77,6 +80,7 @@ export function Snackbar({
   const inPlace = useContext(AboveFabContext);
   const hidden = useAmountsHidden((state) => state.hidden);
   const message = messageText(said, hidden);
+  const acts = action !== undefined;
   // The latest onHide, so a parent passing a new function each render
   // doesn't restart the timer.
   const hide = useRef(onHide);
@@ -92,14 +96,14 @@ export function Snackbar({
       if (reading) AccessibilityInfo.announceForAccessibility(message);
       timer = setTimeout(
         () => hide.current(),
-        reading ? duration * 2 : duration,
+        reading ? (acts ? FINDING : duration * READING) : duration,
       );
     });
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [message, duration]);
+  }, [message, duration, acts]);
 
   // A swipe moves it with the finger, then it slides away on its own; the
   // exit animation then has nothing left to do.

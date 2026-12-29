@@ -467,7 +467,9 @@ describe("while amounts are hidden", () => {
     ).toBeTruthy();
     expect(screen.getByText("₦•••••• needed")).toBeTruthy();
     expect(
-      screen.getByLabelText("Internet & Data, amount hidden needed"),
+      screen.getByLabelText(
+        "Internet & Data, amount hidden needed, Available amount hidden",
+      ),
     ).toBeTruthy();
     expect(amountsOnScreen()).toEqual([]);
 

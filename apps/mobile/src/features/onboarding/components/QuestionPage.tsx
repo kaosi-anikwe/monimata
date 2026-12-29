@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, layout, sizes, space, Text, useTheme } from "@/ui";
 
+import { PageHeading } from "./PageHeading";
 import { Rise } from "../stage/enter";
 
 import { PROGRESS_HEADER_BOTTOM } from "./ProgressHeader";
@@ -86,9 +87,7 @@ export function QuestionPage({
       >
         {note ? <View style={styles.note}>{note}</View> : null}
         <Rise index={0}>
-          <Text variant="titleLargeEmphasized" accessibilityRole="header">
-            {title}
-          </Text>
+          <PageHeading variant="titleLargeEmphasized">{title}</PageHeading>
         </Rise>
         {subtitle ? (
           <Rise index={1}>

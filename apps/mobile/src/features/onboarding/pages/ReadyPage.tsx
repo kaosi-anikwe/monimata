@@ -35,6 +35,7 @@ import {
   useTheme,
 } from "@/ui";
 
+import { PageHeading } from "../components/PageHeading";
 import { startPlanning } from "../api/plan";
 import { FormMessage } from "../components/FormMessage";
 import { BottomActions } from "../components/QuestionPage";
@@ -329,14 +330,13 @@ export function ReadyPage({ frame }: { frame: Frame }) {
 
       <View style={[styles.copy, { top: (BOARD.height + 56) * k }]}>
         <Rise index={2}>
-          <Text
+          <PageHeading
             variant="headlineMediumEmphasized"
-            accessibilityRole="header"
             accessibilityLabel={`Your plan is ready. Welcome${name ? `, ${name}` : ""}!`}
             style={styles.centred}
           >
             {name ? `Welcome, ${name}! 🎉` : "Welcome! 🎉"}
-          </Text>
+          </PageHeading>
           <Text
             variant="bodyLarge"
             tone="secondary"

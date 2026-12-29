@@ -13,6 +13,8 @@ import Animated, {
   type CSSTransitionProperties,
 } from "react-native-reanimated";
 
+import { useSaysChecked } from "@/lib/a11y/useSaysChecked";
+
 import { motion } from "../tokens";
 import { cssEasing } from "./motion";
 
@@ -49,11 +51,14 @@ export function FeedbackPressable({
   transitionColors = false,
   onPressIn,
   onPressOut,
+  onPress,
   ...props
 }: FeedbackPressableProps) {
   const [pressed, setPressed] = useState(false);
   const reduceMotion = useReducedMotion();
   const active = pressed && !disabled;
+
+  const saysChecked = useSaysChecked(props.accessibilityState?.checked);
 
   const scale = active && !reduceMotion ? pressedScale : 1;
   const pressOpacity =
@@ -65,6 +70,10 @@ export function FeedbackPressable({
   return (
     <AnimatedPressable
       disabled={disabled}
+      onPress={(event) => {
+        saysChecked();
+        onPress?.(event);
+      }}
       onPressIn={(event) => {
         setPressed(true);
         onPressIn?.(event);

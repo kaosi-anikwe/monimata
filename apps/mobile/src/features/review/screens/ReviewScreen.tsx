@@ -32,6 +32,7 @@ import { usePlanAccounts } from "@/features/transactions/api/transactions";
 import { TransactionSnackbar } from "@/features/transactions/components/AddTransactionButton";
 import { CategoryPicker } from "@/features/transactions/components/CategoryPicker";
 import { useTransactionNotice } from "@/features/transactions/notice";
+import { useReadOut } from "@/lib/a11y/useReadOut";
 import { errorMessage } from "@/lib/api/errors";
 import { usePlanCurrency } from "@/lib/plan/currentPlan";
 import {
@@ -230,6 +231,9 @@ function Waiting({
   const predicted = groups.filter((g) => g.category);
   const ready = predicted.flatMap((g) => g.transactions.map((t) => t.id));
 
+  // Each card is read out as it comes up, before anything can be answered.
+  const topCard = useReadOut(top && !inGroups ? cardKey(top) : null);
+
   // Not while an answer is on its way: it may come back.
   const finished = cards.length + groups.length === 0 && !sending;
 
@@ -387,11 +391,12 @@ function Waiting({
           </View>
           <View style={[styles.deck, { maxHeight: CARD_HEIGHT * fontScale }]}>
             <Deck
-              cards={deck.slice(0, 3).map((card) => ({
+              cards={deck.slice(0, 3).map((card, i) => ({
                 key: cardKey(card),
                 content: (
                   <CardContent
                     card={card}
+                    first={i === 0 ? topCard : undefined}
                     question={questionOf(card, accounts)}
                     accounts={accounts}
                     currency={currency}
@@ -490,6 +495,7 @@ function Waiting({
       <Finished
         words={words}
         celebrate={answered && finished}
+        arrived={answered || later.length > 0}
         streak={pile === "review" ? (earned ?? known ?? null) : null}
         earned={earned !== null}
         waiting={
@@ -595,6 +601,7 @@ function Held({ count, onPress }: { count: number; onPress: () => void }) {
 function Finished({
   words,
   celebrate,
+  arrived,
   streak,
   earned,
   waiting,
@@ -606,6 +613,8 @@ function Finished({
 }: {
   words: (typeof WORDS)[Pile];
   celebrate: boolean;
+  /** From a last card, and not on opening an empty Review. */
+  arrived: boolean;
   streak: Streak | null;
   /** An answer in this visit made today count. */
   earned: boolean;
@@ -619,6 +628,7 @@ function Finished({
 }) {
   const { colors } = useTheme();
   const { bottom } = useSafeAreaInsets();
+  const heading = useReadOut("finished", { onArrival: arrived });
   useEffect(() => {
     if (celebrate) successFeedback();
   }, [celebrate]);
@@ -630,7 +640,7 @@ function Finished({
         testID="review-finished"
       >
         {celebrate && streak?.reviewed_today ? (
-          <StreakFinish streak={streak} earned={earned} />
+          <StreakFinish streak={streak} earned={earned} first={heading} />
         ) : (
           <>
             <Animated.View
@@ -655,6 +665,7 @@ function Finished({
               style={styles.words}
             >
               <Text
+                ref={heading}
                 variant="headlineSmall"
                 accessibilityRole="header"
                 style={styles.center}

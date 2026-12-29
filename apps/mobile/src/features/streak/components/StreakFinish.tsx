@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { Streak } from "@monimata/shared-types";
-import { StyleSheet, View } from "react-native";
+import type { Ref } from "react";
+import { StyleSheet, View, type HostInstance } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 
 import { motion, space, Text } from "@/ui";
@@ -16,17 +17,25 @@ import { WeekRow } from "./WeekRow";
 export function StreakFinish({
   streak,
   earned,
+  first,
 }: {
   streak: Streak;
   /** Today was counted just now, so the number rolls on to it. */
   earned: boolean;
+  /** What a screen reader reads first: how many days. */
+  first?: Ref<HostInstance>;
 }) {
   const starts = startsToday(streak);
   return (
     <View style={styles.finish} testID="streak-finish">
       <LitFlame size={112} grand={milestoneLine(streak) !== null} />
       <View style={styles.words}>
-        <View accessible accessibilityRole="header" style={styles.number}>
+        <View
+          ref={first}
+          accessible
+          accessibilityRole="header"
+          style={styles.number}
+        >
           {starts ? (
             <Text variant="headlineSmall" style={styles.center}>
               {inWords(streak)}

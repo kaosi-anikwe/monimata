@@ -216,7 +216,7 @@ Figma is the starting point, not the last word. Every screen keeps the app's min
 - it matches its Figma frame, or departs from it for a reason the PR states (link the node in the PR),
 - it is checked on Android, and on iOS where it could differ there, in light and dark mode, and at the largest text size,
 - loading, empty, error and offline states are handled,
-- controls have accessibility labels,
+- controls have accessibility labels, and a screen reader hears what changed: where a screen changes in place, `useReadOut` takes it to the new title or card; a label that replaces a row's text includes its amounts; a bar or picture beside its own words gets an empty label or is hidden,
 - it animates where motion helps the user follow what changed (Reanimated, haptics),
 - and its hooks and flows have the tests above.
 

@@ -323,11 +323,13 @@ function CategoryChoice({
                   ? `${money.shown(neededBy(c))} needed`
                   : undefined
               }
-              accessibilityLabel={
-                neededBy(c) > 0
-                  ? `${c.name}, ${money.spoken(neededBy(c))} needed`
-                  : undefined
-              }
+              accessibilityLabel={[
+                c.name,
+                ...(neededBy(c) > 0
+                  ? [`${money.spoken(neededBy(c))} needed`]
+                  : []),
+                `Available ${money.spoken(c.available)}`,
+              ].join(", ")}
               leading={<IconTile icon={c.emoji ?? "📁"} />}
               trailing={
                 <Amount

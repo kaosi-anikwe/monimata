@@ -17,6 +17,7 @@ import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
 
 import { Button, fonts, layout, Text, useTheme } from "@/ui";
 
+import { PageHeading } from "../components/PageHeading";
 import { BottomActions } from "../components/QuestionPage";
 import { Piece, SlideMotionProvider, type Idle } from "../intro/motion";
 import { Rise, usePageMotion } from "../stage/enter";
@@ -179,13 +180,9 @@ export function SocialProofPage({ frame }: { frame: Frame }) {
       </View>
 
       <Rise index={2} style={[styles.titleRow, { top: 620 * ky }]}>
-        <Text
-          variant="headlineLargeEmphasized"
-          style={styles.title}
-          accessibilityRole="header"
-        >
+        <PageHeading variant="headlineLargeEmphasized" style={styles.title}>
           You’re not alone
-        </Text>
+        </PageHeading>
       </Rise>
 
       <BottomActions>
