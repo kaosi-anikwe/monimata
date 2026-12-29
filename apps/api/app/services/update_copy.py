@@ -25,6 +25,7 @@ TITLES: dict[str, str] = {
     "shared_unreadable": "Couldn't read that file",
     "shared_no_account": "Account not in your plan",
     "shared_closed": "That account is closed",
+    "shared_several": "Which account paid?",
     "shared_no_access": "Your subscription has ended",
     "ai_key_refused": "Your AI key stopped working",
     "ai_key_no_credit": "Your AI account is out of credit",
@@ -82,6 +83,15 @@ MESSAGES: dict[str, dict[Voice, str]] = {
     "shared_closed": {
         "formal": "{account} is closed. Reopen it, then share the {kind} again.",
         "pidgin": "{account} don close. Open am again, then share the {kind} again.",
+    },
+    "shared_several": {
+        "formal": (
+            "That {kind} doesn't say which of your {account} accounts paid. "
+            "Add it by hand in MoniMata."
+        ),
+        "pidgin": (
+            "That {kind} no talk which of your {account} accounts pay. Add am by hand for MoniMata."
+        ),
     },
     "shared_no_access": {
         "formal": "The file you shared wasn't added. Renew, then share it again.",

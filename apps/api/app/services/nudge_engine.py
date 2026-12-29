@@ -409,13 +409,14 @@ def send_receipt_duplicate_push(
 def send_shared_file_failed_push(
     db: Session,
     user: User,
-    reason: Literal["unreadable", "no_account", "closed", "no_access"],
+    reason: Literal["unreadable", "no_account", "closed", "several", "no_access"],
     *,
     kind: Literal["receipt", "statement"] = "receipt",
     account: str = "",
 ) -> Nudge:
     """Update: nothing came of a file shared from another app, and why.
-    ``account`` is the name of the closed one it's for."""
+    ``account`` is the name of the closed one it's for, or the bank where the
+    user has several."""
     return _update(
         db,
         user,

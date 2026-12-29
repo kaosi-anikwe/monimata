@@ -47,6 +47,8 @@ class ParsedTransaction:
     # The currency the alert states. Parsers read naira today; an alert in a
     # currency its account isn't in is held.
     currency: str = field(default="NGN")
+    # The bank gave the day but not the time.
+    day_only: bool = field(default=False)
 
     # Parsers read Nigerian banks' naira amounts, so they fill in kobo; the
     # rest of the API counts milliunits (app/core/money.py) and reads these.
@@ -69,8 +71,8 @@ class ParsedStatement:
     closing_at: datetime | None = None
     # The bank prints a transaction's day but not its time.
     day_only: bool = False
-    # The bank prints no reference, so the parser made each row's from the row.
-    # It can't match a reference on an alert.
+    # The rows' references can't match one on an alert: the bank prints none, so
+    # the parser made each from its row, or it prints another kind.
     made_refs: bool = False
 
     @property
@@ -128,6 +130,8 @@ class Party:
     # Its digits, with ``*`` in place of those the bank hides.
     number: str | None = None
     bank: str | None = None
+    # The bank's receipts never have this side's number.
+    unnumbered: bool = False
 
 
 @dataclass

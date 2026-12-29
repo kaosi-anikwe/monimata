@@ -259,7 +259,11 @@ StatementBankParser   — identify(content, email_body, password) -> (account_nu
 ReceiptBankParser     — read(receipt: ReceiptFile) -> ParsedReceipt | None
 ```
 
-A `ParsedReceipt` has both sides of the payment. The receipt may be from either side's bank, so `app/services/receipts.py` looks for both among the plan's accounts, whatever their bank, and then for a transaction that's already there.
+A `ParsedReceipt` has both sides of the payment. The receipt may be from either side's bank, so `app/services/receipts.py` looks for both among the plan's accounts, whatever their bank, and then for a transaction that's already there. A bank that never prints the sender's number marks them `unnumbered`: the sender is then the user's one account at that bank, unless the money came to the user from someone with another name.
+
+An email that has only HTML is turned into text first (`app/services/email_text.py`), a table cell to a line. An alert that gives the day but no time sets `day_only`: it's recorded at the moment it arrives, or on its own day when it was forwarded later.
+
+A locked statement is opened with the password its bank makes from the account number (`register_statement_password_fn`). When the statement prints only part of the number, the password that opened it says whose it is.
 
 Each bank in `app/services/ingestion/banks/` implements whichever protocols are appropriate for that institution. The registry (`registry.py`) imports every bank package and builds lookup tables at startup. Channel dispatchers call `iter_email_parsers()`, `identify_statement()`, etc. — they never import bank packages directly.
 
@@ -293,7 +297,7 @@ A bank's own reference (`external_ref`) is unique per account, so the same alert
 `app/services/statements.py` matches each statement row:
 
 1. **By reference**, when both sides have the bank's.
-2. **By amount and direction within a day**, when either side has none. One transaction it can be is a match. As many rows as transactions pair up, nearest day and most alike description first.
+2. **By amount and direction within a day**, when either side has none, or the bank's statements print another kind of reference than its alerts (`made_refs`). One transaction it can be is a match. As many rows as transactions pair up, nearest day and most alike description first.
 3. **Any of several:** the row is added with `possible_duplicate_of` set, for Review to ask about.
 
 A match takes the statement's amount, date, direction and balance and is locked; its category, memo, splits, transfer link and first description stay. An alert that arrives after a statement already listed its transaction is dropped. Nothing is remembered about deleted transactions, so a later statement can bring one back.

@@ -22,6 +22,7 @@ from app.core.database import get_db
 from app.core.limiter import limiter
 from app.models.user import User
 from app.services.email_origin import proven_domains
+from app.services.email_text import text_of
 from app.services.plans import works_for
 from app.services.webhook import (
     genuine_sender,
@@ -102,6 +103,10 @@ async def bank_alert_webhook(
     gmail_result = handle_gmail_verification(sender, proven, recipient, body, html, user, db)
     if gmail_result is not None:
         return gmail_result
+
+    if not body.strip():
+        # Some banks send their alerts as HTML only.
+        body = text_of(html)
 
     # ── Nothing is read for someone whose plans are all locked ────────────────
     if not works_for(db, str(user.id)):

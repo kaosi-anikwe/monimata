@@ -19,6 +19,7 @@ import sentry_sdk
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core import clock
 from app.models.bank_account import BankAccount
 from app.models.transaction import Transaction, TransactionSource
 from app.models.user import User
@@ -27,6 +28,7 @@ from app.services.email_origin import is_from
 from app.services.expected import give_way, reported_before, stand_in_for
 from app.services.held_alerts import Placement, account_number, hold, place
 from app.services.ingestion import (
+    ParsedTransaction,
     UnsupportedBankError,
     parse_email_alert,
     probe_email_content,
@@ -259,6 +261,16 @@ def handle_pdf_attachments(
 # ─── Email-alert handling ────────────────────────────────────────────────────
 
 
+def _moment(alert: ParsedTransaction) -> datetime:
+    """When it happened. An alert with only the day comes as it happens, so it's
+    now, unless it's of an earlier day and the user forwarded it since."""
+    now = datetime.now(UTC)
+    when = alert.transaction_date
+    if when is None or (alert.day_only and clock.local_date(when) >= clock.local_date(now)):
+        return now
+    return when
+
+
 def handle_email_alert(
     db: Session,
     body: str,
@@ -290,7 +302,7 @@ def handle_email_alert(
         logger.warning("handle_email_alert: unrecognised bank %s", domain_of(effective_sender))
         return {"status": "skipped", "reason": "unknown_sender"}
 
-    tx_date = alert.transaction_date or datetime.now(UTC)
+    tx_date = _moment(alert)
     narration = alert.narration or f"{bank_info.display_name} {alert.transaction_type.capitalize()}"
 
     placement = place(db, str(user.id), bank_info.slug, alert.account_last4)

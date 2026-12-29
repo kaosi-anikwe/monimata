@@ -90,6 +90,24 @@ FIRSTBANK = [
     ("S14619143 FBNMOBILE:ETIM MERCY O/None Ref001757838669", "Etim Mercy O"),
 ]
 
+ACCESS = [
+    ("MOBILE TRF FROM ACCESS//OJO SAMUEL", "Ojo Samuel"),
+    ("MOBILE TRF TO STL/  /Kora Payments", "Kora Payments"),
+    ("MOBILE TRF TO GTB/for rent/OKAFOR AMAKA PEACE", "Okafor Amaka Peace · for rent"),
+    ("Transfer from OLUWADAMILOLA DAVID adeoye", "Oluwadamilola David Adeoye"),
+    ("OLUWADAMILOLA DAVID ADEOYE/NONE|OJO SAMUEL COLE", "Ojo Samuel Cole"),
+    ("OLUWADAMILOLA DAVID ADEOYE/rent|OJO SAMUEL COLE", "Ojo Samuel Cole · rent"),
+    ("WEB PYMT EMART INTERNATIONAL VICTORIA ISLA NG", "Emart International"),
+    ("WEB PYMT EMART INTERNATIONAL ENUGU NG", "Emart International Enugu"),
+    ("FGN Stamp Duty for 2 txns 01/05--07/05/26", "Stamp duty"),
+    ("SMS Alert Fee-01/05-31/05/2026 + VAT", "SMS alert fee"),
+]
+
+
+@pytest.mark.parametrize(("narration", "shown"), ACCESS)
+def test_access(narration: str, shown: str) -> None:
+    assert display_description("access", narration) == shown
+
 
 @pytest.mark.parametrize(("narration", "shown"), OPAY)
 def test_opay(narration: str, shown: str) -> None:
