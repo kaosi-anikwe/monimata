@@ -369,6 +369,17 @@ Before the first release, because a build without the first two can't be given t
 - **Testers with the APK from GitHub:** it's signed differently from Play's, so Play can't update it. Their page leads to GitHub's releases, and they get fixes over the air. They get no row on Profile.
 - **The API after release:** the rule is in `CLAUDE.md`, API changes.
 
+## 7v. Before the launch
+
+What using the app turned up (Q355–Q364). Seven pieces, a pull request each: the targets form, Underfunded, income against Cost to be me, the **Streak**, onboarding data, the store listings, and the other ways to fill.
+
+- **The targets form (Q356):** a weekly **Target** is needed by a day from Monday to Sunday, a monthly one by the 1st to the 31st or the last day, and only yearly ones and ones by a date have a calendar. The days of the month open under the row as a grid, since a menu of 32 fills the screen. Without a choice it's Sunday, or the last day; the 29th to 31st are the last day of a shorter month. Saving or removing one closes the sheet at once.
+- **Underfunded (Q360):** what a **Repeat** due this month needs counts towards what its **Category** needs, with or without a **Target**, wherever the **Plan** shows it, so filling and the Plan agree. Overspent **Categories** are filled first, then what's due soonest, then monthly **Targets** needed by the last day, then those of later months; two alike go in the **Plan**'s order. YNAB's step for credit cards has nothing to do here.
+- **Income (Q357):** Edit plan compares the Monthly income the user typed with Cost to be me: "Left over" or "Short by". Without any income it asks for it.
+- **The Streak (Q358, Q359):** adding a **Transaction**, by hand or from a **Receipt**, and editing one count the day as reviewing does. Deleting one, assigning money, uploading a **Statement** and a **Repeat** adding itself don't. An empty day is quiet only for someone whose **Bank Alerts** are working; for anyone else it's missed, because nothing would ever wait for them and their **Streak** could never end. The free day stays.
+- **Onboarding data (Q362, Q364):** anonymous counts of the question people reach, where they heard of MoniMata and their goals, never their debts, household, name or email. The app sends them to our API, which passes them to our own Umami, so the app holds no address or script for it. The table of answers goes: nothing reads it.
+- **The other ways to fill (Q361):** "Fill what targets need" becomes "Auto-assign", with YNAB's six options, each showing what it would move. Averages cover up to 12 months.
+
 ## 8. Release 0.9.0
 
 Maestro flows (sign in, assign, add a transaction, review), the iOS pass (blocked on Apple account recovery), a Samsung pass, an accessibility sweep, `MIN_APP_VERSION=0.9.0` on the live API (older apps can't work with it), the date in `CHANGELOG.md`'s two 0.9.0 headings, store builds, the website's delete-account page and privacy policy live (Q165, Q174), the App Store privacy labels and Google Play data safety form matching that policy (crash logs and a random installation ID included), a release build's crash seen in Sentry with its lines of code readable, Google Play's signing certificate in the website's `assetlinks.json`, so its links open the app from Play, and the App Store's address in the website's `src/lib/stores.ts`, for the page invites open without the app.

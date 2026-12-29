@@ -3,10 +3,10 @@
 
 /**
  * The target form and a target's words. The form's Repeat is the
- * API's frequency, with "date" for `custom`; Needed by is one date whatever
- * the repeat, from which a weekly target takes its weekday and a monthly
- * one its day of the month. A target by a date counts what earlier months
- * saved, which the API calls `refill`.
+ * API's frequency, with "date" for `custom`. Needed by is a day of the week
+ * for a weekly target, a day of the month for a monthly one, and a date for
+ * the others. A target by a date counts what earlier months saved, which the
+ * API calls `refill`.
  */
 import type {
   CategoryTarget,
@@ -19,66 +19,69 @@ export type Repeat = "weekly" | "monthly" | "yearly" | "date";
 export type TargetDraft = {
   amount: number | null;
   repeat: Repeat;
-  /** "YYYY-MM-DD", or null when not picked. */
-  neededBy: string | null;
+  /** Weekly targets: 0 is Monday, 6 is Sunday, as in the API. */
+  weekday: number;
+  /** Monthly targets: 1 to 31, or `LAST_DAY`. */
+  monthDay: number;
+  /** Yearly targets and ones by a date: "YYYY-MM-DD", or null when not picked. */
+  date: string | null;
   reason: string;
   /** Weekly, monthly and yearly targets: refill or set aside. */
   behavior: Exclude<TargetBehavior, "balance">;
 };
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const day = (date: Date) =>
-  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+const SUNDAY = 6;
+/** The month's last day, however long it is. */
+export const LAST_DAY = 0;
+
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+].map((label, day) => ({ value: String(day), label }));
+
+export const MONTH_DAYS = [
+  ...Array.from({ length: 31 }, (_, i) => ({
+    value: String(i + 1),
+    label: ordinal(i + 1),
+    short: String(i + 1),
+  })),
+  { value: String(LAST_DAY), label: "Last day" },
+];
+
+/** Whether some months end before this day, so it falls on their last. */
+export const missingSomeMonths = (monthDay: number) => monthDay > 28;
+
+/** 21 as "21st". */
+function ordinal(n: number): string {
+  const teen = n > 10 && n < 14;
+  const ending = teen ? undefined : { 1: "st", 2: "nd", 3: "rd" }[n % 10];
+  return `${n}${ending ?? "th"}`;
+}
 
 /** The form for a category's target, or a fresh one. */
 export function draftOf(
   target: CategoryTarget | null | undefined,
-  today: Date = new Date(),
 ): TargetDraft {
-  if (!target) {
-    return {
-      amount: null,
-      repeat: "monthly",
-      neededBy: null,
-      reason: "",
-      behavior: "set_aside",
-    };
-  }
-  const repeat: Repeat =
-    target.frequency === "custom" ? "date" : target.frequency;
   return {
-    amount: target.target_amount,
-    repeat,
-    neededBy: neededByOf(target, today),
-    reason: target.reason ?? "",
-    behavior: target.behavior === "refill" ? "refill" : "set_aside",
+    amount: target?.target_amount ?? null,
+    repeat:
+      target?.frequency === "custom"
+        ? "date"
+        : (target?.frequency ?? "monthly"),
+    weekday: target?.day_of_week ?? SUNDAY,
+    monthDay: target?.day_of_month ?? LAST_DAY,
+    date: target?.target_date ?? null,
+    reason: target?.reason ?? "",
+    behavior: target?.behavior === "refill" ? "refill" : "set_aside",
   };
 }
 
-/** Its Needed by: the date itself, or the next day it falls due. */
-function neededByOf(target: CategoryTarget, today: Date): string | null {
-  if (target.target_date) return target.target_date;
-  if (target.frequency === "weekly" && target.day_of_week != null) {
-    // API weekdays start on Monday (0); JavaScript's on Sunday (0).
-    const ahead = (target.day_of_week - ((today.getDay() + 6) % 7) + 7) % 7;
-    const next = new Date(today);
-    next.setDate(today.getDate() + ahead);
-    return day(next);
-  }
-  if (target.frequency === "monthly" && target.day_of_month != null) {
-    const last = new Date(
-      today.getFullYear(),
-      today.getMonth() + 1,
-      0,
-    ).getDate();
-    const d =
-      target.day_of_month === 0 ? last : Math.min(target.day_of_month, last);
-    return day(new Date(today.getFullYear(), today.getMonth(), d));
-  }
-  return null;
-}
-
-/** Whether Repeat needs a Needed by date to save. */
+/** Whether Needed by is a date, which has to be picked before saving. */
 export function needsDate(repeat: Repeat): boolean {
   return repeat === "yearly" || repeat === "date";
 }
@@ -86,16 +89,15 @@ export function needsDate(repeat: Repeat): boolean {
 /** The API's target, or null while the form can't be saved. */
 export function upsertOf(draft: TargetDraft): CategoryTargetUpsert | null {
   if (draft.amount === null || draft.amount <= 0) return null;
-  if (needsDate(draft.repeat) && !draft.neededBy) return null;
+  if (needsDate(draft.repeat) && !draft.date) return null;
   const reason = draft.reason.trim() || null;
-  const date = draft.neededBy ? parseDay(draft.neededBy) : null;
   switch (draft.repeat) {
     case "weekly":
       return {
         frequency: "weekly",
         behavior: draft.behavior,
         target_amount: draft.amount,
-        day_of_week: date ? (date.getDay() + 6) % 7 : null,
+        day_of_week: draft.weekday,
         reason,
       };
     case "monthly":
@@ -103,7 +105,7 @@ export function upsertOf(draft: TargetDraft): CategoryTargetUpsert | null {
         frequency: "monthly",
         behavior: draft.behavior,
         target_amount: draft.amount,
-        day_of_month: date ? date.getDate() : null,
+        day_of_month: draft.monthDay,
         reason,
       };
     case "yearly":
@@ -111,7 +113,7 @@ export function upsertOf(draft: TargetDraft): CategoryTargetUpsert | null {
         frequency: "yearly",
         behavior: draft.behavior,
         target_amount: draft.amount,
-        target_date: draft.neededBy,
+        target_date: draft.date,
         reason,
       };
     case "date":
@@ -119,7 +121,7 @@ export function upsertOf(draft: TargetDraft): CategoryTargetUpsert | null {
         frequency: "custom",
         behavior: "refill",
         target_amount: draft.amount,
-        target_date: draft.neededBy,
+        target_date: draft.date,
         reason,
       };
   }

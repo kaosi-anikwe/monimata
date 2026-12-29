@@ -47,16 +47,21 @@ export function ChoiceMenu<T extends string>({
       onSelect={(id) => {
         if (id !== value) onChange(id as T);
       }}
-      trigger={
-        <View style={styles.trigger}>
-          <Text variant="bodyMedium" tone="secondary" numberOfLines={1}>
-            {chosen?.short ?? chosen?.label}
-          </Text>
-          <Icon icon={ChevronSelectorVertical} size="sm" tone="secondary" />
-        </View>
-      }
+      trigger={<ChoiceValue label={chosen?.short ?? chosen?.label} />}
       testID={testID}
     />
+  );
+}
+
+/** The chosen option and its ⇅, as a settings row's control. */
+export function ChoiceValue({ label }: { label: string | undefined }) {
+  return (
+    <View style={styles.trigger}>
+      <Text variant="bodyMedium" tone="secondary" numberOfLines={1}>
+        {label}
+      </Text>
+      <Icon icon={ChevronSelectorVertical} size="sm" tone="secondary" />
+    </View>
   );
 }
 

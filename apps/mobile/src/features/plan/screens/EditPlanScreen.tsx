@@ -338,8 +338,7 @@ export function EditPlanScreen() {
       />
       {targeting ? (
         <TargetSheet
-          // Starts again once its target has loaded.
-          key={`target-${openings}-${target.data ? "set" : "none"}`}
+          key={`target-${openings}`}
           isPresented={
             open?.sheet === "target" &&
             (targeting.cost_per_month == null || target.data !== undefined)

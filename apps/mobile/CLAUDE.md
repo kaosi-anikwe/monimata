@@ -64,6 +64,14 @@ Update this list as each step lands.
    - [x] 7s. Widgets: to review with the Streak, Ready to Assign or a category, Top Priorities, Everyday Spendings and quick capture (Q136, Q342–Q344)
    - [x] 7t. Subscriptions: the page on Profile, changing between monthly and yearly, failed payments and the terms (Q345, Q346)
    - [x] 7u. App updates: the page that asks for one, fixes over the air, and a row on Profile when there's a new version (Q349)
+   - [ ] 7v. Before the launch, a pull request each (Q355–Q364)
+     - [x] The targets form: needed by a weekday or a day of the month, and a sheet that closes once saved
+     - [ ] Underfunded: YNAB's order, with what repeats
+     - [ ] Monthly income against Cost to be me
+     - [ ] The Streak counts adding and editing transactions
+     - [ ] Onboarding data
+     - [ ] The store listings
+     - [ ] The other ways to fill
 8. [ ] Release 0.9.0
 
 ## Waiting on later steps

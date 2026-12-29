@@ -218,6 +218,8 @@ async function show(node: ReactNode) {
   );
 }
 
+const sheetIsOpen = () => screen.queryByTestId("target-sheet") !== null;
+
 async function spotlight() {
   await show(<PlanScreen />);
   await screen.findByText("Rent");
@@ -377,9 +379,35 @@ describe("Category detail", () => {
           frequency: "monthly",
           behavior: "refill",
           target_amount: 18_500_000,
-          day_of_month: null,
+          day_of_month: 0,
           reason: "Car insurance",
         },
+      ]),
+    );
+    await waitFor(() => expect(sheetIsOpen()).toBe(false));
+  });
+
+  test("picks a day of the week or of the month", async () => {
+    router.params = { id: "insurance" };
+    await show(<CategoryDetailScreen />);
+    await fireEvent.press(await screen.findByTestId("category-add-target"));
+    await fireEvent.changeText(screen.getByTestId("target-amount"), "5,000");
+    expect(screen.getByLabelText("Needed by, Last day")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "31st" })).toBeNull();
+    await fireEvent.press(screen.getByTestId("target-month-day"));
+    expect(screen.getByRole("radio", { name: "Last day" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "31st" }));
+    expect(screen.getByLabelText("Needed by, 31st")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "31st" })).toBeNull();
+    expect(screen.getByText("In shorter months, the last day")).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole("radio", { name: "Weekly" }));
+    expect(screen.getByLabelText("Needed by, Sunday")).toBeTruthy();
+    await fireEvent.press(screen.getByRole("menuitem", { name: "Friday" }));
+    await fireEvent.press(screen.getByTestId("target-save"));
+    await waitFor(() =>
+      expect(savedTargets).toEqual([
+        expect.objectContaining({ frequency: "weekly", day_of_week: 4 }),
       ]),
     );
   });
@@ -416,10 +444,31 @@ describe("Category detail", () => {
     expect(screen.getByTestId("target-amount").props.value).toBe("250,000");
     await fireEvent.press(screen.getByTestId("target-remove"));
     await waitFor(() => expect(savedTargets).toEqual(["removed"]));
+    await waitFor(() => expect(sheetIsOpen()).toBe(false));
   });
 });
 
 describe("Edit plan", () => {
+  test("what's typed before the target has loaded stays", async () => {
+    let load = () => {};
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    server.use(
+      api.get(
+        "/plans/{plan_id}/categories/{category_id}/target",
+        async ({ response }) => {
+          await loaded;
+          return response(200).json(null as never);
+        },
+      ),
+    );
+    await show(<EditPlanScreen />);
+    await fireEvent.press(await screen.findByTestId("edit-target-insurance"));
+    await fireEvent.changeText(screen.getByTestId("target-amount"), "5,000");
+    load();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.getByTestId("target-amount").props.value).toBe("5,000");
+  });
+
   test("each row adds or edits its target", async () => {
     await show(<EditPlanScreen />);
     expect(await screen.findByTestId("edit-target-rent")).toHaveTextContent(
@@ -428,5 +477,8 @@ describe("Edit plan", () => {
     await fireEvent.press(screen.getByTestId("edit-target-insurance"));
     expect(await screen.findByTestId("target-sheet")).toBeTruthy();
     expect(screen.getByText("Insurance target")).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("target-amount"), "5,000");
+    await fireEvent.press(screen.getByTestId("target-save"));
+    await waitFor(() => expect(sheetIsOpen()).toBe(false));
   });
 });

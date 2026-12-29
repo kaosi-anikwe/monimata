@@ -87,6 +87,10 @@ export {
 } from "./patterns/DisclosureRow";
 export { EmptyState, type EmptyStateProps } from "./patterns/EmptyState";
 export { ListGroup, type ListGroupProps } from "./patterns/ListGroup";
+export {
+  ChoiceGridRow,
+  type ChoiceGridRowProps,
+} from "./patterns/ChoiceGridRow";
 export { ChoiceMenu, type ChoiceMenuProps } from "./patterns/ChoiceMenu";
 export {
   ListItem,

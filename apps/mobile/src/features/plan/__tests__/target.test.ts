@@ -3,7 +3,13 @@
 
 import type { CategoryTarget } from "@monimata/shared-types";
 
-import { draftOf, targetCadence, upsertOf } from "../target";
+import {
+  MONTH_DAYS,
+  WEEKDAYS,
+  draftOf,
+  targetCadence,
+  upsertOf,
+} from "../target";
 
 function target(fields: Partial<CategoryTarget>): CategoryTarget {
   return {
@@ -22,45 +28,66 @@ function target(fields: Partial<CategoryTarget>): CategoryTarget {
   };
 }
 
-// A Tuesday.
-const TODAY = new Date(2026, 11, 22);
-
-test("a new target is monthly, set aside, with nothing filled in", () => {
+test("a new target is monthly, set aside, and needed by the last day", () => {
   expect(draftOf(null)).toEqual({
     amount: null,
     repeat: "monthly",
-    neededBy: null,
+    weekday: 6,
+    monthDay: 0,
+    date: null,
     reason: "",
     behavior: "set_aside",
   });
 });
 
-test("Needed by is the next day a target falls due", () => {
+test("the form opens on the day the target has", () => {
   // Friday is 4 in the API's week, which starts on Monday.
   expect(
-    draftOf(target({ frequency: "weekly", day_of_week: 4 }), TODAY),
-  ).toMatchObject({ repeat: "weekly", neededBy: "2026-12-25" });
-  expect(draftOf(target({ day_of_month: 0 }), TODAY).neededBy).toBe(
-    "2026-12-31",
-  );
+    draftOf(target({ frequency: "weekly", day_of_week: 4 })),
+  ).toMatchObject({ repeat: "weekly", weekday: 4 });
+  expect(draftOf(target({ day_of_month: 20 })).monthDay).toBe(20);
   expect(
-    draftOf(target({ frequency: "custom", target_date: "2027-06-01" }), TODAY),
-  ).toMatchObject({ repeat: "date", neededBy: "2027-06-01" });
+    draftOf(target({ frequency: "custom", target_date: "2027-06-01" })),
+  ).toMatchObject({ repeat: "date", date: "2027-06-01" });
 });
 
-test("a weekly or monthly target takes its day from Needed by", () => {
-  const draft = { ...draftOf(null), amount: 5_000_000 };
+test("a target saved without a day is needed by the end of its week or month", () => {
+  expect(draftOf(target({ frequency: "weekly" })).weekday).toBe(6);
+  expect(draftOf(target({})).monthDay).toBe(0);
+});
+
+test("a weekly or monthly target saves its own day", () => {
+  const draft = { ...draftOf(null), amount: 5_000_000, weekday: 0 };
+  expect(upsertOf({ ...draft, repeat: "weekly" })).toMatchObject({
+    frequency: "weekly",
+    day_of_week: 0,
+  });
   expect(
-    upsertOf({ ...draft, repeat: "weekly", neededBy: "2026-12-25" }),
-  ).toMatchObject({ frequency: "weekly", day_of_week: 4 });
-  expect(
-    upsertOf({ ...draft, neededBy: "2026-12-20", behavior: "refill" }),
+    upsertOf({ ...draft, monthDay: 20, behavior: "refill" }),
   ).toMatchObject({
     frequency: "monthly",
     day_of_month: 20,
     behavior: "refill",
   });
-  expect(upsertOf(draft)).toMatchObject({ day_of_month: null });
+  expect(upsertOf(draft)).toMatchObject({ day_of_month: 0 });
+});
+
+test("days are Monday to Sunday, and the 1st to the last day", () => {
+  expect(WEEKDAYS.map((d) => d.label)).toEqual([
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ]);
+  const days = MONTH_DAYS.map((d) => d.label);
+  expect(days).toHaveLength(32);
+  expect(days.slice(0, 4)).toEqual(["1st", "2nd", "3rd", "4th"]);
+  expect(days.slice(10, 13)).toEqual(["11th", "12th", "13th"]);
+  expect(days.slice(20, 23)).toEqual(["21st", "22nd", "23rd"]);
+  expect(days.slice(-2)).toEqual(["31st", "Last day"]);
 });
 
 test("a target by a date counts what earlier months saved, and needs its date", () => {
@@ -71,7 +98,7 @@ test("a target by a date counts what earlier months saved, and needs its date", 
     reason: "  Car loan ",
   };
   expect(upsertOf(draft)).toBeNull();
-  expect(upsertOf({ ...draft, neededBy: "2027-03-20" })).toEqual({
+  expect(upsertOf({ ...draft, date: "2027-03-20" })).toEqual({
     frequency: "custom",
     behavior: "refill",
     target_amount: 12_000_000,

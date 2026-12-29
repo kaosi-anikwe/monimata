@@ -31,8 +31,8 @@ class CategoryTarget(Base):
       - "balance"   → ensure available never drops below target_amount
 
     Scheduling fields (only one is used per frequency):
-      - day_of_week   0=Mon … 6=Sun          (weekly)
-      - day_of_month  1-31, or 0 = last day  (monthly)
+      - day_of_week   0=Mon … 6=Sun          (weekly; none means Sunday)
+      - day_of_month  1-31, or 0 = last day  (monthly; none means the last day)
       - target_date   specific calendar date  (yearly / custom)
 
     ``repeats`` is only relevant for "custom" — weekly/monthly/yearly always repeat.

@@ -90,6 +90,22 @@ class TestTargetsRound:
         assert required_this_month(self._target(100_000_000), None, today, "JPY") == 33_334_000
 
 
+class TestWeeklyTargets:
+    def test_one_without_a_day_asks_for_the_months_sundays_whatever_today_is(self):
+        target = SimpleNamespace(
+            frequency="weekly",
+            behavior="set_aside",
+            target_amount=5_000_000,
+            target_date=None,
+            day_of_week=None,
+        )
+        # December 2026 has four Sundays and Mondays, and five Tuesdays.
+        for day in range(1, 32):
+            assert required_this_month(target, None, date(2026, 12, day), "NGN") == 20_000_000
+        target.day_of_week = 1
+        assert required_this_month(target, None, date(2026, 12, 6), "NGN") == 25_000_000
+
+
 class TestNudgeText:
     def test_amounts_render_in_the_plans_currency(self):
         assert f"{Money(32_000_000, 'NGN')}" == "₦32,000.00"
