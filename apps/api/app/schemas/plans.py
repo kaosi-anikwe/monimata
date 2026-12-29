@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.currencies import DEFAULT_CURRENCY, is_supported
 from app.models.plan import PlanRole
-from app.services.plan_templates import Debt, Fun, Goal, HeardFrom, Household, Transport
+from app.services.plan_templates import Debt, Fun, Goal, Household, Transport
 
 PLAN_NAME_MAX = 60
 
@@ -61,12 +61,6 @@ class PlanTemplateRequest(BaseModel):
     fun: list[Fun] = Field(default_factory=list, max_length=len(Fun))
 
 
-class OnboardingAnswersRequest(PlanTemplateRequest):
-    """Everything the questionnaire asked, kept with the plan it built."""
-
-    heard_from: HeardFrom | None = None
-
-
 class TemplateCategoryResponse(BaseModel):
     name: str
     emoji: str
@@ -86,9 +80,9 @@ class PlanTemplateResponse(BaseModel):
 class PlanCreateRequest(BaseModel):
     name: str | None = Field(default=None, max_length=PLAN_NAME_MAX)
     # From the questionnaire: the plan starts with the template these answers
-    # build. Without it or `categories_from`, the plan starts with the default
-    # categories.
-    onboarding: OnboardingAnswersRequest | None = None
+    # build. The answers aren't kept. Without it or `categories_from`, the plan
+    # starts with the default categories.
+    onboarding: PlanTemplateRequest | None = None
     categories_from: UUID | None = Field(
         default=None,
         description="Start with the groups and categories one of the user's plans shows, "

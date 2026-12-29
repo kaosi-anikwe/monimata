@@ -69,7 +69,7 @@ Update this list as each step lands.
      - [x] Underfunded: YNAB's order, with what repeats, one calculation for the Plan and filling, and targets by a date that ask for the right share
      - [x] Monthly income against Cost to be me, and New category in each group's menu
      - [x] The Streak counts adding and editing transactions, and an empty day only keeps it for someone with working bank alerts
-     - [ ] Onboarding data
+     - [x] Onboarding data: anonymous counts through our API, and no answers kept
      - [ ] The store listings
      - [ ] The other ways to fill
 8. [ ] Release 0.9.0

@@ -84,6 +84,7 @@ And these are needed for everything to work:
 | `MIN_APP_VERSION` | `0.9.0`: older apps can't work with this API |
 | `SANITY_PROJECT_ID`, `SANITY_API_TOKEN` | Help's articles. The token only if the dataset is private |
 | `RESEND_API_KEY` | the API's own, which can only send (step 1 of the hub's guide). Without it nobody gets Gmail's link to finish setting up forwarding |
+| `UMAMI_WEBSITE_ID` | counts how far people get in onboarding. In Umami, add a website named MoniMata app, with the domain `app`, and copy its ID. Not monimata.ng's ID, or the app's counts mix with the website's. Without it nothing is counted |
 | `SENTRY_DSN` | optional |
 
 Deploy it. The first build takes a while. The API runs the migrations, then the worker and beat start once it's healthy.

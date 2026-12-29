@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.models.category import Category, CategoryGroup
-from app.models.onboarding import OnboardingAnswers
 from app.services.plan_templates import (
     Debt,
     Fun,
@@ -16,7 +15,7 @@ from app.services.plan_templates import (
     Transport,
     build_template,
 )
-from tests.conftest import TEST_USER_ID, make_user
+from tests.conftest import make_user
 
 
 def _names(groups) -> dict[str, list[str]]:
@@ -110,6 +109,7 @@ class TestTemplateRoute:
 
 class TestCreatePlanFromAnswers:
     ANSWERS = {
+        # Older apps still send it here. It's ignored.
         "heard_from": "tiktok",
         "goals": ["pay_off_debt"],
         "household": ["just_me"],
@@ -147,15 +147,6 @@ class TestCreatePlanFromAnswers:
                 }
             )
         assert made == preview["groups"]
-
-    def test_keeps_the_answers_with_the_plan(self, client: TestClient, db: Session):
-        make_user(db)
-        plan_id = client.post("/plans", json={"onboarding": self.ANSWERS}).json()["id"]
-
-        [row] = db.query(OnboardingAnswers).filter(OnboardingAnswers.plan_id == plan_id).all()
-        assert row.user_id == TEST_USER_ID
-        assert row.answers["heard_from"] == "tiktok"
-        assert row.answers["debts"] == ["car_loan"]
 
     def test_categories_carry_their_emoji(self, client: TestClient, db: Session):
         make_user(db)

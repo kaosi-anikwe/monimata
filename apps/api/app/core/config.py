@@ -68,6 +68,12 @@ class Settings(BaseSettings):
     # Read token — only required if the dataset is private.
     SANITY_API_TOKEN: str = ""
 
+    # ── Umami ─────────────────────────────────────────────────────────────────
+    # Where anonymous counts from the app go. The app has a website of its own
+    # there, apart from monimata.ng's. Without its id nothing is counted.
+    UMAMI_URL: str = "https://a.monimata.ng"
+    UMAMI_WEBSITE_ID: str = ""
+
     # ── Logging ───────────────────────────────────────────────────────────────
     LOG_LEVEL: str = "INFO"  # DEBUG | INFO | WARNING | ERROR
     LOG_DIR: str = "logs"  # relative to the working directory (apps/api)

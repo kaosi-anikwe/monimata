@@ -65,6 +65,12 @@ export const backgroundFetch = createAuthFetch({
   isOnline: () => true,
 });
 
+/** For what's anonymous: it never says who's signed in. */
+export const anonymousFetch = createAuthFetch({
+  ...authOptions,
+  getAccessToken: () => Promise.resolve(null),
+});
+
 const client = createClient<paths>({ baseUrl: apiUrl ?? "", fetch: authFetch });
 
 export type ApiPath<M extends HttpMethod> = PathsWithMethod<paths, M>;

@@ -6,14 +6,17 @@
  * 45:7651). Option values are the API's (`POST /plan-templates`), which turns
  * the answers into the starter plan; labels and emoji are the design's.
  */
-import type { OnboardingAnswers } from "@monimata/shared-types";
+import type {
+  OnboardingCount,
+  PlanTemplateAnswers,
+} from "@monimata/shared-types";
 
-export type HeardFrom = NonNullable<OnboardingAnswers["heard_from"]>;
-export type Goal = NonNullable<OnboardingAnswers["goals"]>[number];
-export type Household = NonNullable<OnboardingAnswers["household"]>[number];
-export type Debt = NonNullable<OnboardingAnswers["debts"]>[number];
-export type Transport = NonNullable<OnboardingAnswers["transport"]>[number];
-export type Fun = NonNullable<OnboardingAnswers["fun"]>[number];
+export type HeardFrom = NonNullable<OnboardingCount["heard_from"]>;
+export type Goal = NonNullable<PlanTemplateAnswers["goals"]>[number];
+export type Household = NonNullable<PlanTemplateAnswers["household"]>[number];
+export type Debt = NonNullable<PlanTemplateAnswers["debts"]>[number];
+export type Transport = NonNullable<PlanTemplateAnswers["transport"]>[number];
+export type Fun = NonNullable<PlanTemplateAnswers["fun"]>[number];
 
 /** What the user has answered so far. */
 export type Answers = {
@@ -36,10 +39,9 @@ export const noAnswers: Answers = {
   fun: [],
 };
 
-/** The answers as the API takes them. */
-export function answersForApi(answers: Answers): OnboardingAnswers {
+/** The answers that shape the plan, as the API takes them. It keeps none. */
+export function answersForApi(answers: Answers): PlanTemplateAnswers {
   return {
-    heard_from: answers.heardFrom,
     goals: answers.goals,
     household: answers.household,
     debts: answers.debts,
