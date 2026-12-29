@@ -29,6 +29,9 @@ REACHED = {
     OnboardingPoint.transport: "Question 6: transport",
     OnboardingPoint.fun: "Question 7: fun",
     OnboardingPoint.finished: "Questions finished",
+    OnboardingPoint.create_account: "Reached: create account",
+    OnboardingPoint.paywall: "Reached: paywall",
+    OnboardingPoint.ready: "Reached: plan ready",
 }
 HEARD_FROM = {
     HeardFrom.friend_or_family: "Heard from: family or friend",
@@ -53,7 +56,7 @@ GOALS = {
 def count_onboarding(
     request: Request, body: OnboardingCountRequest, background: BackgroundTasks
 ) -> None:
-    """Someone reached a question, and what they answered to the two we count.
+    """Someone reached a step, and what they answered to the two we count.
     The app sends each point once from a phone."""
     names = [REACHED[body.reached]]
     if body.heard_from is not None:

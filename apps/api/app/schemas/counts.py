@@ -11,7 +11,7 @@ from app.services.plan_templates import Goal, HeardFrom
 
 
 class OnboardingPoint(StrEnum):
-    """The onboarding questions, in the order they're asked, then the end."""
+    """The onboarding questions, in the order they're asked, then what follows."""
 
     first_name = "first_name"
     heard_from = "heard_from"
@@ -21,6 +21,9 @@ class OnboardingPoint(StrEnum):
     transport = "transport"
     fun = "fun"
     finished = "finished"
+    create_account = "create_account"
+    paywall = "paywall"
+    ready = "ready"
 
 
 class OnboardingCountRequest(BaseModel):

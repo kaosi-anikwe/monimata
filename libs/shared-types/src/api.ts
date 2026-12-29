@@ -20,7 +20,7 @@ export interface paths {
   "/counts/onboarding": {
     /**
      * Count Onboarding
-     * @description Someone reached a question, and what they answered to the two we count.
+     * @description Someone reached a step, and what they answered to the two we count.
      * The app sends each point once from a phone.
      */
     post: operations["count_onboarding_counts_onboarding_post"];
@@ -2224,10 +2224,10 @@ export interface components {
     };
     /**
      * OnboardingPoint
-     * @description The onboarding questions, in the order they're asked, then the end.
+     * @description The onboarding questions, in the order they're asked, then what follows.
      * @enum {string}
      */
-    OnboardingPoint: "first_name" | "heard_from" | "goals" | "household" | "debts" | "transport" | "fun" | "finished";
+    OnboardingPoint: "first_name" | "heard_from" | "goals" | "household" | "debts" | "transport" | "fun" | "finished" | "create_account" | "paywall" | "ready";
     /**
      * OperationalNudgeContext
      * @description Base context for operational notifications.
@@ -3571,7 +3571,7 @@ export interface operations {
   };
   /**
    * Count Onboarding
-   * @description Someone reached a question, and what they answered to the two we count.
+   * @description Someone reached a step, and what they answered to the two we count.
    * The app sends each point once from a phone.
    */
   count_onboarding_counts_onboarding_post: {

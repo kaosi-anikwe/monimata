@@ -43,6 +43,21 @@ def test_a_question_reached(unauth_client: TestClient, post: MagicMock):
     assert _names(post) == ["Question 1: name"]
 
 
+@pytest.mark.parametrize(
+    ("reached", "name"),
+    [
+        ("create_account", "Reached: create account"),
+        ("paywall", "Reached: paywall"),
+        ("ready", "Reached: plan ready"),
+    ],
+)
+def test_a_step_after_the_questions(
+    unauth_client: TestClient, post: MagicMock, reached: str, name: str
+):
+    assert unauth_client.post(URL, json={"reached": reached}).status_code == 204
+    assert _names(post) == [name]
+
+
 def test_the_answers_we_count(unauth_client: TestClient, post: MagicMock):
     unauth_client.post(URL, json={"reached": "goals", "heard_from": "tiktok"})
     assert _names(post) == ["Question 3: goals", "Heard from: TikTok"]

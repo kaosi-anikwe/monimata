@@ -1,26 +1,37 @@
 // SPDX-FileCopyrightText: 2026 Desktop Technologies Limited
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/** What's counted in the questionnaire: once a phone, and nothing private. */
+/** What's counted in onboarding: once a phone, and nothing private. */
 import { waitFor } from "@testing-library/react-native";
 
+import { clearTokens, saveTokens } from "@/lib/auth/tokens";
 import { deviceStorage } from "@/lib/storage/storage";
 import { api, server, startMswServer } from "@/test/server";
 
 import { countProgress } from "../counts";
-import { goBack, goTo, resetOnboarding, setAnswers } from "../store";
+import {
+  goBack,
+  goTo,
+  resetOnboarding,
+  setAnswers,
+  showPaywall,
+  showReady,
+} from "../store";
 
 startMswServer();
 
 let sent: unknown[];
+let signedInAs: (string | null)[];
 let stop: () => void;
 
 beforeEach(() => {
   deviceStorage().clearAll();
   resetOnboarding();
   sent = [];
+  signedInAs = [];
   server.use(
     api.post("/counts/onboarding", async ({ request, response }) => {
+      signedInAs.push(request.headers.get("Authorization"));
       sent.push(await request.json());
       return response(204).empty();
     }),
@@ -59,6 +70,34 @@ test("each question as it's reached, with only the two answers we count", async 
       { reached: "finished" },
     ]),
   );
+});
+
+test("the steps after the questions, without saying who's signed in", async () => {
+  goTo("building");
+  goTo("preview");
+  goTo("createAccount");
+  goTo("verifyEmail");
+  await saveTokens({ access_token: "access", refresh_token: "refresh" });
+  showPaywall();
+  showReady("plan");
+  await waitFor(() => expect(sent).toHaveLength(4));
+  expect(sent).toEqual(
+    expect.arrayContaining([
+      { reached: "finished" },
+      { reached: "create_account" },
+      { reached: "paywall" },
+      { reached: "ready" },
+    ]),
+  );
+  expect(signedInAs).toEqual([null, null, null, null]);
+  await clearTokens();
+});
+
+test("someone signing in straight to the paywall isn't counted", async () => {
+  showPaywall();
+  goTo("firstName");
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent).toEqual([{ reached: "first_name" }]);
 });
 
 test("going back, or starting again, counts nothing twice", async () => {
