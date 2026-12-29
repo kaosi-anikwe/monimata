@@ -94,7 +94,6 @@ npm run format:check && npm run lint && npm run typecheck && npm test
 | --- | --- |
 | [Categories](docs/CATEGORISATION.md) | How a transaction gets its category |
 | [Nudges](docs/NUDGE_DSL.md) | The rules behind nudges, and [how to test them](docs/NUDGE_TESTING.md) |
-| [Subscriptions](apps/mobile/docs/subscriptions.md) | How the app sells and checks them |
 | [Deploying](docs/DEPLOYMENT.md) | The API and its workers, on Coolify |
 | [Releasing](docs/RELEASING.md) | New versions of the app and the API |
 | [Changelog](CHANGELOG.md) | What changed in each version |

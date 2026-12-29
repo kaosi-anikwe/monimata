@@ -134,7 +134,7 @@ Grouped by where they first appear. "Reused" means two or more features use it, 
 
 ## What the design needs from the API
 
-Checked against `apps/api` on 2026-12-19; `roadmap.md` has the current scope. The API has no plan entity: every table is keyed on the user. Auth, profile and subscription fields live in the private auth service and were not checked.
+Checked against `apps/api` on 2026-12-19; the scope has changed since. The API has no plan entity: every table is keyed on the user. Auth, profile and subscription fields live in the private auth service and were not checked.
 
 | Design feature                                                                                                                     | Screens                                                       | API today                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -167,7 +167,7 @@ Checked against `apps/api` on 2026-12-19; `roadmap.md` has the current scope. Th
 
 ## Decisions from the audit
 
-- **Everything in the design ships in 0.9.0**, including the features the API lacks today, except what `roadmap.md` drops: loans and other debt, Payees, and open-banking links (revised after 7i). Each feature's API work lands with its screens.
+- **Everything in the design ships in 0.9.0**, including the features the API lacks today, except: loans and other debt, Payees, and open-banking links (revised after 7i). Each feature's API work lands with its screens.
 - **Plan** is the domain term, and the API gains a Plan entity with membership now (ADR 0005). 0.9.0 supports shared and multiple plans.
 - **Navigation follows the design, with one more tab**: Plan, Transactions (Q240), Accounts, Reflect, plus a **+** button for adding a transaction (a floating action button on Android). Help is reached from Profile, and Profile from the avatar on Plan. The Transactions tab lists and searches the whole Plan's; account and category detail list their own.
 - **Icons** are Untitled UI, used through the `@untitledui/icons` npm package (MIT per Untitled UI's licence agreement) and never copied into the repo. Categories carry a user-chosen emoji stored by the API.
