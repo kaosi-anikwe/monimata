@@ -2,74 +2,48 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 """
-Outbound email via SMTP.
+Sending email, through Resend (https://resend.com).
 
-All settings are read from app.core.config.settings (populated from .env).
-The sender is always SMTP_FROM so callers only specify recipients and content.
+Each email is a template kept there, and sent by its name. The auth hub saves
+them all, so every MoniMata email looks the same. This API sends one:
+``forwarding-setup``, with the blanks ADDRESS and LINK.
 """
 
 from __future__ import annotations
 
 import logging
-import smtplib
-from email.message import EmailMessage
+from html import escape
+
+import httpx
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
 
-def send_email(
-    to: str | list[str],
-    subject: str,
-    body: str,
-    *,
-    html: str | None = None,
-) -> bool:
-    """
-    Send a plain-text (and optionally HTML) email via SMTP.
-
-    Returns True on success, False on failure.  Never raises — caller can
-    treat a False return as a soft error.
-    """
-    if not all(
-        [settings.SMTP_HOST, settings.SMTP_USERNAME, settings.SMTP_PASSWORD, settings.SMTP_FROM]
-    ):
-        logger.error("send_email: SMTP is not configured — skipping")
+def send_email(to: str, template: str, **blanks: str) -> bool:
+    """Send a template with its blanks filled in. Never raises: False means it
+    didn't go."""
+    if not settings.RESEND_API_KEY:
+        logger.error("send_email: no RESEND_API_KEY, so '%s' didn't go", template)
         return False
 
-    recipients = [to] if isinstance(to, str) else to
-
-    msg = EmailMessage()
-    msg["From"] = settings.SMTP_FROM
-    msg["To"] = ", ".join(recipients)
-    msg["Subject"] = subject
-    msg.set_content(body)
-    if html:
-        msg.add_alternative(html, subtype="html")
-
+    # Resend puts what it's given into the HTML as it is.
+    variables = {name: escape(value) for name, value in blanks.items()}
     try:
-        if settings.SMTP_USE_TLS:
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
-                smtp.ehlo()
-                smtp.starttls()
-                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-                smtp.send_message(msg)
-        else:
-            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as smtp:
-                smtp.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-                smtp.send_message(msg)
-
-        # Not to whom: the log would keep the address of a deleted account.
-        logger.info("send_email: sent '%s'", subject)
-        return True
-
-    except smtplib.SMTPAuthenticationError:
-        logger.error("send_email: SMTP authentication failed")
-    except smtplib.SMTPException as exc:
-        # Its kind only: a refused recipient's message has their address.
-        logger.error("send_email: SMTP error — %s", type(exc).__name__)
-    except OSError as exc:
-        logger.error("send_email: network error — %s", exc)
-
-    return False
+        httpx.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {settings.RESEND_API_KEY}"},
+            json={"to": to, "template": {"id": template, "variables": variables}},
+            timeout=15,
+        ).raise_for_status()
+    except httpx.HTTPStatusError as error:
+        # Not why: Resend's answer can name the person it was for.
+        status = error.response.status_code
+        logger.error("send_email: '%s' didn't go: Resend said %s", template, status)
+        return False
+    except httpx.HTTPError as error:
+        logger.error("send_email: '%s' didn't go: %s", template, type(error).__name__)
+        return False
+    logger.info("send_email: sent '%s'", template)
+    return True
