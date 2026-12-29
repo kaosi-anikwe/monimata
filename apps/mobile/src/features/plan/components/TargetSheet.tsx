@@ -13,6 +13,7 @@ import {
   AmountField,
   Button,
   ChipGroup,
+  ChoiceGridRow,
   ChoiceMenu,
   DateField,
   Icon,
@@ -173,22 +174,17 @@ export function TargetSheet({
             }
           />
         ) : (
-          <SettingRow
+          <ChoiceGridRow
             title="Needed by"
             description={
               missingSomeMonths(draft.monthDay)
                 ? "In shorter months, the last day"
                 : undefined
             }
-            control={
-              <ChoiceMenu
-                value={String(draft.monthDay)}
-                options={MONTH_DAYS}
-                onChange={(day) => set({ monthDay: Number(day) })}
-                accessibilityLabel="Needed by"
-                testID="target-month-day"
-              />
-            }
+            value={String(draft.monthDay)}
+            options={MONTH_DAYS}
+            onChange={(day) => set({ monthDay: Number(day) })}
+            testID="target-month-day"
           />
         )}
         <TextField
@@ -215,7 +211,11 @@ export function TargetSheet({
             />
             <OptionRow
               role="radio"
-              label={`Set aside another ${shown}`}
+              label={
+                amount
+                  ? `Set aside another ${shown}`
+                  : "Set aside the same again"
+              }
               description="Most people choose this"
               leading={<Icon icon={PiggyBank01} size="md" tone="secondary" />}
               selected={draft.behavior === "set_aside"}

@@ -48,6 +48,7 @@ export const MONTH_DAYS = [
   ...Array.from({ length: 31 }, (_, i) => ({
     value: String(i + 1),
     label: ordinal(i + 1),
+    short: String(i + 1),
   })),
   { value: String(LAST_DAY), label: "Last day" },
 ];

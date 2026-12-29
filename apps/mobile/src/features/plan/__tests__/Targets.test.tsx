@@ -393,7 +393,12 @@ describe("Category detail", () => {
     await fireEvent.press(await screen.findByTestId("category-add-target"));
     await fireEvent.changeText(screen.getByTestId("target-amount"), "5,000");
     expect(screen.getByLabelText("Needed by, Last day")).toBeTruthy();
-    await fireEvent.press(screen.getByRole("menuitem", { name: "31st" }));
+    expect(screen.queryByRole("radio", { name: "31st" })).toBeNull();
+    await fireEvent.press(screen.getByTestId("target-month-day"));
+    expect(screen.getByRole("radio", { name: "Last day" })).toBeChecked();
+    await fireEvent.press(screen.getByRole("radio", { name: "31st" }));
+    expect(screen.getByLabelText("Needed by, 31st")).toBeTruthy();
+    expect(screen.queryByRole("radio", { name: "31st" })).toBeNull();
     expect(screen.getByText("In shorter months, the last day")).toBeTruthy();
 
     await fireEvent.press(screen.getByRole("radio", { name: "Weekly" }));
