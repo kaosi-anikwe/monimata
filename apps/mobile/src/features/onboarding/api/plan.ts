@@ -28,15 +28,19 @@ export async function existingPlanId(): Promise<string | null> {
 }
 
 /**
- * Creates the signed-in user's plan from their answers and returns its id;
+ * Creates the signed-in user's plan from their answers, without the categories
+ * they turned off, and returns its id;
  * the app opens once Ready's "Start planning" chooses it. If they already
  * have one (an earlier try got through before failing), that one is used.
  */
-export async function createPlan(answers: Answers): Promise<string> {
+export async function createPlan(
+  answers: Answers,
+  leftOut: readonly string[],
+): Promise<string> {
   const existing = await existingPlanId();
   if (existing) return existing;
   const plan = await apiRequest("post", "/plans", {
-    body: { onboarding: answersForApi(answers) },
+    body: { onboarding: answersForApi(answers), leave_out: [...leftOut] },
   });
   return plan.id;
 }

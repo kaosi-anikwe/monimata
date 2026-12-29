@@ -123,6 +123,8 @@ type OnboardingState = {
   answers: Answers;
   /** The starter plan built from the answers; null until Building runs. */
   template: PlanTemplate | null;
+  /** Names of the template's categories the user turned off on the preview. */
+  leftOut: readonly string[];
   /**
    * The account waiting for its emailed code. The password stays in memory
    * only: it's needed again to resend the code.
@@ -153,6 +155,7 @@ const initial: OnboardingState = {
   reset: { email: "", token: null },
   answers: noAnswers,
   template: null,
+  leftOut: [],
   signUp: { email: "", password: "" },
   saveError: null,
   billing: "yearly",
@@ -244,8 +247,25 @@ export function setAnswers(answers: Partial<Answers>): void {
   }));
 }
 
+/**
+ * What was turned off stays off in a template built again from other answers,
+ * while it's still in there. One that goes and comes back was asked for.
+ */
 export function setTemplate(template: PlanTemplate): void {
-  useOnboarding.setState({ template });
+  const names = template.groups.flatMap((g) => g.categories.map((c) => c.name));
+  useOnboarding.setState(({ leftOut }) => ({
+    template,
+    leftOut: leftOut.filter((name) => names.includes(name)),
+  }));
+}
+
+/** Leaves a category out of the plan, or takes it back in. */
+export function toggleCategory(name: string): void {
+  useOnboarding.setState(({ leftOut }) => ({
+    leftOut: leftOut.includes(name)
+      ? leftOut.filter((other) => other !== name)
+      : [...leftOut, name],
+  }));
 }
 
 export function setSignUp(signUp: OnboardingState["signUp"]): void {
@@ -321,6 +341,7 @@ type SavedProgress = Pick<
   "step" | "history" | "answers" | "template"
 > & {
   email: string;
+  leftOut?: readonly string[];
   newPlanId?: string | null;
   planCurrency?: string | null;
 };
@@ -332,6 +353,7 @@ export function keepProgress(): () => void {
       state.step !== previous.step ||
       state.answers !== previous.answers ||
       state.template !== previous.template ||
+      state.leftOut !== previous.leftOut ||
       state.signUp.email !== previous.signUp.email ||
       state.newPlanId !== previous.newPlanId ||
       state.planCurrency !== previous.planCurrency;
@@ -347,6 +369,7 @@ export function keepProgress(): () => void {
       history: codePage ? state.history.slice(0, -1) : state.history,
       answers: state.answers,
       template: state.template,
+      leftOut: state.leftOut,
       email: state.signUp.email,
       newPlanId: state.newPlanId,
       planCurrency: state.planCurrency,
@@ -380,6 +403,7 @@ export function restoreProgress(): void {
     direction: 1,
     answers: { ...noAnswers, ...saved.answers },
     template: saved.template,
+    leftOut: saved.leftOut ?? [],
     signUp: { email: saved.email ?? "", password: "" },
     newPlanId: saved.newPlanId ?? null,
     planCurrency: saved.planCurrency ?? null,

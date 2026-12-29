@@ -15,6 +15,7 @@ implies. A category two answers ask for appears once.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TypeVar
@@ -168,12 +169,14 @@ def build_template(
     debts: list[Debt],
     transport: list[Transport],
     fun: list[Fun],
+    leave_out: Collection[str] = (),
 ) -> list[TemplateGroup]:
     """The starter plan's groups and categories for these answers.
 
     Answers are applied in the questionnaire's option order, whatever order
-    they arrive in, so the same answers always give the same plan. Groups
-    left empty are dropped.
+    they arrive in, so the same answers always give the same plan.
+    ``leave_out`` names categories the user turned off once they saw it.
+    Groups left empty are dropped.
     """
     kinds: list[Kind] = [
         *ESSENTIALS,
@@ -186,5 +189,7 @@ def build_template(
     groups = {name: TemplateGroup(name) for name in GROUP_ORDER}
     for kind in dict.fromkeys(kinds):  # two answers can ask for the same one
         info = KINDS[kind]
+        if info.name in leave_out:
+            continue
         groups[info.group].categories.append(TemplateCategory(info.name, info.emoji, kind))
     return [g for g in groups.values() if g.categories]

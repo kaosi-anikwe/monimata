@@ -3,7 +3,8 @@
 
 /**
  * "Here's your plan" (Figma 45:7730): the starter plan's groups and
- * categories, built from the answers. Signed out, "Looks good" goes on to
+ * categories, built from the answers. A tap leaves one out, or takes it back
+ * in; one at least has to stay. Signed out, "Looks good" goes on to
  * Create account; signed in (with a trial or subscription, but no plan yet),
  * it creates the plan and goes on to "Your plan is ready".
  */
@@ -12,7 +13,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { errorMessage } from "@/lib/api/errors";
 import { useSession } from "@/lib/auth/session";
-import { sizes, space, radius, Text, useTheme } from "@/ui";
+import { Chip, Text, sizes, space, useTheme } from "@/ui";
 
 import { createPlan } from "../api/plan";
 import { FormMessage } from "../components/FormMessage";
@@ -25,12 +26,14 @@ import {
   replaceWith,
   setSaveError,
   showReady,
+  toggleCategory,
   useOnboarding,
 } from "../store";
 
 export function PreviewPage() {
   const { colors } = useTheme();
   const template = useOnboarding((state) => state.template);
+  const leftOut = useOnboarding((state) => state.leftOut);
   const saveError = useOnboarding((state) => state.saveError);
   const signedIn = useSession((state) => state.status === "signedIn");
   const [saving, setSaving] = useState(false);
@@ -43,7 +46,7 @@ export function PreviewPage() {
     setSaving(true);
     setSaveError(null);
     try {
-      showReady(await createPlan(useOnboarding.getState().answers));
+      showReady(await createPlan(useOnboarding.getState().answers, leftOut));
     } catch (error) {
       setSaveError(errorMessage(error));
       setSaving(false);
@@ -56,16 +59,20 @@ export function PreviewPage() {
     if (!template) replaceWith("building");
   }, [template]);
   if (!template) return null;
+  const nothingLeft = template.groups.every((group) =>
+    group.categories.every(({ name }) => leftOut.includes(name)),
+  );
 
   return (
     <QuestionPage
       title="Here’s your plan"
       note={<SignedInAs index={0} />}
-      subtitle="You can change any of this later."
+      subtitle="Tap any you don’t need. You can change this later."
       action={{
         label: "Looks good",
         onPress: () => void confirm(),
         loading: saving,
+        disabled: nothingLeft,
       }}
       secondary={
         <>
@@ -105,21 +112,16 @@ export function PreviewPage() {
           </View>
           <View style={styles.pills}>
             {group.categories.map((category) => (
-              <View
+              <Chip
                 key={category.name}
-                accessible
-                accessibilityLabel={category.name}
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor: colors.background.brandTint,
-                    borderColor: colors.border.selected,
-                  },
-                ]}
-              >
-                <Text variant="bodyLarge">{category.emoji}</Text>
-                <Text variant="bodyLarge">{category.name}</Text>
-              </View>
+                label={category.name}
+                emoji={category.emoji}
+                selected={!leftOut.includes(category.name)}
+                role="checkbox"
+                appearance="tint"
+                disabled={saving}
+                onPress={() => toggleCategory(category.name)}
+              />
             ))}
           </View>
         </Rise>
@@ -133,15 +135,6 @@ const styles = StyleSheet.create({
   heading: { flexDirection: "row", alignItems: "center", gap: space[2] },
   rule: { flex: 1, height: StyleSheet.hairlineWidth },
   pills: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  pill: {
-    minHeight: sizes.chipLarge,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: space[1.5],
-    paddingHorizontal: space[3],
-    borderRadius: radius.full,
-    borderWidth: 1,
-  },
   edit: {
     minHeight: sizes.button.lg,
     alignItems: "center",

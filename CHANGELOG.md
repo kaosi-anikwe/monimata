@@ -394,6 +394,8 @@ the time of writing; future entries will document incremental changes only.
   with the account number.
 - Receipts that don't print the sender's account number find their account. When
   it could be any of several at the bank, the user is told.
+- `POST /plans` takes `leave_out`, the suggested categories the user turned off.
+  Deploy it before the app that sends it: an older API creates them anyway.
 
 #### Fixed
 

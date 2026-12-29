@@ -21,6 +21,7 @@ import {
   setSignUp,
   setTemplate,
   startSignedIn,
+  toggleCategory,
   useOnboarding,
 } from "../store";
 
@@ -115,6 +116,26 @@ describe("answers", () => {
   });
 });
 
+describe("categories turned off on the preview", () => {
+  const without = (name: string): PlanTemplate => ({
+    groups: template.groups.map((g) => ({
+      ...g,
+      categories: g.categories.filter((c) => c.name !== name),
+    })),
+  });
+
+  test("stay off when the plan is built again, unless they went and came back", () => {
+    const name = template.groups[0]!.categories[0]!.name;
+    setTemplate(template);
+    toggleCategory(name);
+    setTemplate({ ...template });
+    expect(state().leftOut).toEqual([name]);
+    setTemplate(without(name));
+    setTemplate(template);
+    expect(state().leftOut).toEqual([]);
+  });
+});
+
 describe("progress kept on the phone", () => {
   /** The app closing: memory goes, the phone's storage stays. */
   function relaunch() {
@@ -123,6 +144,7 @@ describe("progress kept on the phone", () => {
       history: [],
       answers: noAnswers,
       template: null,
+      leftOut: [],
       signUp: { email: "", password: "" },
     });
     restoreProgress();
@@ -147,6 +169,7 @@ describe("progress kept on the phone", () => {
   test("the code page comes back as Create account, without the password", () => {
     const stop = keepProgress();
     setTemplate(template);
+    toggleCategory(template.groups[0]!.categories[0]!.name);
     goTo("preview");
     goTo("createAccount");
     setSignUp({ email: "ada@example.com", password: "Secret-1!" });
@@ -160,6 +183,7 @@ describe("progress kept on the phone", () => {
       step: "createAccount",
       history: ["welcome", "preview"],
       template,
+      leftOut: [template.groups[0]!.categories[0]!.name],
       signUp: { email: "ada@example.com", password: "" },
     });
   });

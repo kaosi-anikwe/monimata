@@ -148,6 +148,18 @@ class TestCreatePlanFromAnswers:
             )
         assert made == preview["groups"]
 
+    def test_what_the_user_turned_off_is_left_out(self, client: TestClient, db: Session):
+        make_user(db)
+        body = {"onboarding": self.ANSWERS, "leave_out": ["Car loan", "Rent", "Not one of them"]}
+        plan_id = client.post("/plans", json=body).json()["id"]
+        names = {c.name for c in db.query(Category).filter(Category.plan_id == plan_id)}
+        seen = client.post("/plan-templates", json=self.ANSWERS).json()["groups"]
+        shown = {c["name"] for g in seen for c in g["categories"]}
+        assert names == shown - {"Car loan", "Rent"}
+        # Debt had nothing else in it.
+        groups = db.query(CategoryGroup).filter(CategoryGroup.plan_id == plan_id)
+        assert "Debt" not in {g.name for g in groups}
+
     def test_categories_carry_their_emoji(self, client: TestClient, db: Session):
         make_user(db)
         plan_id = client.post("/plans", json={"onboarding": self.ANSWERS}).json()["id"]

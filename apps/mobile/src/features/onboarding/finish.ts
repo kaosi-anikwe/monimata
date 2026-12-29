@@ -86,7 +86,7 @@ export function afterSignIn(result: Pick<SignInResult, "email">): void {
  */
 export async function continueWithAccess(): Promise<void> {
   if (useSession.getState().planId) return;
-  const { template, answers } = useOnboarding.getState();
+  const { template, answers, leftOut } = useOnboarding.getState();
   try {
     const planId = await existingPlanId();
     if (planId) {
@@ -94,7 +94,7 @@ export async function continueWithAccess(): Promise<void> {
       return;
     }
     if (template) {
-      showReady(await createPlan(answers));
+      showReady(await createPlan(answers, leftOut));
       return;
     }
   } catch (error) {

@@ -148,10 +148,10 @@ export interface paths {
     /**
      * Create
      * @description Create a plan owned by the user, in `currency`. With the
-     * questionnaire's answers it starts with their template (the answers aren't
-     * kept); with `categories_from`, with the categories that plan shows;
-     * without either, with the default ones. Needs the user's own subscription,
-     * which covers the plan.
+     * questionnaire's answers it starts with their template, less what's in
+     * ``leave_out`` (the answers aren't kept); with `categories_from`, with the
+     * categories that plan shows; without either, with the default ones. Needs
+     * the user's own subscription, which covers the plan.
      */
     post: operations["create_plans_post"];
   };
@@ -2390,6 +2390,11 @@ export interface components {
       name?: string | null;
       onboarding?: components["schemas"]["PlanTemplateRequest"] | null;
       /**
+       * Leave Out
+       * @description Names of the template's categories the user doesn't want
+       */
+      leave_out?: string[];
+      /**
        * Categories From
        * @description Start with the groups and categories one of the user's plans shows, without their targets or money
        */
@@ -3989,10 +3994,10 @@ export interface operations {
   /**
    * Create
    * @description Create a plan owned by the user, in `currency`. With the
-   * questionnaire's answers it starts with their template (the answers aren't
-   * kept); with `categories_from`, with the categories that plan shows;
-   * without either, with the default ones. Needs the user's own subscription,
-   * which covers the plan.
+   * questionnaire's answers it starts with their template, less what's in
+   * ``leave_out`` (the answers aren't kept); with `categories_from`, with the
+   * categories that plan shows; without either, with the default ones. Needs
+   * the user's own subscription, which covers the plan.
    */
   create_plans_post: {
     requestBody: {
