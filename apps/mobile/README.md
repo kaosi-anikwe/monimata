@@ -36,6 +36,15 @@ npm run lint
 npm test
 ```
 
+## Push notifications on Android
+
+Expo sends pushes to Android phones through Firebase, so our Expo project needs a key from ours. Without it, a phone still registers but no push arrives. It's a one-time set-up, needed again only for a new Firebase or Expo project:
+
+1. In the [Firebase console](https://console.firebase.google.com/), add an Android app called `ng.monimata` and save its `google-services.json` in this folder. It holds no secrets.
+2. Under **Project settings → Service accounts**, generate a new private key. **Never commit this file.**
+3. Upload the key with `eas credentials --platform android`, as Expo's [guide](https://docs.expo.dev/push-notifications/fcm-credentials/) shows.
+4. Send yourself a test from [expo.dev/notifications](https://expo.dev/notifications).
+
 ## Releases
 
 EAS build profiles are in `eas.json`. Pushing a version tag runs `.github/workflows/mobile-release.yml`; see [docs/RELEASING.md](../../docs/RELEASING.md).
