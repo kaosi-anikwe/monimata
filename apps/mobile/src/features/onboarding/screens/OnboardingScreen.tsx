@@ -32,6 +32,7 @@ import { hideSplash, splashIsShowing } from "@/lib/splash";
 import { useTheme } from "@/ui";
 
 import { ProgressHeader } from "../components/ProgressHeader";
+import { countProgress } from "../counts";
 import { continueSignedIn } from "../finish";
 import { BuildingPage, LetsBuildPage } from "../pages/BuildPages";
 import { IntroPage } from "../pages/IntroPage";
@@ -121,6 +122,7 @@ export function OnboardingScreen() {
 
   // Answers and the step are saved as they change.
   useEffect(keepProgress, []);
+  useEffect(countProgress, []);
 
   // Progress belongs to whoever is answering. It's forgotten once their
   // plan exists (this screen closes for the app), or when a signed-in

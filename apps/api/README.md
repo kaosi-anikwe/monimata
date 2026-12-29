@@ -183,6 +183,7 @@ docker compose --profile worker up --build    # plus the Celery worker and beat
 | `BANK_ALERT_WEBHOOK_SECRET` | Shared secret matched against `X-MoniMata-Secret` on every webhook |
 | `FERNET_KEY`                | Encrypts the users' own AI keys at rest                            |
 | `SENTRY_DSN`                | Leave empty to disable Sentry in dev                               |
+| `UMAMI_WEBSITE_ID` | The app's website in Umami. Leave empty in dev, so nothing is counted |
 
 ---
 
@@ -203,11 +204,12 @@ Budget data belongs to a **plan**, not a user (ADR 0005): accounts, transactions
 
 | Routes                                                                                                                                 | Scope                                                                                                        |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (it keeps them), with the categories another of the user's plans shows (`categories_from`), or with the default ones. Renaming, changing the currency (only before the first transaction) and deleting are for the owner|
+| `GET/POST /plans`, `GET/PATCH/DELETE /plans/{plan_id}`                                                                                 | The user's plans. `POST` creates a plan: from the onboarding answers when given (they aren't kept), with the categories another of the user's plans shows (`categories_from`), or with the default ones. Renaming, changing the currency (only before the first transaction) and deleting are for the owner|
 | `GET /plans/{plan_id}/export`, `POST /plans/{plan_id}/fresh-start` | The plan's transactions as a CSV, for any member; and starting it again from what its accounts hold, for the owner |
 | `GET /plans/{plan_id}/together`, `POST .../invites`, `DELETE .../invites/{id}`, `DELETE .../members/{user_id}`, `POST .../owner` | Who shares a plan (`app/services/together.py`). Inviting, cancelling, removing and handing over are for the owner; any other member can remove themselves. They work while the plan is locked, apart from inviting |
 | `GET /invites/{code}`, `POST /invites/{code}/accept` | What an invite is for, readable without an account, and joining, which needs no subscription |
 | `POST /plan-templates`                                                                                                                 | The starter plan a set of onboarding answers builds, shown before sign-up. Public, 30 a minute per address   |
+| `POST /counts/onboarding` | Counts how far people get in onboarding, where they heard of MoniMata and their goals, in our own Umami (`app/services/umami.py`). Public, anonymous, and saves nothing. 60 a minute per address |
 | `/plans/{plan_id}/accounts`, `/transactions`, `/budget`, `/categories`, `/category-groups`, `/reports`, `/uploads` | One plan's data                                                                                                                  |
 | `/accounts/supported-banks`, `/accounts/gmail-filter`, `/nudges`, `/streak`, `/ai`, `/webhooks`         | The user, across plans                                                                                       |
 | `GET /help`, `/help/articles/{slug}` | Videos, guides, posts and answers from Sanity, as blocks the app can draw (`app/services/help.py`). Public: the website has the same articles, and its links open the app |

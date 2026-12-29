@@ -17,9 +17,8 @@ import { answersForApi, type Answers } from "../questionnaire";
 
 /** The categories these answers give. Needs no account. */
 export function buildTemplate(answers: Answers): Promise<PlanTemplate> {
-  const { goals, household, debts, transport, fun } = answersForApi(answers);
   return apiRequest("post", "/plan-templates", {
-    body: { goals, household, debts, transport, fun },
+    body: answersForApi(answers),
   });
 }
 

@@ -22,6 +22,7 @@ export const inPlan = { path: { plan_id: PLAN_ID } };
 
 /** The user has one plan, unless a test says otherwise. */
 export const server = setupServer(
+  api.post("/counts/onboarding", ({ response }) => response(204).empty()),
   api.get("/plans", ({ response }) =>
     response(200).json([
       {

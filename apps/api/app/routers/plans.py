@@ -34,7 +34,6 @@ from app.core.deps import (
     require_owner,
 )
 from app.core.limiter import limiter
-from app.models.onboarding import OnboardingAnswers
 from app.models.plan import DEFAULT_PLAN_NAME, Plan, PlanMember, PlanRole
 from app.models.subscription import Subscription
 from app.models.user import User
@@ -173,8 +172,8 @@ def create(
     db: Session = Depends(get_db),
 ) -> PlanResponse:
     """Create a plan owned by the user, in `currency`. With the
-    questionnaire's answers it starts with their template (and keeps the
-    answers); with `categories_from`, with the categories that plan shows;
+    questionnaire's answers it starts with their template (the answers aren't
+    kept); with `categories_from`, with the categories that plan shows;
     without either, with the default ones. Needs the user's own subscription,
     which covers the plan."""
     answers = body.onboarding
@@ -189,14 +188,6 @@ def create(
         currency=body.currency,
         categories_from=source,
     )
-    if answers:
-        db.add(
-            OnboardingAnswers(
-                user_id=current_user.id,
-                plan_id=plan.id,
-                answers=answers.model_dump(mode="json"),
-            )
-        )
     db.commit()
     # The user's other phones list it too.
     notify_user(current_user.id, ["plan"])

@@ -61,6 +61,7 @@ from app.routers import (  # noqa: E402
     alerts,
     budget,
     categories,
+    counts,
     erasure,
     help,
     income,
@@ -113,6 +114,8 @@ app.add_middleware(
 # Open: the questionnaire's starter plan (before sign-up) and bank alerts,
 # which arrive from the bank whether or not the user is subscribed.
 app.include_router(plans.templates_router, prefix="/plan-templates", tags=["plans"])
+# Anonymous, and mostly from people without an account yet.
+app.include_router(counts.router, prefix="/counts", tags=["counts"])
 # Supported banks is open; the Gmail filter guards itself.
 app.include_router(accounts.user_router, prefix="/accounts", tags=["accounts"])
 app.include_router(accounts.banks_router, prefix="/banks", tags=["accounts"])

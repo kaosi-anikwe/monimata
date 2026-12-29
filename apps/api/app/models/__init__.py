@@ -14,7 +14,6 @@ from app.models.income_source import IncomeSource
 from app.models.nudge import Nudge
 from app.models.nudge_rule import NudgeRule
 from app.models.nudge_stat import NudgeStat
-from app.models.onboarding import OnboardingAnswers
 from app.models.plan import Plan, PlanMember, PlanRole
 from app.models.push_device import PushDevice
 from app.models.recurring_rule import RecurringRule
@@ -44,7 +43,6 @@ __all__ = [
     "Plan",
     "PlanMember",
     "PlanRole",
-    "OnboardingAnswers",
     "BankAccount",
     "Transaction",
     "TransactionSplit",

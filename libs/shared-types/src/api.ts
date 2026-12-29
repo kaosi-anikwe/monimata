@@ -17,6 +17,14 @@ export interface paths {
      */
     post: operations["preview_template_plan_templates_post"];
   };
+  "/counts/onboarding": {
+    /**
+     * Count Onboarding
+     * @description Someone reached a question, and what they answered to the two we count.
+     * The app sends each point once from a phone.
+     */
+    post: operations["count_onboarding_counts_onboarding_post"];
+  };
   "/accounts/supported-banks": {
     /**
      * Supported Banks
@@ -140,8 +148,8 @@ export interface paths {
     /**
      * Create
      * @description Create a plan owned by the user, in `currency`. With the
-     * questionnaire's answers it starts with their template (and keeps the
-     * answers); with `categories_from`, with the categories that plan shows;
+     * questionnaire's answers it starts with their template (the answers aren't
+     * kept); with `categories_from`, with the categories that plan shows;
      * without either, with the default ones. Needs the user's own subscription,
      * which covers the plan.
      */
@@ -2200,22 +2208,26 @@ export interface components {
      */
     NudgeTriggerType: "nudge" | "system" | "statement_received" | "statement_processed" | "receipt_received" | "receipt_processed" | "receipt_failed" | "receipt_duplicate" | "statement_failed" | "ai_credential_invalid" | "alert_held" | "alert_held_closed" | "alerts_quiet" | "plan_invited" | "plan_joined" | "plan_left" | "plan_removed" | "plan_yours" | "plan_inherited" | "plan_owner" | "plan_lapsed";
     /**
-     * OnboardingAnswersRequest
-     * @description Everything the questionnaire asked, kept with the plan it built.
+     * OnboardingCountRequest
+     * @description What to count. Every value is one of ours, so nothing a person typed can
+     * get in.
      */
-    OnboardingAnswersRequest: {
-      /** Goals */
-      goals?: components["schemas"]["Goal"][];
-      /** Household */
-      household?: components["schemas"]["Household"][];
-      /** Debts */
-      debts?: components["schemas"]["Debt"][];
-      /** Transport */
-      transport?: components["schemas"]["Transport"][];
-      /** Fun */
-      fun?: components["schemas"]["Fun"][];
+    OnboardingCountRequest: {
+      reached: components["schemas"]["OnboardingPoint"];
+      /** @description Once they've answered it */
       heard_from?: components["schemas"]["HeardFrom"] | null;
+      /**
+       * Goals
+       * @description Once they've answered it
+       */
+      goals?: components["schemas"]["Goal"][];
     };
+    /**
+     * OnboardingPoint
+     * @description The onboarding questions, in the order they're asked, then the end.
+     * @enum {string}
+     */
+    OnboardingPoint: "first_name" | "heard_from" | "goals" | "household" | "debts" | "transport" | "fun" | "finished";
     /**
      * OperationalNudgeContext
      * @description Base context for operational notifications.
@@ -2345,7 +2357,7 @@ export interface components {
     PlanCreateRequest: {
       /** Name */
       name?: string | null;
-      onboarding?: components["schemas"]["OnboardingAnswersRequest"] | null;
+      onboarding?: components["schemas"]["PlanTemplateRequest"] | null;
       /**
        * Categories From
        * @description Start with the groups and categories one of the user's plans shows, without their targets or money
@@ -3558,6 +3570,30 @@ export interface operations {
     };
   };
   /**
+   * Count Onboarding
+   * @description Someone reached a question, and what they answered to the two we count.
+   * The app sends each point once from a phone.
+   */
+  count_onboarding_counts_onboarding_post: {
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OnboardingCountRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Supported Banks
    * @description Every bank MoniMata reads alerts from: the Add account list.
    *
@@ -3922,8 +3958,8 @@ export interface operations {
   /**
    * Create
    * @description Create a plan owned by the user, in `currency`. With the
-   * questionnaire's answers it starts with their template (and keeps the
-   * answers); with `categories_from`, with the categories that plan shows;
+   * questionnaire's answers it starts with their template (the answers aren't
+   * kept); with `categories_from`, with the categories that plan shows;
    * without either, with the default ones. Needs the user's own subscription,
    * which covers the plan.
    */

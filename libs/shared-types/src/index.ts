@@ -28,7 +28,7 @@ export type PlanInvite = components['schemas']['InviteResponse'];
 export type InvitePreview = components['schemas']['InvitePreviewResponse'];
 export type Plan = components['schemas']['PlanResponse'];
 export type PlanTemplateAnswers = components['schemas']['PlanTemplateRequest'];
-export type OnboardingAnswers = components['schemas']['OnboardingAnswersRequest'];
+export type OnboardingCount = components['schemas']['OnboardingCountRequest'];
 export type PlanTemplate = components['schemas']['PlanTemplateResponse'];
 export type PlanTemplateGroup = components['schemas']['TemplateGroupResponse'];
 
