@@ -139,7 +139,8 @@ A control ships in the step that builds what it opens (Q80). Each step ticks off
 - [ ] iOS: see on a real iPhone, once there's a signed build, whether closing a full-screen video leaves every header's back button out of place, as on iDroid (iOS 27.2, until the app is reopened). If it doesn't, give the player its full-screen button back (`Player.tsx`, 7q4)
 - [ ] iOS: check that the website's links to articles, and invites, open the app, once there's a signed build (7q4, 7r2)
 - [ ] iOS: check signing in with Apple, for a new user and one who comes back, once there's a signed build (7a)
-- [ ] Revoke Sign in with Apple when its account is deleted: needs a key from the Apple account
+- [x] Revoke Sign in with Apple when its account is deleted
+- [ ] See it revoked: delete an account made with Apple, then look for MoniMata in the Apple account's Sign in with Apple list. Needs the key in the live hub
 - [x] With more than one plan, each nudge row names its plan and opening it switches to that plan (7r, Q88)
 - [ ] Buy, change and cancel a real subscription on Google Play, once the store is set up (7t)
 - [ ] The same on the App Store, once there's a signed build (7t)

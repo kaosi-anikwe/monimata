@@ -129,6 +129,7 @@ async function appleNative(): Promise<AppleSignInRequest | null> {
     return {
       identity_token: credential.identityToken,
       nonce: nonce.raw,
+      authorization_code: credential.authorizationCode,
       first_name: credential.fullName?.givenName ?? null,
       last_name: credential.fullName?.familyName ?? null,
     };
@@ -150,11 +151,12 @@ async function appleNative(): Promise<AppleSignInRequest | null> {
  */
 async function appleWeb(): Promise<AppleSignInRequest | null> {
   const hub = requireUrl(authUrl, "EXPO_PUBLIC_CONSOLE_URL");
+  const redirectUri = `${hub}/auth/apple/callback`;
   const nonce = await newNonce();
   const state = Crypto.randomUUID();
   const query = [
     ["client_id", appleServicesId],
-    ["redirect_uri", `${hub}/auth/apple/callback`],
+    ["redirect_uri", redirectUri],
     ["response_type", "code id_token"],
     ["response_mode", "form_post"],
     ["scope", "name email"],
@@ -192,6 +194,8 @@ async function appleWeb(): Promise<AppleSignInRequest | null> {
   return {
     identity_token: identityToken,
     nonce: nonce.raw,
+    authorization_code: value("code") ?? null,
+    redirect_uri: redirectUri,
     first_name: name.firstName ?? null,
     last_name: name.lastName ?? null,
   };
