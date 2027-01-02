@@ -20,6 +20,7 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -46,6 +47,7 @@ import {
 } from "@/features/transactions/components/SignOutSheet";
 import { subscriptionQuery } from "@/lib/auth/gateway";
 import { hasOwnAccess, recheckAccess, useSession } from "@/lib/auth/session";
+import { legalUrls } from "@/lib/config";
 import { usePlans } from "@/lib/plan/plans";
 import {
   buy,
@@ -339,12 +341,30 @@ export function PaywallPage({ onClose, opens }: Props) {
                   ? `Cancel your subscription up to 24 hours before the trial ends. You are only charged after ${trialDays} days.`
                   : `Renews automatically unless cancelled at least 24 hours before the end of the period. Cancel any time in your ${STORE_NAME} settings.`}
               </Text>
-              <LinkButton
-                label={busy === "restore" ? "Restoring…" : "Restore purchase"}
-                strong
-                disabled={working || !available}
-                onPress={() => void restorePurchase()}
-              />
+              {/* The App Store wants the terms and privacy policy wherever a
+                  subscription is sold. */}
+              <View style={styles.links}>
+                <LinkButton
+                  label={busy === "restore" ? "Restoring…" : "Restore purchase"}
+                  strong
+                  disabled={working || !available}
+                  onPress={() => void restorePurchase()}
+                />
+                <LinkButton
+                  label="Terms"
+                  role="link"
+                  onPress={() =>
+                    void WebBrowser.openBrowserAsync(legalUrls.terms)
+                  }
+                />
+                <LinkButton
+                  label="Privacy Policy"
+                  role="link"
+                  onPress={() =>
+                    void WebBrowser.openBrowserAsync(legalUrls.privacy)
+                  }
+                />
+              </View>
               {handing ? (
                 <LinkButton
                   label={`Hand “${handing.name}” over to someone in it`}
@@ -596,15 +616,18 @@ function LinkButton({
   onPress,
   disabled,
   strong = false,
+  role = "button",
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   strong?: boolean;
+  /** "link" for a page on the website. */
+  role?: "button" | "link";
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={role}
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
@@ -659,6 +682,12 @@ const styles = StyleSheet.create({
   price: { alignItems: "center", gap: space[1], minHeight: 46 },
   actions: { gap: space[2] },
   legal: { gap: space[3], paddingHorizontal: space[1] },
+  links: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    columnGap: space[6],
+  },
   link: {
     minHeight: 44,
     alignItems: "center",
