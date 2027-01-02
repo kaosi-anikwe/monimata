@@ -40,10 +40,15 @@ export type GoogleSignInRequest = {
 /**
  * An identity token from Sign in with Apple and the raw nonce whose SHA-256
  * was given to Apple. Apple gives the name only on the first sign-in.
+ *
+ * With the authorization code, the hub can end the sign-in at Apple when the
+ * account is deleted. On the web, Apple wants the redirect again with it.
  */
 export type AppleSignInRequest = {
   identity_token: string;
   nonce: string;
+  authorization_code?: string | null;
+  redirect_uri?: string;
   first_name?: string | null;
   last_name?: string | null;
 };
