@@ -10,6 +10,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import { QueryClientProvider } from "@tanstack/react-query";
+import * as WebBrowser from "expo-web-browser";
 import { HttpResponse } from "msw";
 
 import { forgetInvite, keepInvite } from "@/features/together/pending";
@@ -61,6 +62,11 @@ jest.mock("expo-router", () =>
     .requireActual<typeof import("@/test/router")>("@/test/router")
     .routerMock(),
 );
+
+jest.mock("expo-web-browser", () => ({
+  maybeCompleteAuthSession: jest.fn(),
+  openBrowserAsync: jest.fn(),
+}));
 
 startMswServer();
 
@@ -461,6 +467,20 @@ describe("the paywall", () => {
     );
     await waitFor(() => expect(useSession.getState().planId).toBe(planId));
     expect(hub.planUpdates).toEqual([{ planId, body: { currency: "GHS" } }]);
+  });
+
+  it("opens the terms and the privacy policy", async () => {
+    await newAccount();
+    await show(<PaywallPage />);
+    for (const [name, page] of [
+      ["Terms", "terms-of-service"],
+      ["Privacy Policy", "privacy-policy"],
+    ] as const) {
+      await fireEvent.press(await screen.findByRole("link", { name }));
+      expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(
+        `https://monimata.ng/${page}`,
+      );
+    }
   });
 
   it("stays quiet when the user backs out of the store", async () => {
