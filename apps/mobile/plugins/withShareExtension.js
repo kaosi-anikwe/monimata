@@ -86,7 +86,7 @@ const withTarget = (config) =>
         IPHONEOS_DEPLOYMENT_TARGET: "16.4",
         MARKETING_VERSION: `"${mod.version}"`,
         SWIFT_VERSION: "5.0",
-        TARGETED_DEVICE_FAMILY: '"1,2"',
+        TARGETED_DEVICE_FAMILY: '"1"',
       });
     }
     return mod;
