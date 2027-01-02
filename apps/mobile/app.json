@@ -7,7 +7,7 @@
     "scheme": "monimata-mobile",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "ng.monimata",
       "icon": {
         "light": "./assets/icons/ios-light.png",
@@ -138,6 +138,7 @@
       ],
       "expo-sharing",
       "./plugins/withShortcuts",
+      "./plugins/withIphoneOnly",
       "./plugins/withShareExtension",
       "./plugins/withWidgetResources",
       [
