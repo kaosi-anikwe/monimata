@@ -57,11 +57,6 @@ const PLAN_START = addMonths(TODAY, -4);
 
 let requestedMonths: string[] = [];
 
-/** `month`'s month of the year, in `year`. */
-function toYear(month: string, year: number): string {
-  return `${year}-${month.slice(5)}`;
-}
-
 beforeEach(async () => {
   resetRouter();
   userStorage(ada.id).clearAll();
@@ -324,15 +319,12 @@ test("the month picker opens the plan's months and switches to one", async () =>
   ).toBeTruthy();
   expect(within(picker).getByLabelText(`Show ${year + 2}`)).toBeDisabled();
 
-  const next = addMonths(TODAY, 2);
-  await fireEvent.press(
-    within(picker).getByTestId(`month-${toYear(next, year + 1)}`),
-  );
-  const picked = toYear(next, year + 1);
+  // A year ahead is open, and next year, whatever month it is today.
+  await fireEvent.press(within(picker).getByTestId(`month-${last}`));
   expect(
-    await screen.findByText(`Ready to Assign · ${shortMonthLabel(picked)}`),
+    await screen.findByText(`Ready to Assign · ${shortMonthLabel(last)}`),
   ).toBeTruthy();
-  await waitFor(() => expect(requestedMonths).toContain(picked));
+  await waitFor(() => expect(requestedMonths).toContain(last));
 });
 
 test("the eye hides every amount, and remembers it", async () => {
